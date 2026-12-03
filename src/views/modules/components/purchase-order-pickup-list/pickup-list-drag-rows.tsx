@@ -25,7 +25,10 @@ import {
   resolveWarehouseLabel,
 } from './pickup-list-draft'
 import { forwardDragListeners } from './pickup-list-drag-activation'
-import { PickupItemsTable } from './pickup-list-items-table'
+import {
+  PickupItemsTable,
+  type PickupMoveGroupTarget,
+} from './pickup-list-items-table'
 import { preserveNativeContextMenuOnInputs } from './pickup-list-row-menu'
 
 /** 分组菜单条目 key: 锁定/解除锁定二选一, 另有移除分组。 */
@@ -35,6 +38,67 @@ const GROUP_MENU_REMOVE = 'remove'
 const GROUP_MENU_MOVE_UP = 'moveUp'
 const GROUP_MENU_MOVE_DOWN = 'moveDown'
 
+function resolveGroupSectionClassName(args: {
+  locked: boolean
+  dropFeedback: 'allowed' | 'blocked' | null
+  isOver: boolean
+  isDragging: boolean
+}): string {
+  const dropClass =
+    args.dropFeedback === 'blocked'
+      ? 'purchase-pickup-list-group--drop-blocked'
+      : args.dropFeedback === 'allowed' || args.isOver
+        ? 'purchase-pickup-list-group--drop-target'
+        : ''
+  return [
+    'purchase-pickup-list-group',
+    args.locked ? 'purchase-pickup-list-group--locked' : '',
+    dropClass,
+    args.isDragging ? 'purchase-pickup-list-group--dragging' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+function buildGroupMenuItems(args: {
+  locked: boolean
+  index: number
+  groupCount: number
+  lockLabel: string
+  moveUpLabel: string
+  moveDownLabel: string
+  removeLabel: string
+}): MenuProps['items'] {
+  return [
+    {
+      key: args.locked ? GROUP_MENU_UNLOCK : GROUP_MENU_LOCK,
+      label: args.lockLabel,
+      icon: args.locked ? <LockOutlined /> : <UnlockOutlined />,
+    },
+    { type: 'divider' },
+    {
+      key: GROUP_MENU_MOVE_UP,
+      label: args.moveUpLabel,
+      icon: <ArrowUpOutlined />,
+      disabled: args.index <= 0,
+    },
+    {
+      key: GROUP_MENU_MOVE_DOWN,
+      label: args.moveDownLabel,
+      icon: <ArrowDownOutlined />,
+      disabled: args.index >= args.groupCount - 1,
+    },
+    { type: 'divider' },
+    {
+      key: GROUP_MENU_REMOVE,
+      label: args.removeLabel,
+      icon: <DeleteOutlined />,
+      danger: true,
+      disabled: args.groupCount === 1,
+    },
+  ]
+}
+
 interface PickupDraftGroupSectionProps {
   columns: TableColumnsType<PickupListRow>
   components: TableProps<PickupListRow>['components']
@@ -43,6 +107,12 @@ interface PickupDraftGroupSectionProps {
   groupCount: number
   index: number
   rows: PickupListRow[]
+  /** 跨组拖拽经过本分组时的视觉状态（允许移入 / 锁定阻断）。 */
+  dropFeedback?: 'allowed' | 'blocked' | null
+  /** 跨组拖拽经过本分组时在分组头展示的即时提示文案。 */
+  dropHint?: string
+  /** 除当前分组外的可选目标分组（供明细行右键「移至分组」使用）。 */
+  moveGroupTargets?: PickupMoveGroupTarget[]
   onLockedChange: (groupId: string, locked: boolean) => void
   onRemarkChange: (groupId: string, remark: string) => void
   onRemove: (groupId: string) => void
@@ -54,6 +124,8 @@ interface PickupDraftGroupSectionProps {
   onMoveGroup: (groupId: string, direction: 'up' | 'down') => void
   /** 上移/下移一行(顺序调整的非拖动替代)。 */
   onMoveRow: (row: PickupListRow, direction: 'up' | 'down') => void
+  /** 将一行移至其他分组(跨组拖拽的非拖动替代)。 */
+  onMoveRowToGroup?: (row: PickupListRow, targetGroupId: string) => void
 }
 
 export function PickupDraftGroupSection({
@@ -64,6 +136,9 @@ export function PickupDraftGroupSection({
   groupCount,
   index,
   rows,
+  dropFeedback = null,
+  dropHint,
+  moveGroupTargets,
   onLockedChange,
   onRemarkChange,
   onRemove,
@@ -73,6 +148,7 @@ export function PickupDraftGroupSection({
   onRemovePart,
   onMoveGroup,
   onMoveRow,
+  onMoveRowToGroup,
 }: PickupDraftGroupSectionProps) {
   const { t } = useTranslation()
   const { listeners, setNodeRef, transform, transition, isDragging, isOver } =
@@ -136,56 +212,38 @@ export function PickupDraftGroupSection({
     { index: index + 1 },
   )
   /** 分组头右键菜单: 条目与分组头按钮一一对应, 禁用口径复用同一条件。 */
-  const groupMenuItems: MenuProps['items'] = [
-    {
-      key: group.locked ? GROUP_MENU_UNLOCK : GROUP_MENU_LOCK,
-      label: lockLabel,
-      icon: group.locked ? <LockOutlined /> : <UnlockOutlined />,
-    },
-    { type: 'divider' },
-    {
-      key: GROUP_MENU_MOVE_UP,
-      label: t('modules.purchasePickupList.moveGroupUp'),
-      icon: <ArrowUpOutlined />,
-      disabled: index <= 0,
-    },
-    {
-      key: GROUP_MENU_MOVE_DOWN,
-      label: t('modules.purchasePickupList.moveGroupDown'),
-      icon: <ArrowDownOutlined />,
-      disabled: index >= groupCount - 1,
-    },
-    { type: 'divider' },
-    {
-      key: GROUP_MENU_REMOVE,
-      label: removeLabel,
-      icon: <DeleteOutlined />,
-      danger: true,
-      disabled: groupCount === 1,
-    },
-  ]
+  const groupMenuItems = buildGroupMenuItems({
+    locked: group.locked,
+    index,
+    groupCount,
+    lockLabel,
+    moveUpLabel: t('modules.purchasePickupList.moveGroupUp'),
+    moveDownLabel: t('modules.purchasePickupList.moveGroupDown'),
+    removeLabel,
+  })
   const handleGroupMenuClick: MenuProps['onClick'] = ({ key }) => {
-    if (key === GROUP_MENU_LOCK || key === GROUP_MENU_UNLOCK) {
-      onLockedChange(group.id, !group.locked)
-      return
+    const actions: Record<string, () => void> = {
+      [GROUP_MENU_LOCK]: () => onLockedChange(group.id, true),
+      [GROUP_MENU_UNLOCK]: () => onLockedChange(group.id, false),
+      [GROUP_MENU_MOVE_UP]: () => onMoveGroup(group.id, 'up'),
+      [GROUP_MENU_MOVE_DOWN]: () => onMoveGroup(group.id, 'down'),
+      [GROUP_MENU_REMOVE]: () => onRemove(group.id),
     }
-    if (key === GROUP_MENU_MOVE_UP) {
-      onMoveGroup(group.id, 'up')
-      return
-    }
-    if (key === GROUP_MENU_MOVE_DOWN) {
-      onMoveGroup(group.id, 'down')
-      return
-    }
-    if (key === GROUP_MENU_REMOVE) {
-      onRemove(group.id)
-    }
+    actions[String(key)]?.()
   }
+
+  const sectionClassName = resolveGroupSectionClassName({
+    locked: group.locked,
+    dropFeedback,
+    isOver,
+    isDragging,
+  })
 
   return (
     <section
       ref={setNodeRef}
-      className={`purchase-pickup-list-group${isOver ? ' purchase-pickup-list-group--drop-target' : ''}${isDragging ? ' purchase-pickup-list-group--dragging' : ''}`}
+      className={sectionClassName}
+      data-drop-feedback={dropFeedback ?? undefined}
       style={style}
       // 包裹层: 捕获阶段放行输入控件(分组备注等), 右键菜单只挂在分组头上
       onContextMenuCapture={preserveNativeContextMenuOnInputs}
@@ -231,6 +289,15 @@ export function PickupDraftGroupSection({
                 index: index + 1,
               })}
             </Typography.Text>
+            {group.locked ? (
+              <Tag
+                color="warning"
+                className="purchase-pickup-list-group-locked-tag"
+                icon={<LockOutlined />}
+              >
+                {t('modules.purchasePickupList.groupLockedBadge')}
+              </Tag>
+            ) : null}
             {warehouseLabel ? <Tag color="blue">{warehouseLabel}</Tag> : null}
             <Tag>
               {t('modules.purchasePickupList.groupItemCount', {
@@ -252,6 +319,15 @@ export function PickupDraftGroupSection({
                 {t('modules.units.ton')}
               </Typography.Text>
             </span>
+            {dropHint ? (
+              <Tag
+                className="purchase-pickup-list-drop-hint"
+                color={dropFeedback === 'blocked' ? 'error' : 'processing'}
+                icon={dropFeedback === 'blocked' ? <LockOutlined /> : undefined}
+              >
+                {dropHint}
+              </Tag>
+            ) : null}
           </button>
           <div className="purchase-pickup-list-group-controls">
             {/* 分组排序的非拖动替代(WCAG 2.2 SC 2.5.7): 点击即可上移/下移分组 */}
@@ -302,11 +378,14 @@ export function PickupDraftGroupSection({
         columns={columns}
         components={components}
         emptyText={emptyText}
+        groupLocked={group.locked}
+        moveGroupTargets={moveGroupTargets}
         rows={rows}
         onMerge={onMerge}
+        onMoveRow={onMoveRow}
+        onMoveRowToGroup={onMoveRowToGroup}
         onQuantityChange={onQuantityChange}
         onRemovePart={onRemovePart}
-        onMoveRow={onMoveRow}
         onSplit={onSplit}
       />
     </section>

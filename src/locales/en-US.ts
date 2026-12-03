@@ -774,6 +774,19 @@ export const enUS = {
       moveItemDown: 'Move down',
       moveGroupUp: 'Move group up',
       moveGroupDown: 'Move group down',
+      groupLockedBadge: 'Locked',
+      crossGroupBlockedSourceLocked:
+        'Group {{index}} is locked and cannot move items out; unlock it first',
+      crossGroupBlockedTargetLocked:
+        'Group {{index}} is locked and cannot accept items; unlock it first',
+      crossGroupDropAllowedHint: 'Release to move into Group {{index}}',
+      moveToGroup: 'Move to group',
+      moveToGroupSourceLocked: 'Move to group (current group locked)',
+      moveToGroupTargetLocked: 'Group {{index}} (Locked)',
+      moveToGroupTargetWithWarehouse: 'Group {{index}} ({{warehouse}})',
+      moveToGroupTargetWithWarehouseLocked:
+        'Group {{index}} ({{warehouse}}, Locked)',
+      movedRowToGroup: 'Moved to Group {{index}}',
       /** Fallbacks for drag announcements: never read out the row instance id. */
       dragUnknownRow: 'this item row',
       dragUnknownGroup: 'the current group',

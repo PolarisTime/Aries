@@ -500,11 +500,23 @@ export function flattenGroupItemIds(groups: PickupDraftGroup[]) {
   return groups.flatMap((group) => group.itemIds)
 }
 
-export function reorderGroupedItems(
+export interface CrossGroupBlockInfo {
+  reason: 'source-locked' | 'target-locked'
+  sourceGroupIndex: number
+  targetGroupIndex: number
+  sourceGroupId: string
+  targetGroupId: string
+}
+
+function findGroupIndices(
   groups: PickupDraftGroup[],
   activeId: string,
   overId: string,
-) {
+): {
+  sourceGroupIndex: number
+  targetGroupIndex: number
+  targetGroupId: string | undefined
+} {
   const sourceGroupIndex = groups.findIndex((group) =>
     group.itemIds.includes(activeId),
   )
@@ -512,6 +524,93 @@ export function reorderGroupedItems(
   const targetGroupIndex = targetGroupId
     ? groups.findIndex((group) => group.id === targetGroupId)
     : groups.findIndex((group) => group.itemIds.includes(overId))
+  return { sourceGroupIndex, targetGroupIndex, targetGroupId }
+}
+
+/**
+ * 判定一次跨组移动是否被锁定分组阻断（单一真源，供拖拽提示、落点校验与右键「移至分组」共用）。
+ * 同组内操作或目标不可识别时返回 null。
+ */
+export function resolveCrossGroupBlock(
+  groups: PickupDraftGroup[],
+  activeId: string,
+  overId: string,
+): CrossGroupBlockInfo | null {
+  const { sourceGroupIndex, targetGroupIndex } = findGroupIndices(
+    groups,
+    activeId,
+    overId,
+  )
+  if (
+    sourceGroupIndex < 0 ||
+    targetGroupIndex < 0 ||
+    sourceGroupIndex === targetGroupIndex
+  ) {
+    return null
+  }
+  const sourceGroup = groups[sourceGroupIndex]
+  const targetGroup = groups[targetGroupIndex]
+  if (sourceGroup.locked) {
+    return {
+      reason: 'source-locked',
+      sourceGroupIndex,
+      targetGroupIndex,
+      sourceGroupId: sourceGroup.id,
+      targetGroupId: targetGroup.id,
+    }
+  }
+  if (targetGroup.locked) {
+    return {
+      reason: 'target-locked',
+      sourceGroupIndex,
+      targetGroupIndex,
+      sourceGroupId: sourceGroup.id,
+      targetGroupId: targetGroup.id,
+    }
+  }
+  return null
+}
+
+/**
+ * 仅在跨组悬停（`onDragOver`）时触发分组转移；同组内排序留到 `onDragEnd` 落位，
+ * 避免拖经同组相邻行时高频触发重排抖动。
+ */
+export function moveGroupedItemAcrossGroups(
+  groups: PickupDraftGroup[],
+  activeId: string,
+  overId: string,
+): PickupDraftGroup[] {
+  const { sourceGroupIndex, targetGroupIndex } = findGroupIndices(
+    groups,
+    activeId,
+    overId,
+  )
+  if (
+    sourceGroupIndex < 0 ||
+    targetGroupIndex < 0 ||
+    sourceGroupIndex === targetGroupIndex
+  ) {
+    return groups
+  }
+  return reorderGroupedItems(groups, activeId, overId)
+}
+
+/** 右键「移至分组」专用入口：与跨组拖拽共用同一套锁定拦截与追加到目标组末尾口径。 */
+export function moveItemToGroup(
+  groups: PickupDraftGroup[],
+  rowId: string,
+  targetGroupId: string,
+): PickupDraftGroup[] {
+  return reorderGroupedItems(groups, rowId, groupDragId(targetGroupId))
+}
+
+export function reorderGroupedItems(
+  groups: PickupDraftGroup[],
+  activeId: string,
+  overId: string,
+) {
+  const { sourceGroupIndex, targetGroupIndex, targetGroupId } =
+    findGroupIndices(groups, activeId, overId)
   if (sourceGroupIndex < 0 || targetGroupIndex < 0) return groups
 
   if (sourceGroupIndex === targetGroupIndex) {

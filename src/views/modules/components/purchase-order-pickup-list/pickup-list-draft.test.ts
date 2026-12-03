@@ -12,9 +12,12 @@ import {
   groupIdFromDragId,
   isSplitValue,
   isValidSplitPieceCount,
+  moveGroupedItemAcrossGroups,
+  moveItemToGroup,
   removePickupSplitPart,
   reorderGroupedItems,
   reorderGroups,
+  resolveCrossGroupBlock,
   resolveDraft,
   splitPickupItem,
 } from './pickup-list-draft'
@@ -244,6 +247,69 @@ describe('pickup-list-draft 纯逻辑', () => {
     const groups = [{ id: 'a', locked: false, remark: '', itemIds: ['1'] }]
     expect(reorderGroupedItems(groups, 'ghost', '1')).toBe(groups)
     expect(reorderGroupedItems(groups, '1', 'ghost')).toBe(groups)
+  })
+
+  it('resolveCrossGroupBlock 准确区分源分组锁定、目标分组锁定与放行场景', () => {
+    const sourceLocked = [
+      { id: 'a', locked: true, remark: '', itemIds: ['1', '2'] },
+      { id: 'b', locked: false, remark: '', itemIds: ['3'] },
+    ]
+    expect(resolveCrossGroupBlock(sourceLocked, '1', '3')).toEqual({
+      reason: 'source-locked',
+      sourceGroupIndex: 0,
+      targetGroupIndex: 1,
+      sourceGroupId: 'a',
+      targetGroupId: 'b',
+    })
+    // 锁定分组内同组排序不受跨组限制
+    expect(resolveCrossGroupBlock(sourceLocked, '1', '2')).toBeNull()
+
+    const targetLocked = [
+      { id: 'a', locked: false, remark: '', itemIds: ['1'] },
+      { id: 'b', locked: true, remark: '', itemIds: [] },
+    ]
+    expect(resolveCrossGroupBlock(targetLocked, '1', groupDragId('b'))).toEqual(
+      {
+        reason: 'target-locked',
+        sourceGroupIndex: 0,
+        targetGroupIndex: 1,
+        sourceGroupId: 'a',
+        targetGroupId: 'b',
+      },
+    )
+
+    const unlocked = [
+      { id: 'a', locked: false, remark: '', itemIds: ['1'] },
+      { id: 'b', locked: false, remark: '', itemIds: ['2'] },
+    ]
+    expect(resolveCrossGroupBlock(unlocked, '1', '2')).toBeNull()
+  })
+
+  it('moveGroupedItemAcrossGroups 仅处理跨组转移，同组悬停返回原引用避免抖动', () => {
+    const groups = [
+      { id: 'a', locked: false, remark: '', itemIds: ['1', '2'] },
+      { id: 'b', locked: false, remark: '', itemIds: ['3'] },
+    ]
+    expect(moveGroupedItemAcrossGroups(groups, '1', '2')).toBe(groups)
+    const crossed = moveGroupedItemAcrossGroups(groups, '1', '3')
+    expect(crossed[0].itemIds).toEqual(['2'])
+    expect(crossed[1].itemIds).toEqual(['1', '3'])
+  })
+
+  it('moveItemToGroup 支持移至未锁定目标组末尾，锁定分组保持不变', () => {
+    const unlocked = [
+      { id: 'a', locked: false, remark: '', itemIds: ['1', '2'] },
+      { id: 'b', locked: false, remark: '', itemIds: ['3'] },
+    ]
+    const moved = moveItemToGroup(unlocked, '1', 'b')
+    expect(moved[0].itemIds).toEqual(['2'])
+    expect(moved[1].itemIds).toEqual(['3', '1'])
+
+    const lockedTarget = [
+      { id: 'a', locked: false, remark: '', itemIds: ['1'] },
+      { id: 'b', locked: true, remark: '', itemIds: ['2'] },
+    ]
+    expect(moveItemToGroup(lockedTarget, '1', 'b')).toBe(lockedTarget)
   })
 })
 

@@ -55,7 +55,7 @@ export function SortableRow(props: SortableRowProps) {
       ? CSS.Transform.toString({ ...transform, x: 0 })
       : undefined,
     transition,
-    ...(isDragging ? { position: 'relative', zIndex: 2, opacity: 0.72 } : {}),
+    ...(isDragging ? { position: 'relative', zIndex: 2, opacity: 0.35 } : {}),
   }
 
   return (

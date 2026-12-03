@@ -161,4 +161,52 @@ describe('提货单拖动读屏产物', () => {
     expect(screenReaderInstructions.draggable).toContain(move)
     expect(screenReaderInstructions.draggable).toContain(cancel)
   })
+
+  it('跨组拖拽遇到锁定分组时播报锁定原因，而非误报已移动到目标位置', () => {
+    const groupIdByRowId = new Map<string, string>([
+      [SNOWFLAKE_A, 'g1'],
+      [`${SNOWFLAKE_A}#1`, 'g1'],
+      [SNOWFLAKE_B, 'g2'],
+    ])
+    const targetLocked = buildPickupListDragAccessibility({
+      groupIds: ['g1', 'g2'],
+      rows,
+      lockedGroupIds: new Set(['g2']),
+      groupIdByRowId,
+      t: tf,
+    })
+    expect(
+      targetLocked.announcements.onDragOver?.({
+        active: { id: SNOWFLAKE_A },
+        over: { id: SNOWFLAKE_B },
+      } as never),
+    ).toBe('分组 2 已锁定，无法跨组移入，请先解除锁定')
+    expect(
+      targetLocked.announcements.onDragEnd?.({
+        active: { id: SNOWFLAKE_A },
+        over: { id: groupDragId('g2') },
+      } as never),
+    ).toBe('分组 2 已锁定，无法跨组移入，请先解除锁定')
+
+    // 锁定分组内同组移动仍正常播报目标位置
+    const sourceLocked = buildPickupListDragAccessibility({
+      groupIds: ['g1', 'g2'],
+      rows,
+      lockedGroupIds: new Set(['g1']),
+      groupIdByRowId,
+      t: tf,
+    })
+    expect(
+      sourceLocked.announcements.onDragOver?.({
+        active: { id: SNOWFLAKE_A },
+        over: { id: SNOWFLAKE_B },
+      } as never),
+    ).toBe('分组 1 已锁定，无法跨组移出，请先解除锁定')
+    expect(
+      sourceLocked.announcements.onDragOver?.({
+        active: { id: SNOWFLAKE_A },
+        over: { id: `${SNOWFLAKE_A}#1` },
+      } as never),
+    ).toContain('第 2 位')
+  })
 })

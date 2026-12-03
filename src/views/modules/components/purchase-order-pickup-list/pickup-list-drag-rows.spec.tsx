@@ -365,6 +365,40 @@ describe('PickupDraftGroupSection 渲染冒烟', () => {
     expect(header?.getAttribute('aria-keyshortcuts')).toContain('Shift+F10')
     expect(header?.getAttribute('aria-label')).toContain('拖动分组 1')
   })
+
+  it('已锁定分组展示锁定徽标与样式类，阻断/允许跨组落点分别呈现对应提示', () => {
+    renderSection({
+      group: { id: 'g1', locked: true, remark: '', itemIds: ['1'] },
+      dropFeedback: 'blocked',
+      dropHint: '分组 1 已锁定，无法跨组移入，请先解除锁定',
+    })
+    const section = container.querySelector('section')
+    expect(section?.className).toContain('purchase-pickup-list-group--locked')
+    expect(section?.className).toContain(
+      'purchase-pickup-list-group--drop-blocked',
+    )
+    expect(section?.className).not.toContain(
+      'purchase-pickup-list-group--drop-target',
+    )
+    expect(container.textContent).toContain('已锁定')
+    expect(container.textContent).toContain(
+      '分组 1 已锁定，无法跨组移入，请先解除锁定',
+    )
+
+    renderSection({
+      group: { id: 'g2', locked: false, remark: '', itemIds: ['1'] },
+      dropFeedback: 'allowed',
+      dropHint: '松开以移入分组 2',
+    })
+    const allowedSection = container.querySelector('section')
+    expect(allowedSection?.className).toContain(
+      'purchase-pickup-list-group--drop-target',
+    )
+    expect(allowedSection?.className).not.toContain(
+      'purchase-pickup-list-group--drop-blocked',
+    )
+    expect(container.textContent).toContain('松开以移入分组 2')
+  })
 })
 
 describe('usePickupListColumns 行实例列定义', () => {

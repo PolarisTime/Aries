@@ -40,9 +40,19 @@
     box-shadow 0.2s ease;
 }
 
+.purchase-pickup-list-group--locked {
+  border-top-color: var(--ant-color-warning-border, #ffe58f);
+}
+
 .purchase-pickup-list-group--drop-target {
   border-top-color: var(--ant-color-primary, #1677ff);
   background: var(--ant-color-primary-bg, #e6f4ff);
+}
+
+.purchase-pickup-list-group--drop-blocked {
+  border-top-color: var(--ant-color-error, #ff4d4f);
+  outline: 1px dashed var(--ant-color-error-border, #ffccc7);
+  background: var(--ant-color-error-bg, #fff2f0);
 }
 
 .purchase-pickup-list-group--dragging {
@@ -50,6 +60,25 @@
   background: var(--ant-color-bg-container, #fff);
   box-shadow: var(--ant-box-shadow-secondary);
   opacity: 0.8;
+}
+
+.purchase-pickup-list-group-locked-tag,
+.purchase-pickup-list-drop-hint {
+  margin-inline-end: 0;
+}
+
+.purchase-pickup-list-drag-overlay {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--ant-color-primary-border, #91caff);
+  border-inline-start: 3px solid var(--ant-color-primary, #1677ff);
+  border-radius: 6px;
+  background: var(--ant-color-bg-elevated, #fff);
+  box-shadow: var(--ant-box-shadow-secondary);
+  pointer-events: none;
+  white-space: nowrap;
 }
 
 .purchase-pickup-list-group-header {

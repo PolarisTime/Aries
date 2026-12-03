@@ -743,6 +743,19 @@ export const zhCN = {
       moveItemDown: '下移',
       moveGroupUp: '分组上移',
       moveGroupDown: '分组下移',
+      groupLockedBadge: '已锁定',
+      crossGroupBlockedSourceLocked:
+        '分组 {{index}} 已锁定，无法跨组移出，请先解除锁定',
+      crossGroupBlockedTargetLocked:
+        '分组 {{index}} 已锁定，无法跨组移入，请先解除锁定',
+      crossGroupDropAllowedHint: '松开以移入分组 {{index}}',
+      moveToGroup: '移至分组',
+      moveToGroupSourceLocked: '移至分组（当前分组已锁定）',
+      moveToGroupTargetLocked: '分组 {{index}}（已锁定）',
+      moveToGroupTargetWithWarehouse: '分组 {{index}}（{{warehouse}}）',
+      moveToGroupTargetWithWarehouseLocked:
+        '分组 {{index}}（{{warehouse}}，已锁定）',
+      movedRowToGroup: '已移至分组 {{index}}',
       /** 拖动播报的行名/分组名兜底: 定位不到时用固定文案, 绝不播报行实例 id。 */
       dragUnknownRow: '该明细行',
       dragUnknownGroup: '当前分组',

@@ -52,35 +52,45 @@ function toSoftDisabledItems(items: MenuProps['items']): {
   softDisabledKeys: Set<string>
 } {
   const softDisabledKeys = new Set<string>()
-  const list = items ?? []
+  const normalizeList = (list: readonly unknown[]): unknown[] =>
+    list.map((item) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return item
+      const rawChildren = Reflect.get(item, 'children')
+      const normalizedChildren = Array.isArray(rawChildren)
+        ? normalizeList(rawChildren)
+        : undefined
+      if (!Reflect.get(item, 'disabled')) {
+        return normalizedChildren
+          ? { ...item, children: normalizedChildren }
+          : item
+      }
+      const key = String(Reflect.get(item, 'key') ?? '')
+      if (key) softDisabledKeys.add(key)
+      // 去掉 disabled, 其余字段原样保留(子菜单/分组等结构不被改写)
+      const rest: Record<string, unknown> = Object.fromEntries(
+        Object.entries(item).filter(([name]) => name !== 'disabled'),
+      )
+      return {
+        ...rest,
+        ...(normalizedChildren ? { children: normalizedChildren } : {}),
+        [SOFT_DISABLED_ATTR]: 'true',
+        className: [rest.className, 'app-context-menu-item-disabled']
+          .filter(Boolean)
+          .join(' '),
+        // rc-menu 的禁用样式走内部 disabled 分支, 这里用内联样式保住"不可用"的视觉提示
+        style: {
+          opacity: 0.45,
+          cursor: 'not-allowed',
+          ...styleRecordOf(rest.style),
+        },
+      }
+    })
   /*
    * rc-menu 的 item 是 antd 维护的联合形状, 而本组件要额外挂一个自定义 DOM 属性
    * (`SOFT_DISABLED_ATTR`) 才能让禁用项留在键盘序列里。读取已知字段用 Reflect.get,
    * 改写后的条目统一在数组出口收敛为 antd 的 item 类型; 不做逐项 unknown→特定类型的强转。
    */
-  const normalized: unknown[] = list.map((item) => {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) return item
-    if (!Reflect.get(item, 'disabled')) return item
-    const key = String(Reflect.get(item, 'key') ?? '')
-    if (key) softDisabledKeys.add(key)
-    // 去掉 disabled, 其余字段原样保留(子菜单/分组等结构不被改写)
-    const rest: Record<string, unknown> = Object.fromEntries(
-      Object.entries(item).filter(([name]) => name !== 'disabled'),
-    )
-    return {
-      ...rest,
-      [SOFT_DISABLED_ATTR]: 'true',
-      className: [rest.className, 'app-context-menu-item-disabled']
-        .filter(Boolean)
-        .join(' '),
-      // rc-menu 的禁用样式走内部 disabled 分支, 这里用内联样式保住"不可用"的视觉提示
-      style: {
-        opacity: 0.45,
-        cursor: 'not-allowed',
-        ...styleRecordOf(rest.style),
-      },
-    }
-  })
+  const normalized = normalizeList(items ?? [])
   return { items: normalized as MenuProps['items'], softDisabledKeys }
 }
 
@@ -181,7 +191,9 @@ export function ContextMenu({
   const markSoftDisabledItems = useCallback(() => {
     const popup = popupRef.current
     if (!popup) return
-    popup
+    // 子菜单弹层由 rc-menu 挂在独立 portal 下，与主弹层一起同步补写 aria-disabled
+    const scope = typeof document !== 'undefined' ? document : popup
+    scope
       .querySelectorAll<HTMLElement>(`[${SOFT_DISABLED_ATTR}="true"]`)
       .forEach((node) => {
         if (node.getAttribute('aria-disabled') !== 'true') {
@@ -225,7 +237,11 @@ export function ContextMenu({
       if (cancelled || interactedRef.current) return
       const popup = popupRef.current
       markSoftDisabledItems()
-      if (popup && !popup.contains(document.activeElement)) focusFirstItem()
+      const active = document.activeElement
+      const insideSubmenu =
+        active instanceof Element &&
+        Boolean(active.closest('.ant-dropdown-menu-submenu-popup'))
+      if (popup && !popup.contains(active) && !insideSubmenu) focusFirstItem()
       if (Date.now() < deadline) timer = window.setTimeout(watch, 20)
     }
     timer = window.setTimeout(watch, 0)
@@ -292,7 +308,13 @@ export function ContextMenu({
       disabled={disabled}
       menu={{
         items: normalizedItems,
+        subMenuOpenDelay: 0,
         ...(onClick ? { onClick: handleMenuClick } : {}),
+        onOpenChange: () => {
+          // 子菜单经 PopupTrigger 的 raf 异步挂载到独立 portal，挂载后补写软禁用项的 aria-disabled
+          window.requestAnimationFrame(() => markSoftDisabledItems())
+          window.setTimeout(markSoftDisabledItems, 30)
+        },
         'aria-label': ariaLabel,
       }}
       open={open}

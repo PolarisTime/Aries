@@ -27,6 +27,10 @@ export interface PickupDragAccessibilityInput {
   groupIds: string[]
   /** 摊平后的行顺序(与渲染顺序一致)。 */
   rows: PickupListRow[]
+  /** 已锁定分组 id 集合（用于跨组拖拽遇阻时播报锁定原因）。 */
+  lockedGroupIds?: ReadonlySet<string>
+  /** 行实例 id → 所属分组 id 映射。 */
+  groupIdByRowId?: ReadonlyMap<string, string>
   t: TFunction
 }
 
@@ -41,6 +45,8 @@ export interface PickupDragAccessibilityInput {
 export function buildPickupListDragAccessibility({
   groupIds,
   rows,
+  lockedGroupIds,
+  groupIdByRowId,
   t,
 }: PickupDragAccessibilityInput): RowDragAccessibility {
   const rowIds = rows.map((row) => row.rowId)
@@ -51,6 +57,40 @@ export function buildPickupListDragAccessibility({
     return index < 0
       ? t('modules.purchasePickupList.dragUnknownGroup')
       : t('modules.purchasePickupList.groupLabel', { index: index + 1 })
+  }
+
+  const blockedCrossGroupMessage = (
+    activeId: unknown,
+    overId: unknown,
+  ): string | undefined => {
+    if (!lockedGroupIds?.size || !groupIdByRowId) return undefined
+    const activeRaw = String(activeId ?? '')
+    const overRaw = String(overId ?? '')
+    // 分组整体排序不受锁定限制
+    if (groupIdFromDragId(activeRaw) !== undefined) return undefined
+    const sourceGroupId = groupIdByRowId.get(activeRaw)
+    const targetGroupId =
+      groupIdFromDragId(overRaw) ?? groupIdByRowId.get(overRaw)
+    if (!sourceGroupId || !targetGroupId || sourceGroupId === targetGroupId) {
+      return undefined
+    }
+    if (lockedGroupIds.has(sourceGroupId)) {
+      const sourceIndex = groupIds.indexOf(sourceGroupId)
+      if (sourceIndex >= 0) {
+        return t('modules.purchasePickupList.crossGroupBlockedSourceLocked', {
+          index: sourceIndex + 1,
+        })
+      }
+    }
+    if (lockedGroupIds.has(targetGroupId)) {
+      const targetIndex = groupIds.indexOf(targetGroupId)
+      if (targetIndex >= 0) {
+        return t('modules.purchasePickupList.crossGroupBlockedTargetLocked', {
+          index: targetIndex + 1,
+        })
+      }
+    }
+    return undefined
   }
 
   const labelOf = (id: unknown): string => {
@@ -81,6 +121,8 @@ export function buildPickupListDragAccessibility({
       t('common.rowDragSort.dragStart', { row: labelOf(active.id) }),
     onDragOver: ({ active, over }) => {
       if (!over || over.id === active.id) return undefined
+      const blocked = blockedCrossGroupMessage(active.id, over.id)
+      if (blocked) return blocked
       const position = positionOf(over.id)
       if (position === undefined) return undefined
       return t('common.rowDragSort.dragOver', {
@@ -89,6 +131,10 @@ export function buildPickupListDragAccessibility({
       })
     },
     onDragEnd: ({ active, over }) => {
+      if (over && over.id !== active.id) {
+        const blocked = blockedCrossGroupMessage(active.id, over.id)
+        if (blocked) return blocked
+      }
       const position =
         over && over.id !== active.id ? positionOf(over.id) : undefined
       if (position === undefined) {

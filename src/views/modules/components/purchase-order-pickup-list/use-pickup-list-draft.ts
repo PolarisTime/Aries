@@ -11,6 +11,8 @@ import {
   createPickupGroup,
   createWarehouseGroups,
   flattenGroupItemIds,
+  moveGroupedItemAcrossGroups,
+  moveItemToGroup,
   type PickupListDraft,
   type PickupListRow,
   removePickupSplitPart,
@@ -36,6 +38,8 @@ export interface PickupListDraftController {
     isGroupDrag: boolean,
   ) => void
   handleDragOver: (activeId: string, overId: string) => void
+  /** 将单条明细移入指定目标分组（与跨组拖拽共用同一锁定拦截规则）。 */
+  moveRowToGroup: (rowId: string, targetGroupId: string) => void
   removeGroup: (groupId: string) => void
   setGroupRemark: (groupId: string, remark: string) => void
   setGroupLocked: (groupId: string, locked: boolean) => void
@@ -100,7 +104,18 @@ export function usePickupListDraft(
 
   const handleDragOver = (activeId: string, overId: string) => {
     updateDraft((current) => {
-      const groups = reorderGroupedItems(current.groups, activeId, overId)
+      const groups = moveGroupedItemAcrossGroups(
+        current.groups,
+        activeId,
+        overId,
+      )
+      return groups === current.groups ? current : { ...current, groups }
+    })
+  }
+
+  const moveRowToGroup = (rowId: string, targetGroupId: string) => {
+    updateDraft((current) => {
+      const groups = moveItemToGroup(current.groups, rowId, targetGroupId)
       return groups === current.groups ? current : { ...current, groups }
     })
   }
@@ -241,6 +256,7 @@ export function usePickupListDraft(
     updateDraft,
     handleDragEnd,
     handleDragOver,
+    moveRowToGroup,
     removeGroup,
     setGroupRemark,
     setGroupLocked,

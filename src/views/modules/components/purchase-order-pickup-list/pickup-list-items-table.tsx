@@ -2,7 +2,9 @@ import {
   ArrowDownOutlined,
   ArrowUpOutlined,
   DeleteOutlined,
+  LockOutlined,
   SplitCellsOutlined,
+  SwapOutlined,
   UndoOutlined,
 } from '@ant-design/icons'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
@@ -26,12 +28,23 @@ const ROW_MENU_MERGE = 'merge'
 const ROW_MENU_REMOVE_PART = 'removePart'
 const ROW_MENU_MOVE_UP = 'moveUp'
 const ROW_MENU_MOVE_DOWN = 'moveDown'
+const ROW_MENU_MOVE_TO_GROUP = 'moveToGroup'
+const ROW_MENU_MOVE_TO_GROUP_PREFIX = 'moveToGroup:'
+
+/** 右键「移至分组」的目标分组元信息。 */
+export interface PickupMoveGroupTarget {
+  id: string
+  /** 分组在列表中的 0-based 序号。 */
+  index: number
+  locked: boolean
+  warehouseLabel?: string
+}
 
 /**
  * 明细行右键菜单条目。
  *
- * 未拆分行只有「拆分」, 不出现「移除第 N 份」; 两类行都带「上移/下移」——
- * 取消可见拖动手柄后, 这是顺序调整的**非拖动替代**(WCAG 2.2 SC 2.5.7)。
+ * 未拆分行只有「拆分」, 不出现「移除第 N 份」; 两类行都带「上移/下移」与（多分组时）「移至分组」——
+ * 取消可见拖动手柄后, 这是组内排序与跨组转移的**非拖动替代**(WCAG 2.2 SC 2.5.7)。
  */
 function buildRowMenuItems(
   row: PickupListRow,
@@ -41,8 +54,15 @@ function buildRowMenuItems(
     removePart: string
     moveUp: string
     moveDown: string
+    moveToGroup: string
+    moveToGroupSourceLocked: string
+    formatTargetLabel: (target: PickupMoveGroupTarget) => string
   },
   position: { index: number; total: number },
+  crossGroup: {
+    sourceLocked: boolean
+    targets: PickupMoveGroupTarget[]
+  },
 ): MenuProps['items'] {
   const moveItems: MenuProps['items'] = [
     {
@@ -59,6 +79,31 @@ function buildRowMenuItems(
     },
   ]
 
+  const moveToGroupItems: MenuProps['items'] =
+    crossGroup.targets.length > 0
+      ? [
+          { type: 'divider' },
+          crossGroup.sourceLocked
+            ? {
+                key: ROW_MENU_MOVE_TO_GROUP,
+                label: labels.moveToGroupSourceLocked,
+                icon: <LockOutlined />,
+                disabled: true,
+              }
+            : {
+                key: ROW_MENU_MOVE_TO_GROUP,
+                label: labels.moveToGroup,
+                icon: <SwapOutlined />,
+                children: crossGroup.targets.map((target) => ({
+                  key: `${ROW_MENU_MOVE_TO_GROUP_PREFIX}${target.id}`,
+                  label: labels.formatTargetLabel(target),
+                  icon: target.locked ? <LockOutlined /> : undefined,
+                  disabled: target.locked,
+                })),
+              },
+        ]
+      : []
+
   if (row.partCount <= 1) {
     return [
       {
@@ -69,6 +114,7 @@ function buildRowMenuItems(
       },
       { type: 'divider' },
       ...moveItems,
+      ...moveToGroupItems,
     ]
   }
   return [
@@ -86,6 +132,7 @@ function buildRowMenuItems(
     },
     { type: 'divider' },
     ...moveItems,
+    ...moveToGroupItems,
   ]
 }
 
@@ -94,6 +141,10 @@ interface PickupItemsTableProps {
   components: TableProps<PickupListRow>['components']
   emptyText: string
   rows: PickupListRow[]
+  /** 所在分组是否已锁定（锁定后跨组移动禁用并展示锁定提示）。 */
+  groupLocked?: boolean
+  /** 除当前分组外的可选目标分组（为空时不渲染「移至分组」）。 */
+  moveGroupTargets?: PickupMoveGroupTarget[]
   /** 调整某份件数（差额自动落到同来源相邻份）。 */
   onQuantityChange: (row: PickupListRow, quantity: number) => void
   /** 打开拆分弹窗(指定每份件数)。 */
@@ -104,6 +155,8 @@ interface PickupItemsTableProps {
   onRemovePart: (row: PickupListRow) => void
   /** 上移/下移一行(顺序调整的非拖动替代)。 */
   onMoveRow: (row: PickupListRow, direction: 'up' | 'down') => void
+  /** 将该行移入指定分组(跨组拖拽的非拖动替代)。 */
+  onMoveRowToGroup?: (row: PickupListRow, targetGroupId: string) => void
 }
 
 /**
@@ -115,11 +168,14 @@ export function PickupItemsTable({
   components,
   emptyText,
   rows,
+  groupLocked = false,
+  moveGroupTargets = [],
   onQuantityChange,
   onSplit,
   onMerge,
   onRemovePart,
   onMoveRow,
+  onMoveRowToGroup,
 }: PickupItemsTableProps) {
   const { t } = useTranslation()
 
@@ -129,6 +185,23 @@ export function PickupItemsTable({
    */
   const rowMenus = useMemo<PickupRowMenuMap>(() => {
     const menus: PickupRowMenuMap = new Map()
+    const formatTargetLabel = (target: PickupMoveGroupTarget) => {
+      const displayIndex = target.index + 1
+      if (target.warehouseLabel) {
+        return t(
+          target.locked
+            ? 'modules.purchasePickupList.moveToGroupTargetWithWarehouseLocked'
+            : 'modules.purchasePickupList.moveToGroupTargetWithWarehouse',
+          { index: displayIndex, warehouse: target.warehouseLabel },
+        )
+      }
+      return t(
+        target.locked
+          ? 'modules.purchasePickupList.moveToGroupTargetLocked'
+          : 'modules.purchasePickupList.groupLabel',
+        { index: displayIndex },
+      )
+    }
     rows.forEach((row, index) => {
       const itemLabel = [row.item.category, row.item.material]
         .filter(Boolean)
@@ -155,34 +228,58 @@ export function PickupItemsTable({
             }),
             moveUp: t('modules.purchasePickupList.moveItemUp'),
             moveDown: t('modules.purchasePickupList.moveItemDown'),
+            moveToGroup: t('modules.purchasePickupList.moveToGroup'),
+            moveToGroupSourceLocked: t(
+              'modules.purchasePickupList.moveToGroupSourceLocked',
+            ),
+            formatTargetLabel,
           },
           { index, total: rows.length },
+          { sourceLocked: groupLocked, targets: moveGroupTargets },
         ),
         onClick: ({ key }) => {
-          if (key === ROW_MENU_SPLIT) {
+          const normalizedKey = String(key)
+          if (normalizedKey === ROW_MENU_SPLIT) {
             onSplit(row)
             return
           }
-          if (key === ROW_MENU_MERGE) {
+          if (normalizedKey === ROW_MENU_MERGE) {
             onMerge(row)
             return
           }
-          if (key === ROW_MENU_REMOVE_PART) {
+          if (normalizedKey === ROW_MENU_REMOVE_PART) {
             onRemovePart(row)
             return
           }
-          if (key === ROW_MENU_MOVE_UP) {
+          if (normalizedKey === ROW_MENU_MOVE_UP) {
             onMoveRow(row, 'up')
             return
           }
-          if (key === ROW_MENU_MOVE_DOWN) {
+          if (normalizedKey === ROW_MENU_MOVE_DOWN) {
             onMoveRow(row, 'down')
+            return
+          }
+          if (normalizedKey.startsWith(ROW_MENU_MOVE_TO_GROUP_PREFIX)) {
+            onMoveRowToGroup?.(
+              row,
+              normalizedKey.slice(ROW_MENU_MOVE_TO_GROUP_PREFIX.length),
+            )
           }
         },
       })
     })
     return menus
-  }, [onMerge, onMoveRow, onRemovePart, onSplit, rows, t])
+  }, [
+    groupLocked,
+    moveGroupTargets,
+    onMerge,
+    onMoveRow,
+    onMoveRowToGroup,
+    onRemovePart,
+    onSplit,
+    rows,
+    t,
+  ])
 
   /**
    * 行内「上移 / 下移」列: 拖动排序的**单指针非拖动替代**(WCAG 2.2 SC 2.5.7)。

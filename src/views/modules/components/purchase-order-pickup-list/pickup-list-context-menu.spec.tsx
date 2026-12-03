@@ -101,9 +101,14 @@ describe('提货清单右键菜单', () => {
     )
     vi.stubGlobal(
       'requestAnimationFrame',
-      vi.fn(() => 1),
+      vi.fn((callback: FrameRequestCallback) =>
+        window.setTimeout(() => callback(Date.now()), 0),
+      ),
     )
-    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+    vi.stubGlobal(
+      'cancelAnimationFrame',
+      vi.fn((id: number) => window.clearTimeout(id)),
+    )
     ;(
       globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = true
@@ -298,6 +303,79 @@ describe('提货清单右键菜单', () => {
       })
       await flush()
       expect(menuRoot()?.getAttribute('role')).toBe('menu')
+    })
+
+    it('多分组且当前组未锁定时提供「移至分组」子菜单，可选未锁定组并软禁用已锁定目标组', async () => {
+      const onMoveRowToGroup = vi.fn()
+      renderSection({
+        moveGroupTargets: [
+          { id: 'g2', index: 1, locked: false, warehouseLabel: '二号仓' },
+          { id: 'g3', index: 2, locked: true },
+        ],
+        onMoveRowToGroup,
+      })
+      await openContextMenu(firstRowCell())
+
+      const submenuTitle = document.querySelector<HTMLElement>(
+        '.ant-dropdown-menu-submenu-title',
+      )
+      expect(submenuTitle?.textContent).toContain('移至分组')
+
+      // 展开子菜单（React 将 mouseover 委派为 onMouseEnter 以打开 hover 子弹层）
+      act(() => {
+        submenuTitle?.dispatchEvent(
+          new MouseEvent('mouseover', { bubbles: true }),
+        )
+      })
+      await flush()
+      await flush()
+
+      const targetItem = menuItems().find(
+        (item) => item.textContent === '分组 2（二号仓）',
+      )
+      const lockedTargetItem = menuItems().find(
+        (item) => item.textContent === '分组 3（已锁定）',
+      )
+      expect(targetItem).toBeDefined()
+      expect(lockedTargetItem).toBeDefined()
+      expect(lockedTargetItem?.getAttribute('aria-disabled')).toBe('true')
+
+      // 点击已锁定目标分组不触发转移
+      act(() => {
+        lockedTargetItem?.dispatchEvent(
+          new MouseEvent('click', { bubbles: true }),
+        )
+      })
+      expect(onMoveRowToGroup).not.toHaveBeenCalled()
+
+      // 点击未锁定目标分组回调 onMoveRowToGroup
+      act(() => {
+        targetItem?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      })
+      expect(onMoveRowToGroup).toHaveBeenCalledWith(
+        expect.objectContaining({ rowId: '1' }),
+        'g2',
+      )
+    })
+
+    it('当前分组已锁定时显示禁用的「移至分组（当前分组已锁定）」提示项', async () => {
+      const onMoveRowToGroup = vi.fn()
+      renderSection({
+        group: { id: 'g1', locked: true, remark: '', itemIds: ['1'] },
+        moveGroupTargets: [{ id: 'g2', index: 1, locked: false }],
+        onMoveRowToGroup,
+      })
+      await openContextMenu(firstRowCell())
+
+      expect(menuLabels()).toContain('移至分组（当前分组已锁定）')
+      const lockedEntry = menuItems().find(
+        (item) => item.textContent === '移至分组（当前分组已锁定）',
+      )
+      expect(lockedEntry?.getAttribute('aria-disabled')).toBe('true')
+      act(() => {
+        lockedEntry?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      })
+      expect(onMoveRowToGroup).not.toHaveBeenCalled()
     })
   })
 
