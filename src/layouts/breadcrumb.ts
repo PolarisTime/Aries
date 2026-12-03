@@ -7,6 +7,8 @@ export interface BreadcrumbItem {
   title: string
   /** 可跳转路径; 根节点/分组/当前页不可跳转时为 undefined。 */
   path?: string
+  /** 是否为业务中心根节点(用于渲染首页图标锚点)。 */
+  isRoot?: boolean
   /** 是否为当前页(末项, 不可点击)。 */
   current: boolean
 }
@@ -41,11 +43,12 @@ export function resolveBreadcrumbItems(
   const isRoot = normalizedPath === ROOT_PAGE_PATH
   if (isRoot) {
     // 工作台即业务根, 仅展示根节点且不可跳转。
-    return [{ title: t('layouts.sideNav.root'), current: false }]
+    return [{ title: t('layouts.sideNav.root'), isRoot: true, current: true }]
   }
 
   const root: BreadcrumbItem = {
     title: t('layouts.sideNav.root'),
+    isRoot: true,
     current: false,
     path: ROOT_PAGE_PATH,
   }

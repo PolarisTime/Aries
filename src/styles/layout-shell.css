@@ -16,7 +16,8 @@
 .app-shell .ant-empty,
 .app-shell .ant-pagination,
 .app-shell .ant-checkbox-wrapper,
-.app-shell .ant-radio-wrapper {
+.app-shell .ant-radio-wrapper,
+.app-shell .ant-breadcrumb {
   font-size: var(--app-font-size);
   font-family: var(--app-font-family);
 }
@@ -783,32 +784,96 @@
 }
 
 /*
- * 全局导航面包屑（替代原来的多标签页签条）。
+ * 全局导航面包屑（页眉导航条）。
  *
- * 页签条删除后，面包屑就是页面级唯一页眉：一条 28px 的浅灰说明带，
- * 左缘与内容卡对齐，末项加粗深色表示当前位置。
+ * 与顶栏、筛选区共用同一套白底表面（--theme-surface）与 1px 细分隔线，
+ * 消除「白底顶栏 + 透明灰缝 + 白底卡片」的割裂感；字号随个人设置缩放
+ * （--app-font-size-sm），三态（可点链接 / 静态分组 / 当前页）清晰可辨。
  */
 .leo-breadcrumb {
+  display: flex;
+  align-items: center;
   flex: 0 0 auto;
-  padding: var(--space-xxs) var(--space-md);
-  font-size: 12px;
-  line-height: 20px;
-  background: transparent;
+  min-height: 36px;
+  padding: var(--space-6) var(--space-md);
+  font-size: var(--app-font-size-sm);
+  font-family: var(--app-font-family);
+  line-height: 24px;
+  background: var(--theme-surface);
+  border-bottom: 1px solid var(--theme-border-subtle);
+}
+
+.leo-breadcrumb ol {
+  align-items: center;
+}
+
+.leo-breadcrumb li {
+  display: inline-flex;
+  align-items: center;
 }
 
 .leo-breadcrumb .ant-breadcrumb-link {
+  display: inline-flex;
+  align-items: center;
   color: var(--theme-text-muted);
-  font-size: 12px;
+  font-size: var(--app-font-size-sm);
+  line-height: 24px;
 }
 
-.leo-breadcrumb li:last-child .ant-breadcrumb-link {
-  color: var(--theme-text);
+.leo-breadcrumb .leo-breadcrumb-anchor,
+.leo-breadcrumb .leo-breadcrumb-group,
+.leo-breadcrumb .leo-breadcrumb-current {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  min-height: 24px;
+  line-height: 24px;
+}
+
+/* 可点击父级节点：负外边距抵消内边距，保证视觉左缘严格对齐 --space-md(16px)，同时满足 24px 触控热区 */
+.leo-breadcrumb a.leo-breadcrumb-anchor {
+  height: auto;
+  padding: 0 var(--space-6);
+  margin-inline: calc(var(--space-6) * -1);
+  color: var(--theme-text-muted);
+  border-radius: var(--ant-border-radius-sm, 4px);
+  transition:
+    color var(--ant-motion-duration-fast, 0.08s) ease,
+    background-color var(--ant-motion-duration-fast, 0.08s) ease;
+}
+
+.leo-breadcrumb a.leo-breadcrumb-anchor:hover {
+  color: var(--theme-primary-text);
+  background: var(--theme-primary-soft);
+}
+
+.leo-breadcrumb a.leo-breadcrumb-anchor:focus-visible {
+  color: var(--theme-primary-text);
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color);
+  outline-offset: 1px;
+}
+
+.leo-breadcrumb .leo-breadcrumb-home-icon {
+  font-size: var(--app-font-size-xs);
+  line-height: 1;
+}
+
+.leo-breadcrumb li:last-child .ant-breadcrumb-link,
+.leo-breadcrumb .leo-breadcrumb-current {
+  color: var(--text-primary);
   font-weight: 600;
 }
 
 .leo-breadcrumb .ant-breadcrumb-separator {
-  color: var(--theme-text-muted);
-  opacity: 0.6;
+  display: inline-flex;
+  align-items: center;
+  margin-inline: var(--space-6);
+  color: var(--text-placeholder);
+}
+
+.leo-breadcrumb .leo-breadcrumb-sep {
+  font-size: var(--app-font-size-3xs);
+  line-height: 1;
 }
 
 /* ===== 全局多标签页导航条（Header 正下方、内容区正上方，常规流内布局） ===== */
@@ -1462,9 +1527,10 @@
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  background: var(--theme-card-bg);
-  border: 1px solid var(--theme-card-border);
-  border-radius: 8px;
+  /* 贴合页眉导航条与视口边缘平铺，去掉贴边时的 8px 外框圆角缺口 */
+  background: var(--theme-surface);
+  border: 0;
+  border-radius: 0;
 }
 
 .module-workspace-title {

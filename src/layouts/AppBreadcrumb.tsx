@@ -1,3 +1,4 @@
+import { HomeOutlined, RightOutlined } from '@ant-design/icons'
 import { useLocation } from '@tanstack/react-router'
 import { Breadcrumb } from 'antd'
 import type { MouseEvent } from 'react'
@@ -56,19 +57,49 @@ export function AppBreadcrumb() {
     [openTab],
   )
 
+  // 工作台自身即为业务根页面且已有主问候页眉，不渲染仅含单节点的冗余面包屑条。
+  if (items.length <= 1) {
+    return null
+  }
+
   return (
     <Breadcrumb
       aria-label={t('layouts.breadcrumb.ariaLabel')}
       className="leo-breadcrumb"
+      separator={
+        <RightOutlined className="leo-breadcrumb-sep" aria-hidden="true" />
+      }
       items={items.map((item) => {
         const path = item.path
+        const content = (
+          <>
+            {item.isRoot ? (
+              <HomeOutlined
+                className="leo-breadcrumb-home-icon"
+                aria-hidden="true"
+              />
+            ) : null}
+            <span>{item.title}</span>
+          </>
+        )
         return {
           title: path ? (
-            <a href={path} onClick={(event) => handleNavigate(event, path)}>
-              {item.title}
+            <a
+              className="leo-breadcrumb-anchor"
+              href={path}
+              onClick={(event) => handleNavigate(event, path)}
+            >
+              {content}
             </a>
           ) : (
-            <span>{item.title}</span>
+            <span
+              className={
+                item.current ? 'leo-breadcrumb-current' : 'leo-breadcrumb-group'
+              }
+              aria-current={item.current ? 'page' : undefined}
+            >
+              {content}
+            </span>
           ),
         }
       })}

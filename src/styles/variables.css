@@ -112,6 +112,8 @@
   --theme-header-text: var(--ant-color-text, rgba(0, 0, 0, 0.88));
   --theme-header-muted: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
   --theme-card-border: var(--ant-color-border-secondary, #f0f0f0);
+  --theme-card-bg: var(--theme-surface);
+  --theme-text: var(--text-primary);
   --text-primary: var(--ant-color-text, rgba(0, 0, 0, 0.88));
   --text-secondary: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.7));
   --text-placeholder: var(--ant-color-text-placeholder, rgba(0, 0, 0, 0.45));
@@ -217,6 +219,8 @@ a {
   --theme-header-text: #e2e8f0;
   --theme-header-muted: #9aabbc;
   --theme-card-border: #2d3748;
+  --theme-card-bg: var(--theme-surface);
+  --theme-text: var(--text-primary);
   --text-primary: #e2e8f0;
   --text-secondary: #a0aec0;
   --text-placeholder: #8090a2;

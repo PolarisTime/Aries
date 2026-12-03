@@ -26,16 +26,39 @@ const blockOf = (selector: string) => {
  * </ol>
  */
 /**
- * 导航从「多标签页签条」改为「面包屑」后的顶部契约。
+ * 导航从「多标签页签条」改为「页眉导航面包屑」后的顶部对齐契约。
  *
- * <p>页签条带 × 的多开标签已删除，顶部只剩一条 28px 的面包屑说明带；
- * 内容区四边内边距仍归零，面包屑与内容卡之间不额外拉空灰带。</p>
+ * <p>面包屑升级为与顶栏、筛选区同材质的白底页眉导航条（--theme-surface + 1px 底边框），
+ * 字号随个人设置缩放（--app-font-size-sm），末项走有效令牌 --text-primary 加粗；
+ * 下方贴边业务工作区去掉外框圆角，与页眉无缝衔接。</p>
  */
 describe('面包屑替代页签条后的顶部对齐', () => {
-  it('面包屑样式存在，末项加粗深色表示当前位置', () => {
+  it('面包屑采用同材质页眉条：白底 + 底部分隔线 + 随字号缩放 + 有效主文字色末项', () => {
     const block = blockOf('.leo-breadcrumb')
-    expect(block).toContain('font-size: 12px')
-    expect(css).toContain('.leo-breadcrumb li:last-child .ant-breadcrumb-link')
+    expect(block).toMatch(/background:\s*var\(--theme-surface\)/)
+    expect(block).toMatch(
+      /border-bottom:\s*1px solid var\(--theme-border-subtle\)/,
+    )
+    expect(block).toMatch(/font-size:\s*var\(--app-font-size-sm\)/)
+    expect(block).toMatch(/padding:\s*var\(--space-6\) var\(--space-md\)/)
+    expect(block).not.toContain('font-size: 12px')
+
+    const currentBlock = blockOf(
+      '.leo-breadcrumb li:last-child .ant-breadcrumb-link, .leo-breadcrumb .leo-breadcrumb-current',
+    )
+    expect(currentBlock).toMatch(/color:\s*var\(--text-primary\)/)
+    expect(currentBlock).toMatch(/font-weight:\s*600/)
+
+    const hoverBlock = blockOf('.leo-breadcrumb a.leo-breadcrumb-anchor:hover')
+    expect(hoverBlock).toMatch(/color:\s*var\(--theme-primary-text\)/)
+    expect(hoverBlock).toMatch(/background:\s*var\(--theme-primary-soft\)/)
+  })
+
+  it('贴边业务工作区无外框与顶圆角，与页眉导航条无缝衔接', () => {
+    const workspace = blockOf('.module-grid-workspace')
+    expect(workspace).toMatch(/background:\s*var\(--theme-surface\)/)
+    expect(workspace).toMatch(/border:\s*0;/)
+    expect(workspace).toMatch(/border-radius:\s*0;/)
   })
 
   it('内容区四边内边距归零（面包屑下方直接是页面内容）', () => {

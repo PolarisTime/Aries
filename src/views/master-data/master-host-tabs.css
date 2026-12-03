@@ -24,11 +24,12 @@
   min-height: 0;
 }
 
-/* 标签条左右与页面内容对齐（--space-md = 16px），上方留 8px 不与 shell 标签条贴死 */
+/* 标签条左右与页面内容对齐（--space-md = 16px），与上方白底页眉导航条同色无缝衔接 */
 .master-host-tabs > .ant-tabs > .ant-tabs-nav {
   flex: 0 0 auto;
   margin: 0;
-  padding: var(--space-sm) var(--space-md) 0;
+  padding: var(--space-xs) var(--space-md) 0;
+  background: var(--theme-surface);
 }
 
 .master-host-tabs > .ant-tabs > .ant-tabs-body-holder {
