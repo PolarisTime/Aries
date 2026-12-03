@@ -25,8 +25,6 @@ export type ProjectOption = {
   allowedBrands?: string[]
 }
 
-export type BrandOption = { name: string; freight: number }
-
 export type Brand = {
   name: string
   freight: number

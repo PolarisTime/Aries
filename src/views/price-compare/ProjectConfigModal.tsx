@@ -9,7 +9,7 @@ import {
   type FreightDraft,
   isFreightDraftDirty,
 } from './project-config-draft'
-import type { ProjectConfig, Variety } from './types'
+import type { ProjectConfig } from './types'
 
 const { Text } = Typography
 
@@ -18,15 +18,6 @@ type Props = {
   config: ProjectConfig
   onClose: () => void
   onSave: (config: ProjectConfig) => void
-  /**
-   * @deprecated 品牌清单改由项目资料派生（`GET /quote-project-configs` 返回值），
-   * 弹层不再自己维护品牌。保留可选签名只为不动现有调用点，下一个版本删除。
-   */
-  brandOptions?: string[]
-  /** @deprecated 同上：品牌范围只在项目资料维护。 */
-  projectAllowedBrands?: string[]
-  /** @deprecated 同上：品种/规格只在项目资料维护。 */
-  varieties?: Variety[]
 }
 
 /**

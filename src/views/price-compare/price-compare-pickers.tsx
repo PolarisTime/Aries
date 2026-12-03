@@ -325,9 +325,6 @@ export function PriceCompareBatchBar({
 export function PriceCompareOverlays({
   configOpen,
   onCloseConfig,
-  brandOptions,
-  projectAllowedBrands,
-  varieties,
   config,
   onSaveConfig,
   tourOpen,
@@ -336,11 +333,6 @@ export function PriceCompareOverlays({
 }: {
   configOpen: boolean
   onCloseConfig: () => void
-  brandOptions: React.ComponentProps<typeof ProjectConfigModal>['brandOptions']
-  projectAllowedBrands: React.ComponentProps<
-    typeof ProjectConfigModal
-  >['projectAllowedBrands']
-  varieties: React.ComponentProps<typeof ProjectConfigModal>['varieties']
   config: React.ComponentProps<typeof ProjectConfigModal>['config']
   onSaveConfig: React.ComponentProps<typeof ProjectConfigModal>['onSave']
   tourOpen: boolean
@@ -351,9 +343,6 @@ export function PriceCompareOverlays({
     <>
       <ProjectConfigModal
         open={configOpen}
-        brandOptions={brandOptions}
-        projectAllowedBrands={projectAllowedBrands}
-        varieties={varieties}
         config={config}
         onClose={onCloseConfig}
         onSave={onSaveConfig}

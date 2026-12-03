@@ -1,10 +1,9 @@
 import { Empty, Flex, Skeleton, Watermark } from 'antd'
 import dayjs from 'dayjs'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PriceCompareSaveStatus } from '@/components/PriceCompareSaveStatus'
 import { useLengthPremiumOptions } from '@/hooks/useLengthPremiumOptions'
-import { useMaterialBrands } from '@/hooks/useMaterialBrands'
 import { useAuthStore } from '@/stores/authStore'
 import { message, modal } from '@/utils/antd-app'
 import { PriceCompareEditLockBanner } from './PriceCompareEditLockBanner'
@@ -19,7 +18,6 @@ import {
   useInitialProjectAssignment,
   usePriceCompareEditorSession,
   usePriceCompareRouteActive,
-  useProjectAllowedBrands,
   useUndoRedoShortcuts,
 } from './price-compare-view-hooks'
 import { RenameBatchModal } from './RenameBatchModal'
@@ -36,14 +34,8 @@ import './price-compare.css'
 /** 报单比价页: 顶部胶囊(项目/批次) + 单据表格。 */
 export function PriceCompareView() {
   const { t } = useTranslation()
-  const { data, varieties, projects, projectsLoading, catalog, mergeMatches } =
+  const { data, varieties, projects, projectsLoading, mergeMatches } =
     usePriceCompareData()
-  const materialBrands = useMaterialBrands()
-  const brandOptions = useMemo(
-    () =>
-      materialBrands.length ? materialBrands : catalog.map((item) => item.name),
-    [materialBrands, catalog],
-  )
 
   const routeActive = usePriceCompareRouteActive()
   const store = useSheetsStore({ routeActive })
@@ -128,11 +120,6 @@ export function PriceCompareView() {
     }
     redo()
   }, [redo])
-
-  const projectAllowedBrands = useProjectAllowedBrands(
-    projects,
-    active?.projectId,
-  )
 
   const activeProjectQuoteConfig = useActiveProjectQuoteConfig(
     active?.projectId,
@@ -359,9 +346,6 @@ export function PriceCompareView() {
       <PriceCompareOverlays
         configOpen={configOpen}
         onCloseConfig={() => setConfigOpen(false)}
-        brandOptions={brandOptions}
-        projectAllowedBrands={projectAllowedBrands}
-        varieties={varieties}
         config={config}
         onSaveConfig={(next) => setConfig(next)}
         tourOpen={tourOpen}

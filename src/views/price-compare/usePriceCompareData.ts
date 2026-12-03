@@ -22,10 +22,9 @@ import {
   matchesToData,
   mergePriceData,
 } from './core'
-import brands from './data/brands.json'
 import varieties from './data/varieties.json'
 import { categoryRankOf, materialRankOf } from './supplier-quote-grid'
-import type { BrandOption, PriceData, ProjectOption, Variety } from './types'
+import type { PriceData, ProjectOption, Variety } from './types'
 
 /**
  * 随包静态兜底数据：仅在未登录、首屏加载中或主数据查询失败时兜底展示；
@@ -34,13 +33,11 @@ import type { BrandOption, PriceData, ProjectOption, Variety } from './types'
  */
 const metadata: {
   varieties: Variety[]
-  catalog: BrandOption[]
 } = {
   varieties: varieties.map((item) => ({
     ...item,
     label: item.label.replace(/Φ\s*/g, '').replace(/\s+/g, ' ').trim(),
   })),
-  catalog: brands,
 }
 
 /**
@@ -98,7 +95,6 @@ export type PriceCompareData = {
   projects: ProjectOption[]
   /** 项目清单是否仍在加载（此时 `projects` 为空，调用方不要据此判定"没有项目"）。 */
   projectsLoading: boolean
-  catalog: BrandOption[]
   /** 合并后端商品行情匹配结果(网价完全来自后端) */
   mergeMatches: (matches: MaterialPriceMatch[]) => void
 }
@@ -146,7 +142,6 @@ export function usePriceCompareData(): PriceCompareData {
     varieties: resolvedVarieties,
     projects,
     projectsLoading: projectsQuery.isPending,
-    catalog: metadata.catalog,
     mergeMatches,
   }
 }
