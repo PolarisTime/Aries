@@ -6,6 +6,7 @@ import type {
   ProjectOpeningBalanceSummary,
   ProjectOpeningBalanceType,
 } from '@/api/finance/project-opening-balances'
+import { useSmartSelect } from '@/hooks/useSmartSelect'
 import { DATE_PICKER_FORMATS } from '@/utils/formatters'
 
 interface SelectOptionItem {
@@ -65,6 +66,18 @@ export function ProjectOpeningBalanceToolbar({
   onReset,
 }: Props) {
   const { t } = useTranslation()
+  const projectSmartSelect = useSmartSelect({
+    domain: 'project',
+    options: projectSelectOptions,
+  })
+  const customerSmartSelect = useSmartSelect({
+    domain: 'customer',
+    options: customerSelectOptions,
+  })
+  const companySmartSelect = useSmartSelect({
+    domain: 'settlementCompany',
+    options: settlementCompanies,
+  })
 
   return (
     <>
@@ -72,35 +85,41 @@ export function ProjectOpeningBalanceToolbar({
         <Space wrap size={[12, 8]}>
           <Select
             allowClear
-            showSearch={{ optionFilterProp: 'label' }}
+            showSearch={projectSmartSelect.showSearch}
             style={{ width: 220 }}
             placeholder={t('openingBalance.filterProject')}
             aria-label={t('openingBalance.filterProject')}
             value={filterProjectId}
             loading={projectsLoading}
-            options={projectSelectOptions}
+            options={projectSmartSelect.options}
+            onSelect={projectSmartSelect.onSelect}
+            onOpenChange={projectSmartSelect.onOpenChange}
             onChange={(value) => onProjectChange(value || undefined)}
           />
           <Select
             allowClear
-            showSearch={{ optionFilterProp: 'label' }}
+            showSearch={customerSmartSelect.showSearch}
             style={{ width: 180 }}
             placeholder={t('openingBalance.filterCustomer')}
             aria-label={t('openingBalance.filterCustomer')}
             value={filterCustomerId}
             loading={customersLoading}
-            options={customerSelectOptions}
+            options={customerSmartSelect.options}
+            onSelect={customerSmartSelect.onSelect}
+            onOpenChange={customerSmartSelect.onOpenChange}
             onChange={(value) => onCustomerChange(value || undefined)}
           />
           <Select
             allowClear
-            showSearch={{ optionFilterProp: 'label' }}
+            showSearch={companySmartSelect.showSearch}
             style={{ width: 180 }}
             placeholder={t('openingBalance.settlementCompany')}
             aria-label={t('openingBalance.settlementCompany')}
             value={filterCompanyId}
             loading={companiesLoading}
-            options={settlementCompanies}
+            options={companySmartSelect.options}
+            onSelect={companySmartSelect.onSelect}
+            onOpenChange={companySmartSelect.onOpenChange}
             onChange={(value) =>
               onCompanyChange(value ? String(value) : undefined)
             }

@@ -16,7 +16,6 @@ import {
   Empty,
   Input,
   Select,
-  type SelectProps,
   Table,
   type TableColumnsType,
   type TableProps,
@@ -45,6 +44,8 @@ import { useColumnSettingsSupport } from '@/hooks/useColumnSettingsSupport'
 import { useDefaultPageSize } from '@/hooks/useDefaultPageSize'
 import { useMasterOptions } from '@/hooks/useMasterOptions'
 import { useModuleDisplaySupport } from '@/hooks/useModuleDisplaySupport'
+import { useSmartSelect } from '@/hooks/useSmartSelect'
+import type { SmartSelectDomain } from '@/module-system/core/smart-select-domain-tag'
 import { message } from '@/utils/antd-app'
 import { DATE_PICKER_FORMATS } from '@/utils/formatters'
 import {
@@ -217,10 +218,15 @@ function buildColumns(
   ]
 }
 
+interface CashLedgerSelectOption {
+  label: string
+  value: string | number
+}
+
 interface CashLedgerWorkspaceModel {
   columns: TableColumnsType<CashLedgerLine>
   components: TableProps<CashLedgerLine>['components']
-  counterpartyOptions: SelectProps['options']
+  counterpartyOptions: readonly CashLedgerSelectOption[]
   dispatch: Dispatch<CashLedgerAction>
   error: unknown
   exportPending: boolean
@@ -234,15 +240,32 @@ interface CashLedgerWorkspaceModel {
   queryEnabled: boolean
   rows: CashLedgerLine[]
   scrollX: number
-  settlementCompanies: SelectProps['options']
+  settlementCompanies: readonly CashLedgerSelectOption[]
   state: CashLedgerState
   summary?: CashLedgerSummary
   total: number
 }
 
+function resolveCashLedgerCounterpartyDomain(
+  counterpartyType?: string,
+): SmartSelectDomain | undefined {
+  if (counterpartyType === '客户') return 'customer'
+  if (counterpartyType === '供应商') return 'supplier'
+  if (counterpartyType === '物流商') return 'carrier'
+  return undefined
+}
+
 function CashLedgerWorkspace({ model }: { model: CashLedgerWorkspaceModel }) {
   const { t } = useTranslation()
   const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false)
+  const companySmartSelect = useSmartSelect<CashLedgerSelectOption>({
+    domain: 'settlementCompany',
+    options: model.settlementCompanies,
+  })
+  const counterpartySmartSelect = useSmartSelect<CashLedgerSelectOption>({
+    domain: resolveCashLedgerCounterpartyDomain(model.state.counterpartyType),
+    options: model.counterpartyOptions,
+  })
   // 表体高度由容器实测(与仓库其它表格同一套 hooks), 不再用视口减魔法数。
   const { shellRef, scrollY, shellStyle } = useTableBodyScrollY()
   const counterpartyTypeOptions = Object.keys(COUNTERPARTY_TYPE_LABELS).map(
@@ -306,9 +329,11 @@ function CashLedgerWorkspace({ model }: { model: CashLedgerWorkspaceModel }) {
                   aria-label={t('financeDetail.settlementCompany')}
                   aria-required="true"
                   value={model.state.settlementCompanyId}
-                  options={model.settlementCompanies}
+                  options={companySmartSelect.options}
                   loading={model.optionsLoading}
-                  showSearch={{ optionFilterProp: 'label' }}
+                  showSearch={companySmartSelect.showSearch}
+                  onSelect={companySmartSelect.onSelect}
+                  onOpenChange={companySmartSelect.onOpenChange}
                   placeholder={t('financeDetail.selectSettlementCompany')}
                   onChange={(value) => {
                     model.dispatch({
@@ -416,10 +441,12 @@ function CashLedgerWorkspace({ model }: { model: CashLedgerWorkspaceModel }) {
                   <Select
                     aria-label={t('financeDetail.counterparty')}
                     value={model.state.counterpartyId}
-                    options={model.counterpartyOptions}
+                    options={counterpartySmartSelect.options}
                     loading={model.optionsLoading}
                     disabled={!model.state.counterpartyType}
-                    showSearch={{ optionFilterProp: 'label' }}
+                    showSearch={counterpartySmartSelect.showSearch}
+                    onSelect={counterpartySmartSelect.onSelect}
+                    onOpenChange={counterpartySmartSelect.onOpenChange}
                     allowClear
                     placeholder={
                       model.state.counterpartyType

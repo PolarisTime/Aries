@@ -3,8 +3,57 @@ import { Button, Dropdown, Input, Select, Space } from 'antd'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ModuleTableUtilities } from '@/components/ModuleTableUtilities'
+import { useSmartSelect } from '@/hooks/useSmartSelect'
 import type { SearchParams } from '@/types/api-raw'
-import type { MasterColumnSpec, MasterFilterSpec } from './master-data-types'
+import type {
+  MasterColumnSpec,
+  MasterFilterSpec,
+  MasterOption,
+} from './master-data-types'
+
+const EMPTY_MASTER_OPTIONS: readonly MasterOption[] = []
+
+function MasterFilterSelect({
+  filter,
+  value,
+  onChange,
+}: {
+  filter: MasterFilterSpec
+  value: string | undefined
+  onChange: (value: string | undefined) => void
+}) {
+  const smartSelect = useSmartSelect<MasterOption>({
+    domain: filter.smartSortDomain,
+    options: filter.options ?? EMPTY_MASTER_OPTIONS,
+  })
+  if (!filter.smartSortDomain) {
+    return (
+      <Select
+        aria-label={filter.placeholder}
+        allowClear
+        placeholder={filter.placeholder}
+        style={{ width: filter.width ?? 160 }}
+        value={value}
+        onChange={onChange}
+        options={filter.options}
+      />
+    )
+  }
+  return (
+    <Select
+      aria-label={filter.placeholder}
+      allowClear
+      placeholder={filter.placeholder}
+      style={{ width: filter.width ?? 160 }}
+      value={value}
+      showSearch={smartSelect.showSearch}
+      onSelect={smartSelect.onSelect}
+      onOpenChange={smartSelect.onOpenChange}
+      onChange={onChange}
+      options={smartSelect.options}
+    />
+  )
+}
 
 interface Props {
   keyword: string
@@ -82,15 +131,11 @@ export function MasterDataToolbar({
           />
           {filters.map((filter) =>
             filter.type === 'select' ? (
-              <Select
+              <MasterFilterSelect
                 key={filter.key}
-                aria-label={filter.placeholder}
-                allowClear
-                placeholder={filter.placeholder}
-                style={{ width: filter.width ?? 160 }}
+                filter={filter}
                 value={filterValues[filter.key] as string | undefined}
                 onChange={(value) => onFilterChange(filter.key, value)}
-                options={filter.options}
               />
             ) : (
               <Input

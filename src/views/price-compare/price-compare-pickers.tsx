@@ -6,10 +6,11 @@ import {
 } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Badge, Button, Flex, Select, Tabs, Tooltip } from 'antd'
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchLowestBrandQuotes } from '@/api/market/supplier-price-lists'
 import { ContextMenu } from '@/components/ContextMenu'
+import { useSmartSelect } from '@/hooks/useSmartSelect'
 import {
   deriveSheetPricing,
   LOWEST_QUOTES_QUERY_KEY,
@@ -55,9 +56,6 @@ export function PriceCompareProjectPicker({
   projectGroups: ProjectGroup[]
 }) {
   const { t } = useTranslation()
-  const countOf = (projectId: string) =>
-    projectGroups.find((group) => group.projectId === projectId)?.sheets
-      .length ?? 0
   const nameOf = (projectId: string) => {
     const project = projects.find((item) => item.id === projectId)
     return (
@@ -69,18 +67,44 @@ export function PriceCompareProjectPicker({
   }
   /* 未指定项目、以及后端有批次但不在随包项目清单里的项目: 补一个选项, 否则选择器
      会显示成空白。它的批次状态按当前分组里的批次数量写, 与清单内项目的口径一致。 */
-  const orphanOptions =
-    currentGroup && !projects.some((item) => item.id === currentGroup.projectId)
-      ? [
-          {
-            value: currentGroup.projectId,
-            label: `${
-              currentGroup.projectName ||
-              t('priceCompare.sheet.unspecifiedProject')
-            }${t('priceCompare.picker.batchCount', { n: currentGroup.sheets.length })}`,
-          },
-        ]
-      : []
+  const orphanOptions = useMemo(
+    () =>
+      currentGroup &&
+      !projects.some((item) => item.id === currentGroup.projectId)
+        ? [
+            {
+              value: currentGroup.projectId,
+              label: `${
+                currentGroup.projectName ||
+                t('priceCompare.sheet.unspecifiedProject')
+              }${t('priceCompare.picker.batchCount', { n: currentGroup.sheets.length })}`,
+            },
+          ]
+        : [],
+    [currentGroup, projects, t],
+  )
+  const projectSelectOptions = useMemo(
+    () =>
+      projects.map((project) => {
+        const count =
+          projectGroups.find((group) => group.projectId === project.id)?.sheets
+            .length ?? 0
+        return {
+          value: project.id,
+          label: `${project.abbr || project.name}${
+            count > 0
+              ? t('priceCompare.picker.batchCount', { n: count })
+              : t('priceCompare.picker.noBatch')
+          }`,
+        }
+      }),
+    [projectGroups, projects, t],
+  )
+  const smartSelect = useSmartSelect({
+    domain: 'project',
+    options: projectSelectOptions,
+    pinnedTopOptions: orphanOptions,
+  })
   return (
     <Flex
       className="price-compare-context-row"
@@ -96,25 +120,14 @@ export function PriceCompareProjectPicker({
         size="small"
         loading={projectsLoading}
         aria-label={t('priceCompare.picker.a11y.project')}
-        showSearch={{ optionFilterProp: 'label' }}
+        showSearch={smartSelect.showSearch}
         /* 下拉按内容自适应宽度: 选项要放下「项目名 + 批次状态」, 跟着选择器宽度走会把
            状态后缀截断成「（5 个…」, 反而看不出有几个批次。 */
         popupMatchSelectWidth={false}
         value={currentGroup?.projectId}
-        options={[
-          ...orphanOptions,
-          ...projects.map((project) => {
-            const count = countOf(project.id)
-            return {
-              value: project.id,
-              label: `${project.abbr || project.name}${
-                count > 0
-                  ? t('priceCompare.picker.batchCount', { n: count })
-                  : t('priceCompare.picker.noBatch')
-              }`,
-            }
-          }),
-        ]}
+        options={smartSelect.options}
+        onSelect={smartSelect.onSelect}
+        onOpenChange={smartSelect.onOpenChange}
         /* 选中框只显示项目名: 「N 个批次」是给下拉里挑选时看的, 放在框里既冗余又会
            把框撑宽(宽度不够时被省略号截掉, 反而看不出是哪个项目)。 */
         labelRender={(option) => <span>{nameOf(String(option.value))}</span>}

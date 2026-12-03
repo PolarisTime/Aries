@@ -11,7 +11,7 @@ import {
   Space,
 } from 'antd'
 import dayjs from 'dayjs'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CustomerOption } from '@/api/master/customer-options'
 import type { ProjectOption } from '@/api/master/project-options'
@@ -20,6 +20,7 @@ import {
   createSalesContract,
   updateSalesContract,
 } from '@/api/sales/sales-contracts'
+import { useSmartSelect } from '@/hooks/useSmartSelect'
 import { message } from '@/utils/antd-app'
 import { DATE_PICKER_FORMATS } from '@/utils/formatters'
 import { asString } from '@/utils/type-narrowing'
@@ -57,6 +58,30 @@ export function SalesContractEditorOverlay({
 }: SalesContractEditorOverlayProps) {
   const { t } = useTranslation()
   const [saving, setSaving] = useState(false)
+  const customerSelectOptions = useMemo(
+    () =>
+      customerOptions.map((option) => ({
+        label: option.customerName || option.label,
+        value: option.id,
+      })),
+    [customerOptions],
+  )
+  const projectSelectOptions = useMemo(
+    () =>
+      projectOptions.map((option) => ({
+        label: option.projectName || option.label,
+        value: option.id,
+      })),
+    [projectOptions],
+  )
+  const customerSmartSelect = useSmartSelect({
+    domain: 'customer',
+    options: customerSelectOptions,
+  })
+  const projectSmartSelect = useSmartSelect({
+    domain: 'project',
+    options: projectSelectOptions,
+  })
 
   const syncEditorForm = (changed: Record<string, unknown>) => {
     if (Object.hasOwn(changed, 'customerId')) {
@@ -169,11 +194,10 @@ export function SalesContractEditorOverlay({
               ]}
             >
               <Select
-                showSearch={{ optionFilterProp: 'label' }}
-                options={customerOptions.map((option) => ({
-                  label: option.customerName || option.label,
-                  value: option.id,
-                }))}
+                showSearch={customerSmartSelect.showSearch}
+                options={customerSmartSelect.options}
+                onSelect={customerSmartSelect.onSelect}
+                onOpenChange={customerSmartSelect.onOpenChange}
               />
             </Form.Item>
           </Col>
@@ -191,12 +215,11 @@ export function SalesContractEditorOverlay({
               ]}
             >
               <Select
-                showSearch={{ optionFilterProp: 'label' }}
+                showSearch={projectSmartSelect.showSearch}
                 loading={projectsLoading}
-                options={projectOptions.map((option) => ({
-                  label: option.projectName || option.label,
-                  value: option.id,
-                }))}
+                options={projectSmartSelect.options}
+                onSelect={projectSmartSelect.onSelect}
+                onOpenChange={projectSmartSelect.onOpenChange}
               />
             </Form.Item>
           </Col>

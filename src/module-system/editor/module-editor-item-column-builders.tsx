@@ -1,12 +1,14 @@
 import type { TableColumnsType } from 'antd'
 import { Input, InputNumber, Select } from 'antd'
 import i18next from 'i18next'
+import { useMemo } from 'react'
 import type { WarehouseOption } from '@/api/master/warehouse-options'
 import {
   formatDocumentReferenceText,
   isDocumentReferenceField,
 } from '@/components/document-reference/document-reference-utils'
 import { StatusTag } from '@/components/StatusTag'
+import { useSmartSelect } from '@/hooks/useSmartSelect'
 import {
   getEditorItemMin,
   getEditorItemPrecision,
@@ -26,7 +28,6 @@ import type {
   ModuleLineItem,
   ModulePageConfig,
 } from '@/types/module-page'
-import { createPinyinFilterOption } from '@/utils/pinyin-search'
 import { asNumber, asString } from '@/utils/type-narrowing'
 
 const EDITOR_ITEM_COLUMN_MIN_WIDTHS: Readonly<Record<string, number>> = {
@@ -137,6 +138,49 @@ function shouldRenderEditablePieceWeight(moduleKey: string, columnKey: string) {
   return isPurchaseOrder(moduleKey) && columnKey === 'pieceWeightTon'
 }
 
+function ModuleEditorWarehouseSelect({
+  record,
+  warehouses,
+  onSelectWarehouse,
+}: {
+  record: ModuleLineItem
+  warehouses: WarehouseOption[]
+  onSelectWarehouse: (
+    warehouseId: string,
+    warehouse: WarehouseOption | null,
+  ) => void
+}) {
+  const warehouseValue = asString(record.warehouseId).trim()
+  const mergedOptions = useMemo(
+    () => withCurrentWarehouseOption(warehouses, record),
+    [record, warehouses],
+  )
+  const smartSelect = useSmartSelect<WarehouseOption>({
+    domain: 'warehouse',
+    options: mergedOptions,
+  })
+
+  return (
+    <Select
+      value={warehouseValue || undefined}
+      showSearch={smartSelect.showSearch}
+      allowClear
+      className="w-full"
+      placeholder={i18next.t('modules.itemColumns.warehousePlaceholder')}
+      onSelect={smartSelect.onSelect}
+      onOpenChange={smartSelect.onOpenChange}
+      onChange={(selectedValue) => {
+        const warehouseId = String(selectedValue || '')
+        const warehouse = warehouses.find(
+          (option) => option.value === warehouseId,
+        )
+        onSelectWarehouse(warehouseId, warehouse || null)
+      }}
+      options={smartSelect.options}
+    />
+  )
+}
+
 function withCurrentWarehouseOption(
   warehouses: WarehouseOption[],
   record: ModuleLineItem,
@@ -227,22 +271,13 @@ function buildEditableColumnRender({
       }
 
       if (editor?.control === 'warehouse' || key === 'warehouseName') {
-        const warehouseValue = asString(record.warehouseId).trim()
         return (
-          <Select
-            value={warehouseValue || undefined}
-            showSearch={{ filterOption: createPinyinFilterOption() }}
-            allowClear
-            className="w-full"
-            placeholder={i18next.t('modules.itemColumns.warehousePlaceholder')}
-            onChange={(selectedValue) => {
-              const warehouseId = String(selectedValue || '')
-              const warehouse = warehouses.find(
-                (option) => option.value === warehouseId,
-              )
-              handleWarehouseSelect(record.id, warehouseId, warehouse || null)
-            }}
-            options={withCurrentWarehouseOption(warehouses, record)}
+          <ModuleEditorWarehouseSelect
+            record={record}
+            warehouses={warehouses}
+            onSelectWarehouse={(warehouseId, warehouse) =>
+              handleWarehouseSelect(record.id, warehouseId, warehouse)
+            }
           />
         )
       }

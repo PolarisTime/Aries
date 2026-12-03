@@ -4,6 +4,7 @@ import dayjs from 'dayjs'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { resolveQuoteRegions } from '@/constants/quote-regions'
+import { useSmartSelect } from '@/hooks/useSmartSelect'
 import { DATE_PICKER_FORMATS } from '@/utils/formatters'
 import { MATRIX_DAYS, PERIODS } from './market-sync-model'
 
@@ -42,6 +43,10 @@ export function MarketSyncHeader({
       })),
     [quoteRegions],
   )
+  const regionSelect = useSmartSelect({
+    domain: 'quoteRegion',
+    options: quoteRegionOptions,
+  })
 
   return (
     <header className="market-sync-head">
@@ -75,10 +80,12 @@ export function MarketSyncHeader({
             className="market-sync-region-select"
             value={region}
             placeholder={t('marketSync.region')}
-            options={quoteRegionOptions}
+            options={regionSelect.options}
+            onSelect={regionSelect.onSelect}
+            onOpenChange={regionSelect.onOpenChange}
             onChange={onRegionChange}
             allowClear
-            showSearch
+            showSearch={regionSelect.showSearch}
           />
         ) : null}
         <Tooltip title={t('marketSync.refreshCalendar')}>

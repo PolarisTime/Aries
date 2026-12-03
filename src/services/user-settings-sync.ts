@@ -30,6 +30,11 @@ import {
 import { STORAGE_KEYS } from '@/constants/storage'
 import { message } from '@/utils/antd-app'
 import { logger } from '@/utils/logger'
+import {
+  areSelectUsageSectionsEqual,
+  mergeSelectUsageSections,
+  SELECT_USAGE_SECTION,
+} from '@/utils/select-usage-model'
 import { getStoredUser } from '@/utils/storage'
 
 /** 变更合并防抖窗口：同一窗口内的多个分片合并成一次 PUT。 */
@@ -281,7 +286,8 @@ function ensureActivatedState(): void {
 
 /**
  * 合并同一 section 的多次 patch：对象做浅合并；`supplierQuote.materialTabs`
- * 再按 supplierId 合并（不同供应商互不覆盖，§7）。
+ * 再按 supplierId 合并（不同供应商互不覆盖，§7）；`selectUsage` 按实体域与选项 ID
+ * 无损合并 Frecency 记录。
  */
 export function mergeUserSectionValues(
   section: string,
@@ -289,6 +295,9 @@ export function mergeUserSectionValues(
   next: unknown,
 ): unknown {
   if (!isPlainObject(current) || !isPlainObject(next)) return next
+  if (section === SELECT_USAGE_SECTION) {
+    return mergeSelectUsageSections(current, next)
+  }
   const merged: Record<string, unknown> = { ...current, ...next }
   if (section === SUPPLIER_QUOTE_SECTION) {
     const currentTabs = isPlainObject(current.materialTabs)
@@ -669,6 +678,38 @@ function reconcileRemoteSections(settings: UserAccountSettings | null): void {
   for (const [section, remote] of Object.entries(remoteSections)) {
     const local = state.sections[section]
     const provisional = state.provisional.has(section)
+    if (section === SELECT_USAGE_SECTION && local) {
+      /*
+       * 个人下拉常用记录按实体域与 ID 无损合并：多台设备各自记录的不同客户/供应商/商品
+       * 合并后都能保留，不再因为 LWW 互相覆盖；合并结果相对远端有新增时再异步回传。
+       */
+      const merged = mergeSelectUsageSections(remote.value, local.value)
+      const matchesRemote = areSelectUsageSectionsEqual(merged, remote.value)
+      const baselineTimestamp =
+        remote.clientUpdatedAt &&
+        (!local.clientUpdatedAt ||
+          remote.clientUpdatedAt > local.clientUpdatedAt)
+          ? remote.clientUpdatedAt
+          : local.clientUpdatedAt
+      state.sections[section] = {
+        value: merged,
+        ...(baselineTimestamp ? { clientUpdatedAt: baselineTimestamp } : {}),
+      }
+      if (!matchesRemote) {
+        state.sections[section] = {
+          value: merged,
+          clientUpdatedAt: nextClientUpdatedAt(section),
+        }
+      }
+      state.provisional.delete(section)
+      if (!areSelectUsageSectionsEqual(local.value, merged)) {
+        notifySection(section, merged, 'remote')
+      }
+      if (!matchesRemote && !state.disabled.has(section)) {
+        state.dirty.add(section)
+      }
+      continue
+    }
     if (provisional || isRemoteNewer(local, remote)) {
       state.sections[section] = {
         value: remote.value,

@@ -20,6 +20,7 @@ import {
   updateProjectOpeningBalance,
 } from '@/api/finance/project-opening-balances'
 import type { ProjectOption } from '@/api/master/project-options'
+import { useSmartSelect } from '@/hooks/useSmartSelect'
 import { message } from '@/utils/antd-app'
 import { DATE_PICKER_FORMATS } from '@/utils/formatters'
 import { WorkspaceOverlay } from '@/views/modules/components/WorkspaceOverlay'
@@ -75,6 +76,10 @@ export function ProjectOpeningBalanceEditorOverlay({
       }),
     [customerNameById, projectOptions],
   )
+  const projectSmartSelect = useSmartSelect({
+    domain: 'project',
+    options: selectOptions,
+  })
 
   const handleSave = async (confirmAfterSave: boolean) => {
     let values: ProjectOpeningBalanceFormValues
@@ -166,9 +171,11 @@ export function ProjectOpeningBalanceEditorOverlay({
               ]}
             >
               <Select
-                showSearch={{ optionFilterProp: 'label' }}
+                showSearch={projectSmartSelect.showSearch}
                 loading={projectsLoading}
-                options={selectOptions}
+                options={projectSmartSelect.options}
+                onSelect={projectSmartSelect.onSelect}
+                onOpenChange={projectSmartSelect.onOpenChange}
                 placeholder={t('openingBalance.selectProject')}
               />
             </Form.Item>

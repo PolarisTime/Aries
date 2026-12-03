@@ -358,6 +358,10 @@ export const zhCN = {
     more: '更多',
     expand: '展开',
     collapse: '收起',
+    selectGroups: {
+      recent: '最近常用',
+      all: '全部',
+    },
     actions: '操作',
     status: '状态',
     remark: '备注',

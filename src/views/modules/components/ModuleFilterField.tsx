@@ -1,10 +1,16 @@
 import { DatePicker, Input, Select } from 'antd'
 import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ProjectOption } from '@/api/master/project-options'
+import { useSmartSelect } from '@/hooks/useSmartSelect'
+import { resolveConfiguredSmartSelectDomain } from '@/module-system/core/smart-select-domain-tag'
 import type { SearchParams } from '@/types/api-raw'
-import type { ModuleFilterDefinition } from '@/types/module-page'
+import type {
+  ModuleFilterDefinition,
+  ModuleFilterOption,
+} from '@/types/module-page'
 import { buildFormControlId } from '@/utils/form-control-id'
 import { DATE_PICKER_FORMATS } from '@/utils/formatters'
 import { asString } from '@/utils/type-narrowing'
@@ -26,6 +32,93 @@ interface Props {
   projectOptions: readonly ProjectOption[]
 }
 
+const EMPTY_FLAT_OPTIONS: readonly ModuleFilterOption[] = []
+
+function ModuleFilterSelectField({
+  field,
+  fieldId,
+  filters,
+  projectOptions,
+  onCommitFilter,
+}: {
+  field: ModuleFilterDefinition
+  fieldId: string
+  filters: SearchParams
+  projectOptions: readonly ProjectOption[]
+  onCommitFilter: (key: string, value: unknown) => void
+}) {
+  const { t } = useTranslation()
+  /*
+   * 下拉筛选必须**一层**：控件本身就是 Select，「全部」作为第一个选项（选中它 = 不限，
+   * 提交时转成 undefined）。曾经这里套在 chip 按钮的 Popover 里，点开 popover 还要再点一次
+   * Select 才出选项 —— 「套中套」既多一次点击，也让人分不清哪个才是真正的下拉。
+   */
+  const rawValue = filters[field.key]
+  const value =
+    typeof rawValue === 'string' || typeof rawValue === 'number'
+      ? rawValue
+      : SEGMENTED_ALL_VALUE
+  const resolvedEntries = resolveFilterOptions(field, filters, projectOptions)
+  const isFlatOptions = resolvedEntries.every((entry) => !('options' in entry))
+  const smartDomain = isFlatOptions
+    ? resolveConfiguredSmartSelectDomain(
+        field.smartSortDomain,
+        field.options,
+        filters,
+      )
+    : undefined
+  const allOptionLabel = t('modules.filter.all')
+  const pinnedTopOptions = useMemo<ModuleFilterOption[]>(
+    () => [{ label: allOptionLabel, value: SEGMENTED_ALL_VALUE }],
+    [allOptionLabel],
+  )
+  const flatOptions = isFlatOptions
+    ? (resolvedEntries as ModuleFilterOption[])
+    : EMPTY_FLAT_OPTIONS
+  const smartSelect = useSmartSelect<ModuleFilterOption>({
+    domain: smartDomain,
+    options: flatOptions,
+    pinnedTopOptions,
+  })
+
+  if (!smartDomain) {
+    return (
+      <Select
+        id={fieldId}
+        aria-label={field.label}
+        allowClear
+        className="module-filter-control"
+        style={{ width: '100%' }}
+        placeholder={allOptionLabel}
+        value={value}
+        onChange={(nextValue) =>
+          onCommitFilter(field.key, normalizeAllOptionValue(nextValue))
+        }
+        options={[...pinnedTopOptions, ...resolvedEntries]}
+      />
+    )
+  }
+
+  return (
+    <Select
+      id={fieldId}
+      aria-label={field.label}
+      allowClear
+      className="module-filter-control"
+      style={{ width: '100%' }}
+      placeholder={allOptionLabel}
+      value={value}
+      showSearch={smartSelect.showSearch}
+      onSelect={smartSelect.onSelect}
+      onOpenChange={smartSelect.onOpenChange}
+      onChange={(nextValue) =>
+        onCommitFilter(field.key, normalizeAllOptionValue(nextValue))
+      }
+      options={smartSelect.options}
+    />
+  )
+}
+
 export function ModuleFilterField({
   field,
   filters,
@@ -40,32 +133,13 @@ export function ModuleFilterField({
   const fieldId = buildFormControlId('module-filter', field.key)
 
   if (field.type === 'select') {
-    /*
-     * 下拉筛选必须**一层**：控件本身就是 Select，「全部」作为第一个选项（选中它 = 不限，
-     * 提交时转成 undefined）。曾经这里套在 chip 按钮的 Popover 里，点开 popover 还要再点一次
-     * Select 才出选项 —— 「套中套」既多一次点击，也让人分不清哪个才是真正的下拉。
-     */
-    const rawValue = filters[field.key]
-    const value =
-      typeof rawValue === 'string' || typeof rawValue === 'number'
-        ? rawValue
-        : SEGMENTED_ALL_VALUE
     return (
-      <Select
-        id={fieldId}
-        aria-label={field.label}
-        allowClear
-        className="module-filter-control"
-        style={{ width: '100%' }}
-        placeholder={t('modules.filter.all')}
-        value={value}
-        onChange={(nextValue) =>
-          onCommitFilter(field.key, normalizeAllOptionValue(nextValue))
-        }
-        options={[
-          { label: t('modules.filter.all'), value: SEGMENTED_ALL_VALUE },
-          ...resolveFilterOptions(field, filters, projectOptions),
-        ]}
+      <ModuleFilterSelectField
+        field={field}
+        fieldId={fieldId}
+        filters={filters}
+        projectOptions={projectOptions}
+        onCommitFilter={onCommitFilter}
       />
     )
   }

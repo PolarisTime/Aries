@@ -11,6 +11,7 @@
  */
 
 import i18next from 'i18next'
+import { applyRemoteSelectUsageSection } from '@/services/select-usage-store'
 import {
   patchUserSection,
   readSection,
@@ -26,6 +27,7 @@ import {
   type PersonalSettings,
   useUiSettingsStore,
 } from '@/stores/uiSettingsStore'
+import { SELECT_USAGE_SECTION } from '@/utils/select-usage-model'
 import { applyRemoteSupplierQuoteSection } from '@/views/price-compare/supplier-quote-view-prefs'
 
 /** 与 `src/i18n/index.ts` 的存储键一致（那里未导出常量，避免服务层依赖 i18n 初始化副作用）。 */
@@ -214,6 +216,13 @@ export function installUserSettingsBindings(): void {
   trackTeardown(
     subscribeUserSection(SUPPLIER_QUOTE_SECTION, (value) => {
       applyRemoteSupplierQuoteSection(value)
+    }),
+  )
+
+  // ── selectUsage：远端或跨标签页的个人下拉常用记录落地到内存缓存 ──
+  trackTeardown(
+    subscribeUserSection(SELECT_USAGE_SECTION, (value) => {
+      applyRemoteSelectUsageSection(value)
     }),
   )
 }

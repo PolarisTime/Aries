@@ -3,6 +3,7 @@ import { Button, DatePicker, Input, Select, Tooltip, Typography } from 'antd'
 import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
 import { useTranslation } from 'react-i18next'
+import { useSmartSelect } from '@/hooks/useSmartSelect'
 import { DATE_PICKER_FORMATS } from '@/utils/formatters'
 
 export interface SelectOption {
@@ -36,6 +37,10 @@ export function InventoryBalancesFilters({
   refreshing,
 }: BalancesFiltersProps) {
   const { t } = useTranslation()
+  const warehouseSelect = useSmartSelect({
+    domain: 'warehouse',
+    options: warehouseOptions,
+  })
 
   return (
     <section className="finance-filter-shell">
@@ -61,9 +66,11 @@ export function InventoryBalancesFilters({
           <Select
             aria-label={t('inventory.filters.warehouse')}
             value={warehouseId}
-            options={warehouseOptions}
+            options={warehouseSelect.options}
             loading={warehousesLoading}
-            showSearch={{ optionFilterProp: 'label' }}
+            showSearch={warehouseSelect.showSearch}
+            onSelect={warehouseSelect.onSelect}
+            onOpenChange={warehouseSelect.onOpenChange}
             allowClear
             placeholder={t('inventory.filters.warehousePlaceholder')}
             onChange={(value) =>
@@ -119,6 +126,10 @@ export function InventoryTransactionsFilters({
   refreshing,
 }: TransactionsFiltersProps) {
   const { t } = useTranslation()
+  const warehouseSelect = useSmartSelect({
+    domain: 'warehouse',
+    options: warehouseOptions,
+  })
   const dateRangeValue: [Dayjs, Dayjs] | null =
     startDate && endDate ? [dayjs(startDate), dayjs(endDate)] : null
 
@@ -146,9 +157,11 @@ export function InventoryTransactionsFilters({
           <Select
             aria-label={t('inventory.filters.warehouse')}
             value={warehouseId}
-            options={warehouseOptions}
+            options={warehouseSelect.options}
             loading={warehousesLoading}
-            showSearch={{ optionFilterProp: 'label' }}
+            showSearch={warehouseSelect.showSearch}
+            onSelect={warehouseSelect.onSelect}
+            onOpenChange={warehouseSelect.onOpenChange}
             allowClear
             placeholder={t('inventory.filters.warehousePlaceholder')}
             onChange={(value) =>

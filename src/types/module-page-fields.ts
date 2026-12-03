@@ -1,5 +1,6 @@
 import type { FormInstance } from 'antd'
 import type { ReactNode } from 'react'
+import type { SmartSelectDomainDescriptor } from '@/module-system/core/smart-select-domain-tag'
 import type { ModuleRecord, ModuleRecordInput } from '@/types/module-record'
 import type { TradeLineItemEditorSemantics } from '@/types/trade-line-item-fields'
 
@@ -137,6 +138,11 @@ export interface ModuleFilterDefinition {
         monthsAfter?: number
       }
   options?: ModuleFilterOptionEntry[] | ModuleFilterOptionResolver
+  /**
+   * 智能排序实体域：缺省自动读取 `options` 解析器上的打包安全标记；
+   * 显式设为 `false` 可关闭智能排序，保持固定顺序。
+   */
+  smartSortDomain?: SmartSelectDomainDescriptor | false
   row?: number
   /**
    * 在筛选区网格里占几列（默认 1）。
@@ -243,6 +249,11 @@ export interface ModuleFormFieldDefinition {
    */
   emptyHint?: string
   options?: ModuleFormFieldOption[] | ModuleFormFieldOptionResolver
+  /**
+   * 智能排序实体域：缺省自动读取 `options` 解析器上的打包安全标记；
+   * 显式设为 `false` 可关闭智能排序，保持固定顺序。
+   */
+  smartSortDomain?: SmartSelectDomainDescriptor | false
   masterOptionRequirements?: ModuleMasterOptionRequirements
   required?: boolean
   disabled?: boolean

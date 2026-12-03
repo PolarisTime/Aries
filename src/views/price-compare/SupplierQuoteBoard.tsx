@@ -74,9 +74,10 @@ import {
   useGlobalShortcut,
 } from '@/hooks/useGlobalShortcut'
 import { useHasPermission } from '@/hooks/usePermission'
+import { useSmartSelect } from '@/hooks/useSmartSelect'
 import { useUiSettingsStore } from '@/stores/uiSettingsStore'
 import { message, notification } from '@/utils/antd-app'
-import { createPinyinFilterOption } from '@/utils/pinyin-search'
+import type { SmartSelectOptionEntry } from '@/utils/smart-select-sort'
 import { CollabStatusBar } from './collab/CollabStatusBar'
 import { isCollabFeatureEnabled } from './collab/collab-config'
 import {
@@ -188,9 +189,6 @@ const AUTOSAVE_DELAY_MS = 800
 
 /** 顶部供应商单选下拉框 DOM id（与可见 label 的 htmlFor 关联）。 */
 const SUPPLIER_SELECT_ID = 'supplier-quote-supplier-select'
-
-/** 供应商下拉拼音/中文过滤函数（模块级常量，避免每次渲染重建）。 */
-const filterSupplierOption = createPinyinFilterOption()
 
 /**
  * 保存失败后的重试退避（毫秒）：只在网络错误 / 5xx 时使用。
@@ -838,6 +836,10 @@ export function SupplierQuoteBoard() {
       })),
     [quotedSupplierIds, sortedSuppliers],
   )
+  const supplierSmartSelect = useSmartSelect<SupplierSelectOption>({
+    domain: 'supplier',
+    options: supplierOptions,
+  })
 
   const supplierId = activeSupplierId
 
@@ -4043,7 +4045,7 @@ export function SupplierQuoteBoard() {
         >
           {t('priceCompare.supplierPrice.supplier')}
         </label>
-        <Select<string, SupplierSelectOption>
+        <Select<string, SmartSelectOptionEntry<SupplierSelectOption>>
           aria-label={t('priceCompare.supplierPrice.supplier')}
           className="supplier-price-supplier-select"
           id={SUPPLIER_SELECT_ID}
@@ -4062,16 +4064,18 @@ export function SupplierQuoteBoard() {
             (!supplierId && quotedSuppliersQuery.isPending)
           }
           onChange={switchSupplier}
+          onOpenChange={supplierSmartSelect.onOpenChange}
+          onSelect={supplierSmartSelect.onSelect}
           optionRender={(option) =>
             renderSupplierOption(
               option.data.label,
-              Boolean(option.data.hasPrice),
+              Boolean('hasPrice' in option.data && option.data.hasPrice),
             )
           }
-          options={supplierOptions}
+          options={supplierSmartSelect.options}
           placeholder={t('priceCompare.supplierPrice.supplierPlaceholder')}
           popupMatchSelectWidth={false}
-          showSearch={{ filterOption: filterSupplierOption }}
+          showSearch={supplierSmartSelect.showSearch}
           value={supplierId}
         />
       </Flex>

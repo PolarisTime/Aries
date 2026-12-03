@@ -7,6 +7,8 @@ import {
   formatDocumentReferenceText,
   isDocumentReferenceField,
 } from '@/components/document-reference/document-reference-utils'
+import { useSmartSelect } from '@/hooks/useSmartSelect'
+import { resolveConfiguredSmartSelectDomain } from '@/module-system/core/smart-select-domain-tag'
 import type {
   ModuleFormFieldDefinition,
   ModuleFormFieldOption,
@@ -22,6 +24,8 @@ import {
   resolveFieldOptions,
   resolveFormFieldHint,
   resolveFormFieldItemExtras,
+  type SelectOption,
+  withCurrentSnapshotOption,
 } from './form-field-renderer-utils'
 
 interface Props {
@@ -34,6 +38,7 @@ interface Props {
 }
 
 const EMPTY_PROJECT_OPTIONS: readonly ProjectOption[] = []
+const EMPTY_SELECT_OPTIONS: readonly SelectOption[] = []
 
 /**
  * 只能从选项里挑、不能手输的控件：占位文案必须是「请选择」，用「请输入」会让人以为要打字。
@@ -86,6 +91,24 @@ export function FormFieldRenderer({
     formValues,
     projectOptions,
     settlementAccountOptions,
+  })
+  const baseSelectOptions = buildSelectOptions(resolvedOptions)
+  const isSelectField = field.type === 'select' || field.type === 'multiSelect'
+  const effectiveSelectOptions = !isSelectField
+    ? EMPTY_SELECT_OPTIONS
+    : field.type === 'select'
+      ? withCurrentSnapshotOption(field.key, baseSelectOptions, formValues)
+      : baseSelectOptions
+  const smartDomain = isSelectField
+    ? resolveConfiguredSmartSelectDomain(
+        field.smartSortDomain,
+        field.options,
+        formValues,
+      )
+    : undefined
+  const smartSelect = useSmartSelect<SelectOption>({
+    domain: smartDomain,
+    options: effectiveSelectOptions,
   })
   const rules = buildFormFieldRules(field, t, formValues)
   const extra = resolveFormFieldHint(field.extra, formValues)
@@ -164,8 +187,9 @@ export function FormFieldRenderer({
         disabledValue,
         placeholder,
         allowClear,
-        formValues,
-        selectOptions: buildSelectOptions(resolvedOptions),
+        selectOptions: baseSelectOptions,
+        smartSelect,
+        rawSelectOptionCount: effectiveSelectOptions.length,
         autoCompleteOptions: buildAutoCompleteOptions(resolvedOptions),
       })
     )

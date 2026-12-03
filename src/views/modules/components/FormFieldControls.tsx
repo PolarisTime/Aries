@@ -10,16 +10,16 @@ import {
   Upload,
 } from 'antd'
 import type { ReactElement } from 'react'
+import type { UseSmartSelectResult } from '@/hooks/useSmartSelect'
 import type { ModuleFormFieldDefinition } from '@/types/module-page'
 import {
   DATE_PICKER_FORMATS,
   DATE_TIME_PICKER_FORMATS,
 } from '@/utils/formatters'
 import { createPinyinFilterOption } from '@/utils/pinyin-search'
-import {
-  type AutoCompleteOption,
-  type SelectOption,
-  withCurrentSnapshotOption,
+import type {
+  AutoCompleteOption,
+  SelectOption,
 } from './form-field-renderer-utils'
 
 /**
@@ -44,8 +44,12 @@ interface BaseControlProps {
 }
 
 interface OptionsControlProps extends BaseControlProps {
-  formValues: Record<string, unknown>
+  /** 未经分组的原始平铺选项（供 Segmented 与空态提示判断）。 */
   selectOptions: SelectOption[]
+  /** 经 useSmartSelect 计算的分组/搜索/记录 props（供 Select / multiSelect 直接透传）。 */
+  smartSelect: UseSmartSelectResult<SelectOption>
+  /** 空态判断用的原始有效选项数（含历史快照回显项）。 */
+  rawSelectOptionCount: number
   autoCompleteOptions: AutoCompleteOption[]
 }
 
@@ -78,14 +82,9 @@ function selectFieldElement({
   disabledValue,
   placeholder,
   allowClear,
-  selectOptions,
-  formValues,
+  smartSelect,
+  rawSelectOptionCount,
 }: OptionsControlProps): ReactElement {
-  const options = withCurrentSnapshotOption(
-    field.key,
-    selectOptions,
-    formValues,
-  )
   /*
    * 空态文案: antd 默认只说"暂无数据", 用户看不出是"确实没数据"还是"要先选上游字段"。
    * 字段可声明 emptyHint, 没声明时保持 antd 默认行为(不改变其它字段的既有表现)。
@@ -100,7 +99,7 @@ function selectFieldElement({
       id={fieldId}
       popupMatchSelectWidth={emptyHint ? 320 : undefined}
       notFoundContent={
-        options.length === 0 && emptyHint ? (
+        rawSelectOptionCount === 0 && emptyHint ? (
           <div className="module-select-empty-hint">
             <InfoCircleOutlined aria-hidden="true" />
             <span>{emptyHint}</span>
@@ -110,9 +109,11 @@ function selectFieldElement({
       placeholder={placeholder}
       allowClear={allowClear}
       disabled={disabledValue}
-      showSearch={{ filterOption: createPinyinFilterOption() }}
+      showSearch={smartSelect.showSearch}
+      onSelect={smartSelect.onSelect}
+      onOpenChange={smartSelect.onOpenChange}
       optionLabelProp="label"
-      options={options}
+      options={smartSelect.options}
     />
   )
 }
@@ -122,7 +123,7 @@ function multiSelectFieldElement({
   disabledValue,
   placeholder,
   allowClear,
-  selectOptions,
+  smartSelect,
 }: OptionsControlProps): ReactElement {
   return (
     <Select
@@ -137,9 +138,11 @@ function multiSelectFieldElement({
        * 悬停仍可看到全部（antd 默认 maxTagPlaceholder 的 title 提示）。
        */
       maxTagCount="responsive"
-      showSearch={{ filterOption: createPinyinFilterOption() }}
+      showSearch={smartSelect.showSearch}
+      onSelect={smartSelect.onSelect}
+      onOpenChange={smartSelect.onOpenChange}
       optionLabelProp="label"
-      options={selectOptions}
+      options={smartSelect.options}
     />
   )
 }

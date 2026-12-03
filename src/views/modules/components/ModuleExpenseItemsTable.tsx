@@ -7,9 +7,10 @@ import {
   RowDragSortMoveButtons,
   RowDragSortScope,
 } from '@/components/table/row-drag'
+import { useSmartSelect } from '@/hooks/useSmartSelect'
 import type { MaterialSearchController } from '@/module-system/editor/module-editor-material-select'
+import { recordSelectUsage } from '@/services/select-usage-store'
 import { formatAmount } from '@/utils/formatters'
-import { createPinyinFilterOption } from '@/utils/pinyin-search'
 import { withFinally } from '@/utils/with-finally'
 import type { DocumentChargeItemDraft } from '@/views/modules/module-editor-draft-adapter'
 
@@ -21,7 +22,6 @@ interface MaterialOption {
 }
 
 const QUICK_CREATE_VALUE = '__quick_create__'
-const filterExpenseOption = createPinyinFilterOption()
 
 interface ChargeNameSelectProps {
   item: DocumentChargeItemDraft
@@ -76,8 +76,9 @@ function ChargeNameSelect({
     await withFinally(
       async () => {
         const created = await onCreateExpense(name)
-        // 快捷新增建项后回填当前行，避免用户再次手动选择。
+        // 快捷新增建项后回填当前行，并计入个人常用费用项，避免下次再翻找。
         if (created) {
+          recordSelectUsage('expense', created.id)
           onChange({
             materialId: created.id,
             chargeName: created.name,
@@ -99,51 +100,61 @@ function ChargeNameSelect({
       !materialOptions.some((option) => option.label === trimmedSearchText),
   )
 
+  const quickCreateOptions = useMemo(
+    () =>
+      showQuickCreate
+        ? [
+            {
+              label: `+ ${t('modules.expense.quickCreate', {
+                name: trimmedSearchText,
+              })}`,
+              value: QUICK_CREATE_VALUE,
+            },
+          ]
+        : [],
+    [showQuickCreate, t, trimmedSearchText],
+  )
+
+  const smartSelect = useSmartSelect({
+    domain: 'expense',
+    options,
+    pinnedBottomOptions: quickCreateOptions,
+    onSearch: (value) => {
+      setSearchText(value)
+      materialSearch.onSearch(value)
+    },
+    onSelect: (value) => {
+      const selectedValue = String(value)
+      if (selectedValue === QUICK_CREATE_VALUE) {
+        void handleCreate()
+        return
+      }
+      const option = materialOptions.find(
+        (candidate) => candidate.value === selectedValue,
+      )
+      onChange({
+        materialId: selectedValue,
+        chargeName: option?.label ?? '',
+        unit: option?.unit || item.unit,
+      })
+    },
+    onOpenChange: (open) => {
+      if (!open) {
+        materialSearch.onClose()
+        setSearchText('')
+      }
+    },
+  })
+
   return (
     <Select
-      showSearch={{
-        filterOption: filterExpenseOption,
-        onSearch: (value) => {
-          setSearchText(value)
-          materialSearch.onSearch(value)
-        },
-      }}
+      showSearch={smartSelect.showSearch}
       value={materialId || undefined}
       placeholder={t('modules.expense.chargeNamePlaceholder')}
       style={{ width: '100%' }}
-      options={[
-        ...options,
-        ...(showQuickCreate
-          ? [
-              {
-                label: `+ ${t('modules.expense.quickCreate', {
-                  name: trimmedSearchText,
-                })}`,
-                value: QUICK_CREATE_VALUE,
-              },
-            ]
-          : []),
-      ]}
-      onSelect={(value) => {
-        if (value === QUICK_CREATE_VALUE) {
-          void handleCreate()
-          return
-        }
-        const option = materialOptions.find(
-          (candidate) => candidate.value === value,
-        )
-        onChange({
-          materialId: value,
-          chargeName: option?.label ?? '',
-          unit: option?.unit || item.unit,
-        })
-      }}
-      onOpenChange={(open) => {
-        if (!open) {
-          materialSearch.onClose()
-          setSearchText('')
-        }
-      }}
+      options={smartSelect.options}
+      onSelect={smartSelect.onSelect}
+      onOpenChange={smartSelect.onOpenChange}
       popupRender={(menu) => (
         <>
           {menu}

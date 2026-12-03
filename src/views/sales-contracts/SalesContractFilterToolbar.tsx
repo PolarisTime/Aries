@@ -1,5 +1,6 @@
 import { EyeOutlined, PlusOutlined } from '@ant-design/icons'
 import { Button, Input, Select, Space } from 'antd'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CustomerOption } from '@/api/master/customer-options'
 import type { ProjectOption } from '@/api/master/project-options'
@@ -8,6 +9,7 @@ import type {
   SalesContractStatus,
 } from '@/api/sales/sales-contracts'
 import { ModuleTableUtilities } from '@/components/ModuleTableUtilities'
+import { useSmartSelect } from '@/hooks/useSmartSelect'
 import {
   getSalesContractStatusLabelKey,
   SALES_CONTRACT_STATUS_OPTIONS,
@@ -80,6 +82,30 @@ export function SalesContractFilterToolbar({
   const { t } = useTranslation()
   const { canEdit, canDelete, canAudit, canIssue, canArchive, canVoid } =
     capabilities
+  const customerSelectOptions = useMemo(
+    () =>
+      customerOptions.map((option) => ({
+        label: option.customerName || option.label,
+        value: option.id,
+      })),
+    [customerOptions],
+  )
+  const projectSelectOptions = useMemo(
+    () =>
+      filterProjectOptions.map((option) => ({
+        label: option.projectName || option.label,
+        value: option.id,
+      })),
+    [filterProjectOptions],
+  )
+  const customerSmartSelect = useSmartSelect({
+    domain: 'customer',
+    options: customerSelectOptions,
+  })
+  const projectSmartSelect = useSmartSelect({
+    domain: 'project',
+    options: projectSelectOptions,
+  })
 
   return (
     <>
@@ -97,29 +123,27 @@ export function SalesContractFilterToolbar({
           <Select
             aria-label={t('modules.salesContract.customer')}
             allowClear
-            showSearch={{ optionFilterProp: 'label' }}
+            showSearch={customerSmartSelect.showSearch}
             placeholder={t('modules.salesContract.customer')}
             style={{ width: 200 }}
             value={filterCustomerId}
+            onSelect={customerSmartSelect.onSelect}
+            onOpenChange={customerSmartSelect.onOpenChange}
             onChange={onFilterCustomerIdChange}
-            options={customerOptions.map((option) => ({
-              label: option.customerName || option.label,
-              value: option.id,
-            }))}
+            options={customerSmartSelect.options}
           />
           <Select
             aria-label={t('modules.salesContract.project')}
             allowClear
-            showSearch={{ optionFilterProp: 'label' }}
+            showSearch={projectSmartSelect.showSearch}
             loading={filterProjectsLoading}
             placeholder={t('modules.salesContract.project')}
             style={{ width: 200 }}
             value={filterProjectId}
+            onSelect={projectSmartSelect.onSelect}
+            onOpenChange={projectSmartSelect.onOpenChange}
             onChange={onFilterProjectIdChange}
-            options={filterProjectOptions.map((option) => ({
-              label: option.projectName || option.label,
-              value: option.id,
-            }))}
+            options={projectSmartSelect.options}
           />
           <Select
             aria-label={t('modules.filter.status')}

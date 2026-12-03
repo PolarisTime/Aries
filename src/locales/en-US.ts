@@ -373,6 +373,10 @@ export const enUS = {
     more: 'More',
     expand: 'Expand',
     collapse: 'Collapse',
+    selectGroups: {
+      recent: 'Recently Used',
+      all: 'All',
+    },
     actions: 'Actions',
     status: 'Status',
     remark: 'Remark',

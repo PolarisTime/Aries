@@ -3,6 +3,7 @@ import {
   type SupplierOption,
 } from '@/api/master/supplier-options'
 import { QUERY_KEYS } from '@/constants/query-keys'
+import { tagSmartSelectDomain } from '@/module-system/core/smart-select-domain-tag'
 import { createQueryCachedOptions } from '@/queries/query-cached-options'
 import type { EntityId } from '@/types/entity-id'
 import { parseOptionalEntityId } from '@/types/entity-id'
@@ -18,6 +19,7 @@ export const reloadSupplierOptions = supplierOptions.reload
 export function getSupplierEntityOptions(): SupplierOption[] {
   return supplierOptions.get()
 }
+tagSmartSelectDomain(getSupplierEntityOptions, 'supplier')
 
 export function findSupplierOption(value: unknown): SupplierOption | undefined {
   let id: EntityId | undefined

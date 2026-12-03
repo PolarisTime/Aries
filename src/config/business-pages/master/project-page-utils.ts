@@ -1,5 +1,6 @@
 import type { CustomerOption } from '@/api/master/customer-options'
 import { getCustomerOptions } from '@/module-system/core/module-option-resolvers'
+import { tagSmartSelectDomain } from '@/module-system/core/smart-select-domain-tag'
 import { asString } from '@/utils/type-narrowing'
 
 export function projectCustomerFieldOptions() {
@@ -10,6 +11,7 @@ export function projectCustomerFieldOptions() {
     customerName: option.customerName,
   }))
 }
+tagSmartSelectDomain(projectCustomerFieldOptions, 'customer')
 
 export function resolveProjectCustomerDisplay(
   record: Record<string, unknown>,

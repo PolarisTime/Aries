@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { ModuleKey } from '@/module-system/core/module-key'
+import type { SmartSelectDomain } from '@/module-system/core/smart-select-domain-tag'
 import type {
   LegacyModuleRecord,
   LegacyModuleRecordInput,
@@ -16,6 +17,7 @@ export interface MasterFilterSpec {
   placeholder?: string
   width?: number
   options?: MasterOption[]
+  smartSortDomain?: SmartSelectDomain
 }
 
 export interface MasterColumnSpec {
@@ -80,6 +82,7 @@ export interface MasterFormFieldSpec {
   min?: number
   precision?: number
   options?: MasterOption[]
+  smartSortDomain?: SmartSelectDomain
   visibleWhen?: (values: Record<string, unknown>) => boolean
   /** 所属区块标题; 相邻且相同的字段归为一组, 不声明则不渲染区块标题(保持平铺)。 */
   section?: string

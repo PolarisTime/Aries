@@ -8,6 +8,7 @@ import { Button, DatePicker, Input, Segmented, Select, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSmartSelect } from '@/hooks/useSmartSelect'
 import { DATE_PICKER_FORMATS } from '@/utils/formatters'
 import {
   buildDirectionOptions,
@@ -34,6 +35,10 @@ export function FinanceOverviewFilters({
   const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false)
   const directionOptions = buildDirectionOptions(t)
   const payableCounterpartyOptions = buildPayableCounterpartyOptions(t)
+  const companySmartSelect = useSmartSelect({
+    domain: 'settlementCompany',
+    options: settlementCompanies,
+  })
 
   const commitKeyword = (value: string): void => {
     const normalized = value.trim()
@@ -73,9 +78,11 @@ export function FinanceOverviewFilters({
             aria-label={t('financeDetail.settlementCompany')}
             aria-required="true"
             value={settlementCompanyId}
-            options={settlementCompanies}
+            options={companySmartSelect.options}
             loading={optionsLoading}
-            showSearch={{ optionFilterProp: 'label' }}
+            showSearch={companySmartSelect.showSearch}
+            onSelect={companySmartSelect.onSelect}
+            onOpenChange={companySmartSelect.onOpenChange}
             placeholder={t('financeDetail.selectSettlementCompany')}
             onChange={(value) => {
               dispatch({

@@ -1,6 +1,13 @@
 import { pinyin } from 'pinyin-pro'
 
 /**
+ * 拼音 token 缓存上限：同一批主数据名称会在筛选与排序阶段被反复读取，
+ * 缓存可避免大列表（200+ 商品/客户）逐字输入时重复调用 pinyin-pro。
+ */
+const PINYIN_TOKEN_CACHE_LIMIT = 2000
+const pinyinTokenCache = new Map<string, readonly string[]>()
+
+/**
  * 为中文文本生成拼音搜索 token：
  * - 全拼字符串（如 "益海" → "yihai"）
  * - 首字母字符串（如 "益海" → "yh"）
@@ -11,6 +18,10 @@ export function buildPinyinSearchTokens(value: string): string[] {
   if (!value) {
     return []
   }
+  const cached = pinyinTokenCache.get(value)
+  if (cached) {
+    return [...cached]
+  }
   const tokens = pinyin(value, { toneType: 'none', type: 'array' }).flatMap(
     (token) => {
       const normalizedToken = String(token || '')
@@ -19,10 +30,15 @@ export function buildPinyinSearchTokens(value: string): string[] {
       return normalizedToken ? [normalizedToken] : []
     },
   )
-  if (tokens.length === 0) {
-    return []
+  const result =
+    tokens.length === 0
+      ? []
+      : [tokens.join(''), tokens.map((token) => token.charAt(0)).join('')]
+  if (pinyinTokenCache.size >= PINYIN_TOKEN_CACHE_LIMIT) {
+    pinyinTokenCache.clear()
   }
-  return [tokens.join(''), tokens.map((token) => token.charAt(0)).join('')]
+  pinyinTokenCache.set(value, result)
+  return [...result]
 }
 
 /**

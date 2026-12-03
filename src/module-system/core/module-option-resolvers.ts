@@ -8,6 +8,7 @@ import { resolveQuoteRegions } from '@/constants/quote-regions'
 import { MATERIAL_BRANDS_QUERY_KEY } from '@/hooks/useMaterialBrands'
 import { queryClient } from '@/lib/query-client'
 import { tagMasterOptionRequirements } from '@/module-system/core/master-option-requirement-tag'
+import { tagSmartSelectDomain } from '@/module-system/core/smart-select-domain-tag'
 import {
   getCarrierOptions as rawCarrierOptions,
   getCarrierVehiclePlateOptions as rawCarrierVehiclePlateOptions,
@@ -26,30 +27,32 @@ import type {
 import type { RuntimeConfigResponse } from '@/types/runtime-config'
 import { asString } from '@/utils/type-narrowing'
 
-// 每个解析器都带上「需要哪些主数据」的打包安全标记，避免只靠函数引用相等判定（见标记模块注释）。
-export const getCarrierOptions = tagMasterOptionRequirements(
-  rawCarrierOptions,
-  ['carriers'],
+// 每个解析器都带上「需要哪些主数据」与「智能排序实体域」的打包安全标记，避免只靠函数引用相等判定。
+export const getCarrierOptions = tagSmartSelectDomain(
+  tagMasterOptionRequirements(rawCarrierOptions, ['carriers']),
+  'carrier',
 )
-export const getCarrierVehiclePlateOptions = tagMasterOptionRequirements(
-  rawCarrierVehiclePlateOptions,
-  ['carriers'],
+export const getCarrierVehiclePlateOptions = tagSmartSelectDomain(
+  tagMasterOptionRequirements(rawCarrierVehiclePlateOptions, ['carriers']),
+  'vehiclePlate',
 )
-export const getCustomerOptions = tagMasterOptionRequirements(
-  rawCustomerOptions,
-  ['customers'],
+export const getCustomerOptions = tagSmartSelectDomain(
+  tagMasterOptionRequirements(rawCustomerOptions, ['customers']),
+  'customer',
 )
-export const getSupplierOptions = tagMasterOptionRequirements(
-  rawSupplierOptions,
-  ['suppliers'],
+export const getSupplierOptions = tagSmartSelectDomain(
+  tagMasterOptionRequirements(rawSupplierOptions, ['suppliers']),
+  'supplier',
 )
-export const getWarehouseOptions = tagMasterOptionRequirements(
-  rawWarehouseOptions,
-  ['warehouses'],
+export const getWarehouseOptions = tagSmartSelectDomain(
+  tagMasterOptionRequirements(rawWarehouseOptions, ['warehouses']),
+  'warehouse',
 )
-export const getSettlementCompanyOptions = tagMasterOptionRequirements(
-  rawSettlementCompanyOptions,
-  ['settlementCompanies'],
+export const getSettlementCompanyOptions = tagSmartSelectDomain(
+  tagMasterOptionRequirements(rawSettlementCompanyOptions, [
+    'settlementCompanies',
+  ]),
+  'settlementCompany',
 )
 
 /*
@@ -145,9 +148,10 @@ function rawBrandOptions(): ModuleFormFieldOption[] {
   }))
 }
 
-export const getBrandOptions = tagMasterOptionRequirements(rawBrandOptions, [
-  'brands',
-])
+export const getBrandOptions = tagSmartSelectDomain(
+  tagMasterOptionRequirements(rawBrandOptions, ['brands']),
+  'brand',
+)
 
 /**
  * 材料「长度」下拉：**定尺主数据**（只取「正常」状态）+「无定尺（卷材）」。
@@ -200,9 +204,12 @@ function rawCustomerProjectOptions(
   return options.filter((option) => option.customerId === customerId)
 }
 
-export const getCustomerProjectOptions = tagMasterOptionRequirements(
-  rawCustomerProjectOptions,
-  ['customers', 'projects'],
+export const getCustomerProjectOptions = tagSmartSelectDomain(
+  tagMasterOptionRequirements(rawCustomerProjectOptions, [
+    'customers',
+    'projects',
+  ]),
+  'project',
 )
 
 export function findProjectOption(
@@ -224,6 +231,7 @@ export function findProjectOption(
 export function getSettlementAccountOptions() {
   return []
 }
+tagSmartSelectDomain(getSettlementAccountOptions, 'settlementAccount')
 
 /**
  * 项目资料「取价地区」下拉：数据是后端 runtime-config 下发的地区清单
@@ -253,3 +261,4 @@ export function getQuoteRegionOptions(): ModuleFormFieldOption[] {
     (region) => ({ label: region, value: region }),
   )
 }
+tagSmartSelectDomain(getQuoteRegionOptions, 'quoteRegion')

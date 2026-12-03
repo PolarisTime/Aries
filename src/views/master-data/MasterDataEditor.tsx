@@ -12,6 +12,7 @@ import {
 } from 'antd'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSmartSelect } from '@/hooks/useSmartSelect'
 import type { LegacyModuleRecord } from '@/types/module-record'
 import { WorkspaceOverlay } from '@/views/modules/components/WorkspaceOverlay'
 import { MasterTableTransferField } from './MasterTableTransferField'
@@ -19,7 +20,10 @@ import type {
   MasterFormFieldRenderContext,
   MasterFormFieldSpec,
   MasterFormValues,
+  MasterOption,
 } from './master-data-types'
+
+const EMPTY_MASTER_OPTIONS: readonly MasterOption[] = []
 
 interface Props {
   open: boolean
@@ -51,17 +55,6 @@ function renderFieldControl(
       />
     )
   }
-  if (field.type === 'select') {
-    return (
-      <Select
-        allowClear
-        showSearch={{ optionFilterProp: 'label' }}
-        mode={field.multiple ? 'multiple' : undefined}
-        placeholder={field.placeholder}
-        options={field.options}
-      />
-    )
-  }
   if (field.type === 'number') {
     return (
       <InputNumber
@@ -80,6 +73,67 @@ function renderFieldControl(
       placeholder={field.placeholder}
       maxLength={field.maxLength}
     />
+  )
+}
+
+function MasterFormFieldItem({
+  field,
+  context,
+}: {
+  field: MasterFormFieldSpec
+  context: MasterFormFieldRenderContext
+}) {
+  const { t } = useTranslation()
+  const smartSelect = useSmartSelect<MasterOption>({
+    domain: field.type === 'select' ? field.smartSortDomain : undefined,
+    options:
+      field.type === 'select'
+        ? (field.options ?? EMPTY_MASTER_OPTIONS)
+        : EMPTY_MASTER_OPTIONS,
+  })
+
+  const control =
+    field.type === 'select' && !field.render ? (
+      <Select
+        allowClear
+        showSearch={smartSelect.showSearch}
+        mode={field.multiple ? 'multiple' : undefined}
+        placeholder={field.placeholder}
+        options={smartSelect.options}
+        onSelect={smartSelect.onSelect}
+        onOpenChange={smartSelect.onOpenChange}
+      />
+    ) : (
+      renderFieldControl(field, context)
+    )
+
+  return (
+    <Form.Item
+      name={field.key}
+      label={field.label}
+      initialValue={field.defaultValue}
+      /* 长说明：ⓘ 负责视觉，extra 让读屏也能通过 aria-describedby 听到 */
+      {...(field.description
+        ? {
+            tooltip: field.description,
+            extra: field.description,
+          }
+        : {})}
+      rules={
+        field.required
+          ? [
+              {
+                required: true,
+                message: t('modules.formField.inputRequired', {
+                  label: field.label,
+                }),
+              },
+            ]
+          : undefined
+      }
+    >
+      {control}
+    </Form.Item>
   )
 }
 
@@ -159,37 +213,15 @@ export function MasterDataEditor({
                   key={field.key}
                   span={field.span ?? (field.fullRow ? 24 : 6)}
                 >
-                  <Form.Item
-                    name={field.key}
-                    label={field.label}
-                    initialValue={field.defaultValue}
-                    /* 长说明：ⓘ 负责视觉，extra 让读屏也能通过 aria-describedby 听到 */
-                    {...(field.description
-                      ? {
-                          tooltip: field.description,
-                          extra: field.description,
-                        }
-                      : {})}
-                    rules={
-                      field.required
-                        ? [
-                            {
-                              required: true,
-                              message: t('modules.formField.inputRequired', {
-                                label: field.label,
-                              }),
-                            },
-                          ]
-                        : undefined
-                    }
-                  >
-                    {renderFieldControl(field, {
+                  <MasterFormFieldItem
+                    field={field}
+                    context={{
                       values: formValues,
                       record,
                       label: field.label,
                       disabled: saving,
-                    })}
-                  </Form.Item>
+                    }}
+                  />
                 </Col>
               ))}
             </Row>
