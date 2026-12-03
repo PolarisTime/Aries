@@ -1,3 +1,10 @@
+# [16.8.0](https://github.com/PolarisTime/Aries/compare/v16.7.0...v16.8.0) (2026-12-03)
+
+
+### Features
+
+* **purchase:** 支持提货清单跨组拖拽、右键移至分组与子菜单软禁用 ([9f49ea5](https://github.com/PolarisTime/Aries/commit/9f49ea562f7d86b6daf41c5e699336ecd05b1322))
+
 # [16.7.0](https://github.com/PolarisTime/Aries/compare/v16.6.0...v16.7.0) (2026-11-27)
 
 
