@@ -1,3 +1,10 @@
+# [16.9.0](https://github.com/PolarisTime/Aries/compare/v16.8.0...v16.9.0) (2026-12-03)
+
+
+### Features
+
+* **select:** 支持全站实体下拉智能排序与跨端漫游 ([6a5f04a](https://github.com/PolarisTime/Aries/commit/6a5f04ae539fbbbad301f72920c5e4f23cbf6d1c))
+
 # [16.8.0](https://github.com/PolarisTime/Aries/compare/v16.7.0...v16.8.0) (2026-12-03)
 
 
