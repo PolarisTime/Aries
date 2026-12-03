@@ -202,7 +202,7 @@ describe('打印明细区 DndContext 的读屏接线', () => {
     }
   })
 
-  it('对账单打印作业显示「对账期间」，不显示「交货日期」', () => {
+  it('对账单打印作业显示「对账期间」，不显示「送货日期」', () => {
     act(() => {
       root.render(
         <BodyHarness
@@ -218,7 +218,7 @@ describe('打印明细区 DndContext 的读屏接线', () => {
     })
 
     const text = container.textContent ?? ''
-    // SummaryBar 的日期行改为「对账期间：起 ~ 止」，不再显示「交货日期：-」。
+    // SummaryBar 的日期行改为「对账期间：起 ~ 止」，不再显示「送货日期：-」。
     expect(text).toContain('对账期间：2026年09月22日 ~ 2026年10月11日')
   })
 })

@@ -1082,7 +1082,7 @@ export const zhCN = {
       /** 右键菜单里给长距离调序用的一步到位项。 */
       moveItemFirst: '移到最前',
       moveItemLast: '移到最后',
-      deliveryDate: '交货日期',
+      deliveryDate: '送货日期',
       statementPeriod: '对账期间',
       itemSourceNo: '来源单号',
       outboundDate: '出库日期',
@@ -1171,7 +1171,7 @@ export const zhCN = {
       freightProjectSubtotalValue: '{{quantity}} 件 · {{weight}} 吨',
       customerStatementGroupNo: '分组序号：',
       customerStatementSalesOrderNo: '销售单号：',
-      customerStatementDeliveryDate: '交货日期：',
+      customerStatementDeliveryDate: '送货日期：',
       customerStatementTotalQuantity: '合计件数：',
       customerStatementTotalWeight: '合计重量：',
       customerStatementTotalAmount: '合计金额：',
@@ -1879,12 +1879,12 @@ export const zhCN = {
       salesOrder: {
         title: '销售订单',
         description:
-          '销售订单围绕客户、项目、交货日期和商品明细管理，支持从采购订单导入并自动汇总重量和金额。',
+          '销售订单围绕客户、项目、送货日期和商品明细管理，支持从采购订单导入并自动汇总重量和金额。',
         placeholderOrderNo: '输入销售订单号 / 8位单号 / 采购订单号',
         placeholderProductKeyword: '商品编码 / 品牌 / 规格',
         placeholderPurchaseOrderNo: '系统自动生成',
         filterProductKeyword: '商品关键字',
-        filterDeliveryDate: '交货日期',
+        filterDeliveryDate: '送货日期',
         filterProjectName: '项目名称',
         /**
          * 项目下拉的空态: 项目按客户过滤(未选客户时必然为空)。只说"暂无数据"用户看不出
@@ -1898,7 +1898,7 @@ export const zhCN = {
         colProjectName: '项目名称',
         colSalesName: '销售员',
         colOrderDate: '报单日期',
-        colDeliveryDate: '交货日期',
+        colDeliveryDate: '送货日期',
         colDeliveredQuantity: '已交付数量',
         colReturnedQuantity: '已退货数量',
         colDeliveredNetQuantity: '净交付数量',
