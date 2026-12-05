@@ -60,7 +60,13 @@ vi.mock('react-i18next', () => ({
 
 import { PurchaseReturnSourceImportAction } from './PurchaseReturnSourceImportAction'
 import { PurchaseReturnSourceImportActionTable } from './PurchaseReturnSourceImportActionTable'
-import { buildDefaultPurchaseReturnSelection } from './purchase-return-source-import-utils'
+import {
+  buildDefaultPurchaseReturnSelection,
+  resolveRowAmount,
+  resolveRowUnitPrice,
+  resolveRowWeightTon,
+  withRowOverride,
+} from './purchase-return-source-import-utils'
 
 function candidateItem(
   overrides: Partial<PurchaseReturnCandidateItem> = {},
@@ -293,10 +299,14 @@ describe('PurchaseReturnSourceImportAction 弹窗', () => {
       sourcePurchaseInboundItemId: 'inbound-item-1',
       settlementMode: '理算',
       quantity: 5,
-      weightTon: 2.5,
-      unitPrice: 500,
-      amount: 1250,
     })
+    /*
+     * P0-2：用户没改磅重/单价就**不传覆盖字段**，让后端按同一张口径表算
+     * （旧实现会传 2.5 / 500 / 1250，等于前后端各算一遍）。
+     */
+    expect(payload.items[0]?.weightTon).toBeUndefined()
+    expect(payload.items[0]?.unitPrice).toBeUndefined()
+    expect(payload.items[0]?.amount).toBeUndefined()
     expect(harness.refreshMock).toHaveBeenCalledTimes(1)
     expect(harness.successMock).toHaveBeenCalledWith(
       'modules.pages.purchaseReturn.sourceImport.createSuccess',
@@ -362,6 +372,45 @@ describe('PurchaseReturnSourceImportActionTable 行内口径', () => {
     ).toHaveProperty('ariaInvalid', 'true')
   })
 
+  it('混合行同样可改实退磅重（P0-2：混合与过磅同口径）', () => {
+    harness.candidates = candidates({
+      items: [
+        candidateItem({
+          settlementMode: '混合',
+          remainingWeightTon: 2.5,
+          returnableQuantity: 5,
+        }),
+      ],
+    })
+    const items = harness.candidates.items
+    renderTable({
+      ...buildDefaultPurchaseReturnSelection(items),
+      weightTonById: { 'inbound-item-1': 0.9 },
+    })
+
+    const input = document.body.querySelector(
+      '#purchase-return-weight-inbound-item-1',
+    )
+    expect(input).toBeTruthy()
+    expect(
+      document.body.querySelector(
+        '.ant-table-tbody tr[data-row-key] [role="alert"]',
+      ),
+    ).toBeNull()
+  })
+
+  it('理算行没有磅重输入框（吨位只能按比例推出）', () => {
+    harness.candidates = candidates({
+      items: [candidateItem({ settlementMode: '理算' })],
+    })
+    const items = harness.candidates.items
+    renderTable(buildDefaultPurchaseReturnSelection(items))
+
+    expect(
+      document.body.querySelector('#purchase-return-weight-inbound-item-1'),
+    ).toBeNull()
+  })
+
   it('过磅行可改实退磅重, 磅重越界时行内报错', () => {
     harness.candidates = candidates({
       items: [
@@ -399,5 +448,62 @@ describe('PurchaseReturnSourceImportActionTable 行内口径', () => {
 
     // 2.5 吨 × 400 = 1000.00（不再是收口的 1250.00）
     expect(tableRowCells()).toContain('1000.00')
+  })
+})
+
+describe('采购退货来源导入（P1-4 清空与回显）', () => {
+  it('clear 覆盖值时真正删除键：清空后吨位/单价回到默认口径', () => {
+    expect(
+      withRowOverride({ 'inbound-item-1': 0.9 }, 'inbound-item-1', null),
+    ).toEqual({})
+    expect(withRowOverride({}, 'inbound-item-1', 0.9)).toEqual({
+      'inbound-item-1': 0.9,
+    })
+
+    const item = candidateItem({ settlementMode: '过磅' })
+    const clearedState = {
+      selectedIds: [item.sourcePurchaseInboundItemId],
+      quantityById: { [item.sourcePurchaseInboundItemId]: 2 },
+      weightTonById: withRowOverride(
+        { [item.sourcePurchaseInboundItemId]: 0.9 },
+        item.sourcePurchaseInboundItemId,
+        null,
+      ),
+      unitPriceById: withRowOverride(
+        { [item.sourcePurchaseInboundItemId]: 400 },
+        item.sourcePurchaseInboundItemId,
+        null,
+      ),
+    }
+
+    // 清空后：过磅行吨位回到「有效磅重 × 件数 / 入库件数」= 5 × 2 / 10 = 1.000
+    expect(resolveRowWeightTon(item, clearedState)).toBe(1)
+    // 单价回到来源单价 500，金额 = 1 吨 × 500
+    expect(resolveRowUnitPrice(item, clearedState)).toBe(500)
+    expect(resolveRowAmount(item, clearedState)).toBe(500)
+  })
+
+  it('下推的入库单不在首屏时，用候选请求兜底显示入库单号（不显示雪花 ID）', async () => {
+    // 首屏下拉里只有另一张入库单
+    harness.inboundRows = [
+      {
+        id: 'inbound-other',
+        inboundNo: 'PI-OTHER',
+        supplierName: '其他供应商',
+        status: DOCUMENT_STATUS.AUDITED,
+      },
+    ]
+    harness.candidates = candidates({
+      purchaseInboundId: 'inbound-9',
+      purchaseInboundNo: 'PI-2026-999',
+    })
+
+    await openDialog('inbound-9')
+
+    const selectContent = document.body.querySelector(
+      '.ant-modal .ant-select-content',
+    )
+    expect(selectContent?.textContent).toContain('PI-2026-999')
+    expect(selectContent?.textContent).not.toContain('inbound-9')
   })
 })

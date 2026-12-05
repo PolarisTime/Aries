@@ -34,6 +34,7 @@ import {
   isSelectionDraftForSource,
   type PurchaseReturnSelectionDraft,
   type PurchaseReturnSelectionState,
+  withRowOverride,
 } from './purchase-return-source-import-utils'
 
 interface Props {
@@ -150,7 +151,7 @@ export function PurchaseReturnSourceImportAction({
 
   const inboundOptions = useMemo(() => {
     const seen = new Set<string>()
-    return inboundQueries
+    const options = inboundQueries
       .flatMap((query) => query.data?.data?.rows ?? [])
       .flatMap((record) => {
         const id = asString(record.id)
@@ -161,7 +162,18 @@ export function PurchaseReturnSourceImportAction({
           .filter(Boolean)
         return [{ value: id, label: parts.join(' · ') || id }]
       })
-  }, [inboundQueries])
+    /*
+     * 兜底：从历史入库单「下推采购退货」时，该单可能不在首屏 30 条（也不在已审核/完成
+     * 两页里），下拉只能拿到 id —— 用户会看到一串 19 位雪花 ID。用候选响应里的
+     * `purchaseInboundNo` 补一个选项，保证回显的是入库单号。
+     */
+    const fallbackId = asString(candidates?.purchaseInboundId).trim()
+    const fallbackNo = asString(candidates?.purchaseInboundNo).trim()
+    if (fallbackId && !seen.has(fallbackId)) {
+      options.push({ value: fallbackId, label: fallbackNo || fallbackId })
+    }
+    return options
+  }, [inboundQueries, candidates])
 
   const resetState = () => {
     setInboundId('')
@@ -340,18 +352,20 @@ export function PurchaseReturnSourceImportAction({
                 }
                 onWeightTonChange={(itemId, weightTon) =>
                   patchDraft({
-                    weightTonById: {
-                      ...state.weightTonById,
-                      ...(weightTon === null ? {} : { [itemId]: weightTon }),
-                    },
+                    weightTonById: withRowOverride(
+                      state.weightTonById,
+                      itemId,
+                      weightTon,
+                    ),
                   })
                 }
                 onUnitPriceChange={(itemId, unitPrice) =>
                   patchDraft({
-                    unitPriceById: {
-                      ...state.unitPriceById,
-                      ...(unitPrice === null ? {} : { [itemId]: unitPrice }),
-                    },
+                    unitPriceById: withRowOverride(
+                      state.unitPriceById,
+                      itemId,
+                      unitPrice,
+                    ),
                   })
                 }
               />

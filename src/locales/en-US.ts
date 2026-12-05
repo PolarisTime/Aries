@@ -2562,6 +2562,7 @@ export const enUS = {
         'steel-quotes': 'Steel Quotes',
         'purchase-orders': 'Purchase Orders',
         'purchase-inbounds': 'Purchase Inbounds',
+        'purchase-returns': 'Purchase Returns',
         'freight-bills': 'Freight Bills',
         finance: 'Finance',
         receipts: 'Receipts',

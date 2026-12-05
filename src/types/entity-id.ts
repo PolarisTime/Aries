@@ -87,8 +87,16 @@ export const ENTITY_ID_FIELDS = new Set([
   'sourceFreightStatementId',
   'sourceInboundItemId',
   'sourceOpeningBalanceId',
+  /*
+   * 采购退货的两个来源外键（`po_purchase_return_item.source_purchase_inbound_item_id`、
+   * `fm_receipt.source_purchase_return_id`）。字段名与既有 `sourceInboundItemId` /
+   * `sourcePurchaseOrderItemId` 不同名，漏登记会让保存载荷跳过字符串归一化 ——
+   * 19 位雪花 ID 一旦以 number 出站就静默丢低位。
+   */
+  'sourcePurchaseInboundItemId',
   'sourcePurchaseOrderId',
   'sourcePurchaseOrderItemId',
+  'sourcePurchaseReturnId',
   'sourceSalesOrderItemId',
   'sourceSalesOutboundItemId',
   'sourceSalesReturnId',

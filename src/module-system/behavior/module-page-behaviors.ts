@@ -82,6 +82,24 @@ const MODULE_PAGE_BEHAVIORS = {
   'purchase-return': {
     relatedRefreshModuleKeys: ['purchase-inbound', 'purchase-order', 'receipt'],
   },
+  /*
+   * 反向失效：收款单是上游「采购退货」的退款来源。
+   *
+   * <p>审核/反审一张 `PURCHASE_RETURN_REFUND` 收款单会改变对应退货单的
+   * `refundedAmount / unrefundedAmount / refundStatus`（后端
+   * `PurchaseReturnRefundSummaryQuery` 汇总已审退款）。若这里不登记，
+   * 采购退货列表只能靠 `staleTime` 过期 + 重新挂载兜底 —— 用户刚审完退款单切回退货列表，
+   * 看到的仍是旧的「未退款」状态。</p>
+   *
+   * <p><b>有意的粗粒度</b>：当前 behavior 机制只能按模块 key 整体失效，无法按 `receiptPurpose`
+   * 条件化，所以**审核任何收款单都会连带失效采购退货列表**（含与退货无关的
+   * `CUSTOMER_STATEMENT_SETTLEMENT` 等）。代价是一次多余的列表 refetch，换掉的是一次状态不一致。
+   * 若要精确化，需要在 refresh 机制里支持谓词（例如按记录字段决定是否失效），
+   * 那是机制层改动，不在此处逐个模块打补丁。</p>
+   */
+  receipt: {
+    relatedRefreshModuleKeys: ['purchase-return'],
+  },
   'purchase-order': {
     autoFillSettlementCompanyOnCreate: true,
   },

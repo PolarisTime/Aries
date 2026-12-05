@@ -12,8 +12,10 @@ import {
   buildPurchaseReturnSaveRequestFromCandidates,
   canPushDownPurchaseReturnFromInbound,
   canRegisterPurchaseReturnRefund,
+  hasPurchaseReturnOverride,
   isPurchaseReturnSelectionFull,
   isPurchaseReturnWeighedItem,
+  isPurchaseReturnWeightOverridable,
   PURCHASE_RETURN_REFUND_STATUS_LABEL_KEYS,
   type PurchaseReturnSourceSelection,
   RECEIPT_PURCHASE_RETURN_REFUND,
@@ -21,6 +23,7 @@ import {
   resolvePurchaseReturnAmount,
   resolvePurchaseReturnQuantity,
   resolvePurchaseReturnWeightTon,
+  resolvePurchaseReturnWeightTonOverride,
 } from './purchase-return-rules'
 
 function candidateItem(
@@ -289,8 +292,9 @@ describe('来源候选的件数收敛', () => {
 })
 
 describe('退货吨位/金额口径', () => {
-  it('部分退：件数 × 件重', () => {
+  it('部分退：按来源有效吨位比例均摊（不再乘件重）', () => {
     const item = candidateItem()
+    // effectiveWeightTon(5) × 2 件 / inboundQuantity(10) = 1.000 吨
     expect(resolvePurchaseReturnWeightTon(selection(item, 2))).toBe(1)
     // 1 吨 × 500 元
     expect(resolvePurchaseReturnAmount(selection(item, 2))).toBe(500)
@@ -337,9 +341,10 @@ describe('退货吨位/金额口径', () => {
     ).toBe(600)
   })
 
-  it('理算/混合行不接受实退磅重覆盖', () => {
-    const item = candidateItem({ settlementMode: '混合' })
+  it('理算行不接受实退磅重覆盖（混合行可以，见 Golden Cases）', () => {
+    const item = candidateItem({ settlementMode: '理算' })
     expect(isPurchaseReturnWeighedItem(item)).toBe(false)
+    expect(isPurchaseReturnWeightOverridable(item)).toBe(false)
     expect(
       resolvePurchaseReturnWeightTon(
         selection(item, 2, { actualWeightTon: 9 }),
@@ -402,10 +407,14 @@ describe('buildPurchaseReturnSaveRequestFromCandidates', () => {
       settlementMode: '理算',
       quantity: 2,
       pieceWeightTon: 0.5,
-      weightTon: 1,
-      unitPrice: 500,
-      amount: 500,
     })
+    /*
+     * P0-2：**未手改就不传覆盖字段** —— 吨位/单价/金额都留给后端按同一张规则表算，
+     * 否则前后端各算一遍（旧实现在这里会传 1 / 500 / 500）。
+     */
+    expect(request.items[0]?.weightTon).toBeUndefined()
+    expect(request.items[0]?.unitPrice).toBeUndefined()
+    expect(request.items[0]?.amount).toBeUndefined()
   })
 
   it('退货原因为空时不写入 reason', () => {
@@ -415,5 +424,181 @@ describe('buildPurchaseReturnSaveRequestFromCandidates', () => {
       selections: [selection(candidateItem(), 1)],
     })
     expect(request.reason).toBeUndefined()
+  })
+})
+
+/**
+ * Golden Cases：与后端 `PurchaseReturnApplyServiceTest` **同一组数据、同一张规则表**。
+ *
+ * <p>P0-2 的根因就是两端各自拍脑袋：前端部分退用 `件数 × pieceWeightTon`、后端过磅行用
+ * `effectiveWeightTon × 件数 / inboundQuantity`，单测各自闭环自洽、没有跨端对账。
+ * 这里的断言值精确到小数位，任何一端改口径都会当场红。</p>
+ */
+describe('Golden Cases（前后端同一张口径表）', () => {
+  /** 理算 15 件 / 有效 12.000 吨 / 可退金额 12000.00 / 件重 0.8 / 单价 1000。 */
+  function arithmeticItem(
+    overrides: Partial<PurchaseReturnCandidateItem> = {},
+  ): PurchaseReturnCandidateItem {
+    return candidateItem({
+      settlementMode: '理算',
+      inboundQuantity: 15,
+      effectiveWeightTon: 12,
+      remainingWeightTon: 12,
+      remainingAmount: 12000,
+      unitPrice: 1000,
+      pieceWeightTon: 0.8,
+      returnableQuantity: 15,
+      ...overrides,
+    })
+  }
+
+  /** 过磅（或混合）15 件 / 有效磅重 12.345 吨 / 可退金额 12300.00 / 标称件重 0.8 / 单价 1000。 */
+  function weighedItem(
+    overrides: Partial<PurchaseReturnCandidateItem> = {},
+  ): PurchaseReturnCandidateItem {
+    return candidateItem({
+      settlementMode: '过磅',
+      inboundQuantity: 15,
+      effectiveWeightTon: 12.345,
+      remainingWeightTon: 12.345,
+      remainingAmount: 12300,
+      unitPrice: 1000,
+      pieceWeightTon: 0.8,
+      returnableQuantity: 15,
+      ...overrides,
+    })
+  }
+
+  it('GC-1 理算：15 件退 5 件不改 → 4.000 吨 / 4000.00', () => {
+    const item = arithmeticItem()
+    expect(resolvePurchaseReturnWeightTon(selection(item, 5))).toBe(4)
+    expect(resolvePurchaseReturnAmount(selection(item, 5))).toBe(4000)
+  })
+
+  it('GC-2 理算：全退 15 件不改 → 12.000 吨 / 12000.00（尾件收口）', () => {
+    const item = arithmeticItem()
+    expect(resolvePurchaseReturnWeightTon(selection(item, 15))).toBe(12)
+    expect(resolvePurchaseReturnAmount(selection(item, 15))).toBe(12000)
+  })
+
+  it('GC-3 理算：全退 15 件改单价 900 → 12.000 吨 / 10800.00（收口被覆盖打断）', () => {
+    const item = arithmeticItem()
+    const fullWithPrice = selection(item, 15, { unitPrice: 900 })
+    expect(resolvePurchaseReturnWeightTon(fullWithPrice)).toBe(12)
+    expect(resolvePurchaseReturnAmount(fullWithPrice)).toBe(10800)
+  })
+
+  it('GC-4 过磅：退 1 件不填磅重 → 0.8230 吨 / 823.00（按有效磅重均摊；旧实现 0.8/800）', () => {
+    const item = weighedItem()
+    const partial = selection(item, 1)
+    expect(resolvePurchaseReturnWeightTon(partial)).toBe(0.823)
+    expect(resolvePurchaseReturnAmount(partial)).toBe(823)
+  })
+
+  it('GC-5 过磅：退 1 件填实退磅重 0.9000 → 0.9000 吨 / 900.00', () => {
+    const item = weighedItem()
+    const partial = selection(item, 1, { actualWeightTon: 0.9 })
+    expect(resolvePurchaseReturnWeightTon(partial)).toBe(0.9)
+    expect(resolvePurchaseReturnAmount(partial)).toBe(900)
+  })
+
+  it('GC-6 过磅：两段全退 7 件 → 5.7610/5761.00，8 件 → 6539.00，合计 12.3450/12300.00', () => {
+    const first = weighedItem()
+    const firstSegment = selection(first, 7)
+    expect(resolvePurchaseReturnWeightTon(firstSegment)).toBe(5.761)
+    expect(resolvePurchaseReturnAmount(firstSegment)).toBe(5761)
+
+    // 第一段退完后来源行的剩余量（后端按已退重算后返回）
+    const second = weighedItem({
+      returnableQuantity: 8,
+      remainingWeightTon: 6.584,
+      remainingAmount: 6539,
+    })
+    const secondSegment = selection(second, 8)
+    expect(resolvePurchaseReturnWeightTon(secondSegment)).toBe(6.584)
+    expect(resolvePurchaseReturnAmount(secondSegment)).toBe(6539)
+
+    expect(
+      (resolvePurchaseReturnWeightTon(firstSegment) ?? 0) +
+        (resolvePurchaseReturnWeightTon(secondSegment) ?? 0),
+    ).toBeCloseTo(12.345, 3)
+    expect(
+      (resolvePurchaseReturnAmount(firstSegment) ?? 0) +
+        (resolvePurchaseReturnAmount(secondSegment) ?? 0),
+    ).toBeCloseTo(12300, 2)
+  })
+
+  it('GC-7 混合：退 1 件不填 → 0.8230/823.00；填 0.9000 → 0.9000/900.00', () => {
+    const item = weighedItem({ settlementMode: '混合' })
+    const proportional = selection(item, 1)
+    expect(resolvePurchaseReturnWeightTon(proportional)).toBe(0.823)
+    expect(resolvePurchaseReturnAmount(proportional)).toBe(823)
+
+    const overridden = selection(item, 1, { actualWeightTon: 0.9 })
+    expect(resolvePurchaseReturnWeightTon(overridden)).toBe(0.9)
+    expect(resolvePurchaseReturnAmount(overridden)).toBe(900)
+  })
+})
+
+describe('覆盖字段的识别与保存（P0-2）', () => {
+  it('未手改时没有覆盖，手改磅重/单价才算覆盖', () => {
+    const weighed = candidateItem({ settlementMode: '过磅' })
+    expect(hasPurchaseReturnOverride(selection(weighed, 2))).toBe(false)
+    expect(
+      hasPurchaseReturnOverride(
+        selection(weighed, 2, { actualWeightTon: 1.2 }),
+      ),
+    ).toBe(true)
+    expect(
+      hasPurchaseReturnOverride(selection(weighed, 2, { unitPrice: 600 })),
+    ).toBe(true)
+
+    // 理算行的实退磅重不算覆盖（不参与口径）
+    const arithmetic = candidateItem({ settlementMode: '理算' })
+    expect(
+      hasPurchaseReturnOverride(
+        selection(arithmetic, 2, { actualWeightTon: 1.2 }),
+      ),
+    ).toBe(false)
+    expect(
+      resolvePurchaseReturnWeightTonOverride(
+        selection(arithmetic, 2, { actualWeightTon: 1.2 }),
+      ),
+    ).toBeUndefined()
+  })
+
+  it('保存载荷只在手改时带覆盖字段：只改磅重 → 带 weightTon+amount、不带 unitPrice', () => {
+    const item = candidateItem({ settlementMode: '过磅' })
+    const request = buildPurchaseReturnSaveRequestFromCandidates(
+      candidates({
+        items: [item],
+      }),
+      {
+        returnDate: '2026-12-05',
+        selections: [selection(item, 2, { actualWeightTon: 1.2 })],
+      },
+    )
+
+    expect(request.items[0]?.weightTon).toBe(1.2)
+    expect(request.items[0]?.unitPrice).toBeUndefined()
+    // 1.2 吨 × 来源单价 500 = 600.00
+    expect(request.items[0]?.amount).toBe(600)
+  })
+
+  it('保存载荷只在手改时带覆盖字段：只改单价 → 带 unitPrice+amount、不带 weightTon', () => {
+    const item = candidateItem({ settlementMode: '理算' })
+    const request = buildPurchaseReturnSaveRequestFromCandidates(
+      candidates({
+        items: [item],
+      }),
+      {
+        returnDate: '2026-12-05',
+        selections: [selection(item, 2, { unitPrice: 600 })],
+      },
+    )
+
+    expect(request.items[0]?.unitPrice).toBe(600)
+    expect(request.items[0]?.weightTon).toBeUndefined()
+    expect(request.items[0]?.amount).toBe(600)
   })
 })

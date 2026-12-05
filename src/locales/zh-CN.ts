@@ -2538,6 +2538,7 @@ export const zhCN = {
         'steel-quotes': '钢材行情',
         'purchase-orders': '采购订单',
         'purchase-inbounds': '采购入库',
+        'purchase-returns': '采购退货单',
         'freight-bills': '物流单',
         finance: '财务',
         receipts: '收款单',

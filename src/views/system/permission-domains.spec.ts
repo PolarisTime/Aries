@@ -35,6 +35,7 @@ const BACKEND_RESOURCE_SNAPSHOT = [
   'steel-quote-syncs',
   'purchase-orders',
   'purchase-inbounds',
+  'purchase-returns',
   'inventory',
   'warehouses',
   'material-imports',
@@ -88,6 +89,21 @@ describe('permission-domains', () => {
       `以下资源未在 DOMAIN_DEFINITIONS 中登记，会静默落入「系统」域，用户找不到：\n` +
         unmapped.map((resource) => `  - ${resource}`).join('\n'),
     ).toEqual([])
+  })
+
+  /**
+   * 采购退货（P1-3）：后端 `PermissionCodes.PURCHASE_RETURNS_*` 已上线，
+   * 前端归类表若不登记，`resolveDomain` 会把它判进兜底域「系统」——
+   * 角色权限矩阵里采购组看不到该资源，而快照守卫也不会报（快照自己缺项）。
+   * 这里把「已登记 + 归属采购域」两条同时锁死。
+   */
+  it('采购退货资源已归类到采购域，而不是落入兜底系统域', () => {
+    expect(isResourceRegistered('purchase-returns')).toBe(true)
+    expect(resolveDomain('purchase-returns')).toBe('purchase')
+    expect(
+      DOMAIN_DEFINITIONS.find((definition) => definition.domain === 'purchase')
+        ?.resources,
+    ).toContain('purchase-returns')
   })
 
   it('归类表里不能有后端不存在的资源（防止改名后留下悬空条目）', () => {

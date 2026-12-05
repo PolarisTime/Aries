@@ -1,18 +1,24 @@
 /**
  * 权限配置界面用的「业务域」归类表。
  *
- * <p><b>为什么需要这张表</b>：后端把权限码按 `resource:action` 组织，共 53 个 resource。
- * 直接按字典序列出来就是现在这个界面 ——</p>
+ * <p><b>为什么需要这张表</b>：后端把权限码按 `resource:action` 组织，共 **54** 个 resource
+ * （实测 `PermissionCodes.Resources` 的常量数，含本轮新增的 `purchase-returns`；
+ * 口径 = `split_part(code, ':', 1)` 去重后的资源码）。直接按字典序列出来就是现在这个界面 ——</p>
  *
  * <pre>
  * Manifest Exports / Upload Sessions / Attachments / Carriers / Cash Ledger / ...
  * </pre>
  *
  * <p>「附件清单导出」排第一、「销售订单」埋在中间，配置角色的用户根本找不到北。
- * 这张表把 53 个资源重新归到 8 个业务域，让左侧导航变成业务视角。</p>
+ * 这张表把其中的 **53 个**资源重新归到 **8** 个业务域，让左侧导航变成业务视角。</p>
  *
- * <p><b>维护约束</b>：新增后端资源时必须在这里登记，否则会落到「其他」域。
- * 有守卫测试断言「所有资源都被显式归类」——见 `permission-domains.spec.ts`。</p>
+ * <p><b>数字口径（实测，勿凭印象改）</b>：后端 54 个资源中，本表登记 53 个，
+ * **不含 `project-opening-balances`** —— 该项目期初往来资源尚未归类，
+ * 目前会落进兜底域「系统」；归属由该模块 owner 决定后再登记（登记后本句与数字需同步）。</p>
+ *
+ * <p><b>维护约束</b>：新增后端资源时必须在这里登记，否则会落到兜底域（`FALLBACK_DOMAIN = 'system'`）。
+ * 有守卫测试断言「所有资源都被显式归类」——见 `permission-domains.spec.ts`
+ * （注意：该守卫以 `BACKEND_RESOURCE_SNAPSHOT` 为准，快照本身漏项时不会报，需人工同步）。</p>
  */
 
 /** 业务域标识。顺序即界面左侧导航的展示顺序。 */
@@ -78,7 +84,9 @@ export const DOMAIN_DEFINITIONS: readonly DomainDefinition[] = [
     domain: 'purchase',
     labelZh: '采购',
     labelEn: 'Purchase',
-    resources: ['purchase-orders', 'purchase-inbounds'],
+    // 采购退货（`purchase-returns`）与采购订单/入库同域；漏登记会静默落进兜底域「系统」，
+    // 角色权限矩阵里用户找不到该资源（后端 `PermissionCodes.PURCHASE_RETURNS_*` 已上线）。
+    resources: ['purchase-orders', 'purchase-inbounds', 'purchase-returns'],
   },
   {
     domain: 'inventory',

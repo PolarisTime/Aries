@@ -1,5 +1,5 @@
 import {
-  isPurchaseReturnWeighedItem,
+  isPurchaseReturnWeightOverridable,
   type PurchaseReturnSourceSelection,
   resolvePurchaseReturnAmount,
   resolvePurchaseReturnQuantity,
@@ -110,6 +110,27 @@ export function isQuantityOutOfRange(
   return value > item.returnableQuantity
 }
 
+/**
+ * 写入或**真正删除**一条「按行 id 索引的覆盖值」。
+ *
+ * <p>P1-4 修复点：此前写的是 `{ ...prev, ...(value === null ? {} : { [id]: value }) }`
+ * —— 清空时展开的是空对象，旧键原样留着，界面看着清空了、口径函数仍读到旧磅重/旧单价。
+ * 这里显式 `delete`，保证「清空」= 回到默认口径（比例吨位 / 来源单价）。</p>
+ */
+export function withRowOverride(
+  overrides: Record<string, number>,
+  itemId: string,
+  value: number | null,
+): Record<string, number> {
+  const next = { ...overrides }
+  if (value === null) {
+    delete next[itemId]
+    return next
+  }
+  next[itemId] = value
+  return next
+}
+
 /** 实退磅重越界判定：负数、非数值或超过剩余可退吨位都算越界。 */
 export function isWeightTonOutOfRange(
   item: PurchaseReturnCandidateItem,
@@ -117,7 +138,7 @@ export function isWeightTonOutOfRange(
 ): boolean {
   const value = state.weightTonById[item.sourcePurchaseInboundItemId]
   if (value === undefined) return false
-  if (!isPurchaseReturnWeighedItem(item)) return false
+  if (!isPurchaseReturnWeightOverridable(item)) return false
   if (!Number.isFinite(value) || value < 0) return true
   return value > item.remainingWeightTon
 }

@@ -127,6 +127,18 @@ function clearStatementSources(editorForm: Record<string, unknown>) {
   editorForm.sourceFreightStatementId = ''
 }
 
+/**
+ * 清空「采购退货退款」的**来源退货单快照**（ID + 单号）。
+ *
+ * <p>收款单只有在用途为 `PURCHASE_RETURN_REFUND` 且往来方为供应商时才能带这个来源；
+ * 一旦切走用途或往来方，来源必须一起清掉 —— 否则草稿里留着「已选来源」，
+ * 保存时才被后端拒绝（P0-3：后端按用途强校验，前端必须先在交互层清干净）。</p>
+ */
+function clearPurchaseReturnRefundSource(editorForm: Record<string, unknown>) {
+  editorForm.sourcePurchaseReturnId = ''
+  editorForm.sourcePurchaseReturnNo = ''
+}
+
 function clearCounterpartyIdentity(editorForm: Record<string, unknown>) {
   editorForm.counterpartyId = ''
   editorForm.counterpartyCode = ''
@@ -521,11 +533,28 @@ export const contributeEditorBehaviors: ModuleBehaviorContributor = (
       counterpartyType: '客户',
     }),
     syncEditorForm(editorForm, ctx) {
+      /*
+       * 切用途：只有 `PURCHASE_RETURN_REFUND` 能带来源采购退货单。
+       * 切到其它用途（客户结算收款 / 供应商预付款退款 / 供应商其他收款）必须先清来源，
+       * 否则草稿里留着「已选来源」，保存时才被后端按用途校验拒绝（P0-3）。
+       */
+      if (ctx.changedKeys.has('receiptPurpose')) {
+        if (
+          asString(editorForm.receiptPurpose).trim() !==
+          'PURCHASE_RETURN_REFUND'
+        ) {
+          clearPurchaseReturnRefundSource(editorForm)
+        }
+        return
+      }
+
       if (ctx.changedKeys.has('counterpartyType')) {
         editorForm.receiptPurpose =
           editorForm.counterpartyType === '供应商'
             ? 'SUPPLIER_OTHER_RECEIPT'
             : 'CUSTOMER_STATEMENT_SETTLEMENT'
+        /* 换往来方形态后用途一定不是采购退货退款，来源退货单必须同时失效。 */
+        clearPurchaseReturnRefundSource(editorForm)
         editorForm.sourceCustomerStatementId = ''
         editorForm.items = []
         clearCounterpartyIdentity(editorForm)

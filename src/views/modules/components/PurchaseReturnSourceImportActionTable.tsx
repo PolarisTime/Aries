@@ -2,7 +2,7 @@ import type { TableProps } from 'antd'
 import { InputNumber, Table, Typography } from 'antd'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { isPurchaseReturnWeighedItem } from '@/config/business-pages/operations/purchase-return-rules'
+import { isPurchaseReturnWeightOverridable } from '@/config/business-pages/operations/purchase-return-rules'
 import type { PurchaseReturnCandidateItem } from '@/shared/schemas/module-record'
 import { formatAmount, formatWeight } from '@/utils/formatters'
 import {
@@ -161,7 +161,7 @@ export function PurchaseReturnSourceImportActionTable({
       align: 'right',
       render: (_value, item, index) => {
         const weightTon = resolveRowWeightTon(item, state)
-        const weighed = isPurchaseReturnWeighedItem(item)
+        const weighed = isPurchaseReturnWeightOverridable(item)
         if (!weighed) {
           /* 理算 / 混合行的吨位由件数推出，不给编辑入口（避免与来源口径打架）。 */
           return (

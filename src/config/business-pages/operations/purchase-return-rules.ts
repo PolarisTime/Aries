@@ -35,12 +35,16 @@ import { buildAmountWeightOverview } from '../shared/shared'
  */
 
 /**
- * 结算方式快照中「过磅」的取值。
+ * 结算方式快照的取值。
  *
- * <p>后端 `settlement_mode` 真实取值只有 `理算 / 过磅 / 混合` 三种（**没有「理计」**）。
- * 只有过磅行允许按实退磅重改写退货吨位；理算与混合行吨位必须由件数×件重推出。</p>
+ * <p>后端 `settlement_mode` 真实取值只有 `理算 / 过磅 / 混合` 三种（**没有「理计」**）。</p>
+ * <ul>
+ *   <li>`过磅` 与 `混合`：允许按实退磅重改写退货吨位；</li>
+ *   <li>`理算`：吨位只能按来源有效吨位比例推出，不接受磅重覆盖。</li>
+ * </ul>
  */
 export const PURCHASE_RETURN_SETTLEMENT_MODE_WEIGHED = '过磅'
+export const PURCHASE_RETURN_SETTLEMENT_MODE_MIXED = '混合'
 
 /** 重量保留 3 位（吨）、金额保留 2 位（元），与后端 DTO 精度一致。 */
 const WEIGHT_SCALE = 3
@@ -168,13 +172,29 @@ export interface PurchaseReturnSourceSelection {
   unitPrice?: number
 }
 
-/** 过磅行：允许按实退磅重改写退货吨位。 */
+/** 过磅行（严格语义：结算方式就是「过磅」）。 */
 export function isPurchaseReturnWeighedItem(
   item: Pick<PurchaseReturnCandidateItem, 'settlementMode'>,
 ): boolean {
   return (
     String(item.settlementMode ?? '').trim() ===
     PURCHASE_RETURN_SETTLEMENT_MODE_WEIGHED
+  )
+}
+
+/**
+ * 该行的退货吨位是否**允许按实退磅重覆盖**：过磅与混合都允许（理算不允许）。
+ *
+ * <p>P0-2 修复点之一：此前只有「过磅」允许改磅重，`混合` 被当成理算走件重口径，
+ * 与后端分裂。现在两者同一口径，前端可编辑性、越界判定与保存载荷都取本函数。</p>
+ */
+export function isPurchaseReturnWeightOverridable(
+  item: Pick<PurchaseReturnCandidateItem, 'settlementMode'>,
+): boolean {
+  const mode = String(item.settlementMode ?? '').trim()
+  return (
+    mode === PURCHASE_RETURN_SETTLEMENT_MODE_WEIGHED ||
+    mode === PURCHASE_RETURN_SETTLEMENT_MODE_MIXED
   )
 }
 
@@ -211,16 +231,69 @@ export function resolvePurchaseReturnUnitPrice(
 }
 
 /**
- * 本行退货吨位（**唯一计算出口**）。
+ * 用户**手填**的实退磅重（仅过磅/混合行、且为合法非负数值时返回）。
  *
- * <p>三种情形：</p>
- * <ul>
- *   <li>过磅行且填写了实退磅重：按填的磅重，封顶剩余可退吨位；</li>
- *   <li>整行退完（末件收口）：直接取后端剩余可退吨位 —— 逐件相乘会在末件留下
- *       舍入尾差（可退 3 件、剩余 10.000 吨、件重 3.3333 → 3 × 3.3333 = 9.9999），
- *       收口必须与「还剩多少」完全一致，否则保存后行上会残留 0.001 吨；</li>
- *   <li>部分退：件数 × 件重，封顶剩余可退吨位。</li>
- * </ul>
+ * <p>这是「是否有磅重覆盖」的唯一判据：保存载荷也只在这些情况下才传 `weightTon`，
+ * 未手改一律不传（让后端按比例自己算，避免前后端各算一遍）。</p>
+ */
+export function resolvePurchaseReturnWeightTonOverride(
+  selection: PurchaseReturnSourceSelection,
+): number | undefined {
+  if (!isPurchaseReturnWeightOverridable(selection.item)) {
+    return undefined
+  }
+  const actual = selection.actualWeightTon
+  if (actual === undefined || !Number.isFinite(actual) || actual < 0) {
+    return undefined
+  }
+  return roundDecimal(
+    Math.min(actual, Math.max(0, selection.item.remainingWeightTon)),
+    WEIGHT_SCALE,
+  )
+}
+
+/**
+ * 用户**手填**的退货单价（仅合法非负数值时返回）；未手改返回 `undefined`。
+ *
+ * <p>保存载荷据此决定是否传 `unitPrice`：传了就等于声明「按这个价」，后端不会再收口。</p>
+ */
+export function resolvePurchaseReturnUnitPriceOverride(
+  selection: PurchaseReturnSourceSelection,
+): number | undefined {
+  const requested = selection.unitPrice
+  if (requested === undefined || !Number.isFinite(requested) || requested < 0) {
+    return undefined
+  }
+  return requested
+}
+
+/**
+ * 是否存在**任何**人工覆盖（改单价，或在过磅/混合行改实退磅重）。
+ *
+ * <p>尾件收口只在「无覆盖」时生效 —— 这正是 P0-2 的根因：旧实现把收口放在
+ * 「只判断单价是否等于来源单价」上，用户折价 + 尾件时收口会静默吞掉折价。</p>
+ */
+export function hasPurchaseReturnOverride(
+  selection: PurchaseReturnSourceSelection,
+): boolean {
+  return (
+    resolvePurchaseReturnUnitPriceOverride(selection) !== undefined ||
+    resolvePurchaseReturnWeightTonOverride(selection) !== undefined
+  )
+}
+
+/**
+ * 本行退货吨位（**唯一计算出口**，与后端 `PurchaseReturnApplyService` 同一张规则表）。
+ *
+ * <ol>
+ *   <li>过磅/混合且填了实退磅重 → `min(实退磅重, remainingWeightTon)`；</li>
+ *   <li>否则「整行退完且无任何覆盖」→ `remainingWeightTon`（末件收口，吃掉正常比例尾差）；</li>
+ *   <li>否则 → `min(effectiveWeightTon × 件数 / inboundQuantity, remainingWeightTon)`。</li>
+ * </ol>
+ *
+ * <p>第 3 条是 P0-2 的第二个修复点：旧实现用 `件数 × pieceWeightTon`（理算件重），
+ * 过磅行会算出「按标称件重」的吨位，与后端按**有效磅重均摊**的结果分裂
+ * （GC-4：12.345 吨 / 15 件退 1 件，后端 0.8230 吨，旧前端 0.8000 吨）。</p>
  */
 export function resolvePurchaseReturnWeightTon(
   selection: PurchaseReturnSourceSelection,
@@ -231,24 +304,37 @@ export function resolvePurchaseReturnWeightTon(
   const { item } = selection
   const remainingWeightTon = Math.max(0, item.remainingWeightTon)
 
-  if (isPurchaseReturnWeighedItem(item)) {
-    const actual = selection.actualWeightTon
-    if (actual !== undefined && Number.isFinite(actual) && actual >= 0) {
-      return roundDecimal(Math.min(actual, remainingWeightTon), WEIGHT_SCALE)
-    }
+  const weightOverride = resolvePurchaseReturnWeightTonOverride(selection)
+  if (weightOverride !== undefined) {
+    return weightOverride
   }
 
-  if (isPurchaseReturnSelectionFull(selection)) {
+  if (
+    isPurchaseReturnSelectionFull(selection) &&
+    !hasPurchaseReturnOverride(selection)
+  ) {
     return roundDecimal(remainingWeightTon, WEIGHT_SCALE)
   }
 
-  const proportional = quantity * Math.max(0, item.pieceWeightTon)
+  const inboundQuantity = Math.max(0, item.inboundQuantity)
+  const effectiveWeightTon = Math.max(0, item.effectiveWeightTon)
+  const proportional =
+    inboundQuantity > 0
+      ? (effectiveWeightTon * quantity) / inboundQuantity
+      : quantity * Math.max(0, item.pieceWeightTon)
   return roundDecimal(Math.min(proportional, remainingWeightTon), WEIGHT_SCALE)
 }
 
 /**
- * 本行退货金额（**唯一计算出口**）：吨位 × 单价，封顶后端给的剩余可退金额；
- * 整行退完且单价未被改动时直接取剩余可退金额收口（同上，避免尾差）。
+ * 本行退货金额（**唯一计算出口**，与后端同一张规则表）。
+ *
+ * <ol>
+ *   <li>整行退完且无任何覆盖 → `remainingAmount`（收口）；</li>
+ *   <li>否则 → `min(吨位 × 单价, remainingAmount)`。</li>
+ * </ol>
+ *
+ * <p>旧实现的第 1 条只判断「单价是否等于来源单价」，导致「全退 + 改价」时按剩余金额
+ * 收口、把手改的单价整个吞掉（GC-3 旧实现给出 12000.00，应为 10800.00）。</p>
  */
 export function resolvePurchaseReturnAmount(
   selection: PurchaseReturnSourceSelection,
@@ -256,12 +342,13 @@ export function resolvePurchaseReturnAmount(
   const weightTon = resolvePurchaseReturnWeightTon(selection)
   if (weightTon === undefined) return undefined
 
-  const { item } = selection
-  const remainingAmount = Math.max(0, item.remainingAmount)
+  const remainingAmount = Math.max(0, selection.item.remainingAmount)
   const unitPrice = resolvePurchaseReturnUnitPrice(selection)
-  const priceOverridden = unitPrice !== item.unitPrice
 
-  if (isPurchaseReturnSelectionFull(selection) && !priceOverridden) {
+  if (
+    isPurchaseReturnSelectionFull(selection) &&
+    !hasPurchaseReturnOverride(selection)
+  ) {
     return roundDecimal(remainingAmount, AMOUNT_SCALE)
   }
 
@@ -271,12 +358,27 @@ export function resolvePurchaseReturnAmount(
   )
 }
 
-/** 候选行 → 保存明细行：只保留本次件数大于 0 的行，并带齐来源快照。 */
+/**
+ * 候选行 → 保存明细行：只保留本次件数大于 0 的行，并带齐来源快照。
+ *
+ * <p><b>覆盖字段只在用户手改时才传</b>（P0-2 的最后一条要求）：</p>
+ * <ul>
+ *   <li>`weightTon`：只有过磅/混合行手填了实退磅重才传；未改不传 → 后端按
+ *       `effectiveWeightTon × 件数 / inboundQuantity` 自己算，避免前后端各算一遍；</li>
+ *   <li>`unitPrice`：只有手改单价才传；不传表示沿用来源单价（后端据此判断「无覆盖」，
+ *       从而允许尾件收口）；</li>
+ *   <li>`amount`：只有存在任一覆盖时才传（此时前端算出的数可能与后端默认口径不同，
+ *       必须显式声明；无覆盖时让后端按同一张规则表算）。</li>
+ * </ul>
+ */
 function toSaveItem(
   selection: PurchaseReturnSourceSelection,
 ): PurchaseReturnSaveItem {
   const { item } = selection
   const quantity = resolvePurchaseReturnQuantity(selection)
+  const weightTonOverride = resolvePurchaseReturnWeightTonOverride(selection)
+  const unitPriceOverride = resolvePurchaseReturnUnitPriceOverride(selection)
+  const hasOverride = hasPurchaseReturnOverride(selection)
 
   return {
     sourcePurchaseInboundItemId: item.sourcePurchaseInboundItemId,
@@ -297,9 +399,9 @@ function toSaveItem(
     quantityUnit: item.quantityUnit ?? undefined,
     pieceWeightTon: item.pieceWeightTon,
     piecesPerBundle: item.piecesPerBundle,
-    weightTon: resolvePurchaseReturnWeightTon(selection),
-    unitPrice: resolvePurchaseReturnUnitPrice(selection),
-    amount: resolvePurchaseReturnAmount(selection),
+    weightTon: weightTonOverride,
+    unitPrice: unitPriceOverride,
+    amount: hasOverride ? resolvePurchaseReturnAmount(selection) : undefined,
   }
 }
 

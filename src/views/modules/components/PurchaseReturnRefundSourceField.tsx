@@ -1,25 +1,23 @@
 import { useQuery } from '@tanstack/react-query'
 import type { FormInstance } from 'antd'
 import { Alert, Form, Select, Space, Typography } from 'antd'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { listBusinessModule } from '@/api/business/business-listing'
 import {
   RECEIPT_PURCHASE_RETURN_REFUND,
   resolvePurchaseReturnUnrefundedAmount,
 } from '@/config/business-pages/operations/purchase-return-rules'
+import { QUERY_KEYS } from '@/constants/query-keys'
 import { DOCUMENT_STATUS } from '@/constants/status-constants'
 import { formatAmount } from '@/utils/formatters'
 import { asString } from '@/utils/type-narrowing'
 
-/** 收款用途=采购退货退款时展示的来源采购退货单数量上限。 */
-const REFUND_SOURCE_PAGE_SIZE = 50
+/** 一页返回的来源采购退货单数量（服务端关键词搜索，翻页靠搜索而不是靠「更长的首屏」）。 */
+const REFUND_SOURCE_PAGE_SIZE = 20
 
-/** 已审核采购退货单下拉的缓存键：只按状态取，不随关键字变化。 */
-const REFUND_SOURCE_QUERY_KEY = [
-  'purchase-return-refund-sources',
-  DOCUMENT_STATUS.AUDITED,
-] as const
+/** 关键词防抖：避免每个按键打一次接口。 */
+const REFUND_SOURCE_SEARCH_DEBOUNCE_MS = 300
 
 interface Props {
   /** `Form.Item` 注入：当前选中的来源采购退货单 ID。 */
@@ -36,6 +34,17 @@ interface Props {
  * 选中退货单后把**单选结果一次性写进表单**：供应商、结算主体、来源单号与退款金额
  * 全部来自该退货单（后端 `unrefundedAmount` 是汇总结论，前端不重算）。</p>
  *
+ * <p>P1-4 修复要点：</p>
+ * <ul>
+ *   <li><b>走服务端关键词搜索</b>（`listBusinessModule` 的 `keyword`），不再拉前 50 条本地过滤 ——
+ *       业务超过 50 单后，排在后面的可退单根本选不到；</li>
+ *   <li>缓存键接入 {@link QUERY_KEYS.businessGridList}，与采购退货列表同前缀
+ *       （`['business-grid','purchase-return',…]`），采购退货审核/反审后由
+ *       `refreshModuleQueries` 一并失效，不需要自定义键 + 手工失效；</li>
+ *   <li>选中项被搜索条件过滤掉时，用表单里的 `sourcePurchaseReturnNo` 兜底成 label，
+ *       避免回显一串 19 位雪花 ID。</li>
+ * </ul>
+ *
  * <p>写入走 `form.setFieldsValue`（程序化写入）而不是用户逐字段输入：它不会触发
  * `syncEditorForm` 的 `counterpartyType` 联动，因此不会把收款用途改回
  * `SUPPLIER_OTHER_RECEIPT`。</p>
@@ -49,18 +58,51 @@ export function PurchaseReturnRefundSourceField({
   const form = Form.useFormInstance<Record<string, unknown>>()
   const receiptPurpose = asString(Form.useWatch('receiptPurpose', form)).trim()
   const active = receiptPurpose === RECEIPT_PURCHASE_RETURN_REFUND
+  /** 预填/已选中记录的来源单号快照：作为下拉回显的兜底 label。 */
+  const currentSourceNo = asString(
+    Form.useWatch('sourcePurchaseReturnNo', form),
+  ).trim()
+
+  const [keyword, setKeyword] = useState('')
+  const [debouncedKeyword, setDebouncedKeyword] = useState('')
+
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setDebouncedKeyword(keyword.trim()),
+      REFUND_SOURCE_SEARCH_DEBOUNCE_MS,
+    )
+    return () => window.clearTimeout(timer)
+  }, [keyword])
+
+  /** 查询条件（同时进缓存键与请求体，避免两处各写一份字段）。 */
+  const sourceFilters = useMemo(
+    () => ({
+      status: DOCUMENT_STATUS.AUDITED,
+      ...(debouncedKeyword ? { keyword: debouncedKeyword } : {}),
+    }),
+    [debouncedKeyword],
+  )
 
   const sourceQuery = useQuery({
-    queryKey: REFUND_SOURCE_QUERY_KEY,
+    queryKey: QUERY_KEYS.businessGridList(
+      'purchase-return',
+      sourceFilters,
+      0,
+      REFUND_SOURCE_PAGE_SIZE,
+    ),
     queryFn: ({ signal }) =>
       listBusinessModule(
         'purchase-return',
-        { status: DOCUMENT_STATUS.AUDITED },
+        sourceFilters,
         { currentPage: 0, pageSize: REFUND_SOURCE_PAGE_SIZE },
         { signal },
       ),
     enabled: active,
-    staleTime: 30_000,
+    /*
+     * 每次都重新取：`unrefundedAmount` 随退款单变化，本控件的缓存键挂在采购退货列表前缀下，
+     * 采购退货侧变更会自动失效；收款单侧新审核也会让金额过期，因此不做乐观缓存。
+     */
+    staleTime: 0,
   })
 
   const rows = useMemo(
@@ -71,23 +113,30 @@ export function PurchaseReturnRefundSourceField({
     [sourceQuery.data],
   )
 
-  const options = useMemo(
-    () =>
-      rows.map((row) => {
-        const parts = [
-          asString(row.returnNo).trim(),
-          asString(row.supplierName).trim(),
-          t('modules.pages.receipt.sourcePurchaseReturnUnrefunded', {
-            amount: formatAmount(resolvePurchaseReturnUnrefundedAmount(row)),
-          }),
-        ].filter(Boolean)
-        return {
-          value: asString(row.id),
-          label: parts.join(' · '),
-        }
-      }),
-    [rows, t],
-  )
+  const options = useMemo(() => {
+    const mapped = rows.map((row) => {
+      const parts = [
+        asString(row.returnNo).trim(),
+        asString(row.supplierName).trim(),
+        t('modules.pages.receipt.sourcePurchaseReturnUnrefunded', {
+          amount: formatAmount(resolvePurchaseReturnUnrefundedAmount(row)),
+        }),
+      ].filter(Boolean)
+      return {
+        value: asString(row.id),
+        label: parts.join(' · '),
+      }
+    })
+    const selectedId = value ? asString(value) : ''
+    if (selectedId && !mapped.some((option) => option.value === selectedId)) {
+      // 已选项被当前搜索条件过滤掉：用来源单号兜底，避免下拉回显雪花 ID。
+      mapped.unshift({
+        value: selectedId,
+        label: currentSourceNo || selectedId,
+      })
+    }
+    return mapped
+  }, [rows, value, currentSourceNo, t])
 
   if (!active) {
     return null
@@ -119,10 +168,9 @@ export function PurchaseReturnRefundSourceField({
     <Space orientation="vertical" size="small" style={{ width: '100%' }}>
       <Select
         showSearch={{
-          filterOption: (input, option) =>
-            String(option?.label ?? '')
-              .toLowerCase()
-              .includes(input.toLowerCase()),
+          // 服务端搜索：本地不再过滤，否则会把「本页没搜到」误当成「没有匹配」。
+          filterOption: false,
+          onSearch: setKeyword,
         }}
         style={{ width: '100%' }}
         allowClear
