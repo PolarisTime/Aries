@@ -19,7 +19,6 @@ vi.mock('@/api/core/client', () => ({
 import {
   createQuoteRegion,
   deleteQuoteRegion,
-  getQuoteRegion,
   listQuoteRegions,
   parseQuoteRegionStatus,
   QUOTE_REGION_MAX_NAME_LENGTH,
@@ -336,18 +335,6 @@ describe('取价地区请求函数', () => {
       sortBy: 'sortOrder',
       direction: 'asc',
     })
-  })
-
-  it('带 AbortSignal 的详情请求走路径 ID', async () => {
-    const controller = new AbortController()
-    apiGetMock.mockResolvedValueOnce(rawRecord({ remark: '原 yml 配置' }))
-    const record = await getQuoteRegion(SNOWFLAKE_ID, controller.signal)
-
-    expect(apiGetMock.mock.calls[0][0]).toBe(`/quote-regions/${SNOWFLAKE_ID}`)
-    expect(apiGetMock.mock.calls[0][2].signal).toBe(controller.signal)
-    expect(record.id).toBe(SNOWFLAKE_ID)
-    expect(record.regionName).toBe('杭州')
-    expect(record.sortOrder).toBe(1)
   })
 
   it('新增下发归一化后的载荷并携带幂等键（否则后端 422）', async () => {

@@ -28,7 +28,6 @@ vi.mock('@/api/core/client', () => ({
 import {
   createUser,
   deleteUser,
-  getUser,
   listUsers,
   resetUserPassword,
   updateUser,
@@ -101,14 +100,6 @@ describe('users api', () => {
     expect(apiGetMock.mock.calls[0][2]).toMatchObject({
       signal: controller.signal,
     })
-  })
-
-  it('getUser 请求单个账号详情', async () => {
-    apiGetMock.mockResolvedValue(user)
-
-    await getUser('332601640831950848')
-
-    expect(apiGetMock.mock.calls[0][0]).toBe('/users/332601640831950848')
   })
 
   it('createUser 校验并提交合法载荷', async () => {

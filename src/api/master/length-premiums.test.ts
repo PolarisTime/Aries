@@ -19,7 +19,6 @@ vi.mock('@/api/core/client', () => ({
 import {
   createLengthPremium,
   deleteLengthPremium,
-  getLengthPremium,
   LENGTH_PREMIUM_MAX,
   LENGTH_PREMIUM_MAX_NAME_LENGTH,
   LENGTH_PREMIUM_MAX_REMARK_LENGTH,
@@ -343,18 +342,6 @@ describe('定尺加价请求函数', () => {
       sortBy: 'sortOrder',
       direction: 'asc',
     })
-  })
-
-  it('带 AbortSignal 的详情请求走路径 ID', async () => {
-    const controller = new AbortController()
-    apiGetMock.mockResolvedValueOnce(rawRecord({ remark: '原 yml 配置' }))
-    const record = await getLengthPremium(SNOWFLAKE_ID, controller.signal)
-
-    expect(apiGetMock.mock.calls[0][0]).toBe(`/length-premiums/${SNOWFLAKE_ID}`)
-    expect(apiGetMock.mock.calls[0][2].signal).toBe(controller.signal)
-    expect(record.id).toBe(SNOWFLAKE_ID)
-    expect(record.lengthName).toBe('12米')
-    expect(record.premium).toBe(30)
   })
 
   it('新增下发归一化后的载荷并携带幂等键（否则后端 422）', async () => {

@@ -3,7 +3,6 @@ import type { ModuleKey } from '@/module-system/core/module-key'
 import { getPrintJobLayout, PRINT_JOB_LAYOUTS } from '@/utils/print-job-layout'
 import {
   getPrintItemFields,
-  isStatementPrintModule,
   supportsSalesOrderPrintOption,
 } from '@/utils/print-module-config'
 
@@ -128,12 +127,6 @@ describe('打印作业模块布局', () => {
     expect(getPrintJobLayout('customer-statement').options.split).toBe(false)
     expect(supportsSalesOrderPrintOption('sales-order')).toBe(true)
     expect(supportsSalesOrderPrintOption('customer-statement')).toBe(false)
-  })
-
-  it('对账单按来源单/项目分组渲染', () => {
-    expect(isStatementPrintModule('customer-statement')).toBe(true)
-    expect(isStatementPrintModule('freight-statement')).toBe(true)
-    expect(isStatementPrintModule('sales-order')).toBe(false)
   })
 
   it('未配置模块回退默认布局', () => {

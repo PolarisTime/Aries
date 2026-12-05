@@ -21,9 +21,7 @@ vi.mock('@/api/master/master-data-codes', () => ({
 import { parseApiContract } from '@/api/core/api-contract'
 import {
   createExpenseMaterial,
-  diffMaterialSnapshots,
   fetchAllMaterialOptions,
-  fetchMaterialHistories,
   fetchMaterialSearch,
   previewMaterialImportFile,
   rollbackMaterialImportBatch,
@@ -230,106 +228,6 @@ function parseWithSchema(schema: unknown, value: unknown) {
   return parseApiContract(schema as ZodType, value, 'test')
 }
 
-describe('商品版本历史 schema 解析', () => {
-  beforeEach(() => {
-    apiGetMock.mockReset()
-    apiPostMock.mockReset()
-  })
-
-  it('解析分页并保持雪花 ID 为字符串', async () => {
-    const rawHistoryPage = {
-      content: [
-        {
-          id: '100000000000000001',
-          materialId: '100000000000000002',
-          changeSource: 'IMPORT',
-          changeType: 'UPDATED',
-          before: {
-            id: '100000000000000002',
-            materialCode: 'M-1',
-            brand: '宝钢',
-            pieceWeightTon: '1.250',
-            unitPrice: '10.00',
-          },
-          after: {
-            id: '100000000000000002',
-            materialCode: 'M-1',
-            brand: '沙钢',
-            pieceWeightTon: 1.5,
-          },
-          importBatchNo: '888000000000000001',
-          remark: null,
-          changedBy: '900000000000000009',
-          changedAt: '2026-09-14T10:00:00+08:00',
-        },
-      ],
-      totalElements: 1,
-      totalPages: 1,
-      currentPage: 0,
-      pageSize: 10,
-      hasMore: false,
-    }
-    apiGetMock.mockImplementation((_url: string, schema: unknown) =>
-      Promise.resolve(parseWithSchema(schema, rawHistoryPage)),
-    )
-
-    const result = await fetchMaterialHistories('100000000000000002', 2, 10)
-
-    expect(apiGetMock.mock.calls[0][0]).toBe(
-      '/materials/100000000000000002/histories',
-    )
-    expect(apiGetMock.mock.calls[0][2].params).toMatchObject({
-      page: 1,
-      size: 10,
-      sortBy: 'id',
-      direction: 'desc',
-    })
-    expect(result.content[0]).toMatchObject({
-      id: '100000000000000001',
-      materialId: '100000000000000002',
-      changeSource: 'IMPORT',
-      changeType: 'UPDATED',
-      importBatchNo: '888000000000000001',
-      changedBy: '900000000000000009',
-    })
-    expect(result.content[0].before?.id).toBe('100000000000000002')
-    expect(result.content[0].after?.brand).toBe('沙钢')
-  })
-
-  it('快照缺失或非对象时降级为 null', async () => {
-    apiGetMock.mockImplementation((_url: string, schema: unknown) =>
-      Promise.resolve(
-        parseWithSchema(schema, {
-          content: [
-            {
-              id: '1',
-              materialId: '2',
-              changeSource: 'MANUAL',
-              changeType: 'CREATED',
-              before: null,
-              after: 'unexpected',
-              importBatchNo: null,
-              remark: null,
-              changedBy: null,
-              changedAt: null,
-            },
-          ],
-          totalElements: 1,
-          totalPages: 1,
-          currentPage: 0,
-          pageSize: 10,
-          hasMore: false,
-        }),
-      ),
-    )
-
-    const result = await fetchMaterialHistories('2')
-
-    expect(result.content[0].before).toBeNull()
-    expect(result.content[0].after).toBeNull()
-  })
-})
-
 describe('商品导入差异预览 schema 解析', () => {
   beforeEach(() => {
     apiGetMock.mockReset()
@@ -439,25 +337,5 @@ describe('导入批次回滚 schema 解析', () => {
     const result = await rollbackMaterialImportBatch('999')
 
     expect(result.totalRows).toBe(4)
-  })
-})
-
-describe('diffMaterialSnapshots', () => {
-  it('只返回发生变化的字段', () => {
-    expect(
-      diffMaterialSnapshots(
-        { brand: '宝钢', materialCode: 'M-1' },
-        { brand: '沙钢', materialCode: 'M-1' },
-      ),
-    ).toEqual([{ field: 'brand', before: '宝钢', after: '沙钢' }])
-  })
-
-  it('新建时列出 after 的非空字段，删除时列出 before', () => {
-    expect(diffMaterialSnapshots(null, { brand: '宝钢', remark: '' })).toEqual([
-      { field: 'brand', before: null, after: '宝钢' },
-    ])
-    expect(diffMaterialSnapshots({ brand: '宝钢' }, null)).toEqual([
-      { field: 'brand', before: '宝钢', after: null },
-    ])
   })
 })

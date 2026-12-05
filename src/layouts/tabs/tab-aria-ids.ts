@@ -10,7 +10,3 @@
 export function tabPanelDomId(tabId: string): string {
   return `leo-tab-panel-${tabId}`
 }
-
-export function tabLabelDomId(tabId: string): string {
-  return `leo-tab-label-${tabId}`
-}

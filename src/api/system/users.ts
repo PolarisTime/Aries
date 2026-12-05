@@ -38,10 +38,6 @@ export function listUsers(params: UserListParams, signal?: AbortSignal) {
   })
 }
 
-export function getUser(id: string, signal?: AbortSignal) {
-  return apiGet(ENDPOINTS.USER(id), userAccountResponseSchema, { signal })
-}
-
 export function createUser(payload: UserCreatePayload) {
   const validatedPayload = parseApiContract(
     userCreatePayloadSchema,

@@ -77,42 +77,6 @@ describe('供应商报价表：Excel 式数字排版', () => {
     expect(blocks.some((block) => block.includes('tabular-nums'))).toBe(true)
   })
 
-  it('列头品牌名可拖动（cursor: grab），并给出抓取反馈', () => {
-    expect(blockOf('.supplier-price-brand-handle')).toContain('cursor: grab')
-    expect(blockOf('.supplier-price-brand-handle:active')).toContain(
-      'cursor: grabbing',
-    )
-  })
-
-  it('列显示面板：固定宽度 + 胶囊勾选（不再是裸 checkbox 长列表）', () => {
-    const start = css.indexOf('.supplier-price-column-panel {')
-    expect(start).toBeGreaterThan(-1)
-    const block = css.slice(start, css.indexOf('}', start))
-    expect(block).toContain('width: 300px')
-    // 列多时面板内部滚动，不跑出视口
-    expect(block).toContain('max-height')
-    expect(block).toContain('overflow-y: auto')
-
-    // 勾选项做成胶囊（圆角 + 选中描边），并按分组换行
-    const chipStart = css.indexOf(
-      '.supplier-price-column-panel-chips .ant-checkbox-wrapper {',
-    )
-    expect(chipStart).toBeGreaterThan(-1)
-    const chip = css.slice(chipStart, css.indexOf('}', chipStart))
-    expect(chip).toContain('border-radius: 999px')
-    // 换行/缩进会被格式化工具拆行，比较前先压平空白
-    expect(css.replace(/\s+/g, ' ')).toContain(
-      '.supplier-price-column-panel-chips .ant-checkbox-wrapper:has(.ant-checkbox-checked)',
-    )
-  })
-
-  it('行分组：组的第一行画更粗的分隔线（类别/材质合并格据此可辨）', () => {
-    const block = blockOf(
-      '.supplier-price-sheet .ant-table-tbody > tr > td.supplier-price-group-start',
-    )
-    expect(block).toMatch(/border-top:\s*2px/)
-  })
-
   it('框线统一为报价表设计稿色：改写 antd 的表格边框变量', () => {
     const block = blockOf('.supplier-price-sheet .ant-table-css-var')
     expect(block).toContain('--ant-table-border-color')
@@ -126,11 +90,6 @@ describe('供应商报价表：Excel 式数字排版', () => {
   it('取消 rc-table 的 min-width:100%（否则固定列宽会被容器拉伸）', () => {
     const block = blockOf('.supplier-price-sheet table')
     expect(block).toContain('min-width: 0 !important')
-  })
-
-  it('行号用主题 token 并提供回退值，不写死单一色值', () => {
-    const block = blockOf('.supplier-price-row-index')
-    expect(block).toMatch(/var\(--ant-color-text-tertiary,\s*/)
   })
 
   /*

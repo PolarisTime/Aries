@@ -285,17 +285,6 @@ export async function listQuoteRegions(
   }
 }
 
-/** 查询单条取价地区；不存在返回 404。 */
-export async function getQuoteRegion(
-  id: EntityId,
-  signal?: AbortSignal,
-): Promise<QuoteRegionRecord> {
-  const raw = await apiGet(ENDPOINTS.QUOTE_REGION(id), rawQuoteRegionSchema, {
-    signal,
-  })
-  return toQuoteRegionRecord(raw, 0)
-}
-
 /** 新增取价地区；成功返回 201 + Location。 */
 export async function createQuoteRegion(
   payload: QuoteRegionInputDraft,

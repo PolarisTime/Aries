@@ -19,7 +19,6 @@ vi.mock('@/api/core/client', () => ({
 import {
   createValueAlias,
   deleteValueAlias,
-  getValueAlias,
   listValueAliases,
   parseValueAliasDimension,
   updateValueAlias,
@@ -245,17 +244,6 @@ describe('值映射请求函数', () => {
       dimension: undefined,
       keyword: undefined,
     })
-  })
-
-  it('带 AbortSignal 的详情请求', async () => {
-    const controller = new AbortController()
-    apiGetMock.mockResolvedValueOnce(rawRecord())
-    const record = await getValueAlias(SNOWFLAKE_ID, controller.signal)
-
-    expect(apiGetMock.mock.calls[0][0]).toBe(`/value-aliases/${SNOWFLAKE_ID}`)
-    expect(apiGetMock.mock.calls[0][2].signal).toBe(controller.signal)
-    expect(record.id).toBe(SNOWFLAKE_ID)
-    expect(record.remark).toBeNull()
   })
 
   it('新增下发归一化后的载荷并携带幂等键', async () => {

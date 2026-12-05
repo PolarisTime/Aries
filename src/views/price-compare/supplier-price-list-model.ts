@@ -2,7 +2,6 @@ import type {
   SupplierPriceCellInput,
   SupplierPriceColumn,
   SupplierPriceGrid,
-  SupplierPriceRow,
   SupplierPriceSpecRow,
 } from '@/api/market/supplier-price-lists'
 import {
@@ -89,17 +88,6 @@ export function setDraftPrice(
   price: number | null,
 ): BrandDraft {
   return { ...(draft ?? {}), [rowKey]: price }
-}
-
-/** 撤销一格的改动，回到服务端值。 */
-export function revertDraftPrice(
-  draft: BrandDraft | undefined,
-  rowKey: string,
-): BrandDraft {
-  if (!draft || !(rowKey in draft)) return draft ?? {}
-  const next = { ...draft }
-  delete next[rowKey]
-  return next
 }
 
 /** 该列有几处未保存改动。 */
@@ -263,33 +251,6 @@ export function mergeSpecRows(rows: readonly QuoteRow[]): QuoteRow[] {
   return [...seen.values()]
 }
 
-export function mergeQuoteRows(
-  rows: readonly (QuoteRow | SupplierPriceRow)[],
-): QuoteRow[] {
-  const merged = new Map<string, QuoteRow>()
-  for (const row of rows) {
-    const normalized: QuoteRow = {
-      category: row.category,
-      material: row.material,
-      spec: row.spec,
-      length: row.length,
-    }
-    const key = quoteRowKey(normalized)
-    if (!merged.has(key)) merged.set(key, normalized)
-  }
-  return [...merged.values()].sort(compareQuoteRows)
-}
-
-/** 行序：类别 → 材质 → 规格 → 定尺。表格行序与保存条目序共用这一处，避免两处各排一遍。 */
-export function compareQuoteRows(left: QuoteRow, right: QuoteRow): number {
-  return (
-    left.category.localeCompare(right.category) ||
-    left.material.localeCompare(right.material) ||
-    left.spec - right.spec ||
-    left.length.localeCompare(right.length)
-  )
-}
-
 /**
  * 把保存条目键（`类别|材质|规格|定尺`）解析回行。
  *
@@ -302,33 +263,6 @@ export function quoteRowFromKey(key: string): QuoteRow | null {
   const spec = Number(specText)
   if (!Number.isInteger(spec) || spec <= 0) return null
   return { category, material, spec, length: rest.join('|') }
-}
-
-/**
- * 品牌列的显示顺序与集合。
- *
- * <p>三段来源合并（同名只出现一次，靠前者在前）：</p>
- * <ol>
- *   <li>{@code declared}：供应商资料里维护的「经营品牌」—— 录入主路径；</li>
- *   <li>{@code discover}：商品品牌全集，用于**发现历史数据**（经营品牌没维护、但价格表已存在的品牌
- *       不能藏起来，否则那些报价永远无法维护）；</li>
- *   <li>{@code extra}：用户本次手动追加的品牌。</li>
- * </ol>
- */
-export function brandColumnOrder(args: {
-  declared: readonly string[]
-  discover: readonly string[]
-  extra: readonly string[]
-}): string[] {
-  const seen = new Set<string>()
-  const ordered: string[] = []
-  for (const brand of [...args.declared, ...args.discover, ...args.extra]) {
-    const name = brand.trim()
-    if (!name || seen.has(name)) continue
-    seen.add(name)
-    ordered.push(name)
-  }
-  return ordered
 }
 
 /**

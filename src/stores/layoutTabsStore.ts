@@ -338,10 +338,6 @@ export function removeTabFrom(
 
 /**
  * 关闭标签后的「落点」：邻位继承 → 工作台 → 首个剩余标签 → null。
- *
- * <p><b>唯一来源</b>：渲染侧（{@link getNextActiveTabAfterClose}，要在移除前拿到目标 href）
- * 与 store 侧（`removeTab`，真正落库）都必须走这里。两处各写一遍时，一旦有人只改了一边，
- * 就会出现「地址栏跳到 A、激活标签却是 B」——正是本仓库「同一口径只在一处实现」要禁止的形态。</p>
  */
 export function resolveActiveIdAfterClose(
   remainingTabs: LayoutTab[],
@@ -353,24 +349,6 @@ export function resolveActiveIdAfterClose(
     remainingTabs[0]?.id ??
     null
   )
-}
-
-/** 关闭 Tab 前解析主路由应先切换到的目标 Tab。 */
-export function getNextActiveTabAfterClose(
-  tabs: LayoutTab[],
-  id: string,
-  activeTabId: string | null,
-): LayoutTab | null {
-  const { tabs: remainingTabs, nextActiveTabId } = removeTabFrom(
-    tabs,
-    id,
-    activeTabId,
-  )
-  const fallbackActiveId = resolveActiveIdAfterClose(
-    remainingTabs,
-    nextActiveTabId,
-  )
-  return remainingTabs.find((tab) => tab.id === fallbackActiveId) ?? null
 }
 
 export function removeOtherTabsFrom(

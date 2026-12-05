@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   getPrintItemColumnAlign,
   getPrintItemFields,
-  isStatementPrintModule,
   supportsSalesOrderPrintOption,
 } from './print-module-config'
 
@@ -65,12 +64,5 @@ describe('print option gating', () => {
     expect(supportsSalesOrderPrintOption('sales-order')).toBe(true)
     expect(supportsSalesOrderPrintOption('purchase-order')).toBe(false)
     expect(supportsSalesOrderPrintOption('unknown-module')).toBe(false)
-  })
-
-  it('仅对账单模块按对账单分组渲染', () => {
-    expect(isStatementPrintModule('customer-statement')).toBe(true)
-    expect(isStatementPrintModule('freight-statement')).toBe(true)
-    expect(isStatementPrintModule('sales-order')).toBe(false)
-    expect(isStatementPrintModule('unknown-module')).toBe(false)
   })
 })

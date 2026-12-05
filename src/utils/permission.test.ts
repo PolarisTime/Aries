@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  hasAllPermissions,
-  hasAnyPermission,
-  hasPermission,
-} from '@/utils/permission'
+import { hasPermission } from '@/utils/permission'
 
 describe('hasPermission', () => {
   it('未要求权限码时放行（缺省/空串）', () => {
@@ -32,21 +28,5 @@ describe('hasPermission', () => {
     expect(hasPermission(['roles:*'], 'roles:read')).toBe(true)
     expect(hasPermission(['roles:*'], 'roles:write')).toBe(true)
     expect(hasPermission(['roles:*'], 'user-accounts:read')).toBe(false)
-  })
-
-  it('hasAnyPermission / hasAllPermissions', () => {
-    expect(
-      hasAnyPermission(['roles:read'], ['roles:write', 'roles:read']),
-    ).toBe(true)
-    expect(hasAnyPermission(['roles:read'], ['roles:write'])).toBe(false)
-    expect(
-      hasAllPermissions(
-        ['roles:read', 'roles:write'],
-        ['roles:read', 'roles:write'],
-      ),
-    ).toBe(true)
-    expect(
-      hasAllPermissions(['roles:read'], ['roles:read', 'roles:write']),
-    ).toBe(false)
   })
 })

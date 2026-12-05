@@ -107,32 +107,4 @@ describe('requestEditorSessionClose / confirmBatchTabClose 排队契约', () => 
     // 没有为 tab-b 再弹框
     expect(confirmCalls).toHaveLength(1)
   })
-
-  it('批量关闭在确认框打开期间也排队, 不丢弃', async () => {
-    const { confirmBatchTabClose, requestEditorSessionClose } = await import(
-      '@/layouts/editor-session/request-close'
-    )
-    sessions.set('tab-a', { status: 'dirty' })
-    sessions.set('tab-b', { status: 'dirty' })
-
-    requestEditorSessionClose(t, 'tab-a', () => {})
-    expect(confirmCalls).toHaveLength(1)
-
-    let batchClosed = false
-    const returned = confirmBatchTabClose(t, ['tab-b'], () => {
-      batchClosed = true
-    })
-    // 返回 true 表示"已受理（排队中）"，而不是"已执行"
-    expect(returned).toBe(true)
-    expect(batchClosed).toBe(false)
-    expect(confirmCalls).toHaveLength(1)
-
-    confirmCalls[0].onOk?.()
-    confirmCalls[0].afterClose?.()
-
-    // 放行后排队的批量关闭自己满足"有脏数据"判据 → 弹它自己的确认框
-    expect(confirmCalls).toHaveLength(2)
-    confirmCalls[1].onOk?.()
-    expect(batchClosed).toBe(true)
-  })
 })

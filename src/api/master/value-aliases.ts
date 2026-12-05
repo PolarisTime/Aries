@@ -243,17 +243,6 @@ export async function listValueAliases(
   }
 }
 
-/** 查询单条值映射；不存在返回 404。 */
-export async function getValueAlias(
-  id: EntityId,
-  signal?: AbortSignal,
-): Promise<ValueAliasRecord> {
-  const raw = await apiGet(ENDPOINTS.VALUE_ALIAS(id), rawValueAliasSchema, {
-    signal,
-  })
-  return toValueAliasRecord(raw, 0)
-}
-
 /** 新增值映射；成功返回 201 + Location。 */
 export async function createValueAlias(
   payload: ValueAliasInputDraft,

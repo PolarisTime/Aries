@@ -68,13 +68,6 @@
   font-weight: 600;
 }
 
-.price-compare-head .price-compare-desc {
-  margin-left: var(--space-xs);
-  font-size: var(--app-font-size-xs);
-  /* 对比度: placeholder 色(.25 ≈ 1.9:1)不满足 AA, 说明性文字统一提到 --text-secondary */
-  color: var(--text-secondary);
-}
-
 /*
  * 标题栏右侧: 落库元信息(保存时间/版本) + 保存状态。
  * 两者都是 12px 小字, 跟随保存状态同一行展示; 换行时整体折行, 不挤压标题。
@@ -241,11 +234,6 @@
   color: var(--text-secondary);
 }
 
-/* 报单日期下方第二行: 品牌限定 / 备注信息 */
-.price-compare-meta-row {
-  padding: var(--space-2) 0;
-}
-
 .price-compare-meta-field {
   font-size: var(--app-font-size-xs);
 }
@@ -300,28 +288,6 @@
 .price-compare-locked-field.ant-input.ant-input-disabled {
   color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
   opacity: 1;
-}
-
-.price-compare-legend {
-  font-size: var(--app-font-size-2xs);
-  color: var(--text-secondary);
-}
-
-.price-compare-legend i {
-  font-style: normal;
-  padding: 0 var(--space-xxs);
-  border-radius: 3px;
-  margin: 0 var(--space-2);
-}
-
-.price-compare-legend i.is-pos {
-  background: var(--color-success-bg, #f6ffed);
-  color: var(--color-success-active, #389e0d);
-}
-
-.price-compare-legend i.is-neg {
-  background: var(--color-danger-bg, #fff1f0);
-  color: var(--color-danger-active, #cf1322);
 }
 
 /*
@@ -404,18 +370,6 @@
   background: var(--price-compare-corner-bg, #f4f7fb) !important;
 }
 
-.price-compare-separator-label {
-  display: block;
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: var(--app-font-size-2xs);
-  font-style: italic;
-  line-height: 1.3;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* 紧凑表格: 减小单元格留白与行高 */
 .price-compare-table .ant-table-small .ant-table-tbody > tr > td,
 .price-compare-table .ant-table-small .ant-table-thead > tr > th {
@@ -438,37 +392,6 @@
 .price-compare-table .ant-table-medium .ant-table-tbody > tr > td,
 .price-compare-table .ant-table-medium .ant-table-thead > tr > th {
   padding: var(--space-6) var(--space-xs) !important;
-}
-
-/*
- * 行操作列(只放一个 icon-only「更多」按钮): 列宽固定为最小值, 单元格留白必须同步
- * 收窄, 否则紧凑/中等尺寸的 padding 会把列撑大, 列宽就名不副实。
- * 内容区仍为 24px, 命中区由 styles/touch-targets.css 的 ::before 保证 ≥24×24。
- */
-.price-compare-table
-  .ant-table-small
-  .ant-table-tbody
-  > tr
-  > td.price-compare-row-actions-cell,
-.price-compare-table
-  .ant-table-medium
-  .ant-table-tbody
-  > tr
-  > td.price-compare-row-actions-cell,
-.price-compare-table
-  .ant-table-small
-  .ant-table-thead
-  > tr
-  > th.price-compare-row-actions-cell,
-.price-compare-table
-  .ant-table-medium
-  .ant-table-thead
-  > tr
-  > th.price-compare-row-actions-cell {
-  width: 28px !important;
-  min-width: 28px !important;
-  max-width: 28px !important;
-  padding-inline: 2px !important;
 }
 
 .price-compare-table .ant-table-cell .ant-select-selection-item,
@@ -652,20 +575,6 @@
 }
 
 /* 项目配置弹窗: 品牌列表 */
-.price-compare-config-premium {
-  padding: var(--space-6) var(--space-10);
-  border-radius: var(--ant-border-radius, 6px);
-  background: var(--ant-color-fill-quaternary, rgba(0, 0, 0, 0.02));
-}
-.pc-config-card {
-  padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
-  border-radius: 8px;
-  background: var(--ant-color-fill-quaternary, rgba(0, 0, 0, 0.02));
-}
-.pc-field {
-  min-width: 0;
-}
 .pc-freight-table {
   display: flex;
   flex-direction: column;
@@ -714,19 +623,6 @@
   border-color: var(--ant-color-primary-border-hover, #4096ff);
   box-shadow: var(--ant-box-shadow-tertiary, 0 1px 4px rgba(0, 0, 0, 0.04));
 }
-.pc-brand-pool {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-  min-height: 52px;
-  padding: var(--space-10) var(--space-sm);
-  border: 1px dashed var(--ant-color-border, #d9d9d9);
-  border-radius: 8px;
-}
-.pc-brand-pool-tag {
-  margin-inline-end: 0;
-  cursor: pointer;
-}
 .price-compare-fallback {
   color: var(--status-tag-gold-text, #874d00);
 }
@@ -749,31 +645,6 @@
   background: var(--ant-color-warning-bg, #fffbe6);
   border: 1px solid var(--ant-color-warning-border, #ffe58f);
   border-radius: 4px;
-}
-
-.price-compare-config-brand {
-  padding: var(--space-2) var(--space-10);
-  border: 1px solid transparent;
-  border-radius: var(--ant-border-radius, 6px);
-  transition:
-    background 0.15s,
-    border-color 0.15s;
-}
-
-.price-compare-config-brand:hover {
-  background: var(--theme-surface-hover);
-}
-
-.price-compare-config-brand.is-active {
-  border-color: var(--ant-color-border-secondary, #f0f0f0);
-  background: var(--ant-color-fill-quaternary, rgba(0, 0, 0, 0.02));
-}
-
-.price-compare-brand-pool {
-  margin-top: var(--space-6);
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-6) 14px;
 }
 
 /* 报单吨位输入: AntD 将 className 落在 input 本身, 选择器需命中 .price-compare-ton 自身 */
@@ -986,89 +857,6 @@
   background: var(--ant-color-primary-bg, #e6f4ff) !important;
   color: var(--ant-color-primary-active, #0958d9) !important;
   box-shadow: inset 0 0 0 1px var(--ant-color-primary, #1677ff);
-}
-
-/* 可选商品: 内联勾选面板 */
-.price-compare-product-panel {
-  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
-  border-radius: var(--ant-border-radius, 6px);
-  padding: var(--space-xs) var(--space-10);
-}
-
-.price-compare-product-group + .price-compare-product-group {
-  margin-top: var(--space-10);
-  padding-top: var(--space-xs);
-  border-top: 1px dashed var(--ant-color-border-secondary, #f0f0f0);
-}
-
-/**
- * 「可选商品」的规格 × 材质矩阵。
- *
- * 用真表格（table/th scope）而不是 div 网格：读屏用户需要听到"这一格属于哪个规格、哪个材质"，
- * 只有 thead/th[scope] 能提供这层关联。行头/列头各带一个全选 Checkbox，点行头即全选该规格。
- * 格子只放勾选框，行的语义由 th[scope="row"] 承担，因此不再重复渲染规格文字。
- */
-.price-compare-matrix-scroll {
-  /* 上限按弹层可视高度算, 矩阵再长也在框内滚, 不把「已选 N/M / 只看已选」顶出视野 */
-  max-height: min(46vh, 420px);
-  overflow: auto;
-  margin-top: var(--space-6);
-}
-
-.price-compare-matrix {
-  /* 留白由外层 .price-compare-matrix-scroll 给, 这里不再重复 */
-  margin-top: 0;
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--app-font-size-xs);
-}
-
-.price-compare-matrix th,
-.price-compare-matrix td {
-  padding: var(--space-xxs) var(--space-xs);
-  border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0);
-  text-align: center;
-  /* 命中区 ≥24×24 (WCAG 2.5.8) */
-  min-width: 24px;
-  min-height: 24px;
-}
-
-.price-compare-matrix tbody tr:last-child th,
-.price-compare-matrix tbody tr:last-child td {
-  border-bottom: none;
-}
-
-/* 行头(规格)左对齐并保留最小宽度, 让规格列看起来是一条稳定的竖轴 */
-.price-compare-matrix tbody th {
-  text-align: left;
-  white-space: nowrap;
-  min-width: 88px;
-  font-weight: 400;
-}
-
-.price-compare-matrix thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--ant-color-bg-container, #fff);
-  white-space: nowrap;
-}
-
-/* 左上角"规格 / 材质"交叉格: 纯标签, 不参与勾选 */
-.price-compare-matrix-corner {
-  color: var(--ant-color-text-secondary, rgb(0 0 0 / 65%));
-  font-weight: 400;
-  text-align: left;
-}
-
-/* 数据里没有的组合: 保留占位以免矩阵出现错位的空洞 */
-.price-compare-matrix-empty {
-  color: var(--ant-color-text-quaternary, rgb(0 0 0 / 25%));
-}
-
-.price-compare-product-items {
-  margin-top: var(--space-6);
-  padding-left: var(--space-xl);
 }
 
 /* 规格列: 商品选择 + 可选的长度切换按钮(9米↔12米) */

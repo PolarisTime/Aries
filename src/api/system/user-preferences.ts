@@ -20,17 +20,6 @@ const columnSettingsPageSchema = z.object({
 })
 
 /**
- * 列表页列设置的读接口（v2：`GET /account/settings` 的 `pages` 字段）。
- *
- * <p>旧的 preferences 别名端点已删除；保留函数名是为了让调用方不感知端点迁移。
- * 列设置与个人设置共用同一次 GET（`user-settings-sync` 里的单飞请求）。</p>
- */
-export async function getUserColumnSettings() {
-  const settings = await getUserAccountSettings()
-  return { pages: settings.pages }
-}
-
-/**
  * 列表页列设置的写接口（v2：`PUT /account/settings` 的 `pages` 字段，整段替换）。
  *
  * <p>只提交 `pages`，不会带上 `sections`：服务端对缺失字段保持原样，因此列设置保存

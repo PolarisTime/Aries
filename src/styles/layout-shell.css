@@ -876,186 +876,6 @@
   line-height: 1;
 }
 
-/* ===== 全局多标签页导航条（Header 正下方、内容区正上方，常规流内布局） ===== */
-
-/* 标签栏宿主：Tabs 与超限指示器并排。指示器必须在 tablist 之外（见 LayoutTabBar 注释）。 */
-.leo-tabbar-keyboard-host {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  /*
-   * 页头三层（标签栏 / 面包屑 / 内容卡）统一左缘 16px、统一底色层次：
-   * 标签栏铺浅灰底表示"这一层是工作区标签"，面包屑退成无底色的一条说明，
-   * 内容卡再浮起白色。改造前标签栏透明 + 面包屑白底各带一条分隔线，
-   * 两条几乎等高、颜色又不同，看起来是"碎的两条带子"。
-   */
-  /*
-   * 标签栏是一条"页签条"：底色比页面浅一档、底部一条实线分隔。
-   * 改造前底色 #f5f5f5、分隔线 #f0f0f0 与页面背景几乎同色，整条读成了"一行文字"，
-   * 用户反馈"标签页不太明显"；现在分隔线用 --ant-color-border(#d9d9d9)，
-   * 页签本身再带边框与主色顶条，层级一眼可辨。
-   */
-  background: var(--theme-surface-hover);
-  border-bottom: 1px solid var(--ant-color-border, #d9d9d9);
-}
-
-.leo-tabbar {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: var(--app-tabbar-height);
-  overflow: hidden;
-}
-
-/* nav 默认 margin 与内容占位已在 LayoutTabBar 经 v6 语义 styles 内联关闭 */
-.leo-tabbar .ant-tabs-nav {
-  /* 与面包屑文字、内容卡左缘对齐：16px；标签自身的内边距再往里 */
-  padding: 0 var(--space-md);
-}
-
-/* 标签之间留 4px 缝，读起来是"一叠页签"而不是"一串文字" */
-.leo-tabbar.ant-tabs-card > .ant-tabs-nav .ant-tabs-nav-list {
-  gap: var(--space-xxs);
-}
-
-/*
- * 页签卡片化：未选中透明、hover 浮白、选中白底 + 细边框 + 轻阴影。
- *
- * editable-card 默认给相邻标签画分隔线并让选中态只靠背景差，
- * 在浅灰底上几乎看不出"当前在哪个页"；这里统一改成"浮起的白色卡片"，
- * 选中态再用主色文字 + 600 字重强化。
- */
-/*
- * 页签做成"文件夹页签"（Excel 工作表标签的观感）：上圆角、下直边、贴住页签条底边。
- * 每个页签都有可见边框（不只是选中项），选中项再用主色顶条 + 白底 + 600 字重拔高，
- * 未选中项淡灰底、弱字色 —— 这样"哪一叠页签、当前在哪一页"同时可读。
- */
-.leo-tabbar.ant-tabs-card.ant-tabs-top > .ant-tabs-nav .ant-tabs-nav-list {
-  align-items: flex-end;
-}
-
-.leo-tabbar.ant-tabs-card.ant-tabs-top > .ant-tabs-nav .ant-tabs-tab {
-  position: relative;
-  height: 32px;
-  margin: 0;
-  padding: 0 var(--space-sm);
-  color: var(--theme-text-muted);
-  font-size: 13px;
-  line-height: 1;
-  background: var(--ant-color-fill-quaternary, #f5f5f5);
-  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
-  border-bottom: 0;
-  border-radius: var(--ant-border-radius, 6px) var(--ant-border-radius, 6px) 0 0;
-  transition:
-    color 0.12s,
-    background 0.12s,
-    border-color 0.12s;
-}
-
-.leo-tabbar.ant-tabs-card.ant-tabs-top
-  > .ant-tabs-nav
-  .ant-tabs-tab
-  + .ant-tabs-tab {
-  /* editable-card 给相邻标签加的分隔线/负边距全部清掉，间距由 nav-list 的 gap 管 */
-  margin-inline-start: 0;
-  border-inline-start: 1px solid transparent;
-}
-
-.leo-tabbar.ant-tabs-card.ant-tabs-top > .ant-tabs-nav .ant-tabs-tab:hover {
-  color: var(--theme-text);
-  background: var(--theme-surface);
-  border-color: var(--ant-color-border, #d9d9d9);
-}
-
-.leo-tabbar.ant-tabs-card.ant-tabs-top
-  > .ant-tabs-nav
-  .ant-tabs-tab.ant-tabs-tab-active {
-  color: var(--theme-primary-text);
-  background: var(--theme-surface);
-  border-color: var(--ant-color-border, #d9d9d9);
-  border-bottom: 0;
-  /* 比未选中页签高 2px：视觉上"抬起来"，与 Excel 当前工作表标签一致 */
-  height: 34px;
-}
-
-/*
- * 选中页签的主色顶条: 2px，宽度覆盖到边框外沿（因此用 -1px 负偏移）。
- * 这是"当前在哪一页"的主要视觉信号 —— 只靠底色深浅在浅色主题下不够。
- */
-.leo-tabbar.ant-tabs-card.ant-tabs-top
-  > .ant-tabs-nav
-  .ant-tabs-tab.ant-tabs-tab-active::after {
-  content: "";
-  position: absolute;
-  inset: -1px -1px auto -1px;
-  height: 2px;
-  background: var(--theme-primary);
-  border-radius: var(--ant-border-radius, 6px) var(--ant-border-radius, 6px) 0 0;
-}
-
-.leo-tabbar.ant-tabs-card
-  > .ant-tabs-nav
-  .ant-tabs-tab-active
-  .leo-tabbar-label {
-  color: var(--theme-primary-text);
-  font-weight: 600;
-}
-
-/* 选择器写法有讲究：这几条不能以「容器选择器 + 关闭按钮类名」直接开头 ——
-   比价页的无障碍契约 spec 用字面量定位那条 24×24 规则，前缀相同会先命中本块。 */
-.leo-tabbar .ant-tabs-tab:hover .ant-tabs-tab-remove,
-.leo-tabbar .ant-tabs-tab:focus-visible .ant-tabs-tab-remove,
-.leo-tabbar .ant-tabs-tab-active .ant-tabs-tab-remove {
-  opacity: 1;
-}
-
-/* antd 运行时注入的 ::before 底边框与项目样式表特异性平级、注入更晚，
- * 必须提升选择器特异性才能移除，否则与下方容器边框形成双层灰线 */
-.leo-tabbar.ant-tabs .ant-tabs-nav::before {
-  border-bottom: none;
-}
-
-/* v6 内容区外层占位（.ant-tabs-body-holder）无语义 styles key 可关；
- * 其 flex:auto 会吞掉标签栏剩余高度形成幽灵缝隙，提升特异性整体隐藏 */
-.leo-tabbar.ant-tabs .ant-tabs-body-holder {
-  display: none;
-}
-
-.leo-tabbar .leo-tabbar-label {
-  display: inline-block;
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: bottom;
-  user-select: none;
-}
-
-/* 标签关闭按钮: antd 默认命中区仅 12×12, 不足 WCAG 2.2 AA(2.5.8) 的 24×24 */
-.leo-tabbar .ant-tabs-tab-remove {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  min-height: 24px;
-  margin-inline-start: 0;
-  /* 默认只留极淡的形，hover / 选中 / 键盘聚焦时才实显：十几个标签同时挂十几个 × 太吵。
-     命中区与 Tab 序列不受影响（opacity 不改变可聚焦性）。 */
-  opacity: 0.45;
-  transition: opacity 0.12s;
-}
-
-/* 超限指示器：候选标签全被保护时淘汰停止、标签数刻意超出上限，必须让用户看见。
-   它是非交互状态元素，不进入 Tab 序列，因此不需要焦点环。
-   选择器不带 .leo-tabbar 前缀 —— 它是 Tabs 的兄弟节点，不在 tablist 内。 */
-.leo-tabbar-keyboard-host .leo-tabbar-overlimit {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  margin-inline-start: var(--space-xs);
-  padding-inline-end: var(--space-xs);
-  cursor: help;
-}
-
 /* 多标签页面板：常驻挂载，hidden 属性切换显隐以保留页面状态 */
 .leo-tab-panel {
   position: relative;
@@ -1154,15 +974,6 @@
   scrollbar-gutter: stable;
 }
 
-.account-section {
-  padding: var(--space-xxs) 0 28px;
-  border-bottom: 1px solid var(--theme-border-subtle);
-}
-
-.account-section + .account-section {
-  padding-top: 28px;
-}
-
 .account-form {
   max-width: 860px;
 }
@@ -1173,20 +984,6 @@
   padding-top: var(--space-xxs);
 }
 
-.system-table-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-  align-items: center;
-  justify-content: flex-end;
-  min-width: 0;
-}
-
-.system-table-toolbar .ant-select {
-  flex: 0 0 auto;
-}
-
-.system-table-toolbar > .ant-btn,
 .settings-standard-page {
   width: 100%;
   height: 100%;
@@ -1531,15 +1328,6 @@
   background: var(--theme-surface);
   border: 0;
   border-radius: 0;
-}
-
-.module-workspace-title {
-  margin: 0;
-  color: var(--theme-text);
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 24px;
-  letter-spacing: 0;
 }
 
 /*
@@ -2288,10 +2076,6 @@
   color: var(--theme-text-muted-light);
   font-size: 14px;
   line-height: 1;
-}
-
-.dashboard-sidebar-panels .dashboard-panel {
-  height: auto;
 }
 
 /* ===== 待办工作台 ===== */

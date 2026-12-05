@@ -30,7 +30,6 @@ vi.mock('@/api/core/idempotency', () => ({
 }))
 
 import {
-  getUserColumnSettings,
   saveUserAccountSettings,
   saveUserColumnSettings,
   userAccountSettingsSchema,
@@ -58,18 +57,6 @@ describe('user-preferences（/account/settings v2）', () => {
   beforeEach(() => {
     apiGetMock.mockReset()
     apiPutMock.mockReset()
-  })
-
-  it('列设置读取走 /account/settings 的 pages（不再有旧的 preferences 端点）', async () => {
-    apiGetMock.mockResolvedValueOnce(settingsPayload)
-
-    const result = await getUserColumnSettings()
-
-    expect(apiGetMock).toHaveBeenCalledWith(
-      ENDPOINTS.ACCOUNT_SETTINGS,
-      userAccountSettingsSchema,
-    )
-    expect(result.pages['sales-order'].orderedKeys).toEqual(['no', 'customer'])
   })
 
   it('列设置保存只提交 pages（整段替换），并带幂等键', async () => {

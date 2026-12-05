@@ -385,43 +385,6 @@ export function resolveRef(
   return { refDate, refPeriod }
 }
 
-export type SheetSummary = {
-  filled: number
-}
-
-/**
- * 统计已填格数（网价与现货都有的格子）。
- *
- * @param lengthPremiums 定尺名称 → 每吨加价（来自定尺主数据）；空表时走迁移兜底，
- * 兜底的旧「项目级 12 米加价」取自 `sheet.lengthPremium`（唯一来源，不另加参数）。
- */
-export function computeSummary(
-  data: PriceData | null,
-  sheet: PriceSheet,
-  rows: PriceRow[],
-  brands: Brand[],
-  lengthPremiums: Readonly<Record<string, number>>,
-): SheetSummary {
-  let filled = 0
-  for (const row of rows) {
-    for (const brand of brands) {
-      const auto = netPrice(
-        data,
-        sheet.refDate,
-        sheet.refPeriod,
-        brand.name,
-        row,
-        lengthPremiums,
-        sheet.lengthPremium,
-      )
-      const spot = sheet.inputs[`${brand.name}:${row.id}`]?.spot
-      if (auto === undefined || spot === undefined) continue
-      filled += 1
-    }
-  }
-  return { filled }
-}
-
 /**
  * 现货价查询的缓存键（表格与批次角标共用同一份）。
  *

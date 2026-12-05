@@ -204,23 +204,6 @@ const projectPageResponseSchema = exactPageSchema(
   }),
 )
 
-export function toProjectAbbreviationOptions(
-  rows: RawProjectPageRow[],
-): ProjectAbbreviationOption[] {
-  return rows.map((row, index) => {
-    const value = parseEntityId(row.id, `projects[${index}].id`)
-    const projectName = asString(row.projectName).trim()
-    const projectNameAbbr = asString(row.projectNameAbbr).trim()
-    const label = projectNameAbbr || projectName || `#${value}`
-
-    return {
-      value,
-      label,
-      title: projectName || label,
-    }
-  })
-}
-
 /** 允许品牌/材质列表归一化: 只保留去重后的非空字符串, 非数组统一按未配置处理。 */
 function normalizeAllowedSpec(value: unknown): string[] {
   if (!Array.isArray(value)) {
@@ -539,12 +522,6 @@ async function fetchAllEnabledProjectRows(
     ),
   )
   return [firstPage, ...restPages].flatMap((page) => page.content)
-}
-
-export async function fetchProjectAbbreviationOptions(
-  signal?: AbortSignal,
-): Promise<ProjectAbbreviationOption[]> {
-  return toProjectAbbreviationOptions(await fetchAllEnabledProjectRows(signal))
 }
 
 /** 拉取全部启用项目的标准选项（含客户 ID 与结算主体快照），供项目期初往来等跨客户选项目场景复用。 */

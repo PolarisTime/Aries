@@ -394,19 +394,6 @@ export async function fetchLengthPremiumOptions(
   }))
 }
 
-/** 查询单条定尺加价；不存在返回 404。 */
-export async function getLengthPremium(
-  id: EntityId,
-  signal?: AbortSignal,
-): Promise<LengthPremiumRecord> {
-  const raw = await apiGet(
-    ENDPOINTS.LENGTH_PREMIUM(id),
-    rawLengthPremiumSchema,
-    { signal },
-  )
-  return toLengthPremiumRecord(raw, 0)
-}
-
 /** 新增定尺加价；成功返回 201 + Location。 */
 export async function createLengthPremium(
   payload: LengthPremiumInputDraft,

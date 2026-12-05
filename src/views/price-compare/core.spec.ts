@@ -5,7 +5,6 @@ import {
   buildVarietyOptions,
   canonicalCategory,
   categoriesOf,
-  computeSummary,
   dataKeyOf,
   deriveSheetPricing,
   filterVarieties,
@@ -170,53 +169,7 @@ describe('netPrice', () => {
   })
 })
 
-describe('computeSummary', () => {
-  const sheet = (inputs: PriceSheet['inputs']): PriceSheet => ({
-    id: 's1',
-    name: 's',
-    projectId: '',
-    projectName: '',
-    orderDate: '2026-09-09',
-    refDate: '2026-09-10',
-    refPeriod: '9:30 上午',
-    lengthPremium: 30,
-    status: 'QUOTING',
-    rows: [],
-    inputs,
-  })
-
-  it('差价 = 网价 − 现货 − 运费, 统计已填格数', () => {
-    const summary = computeSummary(
-      data,
-      sheet({ '_:r1': { ton: 10 }, '中天:r1': { spot: 3280 } }),
-      [row12],
-      brands,
-      lengthPremiums12,
-    )
-    expect(summary.filled).toBe(1)
-  })
-
-  it('缺现货时不计入已填数', () => {
-    expect(
-      computeSummary(
-        data,
-        sheet({ '中天:r1': { spot: 3280 } }),
-        [row12],
-        brands,
-        lengthPremiums12,
-      ).filled,
-    ).toBe(1)
-    expect(
-      computeSummary(
-        data,
-        sheet({ '_:r1': { ton: 10 } }),
-        [row12],
-        brands,
-        lengthPremiums12,
-      ).filled,
-    ).toBe(0)
-  })
-
+describe('netPrice 定尺加价', () => {
   it('主数据有值时按定尺加价，不再有类别门禁', () => {
     const rowRebar12: PriceRow = {
       id: 'x',

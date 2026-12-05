@@ -134,8 +134,6 @@ export const enUS = {
     accessDenied: 'Access denied',
     serverBusy: 'Server is busy, please try again later',
     networkError: 'Network connection error',
-    timeout: 'Request timed out',
-    serverError: 'Server response error, please try again later',
     networkHint: 'Check your network connection and try again',
     forbiddenHint: 'Contact your administrator to request access',
     runtimeHint:
@@ -254,7 +252,6 @@ export const enUS = {
       },
       project: {
         title: 'Customer Project',
-        hint: 'Maintain customer project records',
       },
       payment: {
         title: 'Payment',
@@ -288,18 +285,12 @@ export const enUS = {
         title: 'Freight Statement',
         hint: 'Summarize freight settlement',
       },
-      loadingDescription: 'Loading business flow description...',
     },
     info: {
       userName: 'Current User',
-      loginName: 'Login Account',
       companyName: 'Company',
-      lastLogin: 'Last Login',
-      accountInfo: 'Account Info',
-      activeSessions: 'Active Sessions',
     },
     sections: {
-      overview: 'Overview',
       businessFlow: 'Business Flow',
     },
     alerts: {
@@ -325,7 +316,6 @@ export const enUS = {
     export: 'Export',
     import: 'Import',
     refresh: 'Refresh',
-    submit: 'Submit',
     table: {
       /* Override antd v6's hard-coded English checkbox names. */
       selectAllRows: 'Select all rows on this page',
@@ -349,8 +339,6 @@ export const enUS = {
       dragDroppedAt: '{{row}} dropped, now at position {{position}}',
       dragDropped: '{{row}} dropped, order unchanged',
       dragCancel: 'Move cancelled, {{row}} order unchanged',
-      moveUp: 'Move up',
-      moveDown: 'Move down',
       /** Button tooltip: after one click, press Enter to keep moving without re-aiming. */
       moveUpTip: 'Move up (click once, then press Enter to keep moving)',
       moveDownTip: 'Move down (click once, then press Enter to keep moving)',
@@ -361,8 +349,6 @@ export const enUS = {
     back: 'Back',
     close: 'Close',
     ok: 'OK',
-    yes: 'Yes',
-    no: 'No',
     relativeTime: {
       justNow: 'just now',
       second: '{{count}}s ago',
@@ -381,10 +367,8 @@ export const enUS = {
     status: 'Status',
     remark: 'Remark',
     operation: 'Operation',
-    createdAt: 'Created',
     updatedAt: 'Updated',
     keyword: 'Keyword',
-    detail: 'Detail',
     loading: 'Loading...',
     loadingIndicatorAnnouncing: 'Loading data…',
     /** Retry button copy in error states (same meaning as error.retry). */
@@ -399,12 +383,10 @@ export const enUS = {
     pleaseInput: 'Please input',
     confirmLogout: 'Confirm Logout',
     skipToContent: 'Skip to main content',
-    logout: 'Sign Out',
     saveSuccess: 'Saved Successfully',
     addSuccess: 'Added Successfully',
     editSuccess: 'Updated Successfully',
     deleteSuccess: 'Deleted Successfully',
-    deleteConfirm: 'Confirm Delete?',
     unsavedChangesTitle: 'Unsaved Changes',
     unsavedChangesContent:
       'Your changes have not been saved. Continuing will discard them.',
@@ -429,9 +411,6 @@ export const enUS = {
       settings: 'Column settings…',
     },
     resetColumnWidths: 'Reset column widths',
-    saveAndAudit: 'Save & Audit',
-    auditConfirm:
-      'After audit, the document will be locked and cannot be edited. Continue?',
     confirmLogoutContent: 'Are you sure you want to sign out?',
     displaySettingsSaved: 'Display settings saved',
     brandSubtitle: 'Steel Trading Business Platform',
@@ -441,10 +420,8 @@ export const enUS = {
     backendVersion:
       'Backend v{{version}} · Build time {{buildTime}} · Build SHA-1 {{gitCommit}}',
     versionUnknown: '--',
-    confirmAudit: 'Confirm Audit',
     saveFailed: 'Save failed',
     saveFailedRetry: 'Save failed, please try again later',
-    query: 'Query',
     masterData: 'Master Data',
     purchaseChain: 'Procurement',
     salesChain: 'Sales',
@@ -454,8 +431,6 @@ export const enUS = {
       'From contracts and orders, through inbound and reconciliation, to payment.',
     salesChainDesc:
       'From contracts and orders, through outbound and reconciliation, to receipt.',
-    prevPage: 'Previous',
-    nextPage: 'Next',
     importParentFailed: 'Failed to import parent document',
     parentDocumentLoadFailed:
       'Failed to load document {{no}}; it may have been deleted or be inaccessible',
@@ -468,8 +443,6 @@ export const enUS = {
     importParentSuccess:
       'Imported {{parentCount}} parent document(s), {{itemCount}} line item(s)',
     importParentSuccessSimple: 'Imported {{itemCount}} line item(s)',
-    disabled: 'Disabled',
-    batchDelete: 'Batch Delete',
   },
   finance: {
     filters: {
@@ -555,23 +528,11 @@ export const enUS = {
     },
   },
   auth: {
-    login: 'Sign In',
-    logout: 'Sign Out',
-    loginName: 'Username',
-    password: 'Password',
-    remember: 'Remember me',
     loginSuccess: 'Login successful',
     loginFailed: 'Login failed',
-    logoutSuccess: 'Logged out',
-    sessionExpired: 'Session expired, please sign in again',
-    initialSetup: 'Initial Setup',
     loginview: {
       heroSubtitle:
         'An integrated operations hub for purchasing, sales, inventory, and finance',
-      backendOnline: 'Backend service online',
-      backendOffline: 'Backend service offline',
-      setupReady: 'System ready',
-      setupPending: 'Initialization pending',
     },
     loginform: {
       step: 'Password Verification',
@@ -595,9 +556,6 @@ export const enUS = {
       setupTokenPlaceholder: 'Enter the deployment setup token',
       setupTokenRequired: 'Please enter the setup token',
       setupTokenInvalid: 'The setup token format is invalid',
-      alreadyCompletedRedirect:
-        'System initialization is complete. Redirecting to sign-in.',
-      loadStatusFailed: 'Failed to load initialization status',
       operationFailed: 'Operation failed',
       passwordMismatch: 'The two passwords do not match',
       accountCreateSuccess: 'Account created',
@@ -617,14 +575,6 @@ export const enUS = {
       },
     },
     error: {
-      network: 'Network error, please check your connection',
-      timeout: 'Request timed out, please try again',
-      sessionExpired: 'Session expired, please sign in again',
-      forbidden: 'Access denied',
-      notFound: 'API endpoint not found',
-      serverError: 'Service temporarily unavailable, please try again later',
-      generic: 'Request failed, please try again later',
-      loginFailed: 'Login failed',
       missingTokenOrUser: 'Login response missing token or user info',
       sessionRestoreFailed: 'Session restore failed',
     },
@@ -690,11 +640,7 @@ export const enUS = {
     /** Section titles shared by master-data dialogs and document editors */
     formSections: {
       weightPrice: 'Weight & price',
-      contactSettlement: 'Contact & settlement',
       basic: 'Basic information',
-      delivery: 'Delivery',
-      schedule: 'Dates & operator',
-      contact: 'Contact',
       vehicle: 'Vehicles & drivers',
       settlement: 'Settlement',
       other: 'Other',
@@ -753,9 +699,7 @@ export const enUS = {
       removeGroup: 'Remove group {{index}}',
       emptyGroup: 'No items',
       dragGroup: 'Drag group {{index}}',
-      dragRow: 'Drag row {{index}}',
       restoreDefault: 'Restore Default Order',
-      splitItem: 'Split quantity',
       /** Context menu only: opens the split dialog, so it keeps the APG ellipsis (visible button text unchanged) */
       splitItemMenuLabel: 'Split quantity…',
       /** Accessible name of the item row context menu */
@@ -846,16 +790,6 @@ export const enUS = {
     statusActions: {
       audit: 'Audit',
       reverseAudit: 'Reverse Audit',
-      confirmAuditTitle: 'Audit this document?',
-      confirmAuditContentReversible:
-        '"{{no}}" will change from "{{from}}" to "{{to}}". The document then enters the downstream flow; you can undo it later via "Reverse Audit".',
-      confirmAuditContentFinal:
-        '"{{no}}" will change from "{{from}}" to "{{to}}". The document then enters the downstream flow, and this module has no reverse-audit entry, so it cannot be rolled back.',
-      confirmAuditOk: 'Audit',
-      confirmReverseAuditTitle: 'Reverse the audit of this document?',
-      confirmReverseAuditContent:
-        '"{{no}}" will move back from "{{from}}" to "{{to}}". This revokes the effective audit; the document must go through auditing again.',
-      confirmReverseAuditOk: 'Reverse Audit',
       confirm: 'Confirm',
       reverseConfirm: 'Reverse Confirmation',
       approve: 'Approve',
@@ -870,16 +804,8 @@ export const enUS = {
         'Material "{{material}}" has no quantity unit. Complete the material master data before saving.',
     },
     itemColumns: {
-      brand: 'Brand',
-      material: 'Material',
-      spec: 'Spec',
-      length: 'Length',
-      quantity: 'Qty',
       weightTon: 'Weight(ton)',
-      unitPrice: 'Unit Price',
       amount: 'Amount',
-      warehouseName: 'Warehouse',
-      sourceNo: 'Outbound No',
       materialSearchPlaceholder:
         'Search brand / category / material / spec / length',
       warehousePlaceholder: 'Select warehouse',
@@ -893,7 +819,6 @@ export const enUS = {
     nextModule: {
       createPurchaseInbound: 'Create Inbound',
       createSalesOutbound: 'Create Outbound',
-      createFreightBill: 'Create Freight Bill',
     },
     saveResult: {
       success: 'Saved Successfully',
@@ -927,7 +852,6 @@ export const enUS = {
     },
     attachment: {
       title: 'Attachments',
-      upload: 'Upload',
       uploadHint:
         'Click or drag to upload multiple files, or paste images/files directly in this area',
       noPreviewUrl: 'No preview URL available',
@@ -958,7 +882,6 @@ export const enUS = {
       supplierName: 'Supplier',
       carrierName: 'Carrier',
       orderNo: 'Document No',
-      contractNo: 'Contract No',
       outboundNo: 'Outbound No',
       inboundNo: 'Inbound No',
       freightNo: 'Freight No',
@@ -967,7 +890,6 @@ export const enUS = {
       last7Days: 'Last 7 days',
       last30Days: 'Last 30 days',
       thisMonth: 'This month',
-      selectPlaceholder: 'Select {{label}}',
       inputPlaceholder: 'Enter {{label}}',
       quickFilters: 'Quick Filters',
       conditions: 'Filters',
@@ -982,7 +904,6 @@ export const enUS = {
       relatedFreightBill: 'Related Freight Bill',
       freightBill: 'Freight Bill',
       salesOrder: 'Sales Order',
-      activeCount: '{{count}} active',
       expandMore: 'Expand ({{count}})',
       noMoreFilters: 'No more filters',
       /* Filter-in-effect hint: counts only conditions differing from defaults. */
@@ -1040,7 +961,6 @@ export const enUS = {
       noContract: 'No valid sales contract is linked to this project',
       amountUsage: 'Contract amount usage',
       tonnageUsage: 'Contract tonnage usage',
-      deliveredTonnage: 'Delivered tonnage',
       unreconciledTonnage: 'Unreconciled tonnage',
       pendingHint: 'Includes the unsaved draft: {{amount}} / {{tonnage}} t',
     },
@@ -1146,7 +1066,6 @@ export const enUS = {
     },
     workspace: {
       closeAria: 'Close workspace',
-      currentPageSummary: 'Current page summary',
       pagination: 'List pagination',
       paginationRange: '{{start}}-{{end}} / {{total}} total',
     },
@@ -1163,16 +1082,10 @@ export const enUS = {
       importItems: 'Import {{label}} Items',
       deleteSelected: 'Delete Selected',
       duplicateItem: 'Duplicate Row',
-      duplicateItemAriaLabel: 'Duplicate row: {{label}}',
-      importedItemNotDuplicable: 'Imported rows cannot be duplicated',
       autoSortItems: 'Auto Sort',
       autoSortBySourceNo: 'By bill number',
-      autoSortByBillTime: 'Sort by date',
       autoSortByBillTimeAscending: 'Sort by date (ascending)',
       autoSortByBillTimeDescending: 'Sort by date (descending)',
-      emptyTextWithImport:
-        'No items yet. Add manually or import from parent document.',
-      emptyText: 'No items yet. Add manually.',
       parentDoc: 'Parent Document',
       selectParent: 'Select {{label}}',
       freightGroupSourceLabel: 'Source freight bill',
@@ -1231,10 +1144,6 @@ export const enUS = {
       expandDetailColumn: 'Expand detail',
       noData: 'No data',
       sequence: 'No.',
-      /* Header of the trailing row-actions column: the visible entry to the row menu.
-         Touch devices have no right-click, so this is the only discoverable entry
-         to row-level commands such as edit/audit/attachments (WCAG 2.2 SC 2.1.1). */
-      moreActionsColumn: 'Actions',
       /** Shown when virtual scrolling disables the row context menu */
       virtualModeHint:
         'This list is large and uses virtual scrolling, so the row context menu is unavailable. Select a row and use the toolbar actions instead.',
@@ -1259,7 +1168,6 @@ export const enUS = {
       weight: 'Weight',
       /* Goods Amount = line total; Total incl. Expenses 与列表 Total Amount 同口径（P2-2）。 */
       goodsAmount: 'Goods Amount',
-      amount: 'Amount',
       expenseAmount: 'Expense Total',
       totalAmountWithExpense: 'Total incl. Expenses',
       /* Draft totals row under the editor item table; {{rows}} is the draft row count. */
@@ -1290,7 +1198,6 @@ export const enUS = {
       totalLabel: 'Total',
       remainingLabel: 'Remaining',
       contractLabel: 'Contract',
-      relatedProject: 'Related project: ',
       notConnected: 'Not connected',
     },
     editorForm: {
@@ -1307,7 +1214,6 @@ export const enUS = {
     },
     parentSelector: {
       title: 'Select Parent Document',
-      selectedCount: '{{count}} selected',
       cancel: 'Cancel',
       confirmImport: 'Confirm Import',
       selectedDocuments: 'Selected Documents',
@@ -1317,7 +1223,6 @@ export const enUS = {
       noSelectionHint:
         'No documents selected yet. Check items to pin them here.',
       paginationTotal: 'Total {{count}}',
-      viewDetail: 'View details',
       collapseDetail: 'Collapse details',
       expandDetail: 'Expand details',
       detailLines: '{{count}} items',
@@ -1377,8 +1282,6 @@ export const enUS = {
       weighRequired:
         'Row {{row}}: this category requires weigh-based inbound. Please change the settlement mode to weigh.',
       weighWeightRequired: 'Please enter the weigh weight for row {{row}}',
-      lockedSalesWeightExceeded:
-        'Row {{row}}: weigh weight is lower than locked sales weight {{locked}} ton. Please adjust the weigh weight, or reverse-audit the sales outbound/order before saving.',
       purchaseInboundSourceRequired:
         'Row {{row}}: source purchase order item is required',
       purchaseInboundWarehouseRequired:
@@ -1396,8 +1299,6 @@ export const enUS = {
       lineItemRequired: 'Please enter {{label}} for row {{row}}',
       fieldRequired: 'Please enter {{label}}',
       minOneItem: 'Please add at least one line item',
-      parentRelationOccupied:
-        '{{parentLabel}}{{parentNo}} is already linked to {{occupiedNo}}',
       errorSummarySuffix: 'and {{count}} other issue(s)',
     },
     columns: {
@@ -1424,12 +1325,8 @@ export const enUS = {
       warehouseName: 'Warehouse Name',
       batchNo: 'Batch No',
       materialName: 'Material Name',
-      orderNo: 'Document No',
       customerName: 'Customer',
       projectName: 'Project',
-      purchaseOrderNo: 'PO No',
-      salesOrderNo: 'SO No',
-      inboundNo: 'Inbound No',
       outboundNo: 'Outbound No',
       outboundRemainingQuantity: 'Remaining Outbound Qty',
       remainingQuantity: 'Not Received',
@@ -1482,26 +1379,8 @@ export const enUS = {
         importColumnRowNumber: 'Row',
         importColumnOutcome: 'Outcome',
         importColumnReason: 'Failure Reason',
-        versionHistoryAction: 'Version History',
-        versionHistoryTitle: 'Material Version History',
-        versionHistorySelectSingle: 'Select a single material first',
-        versionHistoryEmpty: 'No version history',
-        versionHistoryLoadFailed: 'Failed to load version history',
-        versionHistoryColumnTime: 'Changed At',
-        versionHistoryColumnSource: 'Source',
-        versionHistoryColumnType: 'Type',
-        versionHistoryColumnBatch: 'Import Batch',
-        versionHistoryColumnRemark: 'Remark',
-        versionHistoryColumnDiff: 'Field Changes',
         versionHistoryNoChange: 'No field changes',
         versionHistoryFieldEmpty: 'Empty',
-        historySourceManual: 'Manual',
-        historySourceImport: 'Import',
-        historySourceRollback: 'Rollback',
-        historyTypeCreated: 'Created',
-        historyTypeUpdated: 'Updated',
-        historyTypeDeleted: 'Deleted',
-        historyTypeRollback: 'Rollback',
         importPreviewTitle: 'Import Preview',
         importPreviewFailed: 'Failed to preview import',
         importPreviewSummary:
@@ -1517,7 +1396,6 @@ export const enUS = {
           'Rollback batch {{batchNo}}? Created materials will be soft-deleted and updated materials will be restored to their pre-import values.',
         rollbackSuccess: 'Batch rollback completed',
         rollbackFailed: 'Failed to rollback batch',
-        rollbackResultTitle: 'Rollback Result',
         rollbackTotal: 'Batch Rows',
         rollbackCreatedRolledBack: 'Created Rolled Back',
         rollbackUpdatedRestored: 'Updated Restored',
@@ -1545,12 +1423,9 @@ export const enUS = {
         createPayment: 'Create payment',
         businessType: 'Business type',
         paymentPurpose: 'Payment purpose',
-        statementSettlement: 'Statement settlement',
-        purchasePrepayment: 'Purchase prepayment',
         supplier: 'Supplier',
         carrier: 'Carrier',
         draft: 'Draft',
-        paid: 'Paid',
         paymentDate: 'Payment date',
         paymentNo: 'Payment no.',
         counterparty: 'Counterparty',
@@ -1558,15 +1433,7 @@ export const enUS = {
         payType: 'Payment method',
         amount: 'Amount',
         status: 'Status',
-        relatedStatement: 'Related statement',
-        sourcePurchaseOrderId: 'Source purchase order ID',
-        purchaseOrderNo: 'Purchase order no.',
-        supplierCode: 'Supplier code',
-        supplierName: 'Supplier name',
-        settlementCompanyId: 'Settlement company ID',
         settlementCompany: 'Settlement company',
-        parentPurchaseOrder: 'Purchase order',
-        selectPurchaseOrder: 'Select purchase order',
         operator: 'Operator',
         remark: 'Remark',
         bankTransfer: 'Bank transfer',
@@ -1579,17 +1446,12 @@ export const enUS = {
         receipt: 'Receipts',
         createReceipt: 'Create receipt',
         draft: 'Draft',
-        received: 'Received',
         receiptDate: 'Receipt date',
         receiptNo: 'Receipt no.',
-        customer: 'Customer',
-        customerCode: 'Customer code',
-        project: 'Project',
         receiptPurpose: 'Receipt purpose',
         receiptMethod: 'Receipt method',
         amount: 'Amount',
         status: 'Status',
-        relatedStatement: 'Related statement',
         operator: 'Operator',
         remark: 'Remark',
         bankTransfer: 'Bank transfer',
@@ -1635,10 +1497,7 @@ export const enUS = {
         freightStatement: 'Freight Statements',
         generateFreightStatement: 'Generate freight statement',
         viewFreightSummary: 'View freight summary',
-        pendingAudit: 'Pending audit',
         audited: 'Audited',
-        unsigned: 'Unsigned',
-        signed: 'Signed',
         period: 'Period',
         statementNo: 'Statement no.',
         carrier: 'Carrier',
@@ -1659,7 +1518,6 @@ export const enUS = {
         freightBill: 'Freight Bills',
         createFreightBill: 'Create freight bill',
         freightBillPlaceholder: 'Enter freight bill no.',
-        unaudited: 'Unaudited',
         audited: 'Audited',
         documentDate: 'Document date',
         freightBillNo: 'Freight bill no.',
@@ -1678,8 +1536,6 @@ export const enUS = {
           'Under fixed freight the unit price is still saved, but for reference only — it is not the settlement basis.',
         totalFreightFromTonnage: 'Calculated as unit price × total weight',
         totalFreightFromFixed: 'Equals the fixed freight amount',
-        customerName: 'Customer',
-        projectName: 'Project',
         auditStatus: 'Audit status',
         remark: 'Remark',
         parentImportButton: 'Import SO Items',
@@ -1698,19 +1554,15 @@ export const enUS = {
         colVehicleType: 'Vehicle Type',
         colPriceMode: 'Price Mode',
         colDefaultSettlementCompany: 'Default Settlement Entity',
-        colDefaultSettlementCompanyId: 'Default Settlement Entity ID',
         colVehiclePlate: 'Plate',
         colVehicleContact: 'Driver',
         colVehiclePhone: 'Driver Phone',
-        colVehicleRemark: 'Remark',
         colVehiclePlate2: 'Plate 2',
         colVehicleContact2: 'Driver 2',
         colVehiclePhone2: 'Driver Phone 2',
-        colVehicleRemark2: 'Remark 2',
         colVehiclePlate3: 'Plate 3',
         colVehicleContact3: 'Driver 3',
         colVehiclePhone3: 'Driver Phone 3',
-        colVehicleRemark3: 'Remark 3',
         formVehiclePlate: 'Plate',
         formVehicleContact: 'Driver',
         formVehiclePhone: 'Driver Phone',
@@ -1732,8 +1584,6 @@ export const enUS = {
         colCustomerCode: 'Customer Code',
         colCustomerName: 'Customer Name',
         colProjectName: 'Related Projects',
-        colProjectNameAbbr: 'Project Abbr',
-        colProjectAddress: 'Project Address',
         colContactName: 'Contact',
         colContactPhone: 'Phone',
         colCity: 'City',
@@ -1750,19 +1600,13 @@ export const enUS = {
         placeholderKeyword: 'Project code / name / abbreviation / customer',
         projectCode: 'Project Code',
         projectName: 'Project Name',
-        projectNameRequired: 'Please enter the project name',
         projectNameAbbr: 'Project Abbreviation',
         customer: 'Customer',
-        customerRequired: 'Please select a customer',
         settlementCompany: 'Settlement Entity',
-        settlementCompanyRequired: 'Please select a settlement entity',
         projectManager: 'Project Manager',
         projectAddress: 'Project Address',
-        priceFloatMode: 'Net price float',
         priceFloatAdd: 'Markup',
         priceFloatSubtract: 'Markdown',
-        priceFloatValue: 'Float amount (CNY/ton)',
-        priceFloatValuePlaceholder: 'e.g. 30',
         quoteSource: 'Price source',
         quoteSourceMysteel: 'Mysteel',
         quoteSourceSteelx: 'SteelX (Xiben)',
@@ -1770,7 +1614,6 @@ export const enUS = {
         allowedBrands: 'Allowed brands',
         allowedMaterials: 'Allowed materials',
         allowedSpecPlaceholder: 'Leave empty for no restriction',
-        sectionBasic: 'Basic information',
         sectionPricing: 'Pricing rules',
         sectionScope: 'Scope & validation',
         sectionQuote: 'Quote config',
@@ -1794,11 +1637,8 @@ export const enUS = {
           'When enabled, HRB400 quotes are used when HRB400E is missing (display only, marked with E)',
         quoteHrb400eFallbackOn: 'On',
         quoteHrb400eFallbackOff: 'Off',
-        sectionOther: 'Other',
         allowedSpecHint:
           'Checked when sales orders import PO items, mismatches raise a warning',
-        allowedSpecUnlimited: 'No restriction',
-        scopeEnforcement: 'Enforcement',
         scopeEnforcementBrand: 'Brand enforcement',
         scopeEnforcementMaterial: 'Material enforcement',
         scopeEnforcementPlaceholder: 'Select enforcement',
@@ -1824,8 +1664,6 @@ export const enUS = {
         priceClosedSettleDays: 'Trading days adjusted when closed',
         priceClosedSettleDaysHint:
           'Trading days to shift in the chosen direction, range 0-30; 0 means no shift (allowed only for order date + later)',
-        priceClosedSettleDaysRequired:
-          'Trading days adjusted when closed must be 1-30; only order date + later (following trading days) allows 0',
         pricePeriodPolicy: 'Quote period policy',
         pricePeriodPolicyHint:
           'Determines which period’s quote is used during delivery verification',
@@ -1880,9 +1718,7 @@ export const enUS = {
         description:
           'Manage sales orders by customer, project, delivery date, and item details.',
         placeholderOrderNo: 'Enter sales / 8-digit / purchase order number',
-        placeholderProductKeyword: 'Material code / brand / spec',
         placeholderPurchaseOrderNo: 'Auto-generated',
-        filterProductKeyword: 'Product Keyword',
         filterDeliveryDate: 'Delivery Date',
         filterProjectName: 'Project',
         /** Empty state for the project select: projects are scoped to the chosen customer. */
@@ -1929,7 +1765,6 @@ export const enUS = {
         netPriceNoPrice:
           '{{items}} and {{count}} row(s) have no net price; fill them manually',
         netPriceFailed: 'Failed to fetch net prices, please retry',
-        netPriceFloatHint: 'Project rule: net price {{mode}} {{value}} CNY/ton',
         netPriceResolving: 'Resolving the pricing basis…',
         netPriceResolveFailed: 'Failed to resolve the pricing basis',
         netPriceBasisLabel: 'Pricing basis',
@@ -2021,15 +1856,10 @@ export const enUS = {
         colWeightAdjustment: 'Weight Adj',
         formOrderNo: 'Inbound No',
         formInboundDate: 'Inbound Date',
-        formBuyer: 'Buyer',
         formTotalWeight: 'Total Weight (ton)',
         formTotalAmount: 'Total Amount',
         parentImportLabel: 'Purchase Order',
         parentImportButton: 'Import PO Items',
-        validationSameSupplier:
-          'Cannot merge purchase orders from different suppliers',
-        validationSameSettlementCompany:
-          'Cannot merge purchase orders with different settlement entities',
         validationPurchaseOrderNoTooLong:
           'PO number cannot exceed {{max}} characters',
       },
@@ -2038,9 +1868,7 @@ export const enUS = {
         description: 'Manage sales outbound and shipment confirmation.',
         placeholderOutboundNo: 'Enter outbound / sales order number',
         placeholderParentImport: 'Enter SO number',
-        placeholderProductKeyword: 'Material code / brand / spec',
         filterOutboundDate: 'Outbound Date',
-        filterProductKeyword: 'Product Keyword',
         filterProjectName: 'Project',
         colOutboundNo: 'Outbound No',
         colSalesOrderNo: 'SO Number',
@@ -2064,8 +1892,6 @@ export const enUS = {
         colCustomerName: 'Customer',
         colProjectName: 'Project',
         colReturnDate: 'Return Date',
-        parentImportLabel: 'Sales Outbound',
-        parentImportButton: 'Import SO Outbound Items',
         sourceImport: {
           action: 'Create Return from Outbound',
           title: 'Create Sales Return from Audited Outbound',
@@ -2103,43 +1929,9 @@ export const enUS = {
         colShortName: 'Supplier Short Name',
         colBrands: 'Operating Brands',
         brandsPlaceholder: 'Select operating brands (multiple)',
-        brandsSelectAction: 'Select brands',
-        brandsTransferTitle: 'Select operating brands',
-        brandsTransferLeft: 'Available',
-        brandsTransferRight: 'Selected',
-        brandsTransferEmpty: 'No operating brands selected',
-        colBrandSpecs: 'Brand Spec Configuration',
-        brandSpecsHint:
-          'Limit the specs and lengths each operating brand may quote: the price board only shows the checked combinations. All are checked by default (full list from material data); uncheck some to store an explicit configuration, and check them all again to fall back to the default.',
-        brandSpecsEmpty:
-          'Select operating brands first, then configure quotable specs per brand',
-        brandSpecsDefaultFull: 'Default: all',
-        brandSpecsConfigured: '{{count}} configured',
-        brandSpecsConfigure: 'Configure',
-        brandSpecsConfigureA11y: 'Configure quotable specs for {{name}}',
-        brandSpecsDialogTitle: 'Quotable specs for {{name}}',
-        brandSpecsDialogHint:
-          'Check the category · material · spec · length combinations this brand may quote. Checking everything equals the default full list and stores no configuration.',
-        brandSpecsTransferA11y: 'Spec transfer for {{name}} ({{field}})',
-        brandSpecsColLength: 'Length',
-        brandSpecsLoading: 'Loading material data…',
-        brandSpecsNoCombos:
-          'No spec combinations for {{name}} in material data',
-        brandSpecsCombosLoadFailed:
-          'Failed to load material data, configuration is unavailable',
-        brandSpecsEmptySelection:
-          'Keep at least one item: uncheck the specs this brand does not quote',
-        brandSpecsLoadFailed: 'Failed to load brand spec configuration',
-        brandSpecsRetry: 'Retry',
-        brandSpecsSaveFailed:
-          'Supplier saved, but the brand spec configuration failed to save. Reopen the supplier and save again.',
         colContactName: 'Contact',
         colContactPhone: 'Phone',
         colCity: 'City',
-        colSettlementMode: 'Settlement',
-        settlementCash: 'Cash',
-        settlementMonthly: 'Monthly',
-        settlementCredit: 'Credit',
       },
       operationLog: {
         operationLog: 'Operation Logs',
@@ -2212,8 +2004,6 @@ export const enUS = {
         totalCount: '{{total}} logs',
       },
       operationLogOptions: {
-        query: 'Query',
-        view: 'View',
         create: 'Create',
         edit: 'Edit',
         delete: 'Delete',
@@ -2270,7 +2060,6 @@ export const enUS = {
       },
       systemCore: {
         keyword: 'Keyword',
-        status: 'Status',
         remark: 'Remark',
         companyInfo: 'Settlement Entity Management',
         companyPlaceholder: 'Entity name / tax no / bank / account',
@@ -2317,7 +2106,6 @@ export const enUS = {
       actionFailed: '{{action}} failed',
       actionCompletedWithFailuresShort:
         '{{action}} finished: {{successCount}} succeeded, {{failedCount}} failed{{skippedPart}}',
-      failureLine: '{{no}}: {{reason}}',
       failureMore:
         '…and {{count}} more failed, retry or check the API response.',
       actionSuccess:
@@ -2343,9 +2131,7 @@ export const enUS = {
       selectPrintTemplate: 'Select Print Template',
       noPrintTemplateConfigured:
         'No print template configured for this document',
-      noPrintableRecords: 'No printable records found in selection',
       singleRecordOnly: 'Printing supports one document at a time only',
-      printScriptGenerationFailed: 'Print script generation failed',
       printServiceUnavailable:
         'Print service unavailable. Please check CLodop or print template configuration',
       noPrintContent: 'No print content generated',
@@ -2376,27 +2162,10 @@ export const enUS = {
       closingAmount: 'Closing balance: ',
     },
     customerProjectActions: {
-      title: 'Projects for {{name}}',
-      create: 'Add Project',
-      edit: 'Edit Project',
-      delete: 'Delete Project',
-      saveSuccess: 'Project saved',
-      deleteSuccess: 'Project deleted',
-      code: 'Project Code',
-      name: 'Project Name',
-      abbreviatedName: 'Project Abbreviation',
-      address: 'Project Address',
-      manager: 'Project Manager',
-      status: 'Status',
-      remark: 'Remark',
-      operations: 'Actions',
-      deleteConfirm: 'Delete this project?',
       selectedCustomerRequired: 'Select one customer record',
     },
     toolbarActions: {
       delete: 'Delete',
-      printPreview: 'Print Preview',
-      directPrint: 'Direct Print',
       exportSelected: 'Export {{count}} selected',
       singleSelectionOnly:
         'Bulk {{action}} supports a single selected record. Select exactly one and try again.',
@@ -2409,9 +2178,6 @@ export const enUS = {
       copyDocNoSuccess: 'Document number copied',
       copyDocNoFailed: 'Copy failed. Please select the number manually',
       attachment: 'Attachments',
-      audit: 'Audit',
-      reverseAudit: 'Reverse Audit',
-      reopenDeliveryVerification: 'Reopen Verification',
       confirmDeliveryVerification: 'Confirm Verification',
     },
     requestError: {
@@ -2426,11 +2192,9 @@ export const enUS = {
       exportFailed: 'Export failed',
     },
     openPages: {
-      unnamedPage: 'Unnamed Page',
       workbench: 'Workbench',
     },
     gridColumns: {
-      actions: 'Actions',
       detail: 'View details',
     },
     columnSettings: {
@@ -2539,12 +2303,7 @@ export const enUS = {
   },
   system: {
     company: {
-      title: 'Settlement Entity Management',
       loadFailed: 'Failed to load settlement entities',
-      saveSuccess: 'Settlement entity information saved',
-      enterpriseMode: 'Entity Maintenance',
-      singleEnterprise: 'Multiple Settlement Entities',
-      subjectStatus: 'Subject Status',
       settlementBanks: 'Settlement Banks',
       supplementNote: 'Additional Notes',
       subjectList: 'Settlement Entities',
@@ -2555,16 +2314,7 @@ export const enUS = {
         'Delete this settlement entity? Entities referenced by customers, carriers, or purchase orders cannot be deleted.',
       deleteSubjectDirtyConfirm:
         'This settlement entity has unsaved changes. Deleting it will discard those changes, and entities referenced by business data still cannot be deleted. Continue?',
-      activeSubjects: 'Active Entities',
-      atLeastOneSettlementAccount: 'Settlement accounts are optional',
-      inputAccountName:
-        'Please enter account name for settlement account {{index}}',
-      inputBankName: 'Please enter bank name for settlement account {{index}}',
-      inputBankAccount:
-        'Please enter bank account for settlement account {{index}}',
       duplicateBankAccount: 'Duplicate bank account: {{account}}',
-      countUnit: '{{count}} items',
-      settlementInfo: 'Settlement Information',
       addBank: 'Add Bank',
       noSettlementAccounts:
         'No settlement accounts maintained. Add one when needed.',
@@ -2590,15 +2340,12 @@ export const enUS = {
       description:
         'Manage print templates by document type and settlement company, with preview, copy, and file synchronization support.',
       newTemplate: 'New Template',
-      editTemplate: 'Edit Template',
       deleteTemplate: 'Delete Print Template',
       preview: 'Preview',
       copy: 'Copy',
       searchPlaceholder: 'Search template name, code, type, or company',
       emptyList: 'No print templates',
       templateContent: 'Template Content',
-      templateName: 'Template Name',
-      templateCode: 'Template Code',
       billType: 'Bill Type',
       templateType: 'Template Type',
       engine: 'Engine',
@@ -2626,8 +2373,6 @@ export const enUS = {
       inputTemplateContent: 'Please enter template content',
     },
     account: {
-      title: 'Personal Account',
-      profileSection: 'Account Profile',
       loginName: 'Login Name',
       userName: 'User Name',
       mobile: 'Mobile',
@@ -2635,7 +2380,6 @@ export const enUS = {
       saveProfile: 'Save Profile',
       profileSaved: 'Profile saved',
       profileSaveFailed: 'Failed to save profile',
-      passwordSection: 'Change Password',
       currentPassword: 'Current Password',
       newPassword: 'New Password',
       confirmPassword: 'Confirm New Password',
@@ -2643,14 +2387,6 @@ export const enUS = {
       passwordChanged: 'Password updated. Please log in again.',
       passwordChangeFailed: 'Failed to update password',
       passwordMismatch: 'The new passwords do not match',
-      rolesSection: 'Roles',
-      rolesHint:
-        'Roles decide which features this account can access. Permissions are maintained by administrators under Role Management.',
-      rolesLabel: 'Assigned Roles',
-      rolesPlaceholder: 'Select roles',
-      saveRoles: 'Save Roles',
-      rolesSaved: 'Roles saved',
-      rolesSaveFailed: 'Failed to save roles',
     },
     role: {
       title: 'Role Management',
@@ -2694,7 +2430,6 @@ export const enUS = {
       userCount: 'Users',
       permissions: 'Permission Matrix',
       permissionMatrixTitle: 'Permission Matrix - {{name}}',
-      permissionsLoadFailed: 'Failed to load permissions',
       permissionSearchPlaceholder:
         'Search resources or permissions, e.g. "Sales Orders" or "Audit"',
       selectAllConfirmTitle: 'Grant all permissions?',
@@ -2875,8 +2610,6 @@ export const enUS = {
       statusDisabled: 'Disabled',
       pendingCompany: 'Settlement entity pending configuration',
       pendingTaxNo: 'Tax number pending configuration',
-      settlementBanks: 'Settlement Banks',
-      unitSuffix: '',
     },
     printTemplateEditor: {
       editTitle: 'Edit Template',
@@ -2933,12 +2666,6 @@ export const enUS = {
   },
   error: {
     retry: 'Retry',
-    accessDenied: 'Access denied',
-    serverBusy: 'Server is busy, please try again later',
-    networkError: 'Network connection error, please check your network',
-    requestTimeout: 'Request timed out, please try again later',
-    serverResponseError: 'Server response error, please try again later',
-    unknownError: 'An unknown error occurred, please click retry',
     serverError: {
       title: 'Cannot Connect to Server',
       subTitle:
@@ -3488,37 +3215,13 @@ export const enUS = {
   },
   moduleFilters: {
     商品信息: 'Product',
-    订单编号: 'Order No.',
-    供应商名称: 'Supplier',
-    结算主体: 'Settlement Entity',
-    单据状态: 'Document Status',
-    订单日期: 'Order Date',
-    入库单号: 'Inbound No.',
-    入库日期: 'Inbound Date',
-    送货日期: 'Delivery Date',
-    客户名称: 'Customer',
-    项目名称: 'Project',
-    物流商: 'Carrier',
-    对账期间: 'Statement Period',
-    出库单号: 'Outbound No.',
-    出库日期: 'Outbound Date',
-    退货单号: 'Return No.',
-    退货日期: 'Return Date',
-    物流单号: 'Freight Bill No.',
-    单据日期: 'Document Date',
-    方向: 'Direction',
-    审核状态: 'Audit Status',
   },
   marketSync: {
     title: 'Market Sync',
     desc: 'Browse quotes in 30-day windows: missing periods are highlighted, click to fill; click a synced cell for details',
     dataSource: 'Source',
-    singleDay: 'Date',
-    backfill: 'Backfill',
-    days: 'days',
     backfillMissing: 'Backfill missing',
     region: 'Region',
-    allPeriods: 'All periods',
     backfillMissingHint:
       'Only backfill missing dates (existing ones are skipped)',
     sync: 'Sync',
@@ -3526,8 +3229,6 @@ export const enUS = {
     weekend: 'Off',
     matrixTitle: 'Coverage matrix',
     matrixDate: 'Date',
-    matrixNoData: 'No quote data for this period; click to sync it',
-    matrixRows: '{{rows}} rows',
     detailTitle: 'Quote Details',
     notSelected: 'Not selected',
     /* Section titles, legend and accessible-name templates after the redesign */
@@ -3543,7 +3244,6 @@ export const enUS = {
     metricMissingUnit: '',
     metricMissingNone: 'None missing',
     metricTodayTitle: 'Today',
-    barGroupSource: 'Source',
     barGroupDay: 'Single-day sync',
     barGroupBackfill: 'Range backfill',
     refreshCalendar: 'Refresh calendar',
@@ -3603,16 +3303,13 @@ export const enUS = {
     windowNextHint: 'Go to the next window',
     windowPast: 'past window',
     windowRangeLabel: '{{from}} ~ {{to}}',
-    matrixRange: '{{from}} ~ {{to}}',
     matrixTodayTag: 'Today',
     matrixOnlyMissing: 'Gaps only',
-    matrixJumpLatestShort: 'Today',
     gapsTitle: 'Missing slots',
     gapsCount: '{{count}}',
     gapsNone: 'None',
     gapsNoneHint: 'All trading periods in this window are synced',
     gapsChipLabel: '{{date}} {{period}} missing, click to sync',
-    matrixJumpLatest: 'Scroll to latest',
     matrixSummaryHead: 'Gaps',
     matrixSummaryGap: '{{missing}}/{{total}} missing',
     matrixSummaryFull: 'OK',
@@ -3746,7 +3443,6 @@ export const enUS = {
     takeoverFailedShort: 'Takeover failed, please retry later',
   },
   moduleSelector: {
-    spaceEnterHint: 'Space to select, Enter to choose',
     spaceEnterOrDoubleClickHint:
       'Space / Enter to select, double-click to import this one directly',
   },
@@ -3929,7 +3625,6 @@ export const enUS = {
       onlyYou: 'Only you',
     },
     conflict: {
-      title: 'This cell was changed by someone else',
       edited: '{{cell}} was just changed to {{price}} by someone else',
       cleared: '{{cell}} was just cleared by someone else',
     },

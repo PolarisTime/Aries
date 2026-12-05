@@ -4,17 +4,14 @@ import type {
   SupplierPriceGrid,
 } from '@/api/market/supplier-price-lists'
 import {
-  brandColumnOrder,
   buildBrandCatalog,
   buildColumnSavePlan,
   catalogHas,
   draftCount,
   draftPrice,
-  mergeQuoteRows,
   type QuoteRow,
   quoteRowFromKey,
   quoteRowKey,
-  revertDraftPrice,
   type ServerCell,
   serverCellsOf,
   setDraftPrice,
@@ -62,11 +59,6 @@ describe('草稿：清空必须是一个可保存的状态', () => {
     const draft = setDraftPrice(undefined, quoteRowKey(ROW_A), 0)
     expect(draftPrice(draft, quoteRowKey(ROW_A), 3280)).toBe(0)
     expect(draftCount(draft)).toBe(1)
-  })
-
-  it('撤销改动后回到服务端价格', () => {
-    const draft = setDraftPrice(undefined, quoteRowKey(ROW_A), 3300)
-    expect(draftCount(revertDraftPrice(draft, quoteRowKey(ROW_A)))).toBe(0)
   })
 })
 
@@ -212,36 +204,7 @@ describe('构建保存计划：整组替换 + 不丢附加字段', () => {
   })
 })
 
-describe('品牌列集合与顺序', () => {
-  it('经营品牌在前，商品品牌补齐，手动追加排最后，且去重', () => {
-    expect(
-      brandColumnOrder({
-        declared: ['中天', '永钢'],
-        discover: ['永钢', '沙钢', ''],
-        extra: ['中天', '日照'],
-      }),
-    ).toEqual(['中天', '永钢', '沙钢', '日照'])
-  })
-
-  it('经营品牌为空时仍能用商品品牌发现历史数据', () => {
-    expect(
-      brandColumnOrder({ declared: [], discover: ['中天'], extra: [] }),
-    ).toEqual(['中天'])
-  })
-})
-
 describe('行集合与网格取值', () => {
-  it('商品资料规格去重并按类别/材质/规格/定尺排序', () => {
-    expect(mergeQuoteRows([ROW_B, ROW_A, { ...ROW_A }])).toEqual([ROW_A, ROW_B])
-  })
-
-  it('历史行不在商品资料里时不显示（表里只出现商品资料中的组合）', () => {
-    // 商品被停用/删除后，它的旧报价不建行：否则会出现「只有一格能填、其余全是 —」的残行
-    const removed = row('螺纹钢', 'HRB400', 40, '12米')
-    expect(mergeQuoteRows([ROW_A])).toEqual([ROW_A])
-    expect(mergeQuoteRows([ROW_A])).not.toContainEqual(removed)
-  })
-
   it('quoteRowFromKey 把服务端条目键解析回行，非法键丢弃', () => {
     expect(quoteRowFromKey('螺纹钢|HRB400|12|9米')).toEqual(ROW_A)
     // 盘螺的定尺是 '-'，解析后要原样保留（不能被当成空串）

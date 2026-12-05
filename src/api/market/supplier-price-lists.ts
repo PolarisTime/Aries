@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { apiDeleteNoContent, apiGet, apiPost, apiPut } from '@/api/core/client'
+import { apiGet, apiPost, apiPut } from '@/api/core/client'
 import {
   withIdempotencyKey,
   withIdempotencyKeySuppressingGlobalErrors,
@@ -201,16 +201,6 @@ export async function addSupplierPriceColumn(input: {
     warehouse: payload.warehouse ?? null,
     version: toNumber(payload.version) ?? 0,
   }
-}
-
-/** 去掉一列（软删除，只影响该品牌下的这家供应商）。 */
-export async function removeSupplierPriceColumn(
-  listId: EntityId,
-): Promise<void> {
-  await apiDeleteNoContent(
-    `${ENDPOINTS.SUPPLIER_PRICE_LISTS}/${listId}`,
-    withIdempotencyKey(),
-  )
 }
 
 /** 保存某一列的全部格子（整组替换；`expectedVersion` 冲突时后端返回 409）。 */

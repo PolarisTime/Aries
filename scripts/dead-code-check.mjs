@@ -40,20 +40,27 @@ const listFiles = (pattern) =>
   sh(`git ls-files --cached --others --exclude-standard ${pattern}`)
     .trim()
     .split('\n')
-    .filter(Boolean)
+    .filter((f) => Boolean(f) && existsSync(resolve(ROOT, f)))
 
 const isSpec = (f) => /\.(spec|test)\.(ts|tsx)$/.test(f)
 const isDecl = (f) => /\.d\.ts$/.test(f)
 
-/** 入口与工具文件：本来就没被 import，不算孤儿。 */
+/** 入口与工具文件：本来就没被生产代码 import，不算孤儿。 */
 const ENTRY_FILES = new Set([
   'src/main.tsx',
   'src/test-setup.ts',
   'src/env.d.ts',
   'src/vite-env.d.ts',
 ])
+
+/** 仅服务于测试的显式替身/辅助模块（不在生产导入图中，属刻意保留）。 */
+const TEST_HELPER_FILES = new Set([
+  'src/views/price-compare/collab/collab-fake-provider.ts',
+])
+
 const isExempt = (f) =>
   ENTRY_FILES.has(f) ||
+  TEST_HELPER_FILES.has(f) ||
   isSpec(f) ||
   isDecl(f) ||
   f.includes('/__mocks__/') ||
@@ -61,7 +68,7 @@ const isExempt = (f) =>
   f.endsWith('.config.ts')
 
 /* ------------------------------------------------------------------ */
-/* 1) 孤儿文件：零 import 的源码文件                                    */
+/* 1) 孤儿文件：从生产入口不可达的源码文件（排除测试单边自引用与死集群）     */
 /* ------------------------------------------------------------------ */
 
 const IMPORT_RE =
@@ -69,7 +76,6 @@ const IMPORT_RE =
 
 function findOrphanFiles(sourceFiles) {
   const set = new Set(sourceFiles)
-  const imported = new Set()
 
   const resolveSpec = (spec, from) => {
     if (!spec.startsWith('.') && !spec.startsWith('@/')) return null
@@ -87,17 +93,30 @@ function findOrphanFiles(sourceFiles) {
     )
   }
 
-  for (const file of sourceFiles) {
+  // 从生产入口（src/main.tsx）出发做 BFS 可达性分析：
+  // 既拦截零 import 文件，也拦截仅被 .spec/.test 引用或只在死模块簇内互相引用的僵尸文件。
+  const reachable = new Set()
+  const queue = []
+  if (set.has('src/main.tsx')) {
+    reachable.add('src/main.tsx')
+    queue.push('src/main.tsx')
+  }
+
+  while (queue.length > 0) {
+    const file = queue.shift()
     const text = readFileSync(resolve(ROOT, file), 'utf8')
     for (const match of text.matchAll(IMPORT_RE)) {
       const spec = match[1] ?? match[2] ?? match[3]
       if (!spec) continue
       const target = resolveSpec(spec, file)
-      if (target && target !== file) imported.add(target)
+      if (target && !isSpec(target) && !reachable.has(target)) {
+        reachable.add(target)
+        queue.push(target)
+      }
     }
   }
 
-  return sourceFiles.filter((f) => !imported.has(f) && !isExempt(f))
+  return sourceFiles.filter((f) => !reachable.has(f) && !isExempt(f))
 }
 
 /* ------------------------------------------------------------------ */
@@ -126,11 +145,13 @@ function flattenKeys(tree, prefix = '', out = []) {
   return out
 }
 
-/** 源码里以字面量形式出现、可当作 i18n key 的命名空间首段。 */
-const KEY_NAMESPACES =
-  /^(?:modules|pages|common|layouts|api|errors?|auth|table|attachment|system|hooks|dashboard|validation|priceCompare|priceRule|toolbar|moduleFilters|marketSync|valueAlias|documentFlow|inventory|quoteRegion|lengthPremium|receiptReconcile|moduleSelector|errorBoundary)\./u
-
 function findDeadI18nKeys(sourceFiles) {
+  const tree = loadLocaleTree('src/locales/zh-CN.ts')
+  const allKeys = flattenKeys(tree)
+  // 动态从 zh-CN.ts 顶层命名空间派生匹配正则，避免新增命名空间后手工维护漏配导致假阳性。
+  const topNamespaces = Object.keys(tree)
+  const keyNamespaceRe = new RegExp(`^(?:${topNamespaces.join('|')})\\.`, 'u')
+
   const keyChars = '[\\p{L}\\p{N}_.\\-]+'
   const tCall = new RegExp(
     `(?<![\\w$.])(?:i18next|i18n)?\\.?t\\(\\s*['"\`](${keyChars})['"\`]`,
@@ -139,7 +160,7 @@ function findDeadI18nKeys(sourceFiles) {
   const anyLiteral = new RegExp(`['"\`](${keyChars})['"\`]`, 'gu')
   // 动态拼接：`modules.pages.${x}` / 'modules.pages.' + x
   const dynamicTemplate = /\x60([\p{L}][\p{L}\p{N}_.]*?)\$\{/gu
-  const dynamicConcat = /'([\p{L}][\p{L}\p{N}_.]*?\.)'\s*\+/gu
+  const dynamicConcat = /['"]([\p{L}][\p{L}\p{N}_.]*?\.)['"]\s*\+/gu
 
   const used = new Set()
   const dynamicPrefixes = new Set()
@@ -149,14 +170,13 @@ function findDeadI18nKeys(sourceFiles) {
     const text = readFileSync(resolve(ROOT, file), 'utf8')
     for (const m of text.matchAll(tCall)) used.add(m[1])
     for (const m of text.matchAll(anyLiteral)) {
-      if (KEY_NAMESPACES.test(m[1])) used.add(m[1])
+      if (keyNamespaceRe.test(m[1])) used.add(m[1])
     }
     for (const m of text.matchAll(dynamicTemplate)) dynamicPrefixes.add(m[1])
     for (const m of text.matchAll(dynamicConcat)) dynamicPrefixes.add(m[1])
   }
 
   const prefixes = [...dynamicPrefixes]
-  const allKeys = flattenKeys(loadLocaleTree('src/locales/zh-CN.ts'))
   return {
     allKeys,
     dead: allKeys

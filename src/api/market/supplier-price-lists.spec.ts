@@ -4,7 +4,6 @@ const client = vi.hoisted(() => ({
   apiGet: vi.fn(),
   apiPost: vi.fn(),
   apiPut: vi.fn(),
-  apiDeleteNoContent: vi.fn(),
 }))
 
 vi.mock('@/api/core/client', () => client)
@@ -13,7 +12,6 @@ import {
   addSupplierPriceColumn,
   fetchQuotedSuppliers,
   fetchSpecRows,
-  removeSupplierPriceColumn,
   saveSupplierPriceColumnItems,
 } from './supplier-price-lists'
 
@@ -120,12 +118,6 @@ describe('写操作必须带幂等键（后端类级 @IdempotencyRequired）', (
     })
     await saveSupplierPriceColumnItems('1', 0, [])
     expect(headerOf(client.apiPut.mock.calls[0]?.[3])).toBeTruthy()
-  })
-
-  it('移除某列（DELETE）带幂等键', async () => {
-    client.apiDeleteNoContent.mockReset().mockResolvedValue(undefined)
-    await removeSupplierPriceColumn('1')
-    expect(headerOf(client.apiDeleteNoContent.mock.calls[0]?.[1])).toBeTruthy()
   })
 })
 

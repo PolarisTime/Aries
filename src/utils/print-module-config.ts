@@ -235,8 +235,3 @@ export function supportsSalesOrderPrintOption(moduleKey: string): boolean {
   const { options } = getPrintJobLayout(moduleKey)
   return options.merge || options.split || options.brandOverride
 }
-
-/** 对账单类打印模块（按来源单/项目分组渲染），由布局配置派生。 */
-export function isStatementPrintModule(moduleKey: string): boolean {
-  return getPrintJobLayout(moduleKey).statementGrouped
-}

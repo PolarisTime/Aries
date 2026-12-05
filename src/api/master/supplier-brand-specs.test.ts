@@ -1,19 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { apiGetMock, apiPutMock } = vi.hoisted(() => ({
+const { apiGetMock } = vi.hoisted(() => ({
   apiGetMock: vi.fn(),
-  apiPutMock: vi.fn(),
 }))
 
 vi.mock('@/api/core/client', () => ({
   apiGet: apiGetMock,
-  apiPut: apiPutMock,
 }))
 
 import {
   fetchSupplierBrandSpecs,
   normalizeSupplierBrandSpecs,
-  saveSupplierBrandSpecs,
   supplierBrandSpecKey,
   supplierBrandSpecListSchema,
 } from './supplier-brand-specs'
@@ -33,7 +30,6 @@ const item = (overrides: Record<string, unknown> = {}) => ({
 describe('供应商品牌规格配置 API', () => {
   beforeEach(() => {
     apiGetMock.mockReset()
-    apiPutMock.mockReset()
   })
 
   it('读取走 /suppliers/{id}/brand-specs，雪花 ID 原样进路径', async () => {
@@ -87,50 +83,6 @@ describe('供应商品牌规格配置 API', () => {
     expect(() =>
       supplierBrandSpecListSchema.parse([item({ spec: 1.5 })]),
     ).toThrow()
-  })
-
-  it('保存前归一化：trim、spec 字符串转整数、重复条目去重，并带幂等键', async () => {
-    apiPutMock.mockResolvedValue([item()])
-
-    await saveSupplierBrandSpecs(SUPPLIER_ID, [
-      item({ brandName: ' 萍钢 ', spec: '12' as unknown as number }),
-      item(),
-    ])
-
-    expect(apiPutMock).toHaveBeenCalledTimes(1)
-    const [url, , payload, config] = apiPutMock.mock.calls[0]
-    expect(url).toBe(`/suppliers/${SUPPLIER_ID}/brand-specs`)
-    expect(payload).toEqual([item()])
-    expect(
-      (config as { headers?: Record<string, string> }).headers?.[
-        'X-Idempotency-Key'
-      ],
-    ).toBeTruthy()
-  })
-
-  it('空数组表示清空配置：照常提交空载荷，不提前短路', async () => {
-    apiPutMock.mockResolvedValue([])
-
-    await expect(saveSupplierBrandSpecs(SUPPLIER_ID, [])).resolves.toEqual([])
-    expect(apiPutMock.mock.calls[0][2]).toEqual([])
-  })
-
-  it('非法载荷（spec 非正整数）在客户端失败，不发出请求', async () => {
-    await expect(
-      saveSupplierBrandSpecs(SUPPLIER_ID, [item({ spec: 1.5 })]),
-    ).rejects.toThrow(/供应商品牌规格请求/)
-    await expect(
-      saveSupplierBrandSpecs(SUPPLIER_ID, [item({ length: '' })]),
-    ).rejects.toThrow(/供应商品牌规格请求/)
-    expect(apiPutMock).not.toHaveBeenCalled()
-  })
-
-  it('缺品牌的脏条目在归一化阶段被丢弃，不会拼成一条空品牌配置', async () => {
-    apiPutMock.mockResolvedValue([item()])
-
-    await saveSupplierBrandSpecs(SUPPLIER_ID, [item({ brandName: '   ' })])
-
-    expect(apiPutMock.mock.calls[0][2]).toEqual([])
   })
 
   it('供应商 ID 非法时失败关闭，不把脏 ID 拼进路径', async () => {

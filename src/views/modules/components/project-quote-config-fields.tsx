@@ -2,7 +2,7 @@ import type { TreeSelectProps } from 'antd'
 import { Segmented, Tag, TreeSelect, Typography } from 'antd'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { categoriesOf, varietyKeyOf } from '@/views/price-compare/core'
+import { categoriesOf } from '@/views/price-compare/core'
 import varietiesJson from '@/views/price-compare/data/varieties.json'
 import type { Variety } from '@/views/price-compare/types'
 
@@ -33,12 +33,6 @@ export interface QuoteTreeNode {
 const VARIETIES: Variety[] = (varietiesJson as Variety[]).map((item) => ({
   ...item,
   label: item.label.replace(/Φ\s*/g, '').replace(/\s+/g, ' ').trim(),
-}))
-
-/** 参与比价的商品键选项：`类别|材质|规格|长度`（与比价页保存口径一致）。 */
-export const PROJECT_VARIETY_OPTIONS = VARIETIES.map((item) => ({
-  label: `${item.category} ${item.material} ${item.spec} ${item.length}`,
-  value: varietyKeyOf(item),
 }))
 
 /** 品牌 × 品种树：品牌为父节点，品种为叶子（父节点值 = 品牌名）。 */

@@ -1,7 +1,5 @@
 import { z } from 'zod'
-import { parseApiContract } from '@/api/core/api-contract'
-import { apiGet, apiPut } from '@/api/core/client'
-import { withIdempotencyKey } from '@/api/core/idempotency'
+import { apiGet } from '@/api/core/client'
 import { ENDPOINTS } from '@/constants/endpoints'
 import { responsePositiveIntegerSchema } from '@/shared/schemas/api'
 import type { EntityId } from '@/types/entity-id'
@@ -56,27 +54,8 @@ const responseItemSchema = z.looseObject({
   length: z.string(),
 })
 
-/** GET / PUT 的响应体：条目数组；未配置时为空数组。 */
+/** GET 响应体：条目数组；未配置时为空数组。 */
 export const supplierBrandSpecListSchema = z.array(responseItemSchema)
-
-/**
- * 写入载荷的字段校验与归一化（trim + 正整数规格），是写路径的唯一口径。
- *
- * <p>同时被穿梭框控件用作「保存载荷是否合法」的判定：控件不会把空品牌、空类别、
- * 非整数规格发出去（这些到后端只会是 422）。</p>
- */
-export const supplierBrandSpecItemInputSchema = z.object({
-  brandName: z.string().trim().min(1),
-  category: z.string().trim().min(1),
-  material: z.string().trim().min(1),
-  spec: z.coerce.number().int().positive(),
-  length: z.string().trim().min(1),
-})
-
-/** 写入载荷：整集替换，空数组表示清空配置。 */
-export const supplierBrandSpecListInputSchema = z.array(
-  supplierBrandSpecItemInputSchema,
-)
 
 /**
  * 归一化响应条目：trim、丢弃无法归属的脏条目、按 {@link supplierBrandSpecKey} 去重。
@@ -122,32 +101,6 @@ export async function fetchSupplierBrandSpecs(
         ? { suppressGlobalErrorToast: true }
         : {}),
     },
-  )
-  return normalizeSupplierBrandSpecs(payload)
-}
-
-/**
- * 整集替换某供应商的品牌规格配置；空数组 = 清空（回落到「按商品资料全量」）。
- *
- * <p>提交前先过一遍 {@link supplierBrandSpecListInputSchema}：载荷非法时在客户端就失败，
- * 不会把半截数据发给后端再被 422 打断。</p>
- */
-export async function saveSupplierBrandSpecs(
-  supplierId: EntityId,
-  items: readonly SupplierBrandSpecItem[],
-): Promise<SupplierBrandSpecItem[]> {
-  const id = parseEntityId(supplierId, 'supplierId')
-  const validated = parseApiContract(
-    supplierBrandSpecListInputSchema,
-    // 归一化后再校验：重复条目由这里收敛，避免后端唯一索引 409
-    normalizeSupplierBrandSpecs(items),
-    '供应商品牌规格请求',
-  )
-  const payload = await apiPut(
-    ENDPOINTS.SUPPLIER_BRAND_SPECS(id),
-    supplierBrandSpecListSchema,
-    validated,
-    withIdempotencyKey(),
   )
   return normalizeSupplierBrandSpecs(payload)
 }

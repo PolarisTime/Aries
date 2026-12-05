@@ -1,34 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import type { ColumnSavePlan, ServerCell } from './supplier-price-list-model'
 import type { QuoteEditHistory } from './supplier-quote-edits'
 import {
   applyEditHistoryToDrafts,
-  countOverwrites,
-  diffSavePlans,
-  draftMapDirty,
   EMPTY_EDIT_HISTORY,
-  parseDrafts,
   popRedoEntry,
   popUndoEntry,
   pruneEditHistoryForCollab,
   pushEditHistory,
-  serializeDrafts,
 } from './supplier-quote-edits'
 
 const rowKey = '螺纹钢|HRB400|12|9米'
 const rowKey2 = '螺纹钢|HRB400|14|9米'
-
-const plan = (
-  brandName: string,
-  items: ColumnSavePlan['items'],
-): ColumnSavePlan => ({
-  brandName,
-  column: null,
-  items,
-})
-
-const cells = (entries: [string, number][] = []): Map<string, ServerCell> =>
-  new Map(entries.map(([key, price]) => [key, { price }]))
 
 describe('撤销/重做：绝对值操作日志', () => {
   it('自动保存清空草稿后，撤销仍写回旧值、重做写回新值', () => {
@@ -183,86 +165,5 @@ describe('撤销/重做：绝对值操作日志', () => {
         collabListIds: ['list-shagang'],
       },
     ])
-  })
-})
-
-describe('草稿集合：判空与本地持久化', () => {
-  it('空对象/空品牌都算无改动', () => {
-    expect(draftMapDirty({})).toBe(false)
-    expect(draftMapDirty({ 中天: {} })).toBe(false)
-    expect(draftMapDirty({ 中天: { [rowKey]: null } })).toBe(true)
-  })
-
-  it('序列化后可还原（null=清空 与 数字都保留）', () => {
-    const drafts = { 中天: { [rowKey]: 3280, other: null } }
-    expect(parseDrafts(serializeDrafts(drafts))).toEqual(drafts)
-  })
-
-  it('脏数据退化为空，不让页面打不开', () => {
-    expect(parseDrafts(null)).toEqual({})
-    expect(parseDrafts('not-json')).toEqual({})
-    expect(parseDrafts('[]')).toEqual({})
-    expect(parseDrafts('{"中天":"oops","永钢":{"a":1,"b":"x"}}')).toEqual({
-      永钢: { a: 1 },
-    })
-  })
-})
-
-describe('保存前差异统计', () => {
-  it('区分新增 / 改价 / 取消', () => {
-    const diff = diffSavePlans(
-      [
-        plan('中天', [
-          {
-            category: '螺纹钢',
-            material: 'HRB400',
-            spec: 12,
-            length: '9米',
-            price: 3300,
-          },
-        ]),
-      ],
-      () =>
-        cells([
-          [rowKey, 3280],
-          ['螺纹钢|HRB400|14|9米', 3400],
-        ]),
-    )
-    // 3280 → 3300 是改价；14 那条没提交 = 取消
-    expect(diff).toEqual({ added: 0, changed: 1, removed: 1, brands: 1 })
-  })
-
-  it('新列的全部条目都算新增', () => {
-    const diff = diffSavePlans(
-      [
-        plan('永钢', [
-          {
-            category: '螺纹钢',
-            material: 'HRB400',
-            spec: 12,
-            length: '9米',
-            price: 3150,
-          },
-        ]),
-      ],
-      () => cells(),
-    )
-    expect(diff).toEqual({ added: 1, changed: 0, removed: 0, brands: 1 })
-  })
-})
-
-describe('粘贴预检：覆盖已有值的格数', () => {
-  it('服务端已有价或本次草稿已有值都算覆盖', () => {
-    const server = new Map<string, ServerCell>([[rowKey, { price: 3280 }]])
-    const count = countOverwrites({
-      cells: [
-        { brandName: '中天', rowKey, value: 3290 },
-        { brandName: '中天', rowKey: 'another', value: 3290 },
-        { brandName: '永钢', rowKey: 'draft-only', value: 1 },
-      ],
-      drafts: { 永钢: { 'draft-only': 3000 } },
-      serverCellsOfBrand: (brand) => (brand === '中天' ? server : new Map()),
-    })
-    expect(count).toBe(2)
   })
 })

@@ -1,11 +1,7 @@
-import type { Brand, ProjectConfig, Variety } from './types'
+import type { Brand, ProjectConfig } from './types'
 
 /** 品牌未配置运费时的缺省运费（元/吨）。 */
 export const DEFAULT_FREIGHT = 30
-
-/** 品种唯一键：同一「类别|材质|规格|长度」视为同一个可选商品。 */
-export const varietyKey = (item: Variety) =>
-  `${item.category}|${item.material}|${item.spec}|${item.length}`
 
 /**
  * 比价「配置」弹层的草稿：**只剩每品牌运费**。

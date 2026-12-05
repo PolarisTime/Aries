@@ -29,17 +29,3 @@ export function hasPermission(
   const resource = code.split(':')[0]
   return Boolean(resource) && permissions.includes(`${resource}:*`)
 }
-
-export function hasAnyPermission(
-  permissions: readonly string[] | null | undefined,
-  codes: readonly string[],
-): boolean {
-  return codes.some((code) => hasPermission(permissions, code))
-}
-
-export function hasAllPermissions(
-  permissions: readonly string[] | null | undefined,
-  codes: readonly string[],
-): boolean {
-  return codes.every((code) => hasPermission(permissions, code))
-}

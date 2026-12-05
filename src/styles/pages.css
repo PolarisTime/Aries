@@ -580,25 +580,7 @@
   border-radius: var(--ant-border-radius);
 }
 
-/* 角色权限矩阵：固定高度内滚动，避免 40+ 资源分组撑高弹窗 */
-.role-permission-scroll {
-  max-height: 460px;
-  padding-inline-end: var(--space-xxs);
-  overflow-y: auto;
-}
-
-.role-permission-scroll .ant-collapse-header {
-  align-items: center !important;
-  padding: var(--space-xs) var(--space-sm) !important;
-}
-
-.role-permission-scroll .ant-collapse-content-box {
-  padding: var(--space-sm) !important;
-}
-
-/* ── 角色权限向导：模板选择与影响面提示 ─────────────────────────────
-   放在 pages.css 而不是新建文件，是因为角色管理页的其它样式（.role-permission-scroll）
-   已在此文件，同一页面的样式不要分散到两处。 */
+/* ── 角色权限向导：模板选择与影响面提示 ───────────────────────────── */
 .role-template-picker {
   display: flex;
   flex-wrap: wrap;
