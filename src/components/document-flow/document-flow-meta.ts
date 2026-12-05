@@ -34,6 +34,10 @@ export const DOCUMENT_FLOW_TYPE_META: Readonly<
     key: 'purchaseInbound',
     color: 'var(--ant-cyan-6, #13c2c2)',
   },
+  'purchase-return': {
+    key: 'purchaseReturn',
+    color: 'var(--ant-volcano-6, #fa541c)',
+  },
   'sales-order': {
     key: 'salesOrder',
     color: 'var(--ant-color-success, #52c41a)',

@@ -375,7 +375,12 @@ async function loadConfig(key: ConfigKey): Promise<ModulePageConfig> {
  * 已启用向导的页面配置契约：步骤数正确，且**每个会渲染的字段都归属某一步**。
  *
  * <p>漏标 `formStep` 的字段在向导模式下不会出现在任何一步 —— 界面上直接"消失"，
- * 而且不报错。这条用例把「字段总数 = 已标注数」钉住，新增字段忘标会立刻红。</p>
+ * 而且不报错。这条用例把「渲染的字段都有步骤」钉住，新增字段忘标会立刻红。</p>
+ *
+ * <p>口径是蕴含关系（会渲染 ⇒ 必须标注），不是「标注数 = 空表单里可见数」：
+ * 收款单的「来源采购退货单」依赖 `visibleWhen`（仅采购退货退款用途渲染），
+ * 在空表单里不可见、却必须标注 `formStep` —— 否则用户切到该用途时整块字段凭空消失。
+ * 旧的等值断言把这种字段判成「多标了一个」，属于断言口径过窄，已改为逐字段断言。</p>
  */
 describe('启用向导的页面配置契约', () => {
   it.each([
@@ -390,13 +395,33 @@ describe('启用向导的页面配置契约', () => {
       expect(config.formSteps).toHaveLength(steps)
 
       const fields = config.formFields ?? []
-      const hidden = fields.filter(
-        (field) => field.visibleWhen && field.visibleWhen({}) === false,
-      )
       const tagged = fields.filter(
         (field) => typeof field.formStep === 'number',
       )
-      expect(tagged).toHaveLength(fields.length - hidden.length)
+
+      /* 空表单里就会渲染的字段，必须标注 formStep。 */
+      const untaggedVisible = fields.filter(
+        (field) =>
+          field.visibleWhen?.({}) !== false &&
+          typeof field.formStep !== 'number',
+      )
+      expect(
+        untaggedVisible.map((field) => field.key),
+        `${key}: 以下字段会渲染但没有 formStep —— 向导模式下整块消失`,
+      ).toEqual([])
+
+      /*
+       * 未标注 formStep 的字段必须显式声明「不可渲染」（`visibleWhen: () => false`，
+       * 例如只读 status）。没有声明的漏标字段仍会被上面那条抓到。
+       */
+      const untaggedWithoutHiddenDeclaration = fields.filter(
+        (field) => typeof field.formStep !== 'number' && !field.visibleWhen,
+      )
+      expect(
+        untaggedWithoutHiddenDeclaration.map((field) => field.key),
+        `${key}: 未标注 formStep 的字段必须用 visibleWhen 声明为不可渲染`,
+      ).toEqual([])
+
       const usedSteps = new Set(tagged.map((field) => field.formStep))
       expect([...usedSteps].sort()).toEqual(
         Array.from({ length: steps }, (_, index) => index + 1),

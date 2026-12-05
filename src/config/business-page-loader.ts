@@ -38,6 +38,17 @@ const businessPageLoaders = {
   'purchase-inbound': async () =>
     (await import('@/config/business-pages/purchase-operations'))
       .purchaseOperationsPageConfigs,
+  /*
+   * 采购退货单：本 loader 装载的是**页面配置模块**（moduleKey → ModulePageConfig），
+   * 不是页面组件。`view: 'business-grid'` 由通用 `BusinessGridView` 渲染，
+   * 组件级懒加载只登记在 `src/router/view-loaders.ts` 的 `viewLoaders`。
+   * 因此 T5 只需把 `purchaseReturnPageConfig` 并入
+   * `src/config/business-pages/operations/purchase-operations.ts` 的
+   * `purchaseOperationsPageConfigs`，无需新增视图 key。
+   */
+  'purchase-return': async () =>
+    (await import('@/config/business-pages/purchase-operations'))
+      .purchaseOperationsPageConfigs,
   'sales-order': async () =>
     (await import('@/config/business-pages/sales-operations'))
       .salesOperationsPageConfigs,

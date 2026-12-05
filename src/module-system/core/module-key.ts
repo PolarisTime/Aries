@@ -9,6 +9,7 @@ export const MODULE_KEYS = [
   'company-setting',
   'purchase-order',
   'purchase-inbound',
+  'purchase-return',
   'sales-order',
   'sales-outbound',
   'sales-return',

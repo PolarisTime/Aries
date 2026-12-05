@@ -2,13 +2,17 @@
  * 列表页工具栏附加操作 per-module 注册表：物料导入、采购订单取货单等
  * 模块专属入口收敛到这里，消费方只查表渲染，不再书写 `moduleKey === 'xxx'` 比较。
  */
+import { canPushDownPurchaseReturnFromInbound } from '@/config/business-pages/operations/purchase-return-rules'
 import type { ModuleKey } from '@/module-system/core/module-key'
 import { isModuleKey } from '@/module-system/core/module-key'
 import type { ModuleRecord } from '@/types/module-page'
+import { asString } from '@/utils/type-narrowing'
 import { MaterialImportActions } from '@/views/modules/components/MaterialImportActions'
 import { PurchaseOrderDocumentFlowAction } from '@/views/modules/components/PurchaseOrderDocumentFlowAction'
 import { PurchaseOrderForceCloseAction } from '@/views/modules/components/PurchaseOrderForceCloseAction'
 import { PurchaseOrderPickupListAction } from '@/views/modules/components/PurchaseOrderPickupListAction'
+import { PurchaseReturnRefundAction } from '@/views/modules/components/PurchaseReturnRefundAction'
+import { PurchaseReturnSourceImportAction } from '@/views/modules/components/PurchaseReturnSourceImportAction'
 import { SalesOrderDocumentFlowAction } from '@/views/modules/components/SalesOrderDocumentFlowAction'
 import { SalesReturnSourceImportAction } from '@/views/modules/components/SalesReturnSourceImportAction'
 
@@ -57,8 +61,37 @@ const MODULE_GRID_TOOLBAR_EXTRAS = {
       <PurchaseOrderDocumentFlowAction selectedRows={selectedRows} />
     </>
   ),
-  'purchase-inbound': ({ selectedRows }: ModuleGridToolbarExtraProps) => (
-    <PurchaseOrderDocumentFlowAction selectedRows={selectedRows} />
+  'purchase-inbound': ({
+    selectedRows,
+    refreshModuleQueries,
+  }: ModuleGridToolbarExtraProps) => {
+    const singleRow = selectedRows.length === 1 ? selectedRows[0] : undefined
+    return (
+      <>
+        <PurchaseOrderDocumentFlowAction selectedRows={selectedRows} />
+        {/*
+         * 下推采购退货只在「勾选一条已审核/入库完成的入库单」时出现：
+         * 一张采购退货单只能来自一张入库单，多选没有语义。
+         */}
+        {canPushDownPurchaseReturnFromInbound(singleRow) ? (
+          <PurchaseReturnSourceImportAction
+            refreshModuleQueries={refreshModuleQueries}
+            pushDownInboundId={asString(singleRow?.id)}
+          />
+        ) : null}
+      </>
+    )
+  },
+  'purchase-return': ({
+    selectedRows,
+    refreshModuleQueries,
+  }: ModuleGridToolbarExtraProps) => (
+    <>
+      <PurchaseReturnSourceImportAction
+        refreshModuleQueries={refreshModuleQueries}
+      />
+      <PurchaseReturnRefundAction selectedRows={selectedRows} />
+    </>
   ),
   'sales-order': ({ selectedRows }: ModuleGridToolbarExtraProps) => (
     <SalesOrderDocumentFlowAction selectedRows={selectedRows} />

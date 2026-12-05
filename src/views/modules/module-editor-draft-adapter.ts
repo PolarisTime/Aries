@@ -138,6 +138,10 @@ export function toEditorDraft(
       const record = mainFlowDetailRecordSchemas[moduleKey].parse(detail)
       return { ...record, items: record.items.map((item) => ({ ...item })) }
     }
+    case 'purchase-return': {
+      const record = mainFlowDetailRecordSchemas[moduleKey].parse(detail)
+      return { ...record, items: record.items.map((item) => ({ ...item })) }
+    }
     case 'sales-order': {
       const record = mainFlowDetailRecordSchemas[moduleKey].parse(detail)
       return { ...record, items: record.items.map((item) => ({ ...item })) }

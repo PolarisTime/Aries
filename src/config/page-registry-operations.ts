@@ -22,6 +22,16 @@ export const operationPageDefinitions: AppPageDefinition[] = [
     searchable: true,
   },
   {
+    key: 'purchase-return',
+    titleKey: 'pages.purchase-return',
+    menuKey: '/purchase-return',
+    view: 'business-grid',
+    icon: 'RollbackOutlined',
+    menuParent: 'purchase',
+    moduleKey: 'purchase-return',
+    searchable: true,
+  },
+  {
     key: 'sales-order',
     titleKey: 'pages.sales-order',
     menuKey: '/sales-order',

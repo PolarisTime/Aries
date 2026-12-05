@@ -10,7 +10,7 @@ import type { ModulePageConfig } from '@/types/module-page'
  * 已有该字段，后端 keyword 搜索也已覆盖来源单号。因此这些列改为「默认隐藏」，
  * 但仍保留在 columns 中，用户可通过列设置重新打开。本文件锁两件事：</p>
  * <ol>
- *   <li>6 个列表配置的 `defaultHiddenColumnKeys` 含对应上游单号列，且原有隐藏项未被覆盖；</li>
+ *   <li>7 个列表配置的 `defaultHiddenColumnKeys` 含对应上游单号列，且原有隐藏项未被覆盖；</li>
  *   <li>4 个关键字筛选的 placeholder 明确提示可搜来源单号，避免隐藏列后用户误以为搜不到。</li>
  * </ol>
  */
@@ -21,9 +21,13 @@ let salesReturnsPageConfig: ModulePageConfig
 let salesOrdersPageConfig: ModulePageConfig
 let customerStatementPageConfig: ModulePageConfig
 let freightStatementPageConfig: ModulePageConfig
+let purchaseReturnPageConfig: ModulePageConfig
 
 beforeAll(async () => {
   await i18next.changeLanguage('zh-CN')
+  ;({ purchaseReturnPageConfig } = await import(
+    '@/config/business-pages/operations/purchase-return-page'
+  ))
   ;({ purchaseInboundsPageConfig } = await import(
     '@/config/business-pages/operations/purchase-inbound-page'
   ))
@@ -87,6 +91,16 @@ describe('上游单号列默认隐藏（不删除列）', () => {
     )
   })
 
+  it('采购退货默认隐藏采购订单号、退货原因与备注（恰为这三项）', () => {
+    // 精确相等而非 arrayContaining：该页是新增页面，没有历史遗留隐藏项，
+    // 任何多出来的默认隐藏都属新决定，应由配置 owner 显式改这里。
+    expect(hiddenKeys(purchaseReturnPageConfig)).toEqual([
+      'purchaseOrderNo',
+      'reason',
+      'remark',
+    ])
+  })
+
   /*
    * 回归守卫：本次只是往现有数组里追加，不能把用户已经配置好的默认隐藏项（结算主体、
    * 备注、编码等）覆盖掉 —— 覆盖会让这些列重新冒出来，比新增隐藏更难被发现。
@@ -121,6 +135,9 @@ describe('上游单号列默认隐藏（不删除列）', () => {
       [salesReturnsPageConfig, 'salesOrderNo'],
       [customerStatementPageConfig, 'sourceOrderNos'],
       [freightStatementPageConfig, 'sourceBillNos'],
+      // 采购退货的上游是采购入库 + 采购订单：两个单号列都默认隐藏但必须仍在 columns 中。
+      [purchaseReturnPageConfig, 'purchaseOrderNo'],
+      [purchaseReturnPageConfig, 'sourceInboundNo'],
     ]
     for (const [config, key] of cases) {
       expect(columnKeys(config), `${config.key} 缺少列 ${key}`).toContain(key)

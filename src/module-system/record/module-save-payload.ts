@@ -8,6 +8,7 @@ import {
 import {
   isPurchaseInbound,
   isPurchaseModule,
+  isPurchaseReturn,
 } from '@/module-system/core/module-category'
 import {
   type MainFlowModuleKey,
@@ -57,7 +58,7 @@ function assertRequiredStableIdentities(
   record: SerializableBusinessRecord,
 ) {
   const fields = getDynamicFields(record)
-  if (isPurchaseModule(moduleKey)) {
+  if (isPurchaseModule(moduleKey) || isPurchaseReturn(moduleKey)) {
     parseEntityId(fields.supplierId, `${moduleKey}.supplierId`)
   }
 }
@@ -261,7 +262,13 @@ function serializeLineItem(
       // 明细 id 由 toPersistedLineItemId 统一处理，避免前端临时 id（如 item-uuid）触发实体 ID 契约校验。
       continue
     }
-    if (field.key === 'settlementMode' && !isPurchaseInbound(moduleKey)) {
+    // 结算方式是采购入库/采购退货明细的列（理计/过磅）；其它模块的明细没有该字段，
+    // 即便页面配置误列也不能污染保存载荷。
+    if (
+      field.key === 'settlementMode' &&
+      !isPurchaseInbound(moduleKey) &&
+      !isPurchaseReturn(moduleKey)
+    ) {
       continue
     }
     const value = dynamicFields[field.key]

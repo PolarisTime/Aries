@@ -88,6 +88,24 @@ export const QUERY_KEYS = {
     ['sales-outbound-audited', page, pageSize, keyword] as const,
   salesReturnCandidates: (salesOutboundId: string) =>
     ['sales-return-candidates', salesOutboundId] as const,
+  /**
+   * 采购退货来源候选：按已审核/已完成的采购入库单读取可退明细。
+   * 形参与后端 `GET /purchase-returns/candidates?purchaseInboundId=` 保持一致。
+   */
+  purchaseReturnCandidates: (purchaseInboundId: string) =>
+    ['purchase-return-candidates', purchaseInboundId] as const,
+  /**
+   * 已审核/已完成的采购入库单下拉（采购退货来源选择器）。
+   *
+   * <p>比 `salesOutboundAuditedList` 多一个 `status` 形参：采购入库的「可退」状态有两个
+   * （`AUDITED` 与 `INBOUND_COMPLETED`），调用方可以按状态分别取一页，也可以传空串取全部。</p>
+   */
+  purchaseInboundPostedList: (
+    page: number,
+    pageSize: number,
+    keyword = '',
+    status = '',
+  ) => ['purchase-inbound-posted', page, pageSize, keyword, status] as const,
   warehouseRecommendations: (params: {
     supplierId: string
     materialIds: readonly string[]

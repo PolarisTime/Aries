@@ -260,6 +260,10 @@ export const operationLogModuleOptions = [
         value: '采购入库',
       },
       {
+        label: i18next.t('modules.pages.operationLogOptions.purchaseReturn'),
+        value: '采购退货单',
+      },
+      {
         label: i18next.t('modules.pages.operationLogOptions.salesOrder'),
         value: '销售订单',
       },

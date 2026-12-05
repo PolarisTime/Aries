@@ -120,6 +120,28 @@ export const salesReturnStatusSchema = z.enum([
   DOCUMENT_STATUS.DRAFT,
   DOCUMENT_STATUS.AUDITED,
 ])
+/** 采购退货单状态：与销售退货同构（草稿 ↔ 已审核），后端 `PURCHASE_RETURN_TRANSITIONS` 一一对应。 */
+export const purchaseReturnStatusSchema = z.enum([
+  DOCUMENT_STATUS.DRAFT,
+  DOCUMENT_STATUS.AUDITED,
+])
+
+/**
+ * 采购退货退款状态（唯一推导出口：后端 `PurchaseReturnResponseAssembler`）。
+ *
+ * <p>判定边界：`refundedAmount === 0 → UNREFUNDED`、
+ * `0 < refundedAmount < totalAmount → PARTIALLY_REFUNDED`、
+ * `refundedAmount >= totalAmount → REFUNDED`。</p>
+ *
+ * <p>这是**派生值**而非 `po_purchase_return` 的列：`refundedAmount` 来自
+ * `PurchaseReturnRefundSummaryQuery`（已审 `PURCHASE_RETURN_REFUND` 收款单合计），
+ * 未发生退款时该端口不返回条目、调用方按 0 处理。</p>
+ */
+export const purchaseReturnRefundStatusSchema = z.enum([
+  'UNREFUNDED',
+  'PARTIALLY_REFUNDED',
+  'REFUNDED',
+])
 export const freightBillStatusSchema = z.enum([
   DOCUMENT_STATUS.DRAFT,
   DOCUMENT_STATUS.AUDITED,
@@ -890,6 +912,230 @@ export const salesReturnCandidatesSchema = z.looseObject({
   items: z.array(salesReturnCandidateItemSchema),
 })
 
+// Purchase return (reverse inbound document)
+
+/**
+ * 采购退货详情明细响应。
+ *
+ * <p>物料 / 仓批 / 结算方式是**来源采购入库明细的快照**（后端
+ * `PurchaseReturnApplyService` 复制），来源外键在软删时被置 NULL，因此两个来源
+ * ID 与来源单号都可空；`settlementMode` 决定「理算」还是「过磅」的吨位口径。</p>
+ */
+export const purchaseReturnItemSchema = z.looseObject({
+  id: entityIdSchema,
+  lineNo: integerSchema,
+  sourcePurchaseInboundItemId: nullableEntityIdSchema,
+  sourcePurchaseInboundNo: nullableTextSchema,
+  sourcePurchaseOrderItemId: nullableEntityIdSchema,
+  sourcePurchaseOrderNo: nullableTextSchema,
+  /*
+   * 结算主体在**单据头**（`PurchaseReturnResponse.settlementCompanyId/Name`）；
+   * 明细响应 `PurchaseReturnItemResponse` 不包含这两列（后端 record 无此字段），
+   * 因此这里声明为**可缺省**而非「必填但可 null」——`nullable()` 要求键存在，
+   * 而 JSON 里根本没有该键，会让每条明细都解析失败。
+   */
+  settlementCompanyId: optionalEntityIdSchema,
+  settlementCompanyName: optionalTextSchema,
+  /**
+   * 结算方式快照：既有取值只有 **理算 / 过磅 / 混合** 三种
+   * （后端 `settlement_mode` 实测：理算 393 行 / 过磅 134 / 混合，**没有「理计」** ——
+   * 计划书里的「理计」是笔误，V224 的默认值也是「理算」）。
+   * 过磅行的退货吨位允许按实退磅重修改；理算与混合行由件数 × 件重推出。
+   */
+  settlementMode: nullableTextSchema,
+  materialId: nullableEntityIdSchema,
+  materialCode: requiredTextSchema,
+  brand: requiredTextSchema,
+  category: requiredTextSchema,
+  material: requiredTextSchema,
+  spec: requiredTextSchema,
+  length: nullableTextSchema,
+  unit: requiredTextSchema,
+  warehouseId: nullableEntityIdSchema,
+  warehouseName: nullableTextSchema,
+  batchNo: nullableTextSchema,
+  batchNoNormalized: nullableTextSchema,
+  quantity: nonNegativeIntegerSchema,
+  quantityUnit: nullableTextSchema,
+  pieceWeightTon: nonNegativeDecimalSchema,
+  piecesPerBundle: nonNegativeIntegerSchema,
+  weightTon: nonNegativeDecimalSchema,
+  unitPrice: nonNegativeDecimalSchema,
+  amount: decimalSchema,
+})
+
+/**
+ * 采购退货单头（列表与详情共用）。
+ *
+ * <p>`refundedAmount` / `unrefundedAmount` / `refundStatus` 是后端
+ * `PurchaseReturnResponseAssembler` 装配的**派生字段**（已审退款收款单汇总 + 三值状态推导），
+ * 不是 `po_purchase_return` 的列。后端 `PurchaseReturnResponse` javadoc 已明确契约：
+ * 三者**在任何状态（含 DRAFT）都恒非 null**，故全部按必填声明。</p>
+ *
+ * <p>{@code refundStatus} 取 {@link purchaseReturnRefundStatusSchema} 三值之一；判定边界见该
+ * schema 注释（草稿一律 `UNREFUNDED`，`REFUNDED` 要求 `totalAmount > 0`）。</p>
+ */
+export const purchaseReturnRecordShape = {
+  id: entityIdSchema,
+  returnNo: requiredTextSchema,
+  /** 上游采购订单号（一单限同一采购订单，多行归属同一单号）。 */
+  purchaseOrderNo: nullableTextSchema,
+  /** 来源采购入库单号（同一退货单只允许来自一张入库单）。 */
+  sourceInboundNo: nullableTextSchema,
+  supplierId: nullableEntityIdSchema,
+  supplierCode: nullableTextSchema,
+  supplierName: requiredTextSchema,
+  settlementCompanyId: nullableEntityIdSchema,
+  settlementCompanyName: nullableTextSchema,
+  warehouseId: nullableEntityIdSchema,
+  warehouseName: nullableTextSchema,
+  returnDate: responseDateTimeSchema,
+  totalWeight: nonNegativeDecimalSchema,
+  totalAmount: decimalSchema,
+  /** 已审退款收款单合计；后端保证恒非 null（无退款为 `0.00`）。 */
+  refundedAmount: nonNegativeDecimalSchema,
+  /** `max(totalAmount − refundedAmount, 0)`；后端保证恒非 null。 */
+  unrefundedAmount: nonNegativeDecimalSchema,
+  refundStatus: purchaseReturnRefundStatusSchema,
+  status: purchaseReturnStatusSchema,
+  /**
+   * 软删标记：与其它 main-flow 响应（采购订单/入库、销售订单/出库/退货、物流单、收付款、
+   * 对账单）一致，列表与详情共用同一字段。
+   *
+   * <p><b>不是恒为 false 的占位</b>：列表按可见性策略会返回已删除行，此时该值为 `true`，
+   * 行状态渲染依赖它 —— 因此按必填声明（缺失即契约漂移，宁可当场报错）。</p>
+   */
+  deletedFlag: z.boolean(),
+  /** 退货原因（`po_purchase_return.reason`）。 */
+  reason: nullableTextSchema,
+  remark: nullableTextSchema,
+}
+
+/** 列表响应与详情同结构，仅 items 固定为 null（后端全组件序列化）。 */
+export const purchaseReturnListRecordSchema = z
+  .looseObject({
+    ...purchaseReturnRecordShape,
+    items: z.null(),
+  })
+  .transform(({ items: _items, ...record }) => record)
+
+export const purchaseReturnDetailRecordSchema = z.looseObject({
+  ...purchaseReturnRecordShape,
+  items: z.array(purchaseReturnItemSchema).min(1),
+})
+
+/*
+ * 保存请求用 strictObject：请求侧必须拒绝未知字段（与销售退货同一收紧口径，
+ * 见本文件 salesReturnSaveItemSchema 上方注释）。payload 由 `module-page-schema.ts`
+ * 的 `saveFields.scalar/lineItem` 白名单经 `pickDefinedFields` 生成，逐键与这里的声明一致。
+ */
+export const purchaseReturnSaveItemSchema = z.strictObject({
+  id: entityIdSchema.optional(),
+  /** 来源采购入库明细 ID：必填（退货行必须能追溯到入库行，后端按它校验可退量）。 */
+  sourcePurchaseInboundItemId: entityIdSchema,
+  sourcePurchaseOrderItemId: optionalEntityIdSchema,
+  settlementMode: optionalTextSchema,
+  materialId: optionalEntityIdSchema,
+  materialCode: optionalTextSchema,
+  brand: optionalTextSchema,
+  category: optionalTextSchema,
+  material: optionalTextSchema,
+  spec: optionalTextSchema,
+  length: optionalTextSchema,
+  unit: optionalTextSchema,
+  warehouseId: optionalEntityIdSchema,
+  warehouseName: optionalTextSchema,
+  batchNo: optionalTextSchema,
+  quantity: nonNegativeIntegerSchema,
+  quantityUnit: optionalTextSchema,
+  pieceWeightTon: optionalRequestNonNegativeDecimalSchema,
+  piecesPerBundle: optionalNonNegativeIntegerSchema,
+  weightTon: optionalRequestNonNegativeDecimalSchema,
+  unitPrice: optionalRequestNonNegativeDecimalSchema,
+  amount: optionalRequestDecimalSchema,
+})
+
+export const purchaseReturnSaveRequestSchema = z.strictObject({
+  returnNo: optionalTextSchema,
+  purchaseOrderNo: optionalTextSchema,
+  sourceInboundNo: optionalTextSchema,
+  supplierId: optionalEntityIdSchema,
+  supplierCode: optionalTextSchema,
+  supplierName: requiredTextSchema,
+  settlementCompanyId: optionalEntityIdSchema,
+  settlementCompanyName: optionalTextSchema,
+  warehouseId: optionalEntityIdSchema,
+  warehouseName: optionalTextSchema,
+  returnDate: responseDateTimeSchema,
+  status: purchaseReturnStatusSchema.nullish(),
+  reason: optionalTextSchema,
+  remark: optionalTextSchema,
+  items: z
+    .array(purchaseReturnSaveItemSchema)
+    .min(1) /** 保存并审核标志：true 时后端在同一事务内完成保存与审核。 */,
+  audit: z.boolean().optional(),
+})
+
+// Purchase return source candidates (create return from an audited purchase inbound)
+
+/**
+ * 候选明细：后端 `PurchaseReturnCandidateService` 逐行算出的可退口径。
+ *
+ * <p>`returnableQuantity = inboundQuantity − returnedQuantity − salesAllocatedQuantity`
+ * 是**后端唯一口径**（销售订单已从该入库行占用的件数也要扣），前端只展示不重算。</p>
+ */
+export const purchaseReturnCandidateItemSchema = z.looseObject({
+  sourcePurchaseInboundItemId: entityIdSchema,
+  /** 来源入库单号/订单号（后端逐行给出，来源已软删时为 null）。 */
+  sourcePurchaseInboundNo: nullableTextSchema,
+  sourcePurchaseOrderItemId: nullableEntityIdSchema,
+  sourcePurchaseOrderNo: nullableTextSchema,
+  settlementMode: nullableTextSchema,
+  materialId: nullableEntityIdSchema,
+  materialCode: requiredTextSchema,
+  brand: requiredTextSchema,
+  category: requiredTextSchema,
+  material: requiredTextSchema,
+  spec: requiredTextSchema,
+  length: nullableTextSchema,
+  unit: requiredTextSchema,
+  warehouseId: nullableEntityIdSchema,
+  warehouseName: nullableTextSchema,
+  batchNo: nullableTextSchema,
+  quantityUnit: nullableTextSchema,
+  pieceWeightTon: nonNegativeDecimalSchema,
+  piecesPerBundle: nonNegativeIntegerSchema,
+  /** 入库件数。 */
+  inboundQuantity: nonNegativeIntegerSchema,
+  /** 其他已审退货单已退件数。 */
+  returnedQuantity: nonNegativeIntegerSchema,
+  /** 活跃销售订单从该入库行占用的件数。 */
+  salesAllocatedQuantity: nonNegativeIntegerSchema,
+  /** 本次可退件数（后端算好，前端不重算）。 */
+  returnableQuantity: nonNegativeIntegerSchema,
+  /** 有效结算吨位（过磅行取有效磅重口径）。 */
+  effectiveWeightTon: nonNegativeDecimalSchema,
+  /** 剩余可退吨位。 */
+  remainingWeightTon: nonNegativeDecimalSchema,
+  /** 剩余可退金额（单行累计退货金额上限 = 入库行结算金额）。 */
+  remainingAmount: nonNegativeDecimalSchema,
+  unitPrice: nonNegativeDecimalSchema,
+})
+
+export const purchaseReturnCandidatesSchema = z.looseObject({
+  purchaseInboundId: entityIdSchema,
+  purchaseInboundNo: requiredTextSchema,
+  purchaseOrderNo: nullableTextSchema,
+  supplierId: nullableEntityIdSchema,
+  supplierCode: nullableTextSchema,
+  supplierName: nullableTextSchema,
+  settlementCompanyId: nullableEntityIdSchema,
+  settlementCompanyName: nullableTextSchema,
+  warehouseId: nullableEntityIdSchema,
+  warehouseName: nullableTextSchema,
+  items: z.array(purchaseReturnCandidateItemSchema),
+})
+
 // Freight bill
 
 const freightBillItemSchema = z.strictObject({
@@ -1032,6 +1278,7 @@ const freightBillSaveRequestSchema = z.strictObject({
 export const MAIN_FLOW_MODULE_KEYS = [
   'purchase-order',
   'purchase-inbound',
+  'purchase-return',
   'sales-order',
   'sales-outbound',
   'sales-return',
@@ -1049,6 +1296,7 @@ export function isMainFlowModuleKey(value: string): value is MainFlowModuleKey {
 export const mainFlowDetailRecordSchemas = {
   'purchase-order': purchaseOrderDetailRecordSchema,
   'purchase-inbound': purchaseInboundDetailRecordSchema,
+  'purchase-return': purchaseReturnDetailRecordSchema,
   'sales-order': salesOrderDetailRecordSchema,
   'sales-outbound': salesOutboundDetailRecordSchema,
   'sales-return': salesReturnDetailRecordSchema,
@@ -1058,6 +1306,7 @@ export const mainFlowDetailRecordSchemas = {
 const mainFlowSaveRequestSchemas = {
   'purchase-order': purchaseOrderSaveRequestSchema,
   'purchase-inbound': purchaseInboundSaveRequestSchema,
+  'purchase-return': purchaseReturnSaveRequestSchema,
   'sales-order': salesOrderSaveRequestSchema,
   'sales-outbound': salesOutboundSaveRequestSchema,
   'sales-return': salesReturnSaveRequestSchema,
@@ -1067,6 +1316,7 @@ const mainFlowSaveRequestSchemas = {
 const mainFlowStatusSchemas = {
   'purchase-order': purchaseOrderStatusSchema,
   'purchase-inbound': purchaseInboundStatusSchema,
+  'purchase-return': purchaseReturnStatusSchema,
   'sales-order': salesOrderStatusSchema,
   'sales-outbound': salesOutboundStatusSchema,
   'sales-return': salesReturnStatusSchema,
@@ -1076,6 +1326,7 @@ const mainFlowStatusSchemas = {
 const mainFlowListResponseSchemas = {
   'purchase-order': exactPageSchema(purchaseOrderListRecordSchema),
   'purchase-inbound': exactPageSchema(purchaseInboundListRecordSchema),
+  'purchase-return': exactPageSchema(purchaseReturnListRecordSchema),
   'sales-order': exactPageSchema(salesOrderListRecordSchema),
   'sales-outbound': exactPageSchema(salesOutboundListRecordSchema),
   'sales-return': exactPageSchema(salesReturnListRecordSchema),
@@ -1085,6 +1336,7 @@ const mainFlowListResponseSchemas = {
 export const mainFlowDetailResponseSchemas = {
   'purchase-order': purchaseOrderDetailRecordSchema,
   'purchase-inbound': purchaseInboundDetailRecordSchema,
+  'purchase-return': purchaseReturnDetailRecordSchema,
   'sales-order': salesOrderDetailRecordSchema,
   'sales-outbound': salesOutboundDetailRecordSchema,
   'sales-return': salesReturnDetailRecordSchema,
@@ -1171,6 +1423,24 @@ export type PurchaseInboundSaveRequest = z.output<
   typeof purchaseInboundSaveRequestSchema
 >
 
+export type PurchaseReturnItem = z.output<typeof purchaseReturnItemSchema>
+export type PurchaseReturn = z.output<typeof purchaseReturnDetailRecordSchema>
+export type PurchaseReturnListRecord = z.output<
+  typeof purchaseReturnListRecordSchema
+>
+export type PurchaseReturnSaveItem = z.output<
+  typeof purchaseReturnSaveItemSchema
+>
+export type PurchaseReturnSaveRequest = z.output<
+  typeof purchaseReturnSaveRequestSchema
+>
+export type PurchaseReturnCandidateItem = z.output<
+  typeof purchaseReturnCandidateItemSchema
+>
+export type PurchaseReturnCandidates = z.output<
+  typeof purchaseReturnCandidatesSchema
+>
+
 export type SalesOrderItem = z.output<typeof salesOrderItemSchema>
 export type SalesOrder = z.output<typeof salesOrderDetailRecordSchema>
 export type SalesOrderListRecord = z.output<typeof salesOrderListRecordSchema>
@@ -1210,6 +1480,7 @@ export type FreightBillSaveRequest = z.output<
 export interface ModuleRecordMap {
   'purchase-order': PurchaseOrder
   'purchase-inbound': PurchaseInbound
+  'purchase-return': PurchaseReturn
   'sales-order': SalesOrder
   'sales-outbound': SalesOutbound
   'sales-return': SalesReturn
@@ -1219,6 +1490,7 @@ export interface ModuleRecordMap {
 export interface ModuleListRecordMap {
   'purchase-order': PurchaseOrderListRecord
   'purchase-inbound': PurchaseInboundListRecord
+  'purchase-return': PurchaseReturnListRecord
   'sales-order': SalesOrderListRecord
   'sales-outbound': SalesOutboundListRecord
   'sales-return': SalesReturnListRecord
@@ -1228,6 +1500,7 @@ export interface ModuleListRecordMap {
 export interface ModuleSaveRequestMap {
   'purchase-order': PurchaseOrderSaveRequest
   'purchase-inbound': PurchaseInboundSaveRequest
+  'purchase-return': PurchaseReturnSaveRequest
   'sales-order': SalesOrderSaveRequest
   'sales-outbound': SalesOutboundSaveRequest
   'sales-return': SalesReturnSaveRequest
@@ -1299,6 +1572,7 @@ export type ModuleRecordContractCheck = {
 export type LineItem =
   | PurchaseOrderItem
   | PurchaseInboundItem
+  | PurchaseReturnItem
   | SalesOrderItem
   | SalesOutboundItem
   | SalesReturnItem

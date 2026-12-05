@@ -59,6 +59,34 @@ export const operationModuleEndpointContracts = {
       },
     },
   },
+  'purchase-return': {
+    path: '/purchase-returns',
+    /*
+     * 白名单以 `V2PurchaseReturnController.page` 的查询参数为准（见计划书阶段 3）：
+     * keyword / productKeyword / supplierId / supplierName / settlementCompanyId / status /
+     * 退货日期区间。
+     * `settlementCompanyId` 已核对后端确实消费（`PurchaseReturnController#page` 的
+     * `@Positive Long settlementCompanyId`）：当前页面虽未放该筛选器，登记后一旦加上即时可用。
+     * 候选端点是 `GET /purchase-returns/candidates?purchaseInboundId=`（由
+     * `src/api/purchase/purchase-returns.ts` 从本契约的 path 派生），不在本文件登记。
+     */
+    nativeFilterKeys: [
+      'keyword',
+      'productKeyword',
+      'supplierId',
+      'supplierName',
+      'settlementCompanyId',
+      'status',
+      'startDate',
+      'endDate',
+    ],
+    dateRangeMapping: {
+      returnDate: {
+        startKey: 'startDate',
+        endKey: 'endDate',
+      },
+    },
+  },
   'sales-order': {
     path: '/sales-orders',
     nativeFilterKeys: [

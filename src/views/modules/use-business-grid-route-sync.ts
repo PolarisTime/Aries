@@ -72,19 +72,53 @@ export function parseRouteParams(searchStr: string) {
     routeKeyword: docNo || trackId,
     shouldOpenDetail: readRouteSearchParam(params, 'openDetail') === '1',
     shouldCreate: readRouteSearchParam(params, 'create') === '1',
-    initialValues: Object.fromEntries(
-      [
-        'counterpartyType',
-        'counterpartyId',
-        'counterpartyName',
-        'settlementCompanyId',
-        'settlementCompanyName',
-      ].flatMap((key) => {
-        const value = readRouteSearchParam(params, key)
-        return value ? [[key, value]] : []
-      }),
+    /**
+     * 预填值：URL 上全是字符串，但 `amount` 是**数值字段**（编辑器的 `InputNumber`）。
+     * 不做归一的话，表单里会留下字符串 "1250"，保存时被原样提交为字符串；
+     * 因此只在金额能解析为有限数时转 number，其余字段保持字符串（雪花 ID 必须是字符串）。
+     */
+    initialValues: normalizeRouteInitialValues(
+      Object.fromEntries(
+        [
+          'counterpartyType',
+          'counterpartyId',
+          'counterpartyName',
+          'settlementCompanyId',
+          'settlementCompanyName',
+          /*
+           * 采购退货「登记退款」跳转收款单新建时还要带四项（lead 已批准的增量）：
+           * 用途（PURCHASE_RETURN_REFUND）、来源采购退货单 ID/单号、剩余可退金额。
+           * 既有五个 key 的解析与优先级不变，这里只做**追加**。
+           */
+          'receiptPurpose',
+          'sourcePurchaseReturnId',
+          'sourcePurchaseReturnNo',
+          'amount',
+        ].flatMap((key) => {
+          const value = readRouteSearchParam(params, key)
+          return value ? [[key, value]] : []
+        }),
+      ),
     ),
   }
+}
+
+/**
+ * 新建意图预填值的类型归一（见 `parseRouteParams` 里的注释）。
+ *
+ * <p><b>只归一 `amount` 这一个数值字段</b>，其余 key 一律保持字符串语义。
+ * 不要对别的 key 照做：`counterpartyId` / `settlementCompanyId` /
+ * `sourcePurchaseReturnId` 等都是 19 位雪花 ID，转成 `number` 会静默丢失低位
+ * （`Number.MAX_SAFE_INTEGER` 只有 16 位），破坏「前端 `EntityId = string`」契约。</p>
+ */
+export function normalizeRouteInitialValues(
+  values: Record<string, string>,
+): Record<string, unknown> {
+  const amount = Number(values.amount)
+  if (!values.amount || !Number.isFinite(amount)) {
+    return { ...values }
+  }
+  return { ...values, amount }
 }
 
 /**

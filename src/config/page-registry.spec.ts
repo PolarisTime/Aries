@@ -95,6 +95,35 @@ describe('比价模块注册', () => {
 })
 
 /**
+ * 采购退货单注册：与销售退货同构的 reverse 单据页（`business-grid` 通用网格）。
+ *
+ * <p>用显式断言锁定「注册表字段 → 路由 → 菜单分组」三处一致：这四个字段任意一个写错，
+ * 页面要么渲染空白（view 未登记加载器）、要么菜单点不进路由（menuKey 与 key 不一致）、
+ * 要么模块契约查不到（moduleKey 不是合法 ModuleKey），而 `tsc` 都不会报错。</p>
+ */
+describe('采购退货模块注册', () => {
+  it('页面定义挂在采购分组 /purchase-return，走通用业务网格', () => {
+    const page = appPageDefinitions.find(
+      (entry) => entry.key === 'purchase-return',
+    )
+    expect(page).toBeDefined()
+    expect(page?.menuKey).toBe('/purchase-return')
+    expect(page?.view).toBe('business-grid')
+    expect(page?.moduleKey).toBe('purchase-return')
+    expect(page?.icon).toBe('RollbackOutlined')
+    expect(page?.menuParent).toBe('purchase')
+    expect(getPageRoutePath('purchase-return')).toBe('purchase-return')
+  })
+
+  it('采购分组菜单项包含采购退货单', () => {
+    const purchaseMenuKeys = (
+      buildMenuEntriesByGroup(appPageDefinitions).get('purchase') ?? []
+    ).map((entry) => entry.menuKey)
+    expect(purchaseMenuKeys).toContain('/purchase-return')
+  })
+})
+
+/**
  * 标题改为 i18n key 后, key 写错不会在编译期暴露, 只会在界面上退化为 key 原文。
  * 因此逐条校验中英文资源都存在对应 key。
  */

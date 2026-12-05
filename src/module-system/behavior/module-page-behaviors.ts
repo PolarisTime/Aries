@@ -72,6 +72,16 @@ const MODULE_PAGE_BEHAVIORS = {
     relatedRefreshModuleKeys: ['purchase-order'],
     limitsBulkAuditToSingleSelection: true,
   },
+  /*
+   * 采购退货审核/反审核会同时改变三处口径：
+   * ① 来源入库单的可退量与来源采购订单的 `actualWeightTon`（purchase-inbound / purchase-order）；
+   * ② 供应商预付池与应收应付（由 receipt 列表与财务总览读取）。
+   * 库存余额/流水与财务总览不是 ModuleKey（不在 MODULE_KEYS 内），无法登记在这里，
+   * 由对应视图自身的查询失效策略处理。
+   */
+  'purchase-return': {
+    relatedRefreshModuleKeys: ['purchase-inbound', 'purchase-order', 'receipt'],
+  },
   'purchase-order': {
     autoFillSettlementCompanyOnCreate: true,
   },

@@ -4,6 +4,7 @@ import type { ModuleKey } from '@/module-system/core/module-key'
 const lineItemPayloadModules = [
   'purchase-order',
   'purchase-inbound',
+  'purchase-return',
   'sales-order',
   'sales-outbound',
   'sales-return',

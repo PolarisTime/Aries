@@ -313,6 +313,7 @@ export const contributeEditorBehaviors: ModuleBehaviorContributor = (
   })
   const settlementCompanySnapshotModules = [
     'purchase-inbound',
+    'purchase-return',
     'sales-order',
     'sales-outbound',
     'sales-return',
@@ -330,7 +331,10 @@ export const contributeEditorBehaviors: ModuleBehaviorContributor = (
   for (const key of settlementCompanySnapshotModules) {
     registerModuleBehavior(key, {
       syncEditorForm(editorForm, ctx) {
-        if (key === 'purchase-inbound' && ctx.changedKeys.has('supplierId')) {
+        if (
+          (key === 'purchase-inbound' || key === 'purchase-return') &&
+          ctx.changedKeys.has('supplierId')
+        ) {
           snapshotSupplierIdentity(editorForm)
         }
 
@@ -495,6 +499,10 @@ export const contributeEditorBehaviors: ModuleBehaviorContributor = (
     ],
   })
   registerModuleBehavior('sales-return', {
+    defaultDraftValues: () => ({ returnDate: currentDate() }),
+  })
+  // 采购退货与销售退货同一日期口径：新建草稿默认当天，编辑既有单据时后端回传值优先。
+  registerModuleBehavior('purchase-return', {
     defaultDraftValues: () => ({ returnDate: currentDate() }),
   })
   const operatorNameModules = [

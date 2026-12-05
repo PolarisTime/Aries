@@ -17,6 +17,7 @@ const primaryNoKeyMap: Record<string, string> = {
   warehouse: 'warehouseCode',
   'purchase-order': 'orderNo',
   'purchase-inbound': 'inboundNo',
+  'purchase-return': 'returnNo',
   'sales-order': 'orderNo',
   'sales-outbound': 'outboundNo',
   'sales-return': 'returnNo',

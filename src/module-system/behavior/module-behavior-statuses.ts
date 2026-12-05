@@ -6,6 +6,7 @@ import type { ModuleKey } from '@/module-system/core/module-key'
 const lineItemModules = [
   'purchase-order',
   'purchase-inbound',
+  'purchase-return',
   'sales-order',
   'sales-outbound',
   'sales-return',
@@ -16,6 +17,7 @@ const lineItemModules = [
 const amountModules = [
   'purchase-order',
   'purchase-inbound',
+  'purchase-return',
   'sales-order',
   'sales-outbound',
   'sales-return',
@@ -24,6 +26,7 @@ const amountModules = [
 const draftStatusByModule = [
   ['purchase-order', DOCUMENT_STATUS.DRAFT],
   ['purchase-inbound', DOCUMENT_STATUS.DRAFT],
+  ['purchase-return', DOCUMENT_STATUS.DRAFT],
   ['sales-order', DOCUMENT_STATUS.DRAFT],
   ['sales-outbound', DOCUMENT_STATUS.DRAFT],
   ['sales-return', DOCUMENT_STATUS.DRAFT],

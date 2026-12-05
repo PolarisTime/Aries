@@ -26,6 +26,7 @@ import type { ModuleKey } from '@/module-system/core/module-key'
 const MODULES = [
   'purchase-order',
   'purchase-inbound',
+  'purchase-return',
   'sales-order',
   'sales-outbound',
   'sales-return',
@@ -90,22 +91,26 @@ describe('页面筛选器 ↔ 服务端参数白名单', () => {
   )
 
   /**
-   * 商品信息筛选专项：只覆盖**本次接入**的 4 个模块，断言「控件 + 白名单」两侧都在。
+   * 商品信息筛选专项：只覆盖**已接入**的 5 个模块，断言「控件 + 白名单」两侧都在。
    *
    * <p>销售订单与销售出库**不在此列**：它们的 productKeyword 控件是被
    * `b9a67822 feat(filters): 销售订单与销售出库筛选移除商品关键字与结算主体`
    * 主动移除的产品决策，虽然白名单里仍留着 key（后端也仍支持），但这是既有状态，
    * 不属于本次范围，也不应在这里被悄悄改回来。若将来要恢复，把模块加进下面的数组即可。</p>
+   *
+   * <p>采购退货（`purchase-return`）本行在列表中：其页面确实有 `productKeyword`
+   * （后端 `PurchaseReturnController#page` 的 `productKeyword` 参数穿透到明细行）。</p>
    */
   const MODULES_WITH_PRODUCT_FILTER = [
     'purchase-order',
     'purchase-inbound',
+    'purchase-return',
     'sales-return',
     'freight-bill',
   ] as const satisfies readonly ModuleKey[]
 
   it(
-    '本次接入的 4 个单据列表页都已具备「商品信息」筛选（控件与白名单两侧）',
+    '已接入的 5 个单据列表页都已具备「商品信息」筛选（控件与白名单两侧）',
     async () => {
       const missing: string[] = []
 

@@ -1,5 +1,6 @@
 import i18next from 'i18next'
 import { createElement } from 'react'
+import { RECEIPT_PURCHASE_RETURN_REFUND } from '@/config/business-pages/operations/purchase-return-rules'
 import { withDeletedDocumentStatus } from '@/constants/module-options'
 import { DOCUMENT_STATUS } from '@/constants/status-constants'
 import {
@@ -9,6 +10,7 @@ import {
 } from '@/module-system/core/module-option-resolvers'
 import type { ModulePageConfig } from '@/types/module-page'
 import { asString } from '@/utils/type-narrowing'
+import { PurchaseReturnRefundSourceField } from '@/views/modules/components/PurchaseReturnRefundSourceField'
 import { ReceiptAllocationField } from '@/views/modules/components/ReceiptAllocationField'
 import { BILL_STATUS_LABEL } from '../shared/filter-labels'
 import { SETTLEMENT_COMPANY_LABEL } from '../shared/settlement-company'
@@ -22,15 +24,33 @@ import {
  * 收款用途枚举 → 中文文案。
  *
  * <p>唯一展示出口：详情表头（`detailFields`）只认「同 dataIndex 列的 render」，
- * 因此这里同时供默认隐藏的列表列与详情字段使用，不另写一份映射。取值与后端
- * `ReceiptPurposes` 的 3 个常量一一对应，未知值原样回退（历史脏值不显示空白）。</p>
+ * 列表默认隐藏列、详情字段与**表单用途下拉的选项**全部从这份映射派生，
+ * 不另写一份用途文案（否则下拉与详情迟早漂移）。取值与后端
+ * `ReceiptPurposes` 的常量一一对应（`PURCHASE_RETURN_REFUND` 为采购退货退款），
+ * 未知值原样回退（历史脏值不显示空白）。</p>
  */
 const RECEIPT_PURPOSE_LABEL_KEYS: Record<string, string> = {
   CUSTOMER_STATEMENT_SETTLEMENT:
     'financeDetail.purposeCustomerStatementSettlement',
   SUPPLIER_PREPAYMENT_REFUND: 'financeDetail.purposeSupplierPrepaymentRefund',
   SUPPLIER_OTHER_RECEIPT: 'financeDetail.purposeSupplierOtherReceipt',
+  [RECEIPT_PURCHASE_RETURN_REFUND]: 'financeDetail.purposePurchaseReturnRefund',
 }
+
+/**
+ * 客户结算收款（新建收款单的默认用途），与 `module-behavior-editor.ts` 里
+ * `receipt.defaultDraftValues` 的取值保持同一口径。
+ */
+const RECEIPT_PURPOSE_CUSTOMER_STATEMENT_SETTLEMENT =
+  'CUSTOMER_STATEMENT_SETTLEMENT'
+
+/**
+ * 收款用途下拉选项：**从 {@link RECEIPT_PURPOSE_LABEL_KEYS} 派生**，
+ * 保证下拉文案与列表/详情展示文案是同一份映射。
+ */
+const RECEIPT_PURPOSE_OPTIONS = Object.entries(RECEIPT_PURPOSE_LABEL_KEYS).map(
+  ([value, labelKey]) => ({ label: i18next.t(labelKey), value }),
+)
 
 function renderReceiptPurpose(value: unknown) {
   const purpose = asString(value)
@@ -279,6 +299,12 @@ export const receiptsPageConfig: ModulePageConfig = {
       row: 4,
     },
     {
+      /* 采购退货退款用途下由退货单带过来的来源单号（详情可追溯退款依据）。 */
+      label: i18next.t('modules.pages.receipt.sourcePurchaseReturn'),
+      key: 'sourcePurchaseReturnNo',
+      row: 4,
+    },
+    {
       label: i18next.t('modules.pages.receipt.remark'),
       key: 'remark',
       row: 4,
@@ -339,6 +365,52 @@ export const receiptsPageConfig: ModulePageConfig = {
       options: getReceiptCounterpartyOptions,
       masterOptionRequirements: { customers: true, suppliers: true },
       row: 1,
+    },
+    {
+      /*
+       * 收款用途：此前只能由后端/联动逻辑决定、编辑器里看不到，导致「采购退货退款」
+       * 这类需要人工选择的用途无处可选。选项与列表/详情文案共用一份映射
+       * （`RECEIPT_PURPOSE_LABEL_KEYS`），不另写一份用途文案。
+       */
+      key: 'receiptPurpose',
+      formStep: 1,
+      label: i18next.t('modules.pages.receipt.receiptPurpose'),
+      type: 'select',
+      required: true,
+      allowClear: false,
+      defaultValue: RECEIPT_PURPOSE_CUSTOMER_STATEMENT_SETTLEMENT,
+      options: RECEIPT_PURPOSE_OPTIONS,
+      row: 2,
+    },
+    {
+      /*
+       * 来源采购退货单：仅「采购退货退款」用途下渲染（其余用途控件返回 null）。
+       * 选中后由控件一次性联动填充供应商、结算主体、来源单号与退款金额，
+       * 页面配置不再重复写映射（见 PurchaseReturnRefundSourceField）。
+       */
+      key: 'sourcePurchaseReturnId',
+      formStep: 1,
+      label: i18next.t('modules.pages.receipt.sourcePurchaseReturn'),
+      type: 'input',
+      fullRow: true,
+      row: 3,
+      /* 只有「采购退货退款」用途才需要来源退货单：其它用途整块不渲染，不留空字段。 */
+      visibleWhen: (form) =>
+        asString(form?.receiptPurpose).trim() ===
+        RECEIPT_PURCHASE_RETURN_REFUND,
+      render: (context) =>
+        createElement(PurchaseReturnRefundSourceField, {
+          disabled: context.disabled,
+        }),
+      validate: (value, form) => {
+        const purpose = asString(form?.receiptPurpose).trim()
+        if (purpose !== RECEIPT_PURCHASE_RETURN_REFUND) {
+          return null
+        }
+        return asString(value).trim()
+          ? null
+          : i18next.t('modules.pages.receipt.sourcePurchaseReturnRequired')
+      },
     },
     {
       key: 'settlementCompanyId',
@@ -474,6 +546,8 @@ export const receiptsPageConfig: ModulePageConfig = {
       'counterpartyCode',
       'counterpartyName',
       'receiptPurpose',
+      'sourcePurchaseReturnId',
+      'sourcePurchaseReturnNo',
       'customerId',
       'customerCode',
       'customerName',

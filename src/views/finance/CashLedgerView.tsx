@@ -75,6 +75,7 @@ const PURPOSE_LABEL_KEYS: Record<string, string> = {
     'financeDetail.purposeCustomerStatementSettlement',
   SUPPLIER_PREPAYMENT_REFUND: 'financeDetail.purposeSupplierPrepaymentRefund',
   SUPPLIER_OTHER_RECEIPT: 'financeDetail.purposeSupplierOtherReceipt',
+  PURCHASE_RETURN_REFUND: 'financeDetail.purposePurchaseReturnRefund',
   STATEMENT_SETTLEMENT: 'financeDetail.purposeStatementSettlement',
   PURCHASE_PREPAYMENT: 'financeDetail.purposePurchasePrepayment',
   SUPPLIER_PAYMENT: 'financeDetail.purposeSupplierPayment',

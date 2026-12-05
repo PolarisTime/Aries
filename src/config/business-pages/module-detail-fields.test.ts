@@ -7,6 +7,7 @@ import { paymentsPageConfig } from './finance/payment-page'
 import { receiptsPageConfig } from './finance/receipt-page'
 import { freightOperationsPageConfigs } from './operations/freight-operations'
 import { purchaseOrdersPageConfig } from './operations/purchase-order-page'
+import { purchaseReturnPageConfig } from './operations/purchase-return-page'
 import { salesOutboundsPageConfig } from './operations/sales-outbound-page'
 import { salesReturnsPageConfig } from './operations/sales-return-page'
 
@@ -68,6 +69,20 @@ describe('详情表头字段补齐', () => {
       expect.arrayContaining(['receiptPurpose', 'projectName']),
     )
     expect(detailFieldKeys(paymentsPageConfig)).toContain('paymentPurpose')
+  })
+
+  it('采购退货补来源入库单号、结算主体与退款三字段', () => {
+    // 退款三字段（已退 / 未退 / 退款状态）是后端 assembler 派生值，单据头必须展示；
+    // 结算主体与来源入库单号只在表头有（明细响应不带），漏配详情就永久看不到。
+    expect(detailFieldKeys(purchaseReturnPageConfig)).toEqual(
+      expect.arrayContaining([
+        'sourceInboundNo',
+        'settlementCompanyName',
+        'refundStatus',
+        'refundedAmount',
+        'unrefundedAmount',
+      ]),
+    )
   })
 
   it('采购订单补 4 个只读派生量，备注仍单独占末行', () => {
