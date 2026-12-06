@@ -41,16 +41,9 @@ jobs:
       - name: Check frontend API contract boundary
         run: pnpm contract:check
 
-      # antd 官方规范检查(a11y / 废弃 API / 用法 / 性能)。
-      # CLI 已是仓库 devDependency(@ant-design/cli), 直接走 pnpm 脚本, 不再临时 npx 拉取。
-      # 注意 antd lint 发现违规仍返回 0, 必须解析输出判定。
+      # antd 官方规范检查（由 scripts/antd-lint-gate.mjs 解析 JSON 并在发现违规时直接返回非 0）。
       - name: Check antd usage (official lint)
-        run: |
-          pnpm antd:lint | tee /tmp/antd-lint.txt
-          if grep -q '⚠' /tmp/antd-lint.txt; then
-            echo "::error::antd lint 发现违规用法(见上方 a11y / deprecated 明细)"
-            exit 1
-          fi
+        run: node scripts/antd-lint-gate.mjs src --strict-cli
 
   typecheck:
     name: Typecheck

@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { getModulePageSchema } from '@/config/module-page-schema'
 import { usesSnowflakeBusinessNo } from '@/module-system/core/business-no-policy'
@@ -107,5 +110,53 @@ describe('SNOWFLAKE_BUSINESS_NO_MODULES 完整性守卫', () => {
       missing,
       `以下主流程模块未登记进 SNOWFLAKE_BUSINESS_NO_MODULES：${missing.join(', ')}`,
     ).toEqual([])
+  })
+})
+
+describe('雪花 ID 精度静态守卫（禁止 Number()/parseInt() 强转已登记实体 ID 字段）', () => {
+  const srcRoot = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '..',
+  )
+  const nonIdSuffixExclusions = new Set(['id'])
+  const idFieldPattern = [...ENTITY_ID_FIELDS]
+    .filter((f) => !nonIdSuffixExclusions.has(f))
+    .sort()
+    .join('|')
+  const numericCoercionRe = new RegExp(
+    `\\b(?:Number|parseInt)\\s*\\([^)\\n]*\\.(?:${idFieldPattern})\\b`,
+    'g',
+  )
+
+  function walkTs(dir: string): string[] {
+    const out: string[] = []
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) {
+        out.push(...walkTs(full))
+      } else if (
+        /\.(?:ts|tsx)$/.test(entry.name) &&
+        !/\.(?:test|spec)\.(?:ts|tsx)$/.test(entry.name)
+      ) {
+        out.push(full)
+      }
+    }
+    return out
+  }
+
+  it('生产代码中不得对已登记的雪花实体 ID 字段调用 Number() 或 parseInt()', () => {
+    const violations: string[] = []
+    for (const file of walkTs(srcRoot)) {
+      const lines = readFileSync(file, 'utf8').split('\n')
+      lines.forEach((line, idx) => {
+        if (numericCoercionRe.test(line)) {
+          violations.push(
+            `${path.relative(srcRoot, file)}:${idx + 1}: ${line.trim()}`,
+          )
+        }
+        numericCoercionRe.lastIndex = 0
+      })
+    }
+    expect(violations).toEqual([])
   })
 })

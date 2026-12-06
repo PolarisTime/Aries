@@ -13,36 +13,12 @@ set -u
 failures=''
 
 # ---------------------------------------------------------------- antd lint
-# CLI 解析顺序: 仓库内依赖 → 全局命令 → 都没有时明确提示并跳过。
-# 注意: 仓库内 CLI 必须优先于全局安装, 避免钩子与 CI 使用不同版本。
-resolve_antd_cli() {
-  if [ -x './node_modules/.bin/antd' ]; then
-    printf '%s\n' './node_modules/.bin/antd'
-    return 0
-  fi
-  if command -v antd >/dev/null 2>&1; then
-    printf '%s\n' 'antd'
-    return 0
-  fi
-  return 1
-}
-
-# 注意: antd lint 即使发现违规也返回 0(只打印结果), 因此必须解析输出判定。
-if antd_cmd=$(resolve_antd_cli); then
-  antd_output=$("$antd_cmd" lint --staged 2>&1 || true)
-else
-  # 该提示必须直接写入 stderr: 若放在命令替换内会被捕获, 用户看不到, 等同于静默跳过。
-  printf '%s\n' 'antd lint: 未安装 @ant-design/cli, 跳过 antd 检查(pnpm add -D @ant-design/cli)' >&2
-  antd_output=''
-fi
-
-case "$antd_output" in
-  *"⚠"*)
-    printf '%s\n' "$antd_output" >&2
-    failures="${failures}
+# 由 scripts/antd-lint-gate.mjs 统一调用 @ant-design/cli 并按 JSON summary 判定退出码。
+if ! antd_output=$(node scripts/antd-lint-gate.mjs --staged 2>&1); then
+  printf '%s\n' "$antd_output" >&2
+  failures="${failures}
 antd lint 发现暂存文件中的 antd 违规用法(a11y / 废弃 API), 详见上方输出。"
-    ;;
-esac
+fi
 
 # ------------------------------------------------------------ react-doctor
 # 必须带 --no-telemetry: 扫描完成后 react-doctor 会 fork 一个上报进程并让它继承 stdout,
