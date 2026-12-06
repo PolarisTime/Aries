@@ -127,6 +127,12 @@ function clearStatementSources(editorForm: Record<string, unknown>) {
   editorForm.sourceFreightStatementId = ''
 }
 
+const SUPPLIER_RECEIPT_PURPOSES = new Set([
+  'SUPPLIER_PREPAYMENT_REFUND',
+  'SUPPLIER_OTHER_RECEIPT',
+  'PURCHASE_RETURN_REFUND',
+])
+
 /**
  * 清空「采购退货退款」的**来源退货单快照**（ID + 单号）。
  *
@@ -137,6 +143,19 @@ function clearStatementSources(editorForm: Record<string, unknown>) {
 function clearPurchaseReturnRefundSource(editorForm: Record<string, unknown>) {
   editorForm.sourcePurchaseReturnId = ''
   editorForm.sourcePurchaseReturnNo = ''
+}
+
+/** 往来方形态切换（客户 ↔ 供应商）时清空对侧往来方、项目、对账单及结算主体。 */
+function resetReceiptCounterpartyFields(editorForm: Record<string, unknown>) {
+  editorForm.sourceCustomerStatementId = ''
+  editorForm.items = []
+  clearCounterpartyIdentity(editorForm)
+  editorForm.customerId = ''
+  editorForm.customerCode = ''
+  editorForm.customerName = ''
+  editorForm.projectId = ''
+  editorForm.projectName = ''
+  clearSettlementCompany(editorForm)
 }
 
 function clearCounterpartyIdentity(editorForm: Record<string, unknown>) {
@@ -534,16 +553,29 @@ export const contributeEditorBehaviors: ModuleBehaviorContributor = (
     }),
     syncEditorForm(editorForm, ctx) {
       /*
-       * 切用途：只有 `PURCHASE_RETURN_REFUND` 能带来源采购退货单。
-       * 切到其它用途（客户结算收款 / 供应商预付款退款 / 供应商其他收款）必须先清来源，
-       * 否则草稿里留着「已选来源」，保存时才被后端按用途校验拒绝（P0-3）。
+       * 切用途：
+       * 1) 只有 `PURCHASE_RETURN_REFUND` 能带来源采购退货单，切走必须清来源（P0-3）；
+       * 2) 用途与往来方类型严格绑定（客户结算收款 ↔ 客户，三类供应商用途 ↔ 供应商），
+       *    手选跨方用途时同步切换 counterpartyType 并清空旧往来方/项目/对账单字段，
+       *    避免出现「用途是供应商预付款退款、往来方还停在客户」保存时才被后端 422 拦截。
        */
       if (ctx.changedKeys.has('receiptPurpose')) {
-        if (
-          asString(editorForm.receiptPurpose).trim() !==
-          'PURCHASE_RETURN_REFUND'
-        ) {
+        const purpose = asString(editorForm.receiptPurpose).trim()
+        if (purpose !== 'PURCHASE_RETURN_REFUND') {
           clearPurchaseReturnRefundSource(editorForm)
+        }
+        const expectedCounterpartyType =
+          purpose === 'CUSTOMER_STATEMENT_SETTLEMENT'
+            ? '客户'
+            : SUPPLIER_RECEIPT_PURPOSES.has(purpose)
+              ? '供应商'
+              : null
+        if (
+          expectedCounterpartyType &&
+          editorForm.counterpartyType !== expectedCounterpartyType
+        ) {
+          editorForm.counterpartyType = expectedCounterpartyType
+          resetReceiptCounterpartyFields(editorForm)
         }
         return
       }
@@ -555,15 +587,7 @@ export const contributeEditorBehaviors: ModuleBehaviorContributor = (
             : 'CUSTOMER_STATEMENT_SETTLEMENT'
         /* 换往来方形态后用途一定不是采购退货退款，来源退货单必须同时失效。 */
         clearPurchaseReturnRefundSource(editorForm)
-        editorForm.sourceCustomerStatementId = ''
-        editorForm.items = []
-        clearCounterpartyIdentity(editorForm)
-        editorForm.customerId = ''
-        editorForm.customerCode = ''
-        editorForm.customerName = ''
-        editorForm.projectId = ''
-        editorForm.projectName = ''
-        clearSettlementCompany(editorForm)
+        resetReceiptCounterpartyFields(editorForm)
         return
       }
 

@@ -172,16 +172,6 @@ export interface PurchaseReturnSourceSelection {
   unitPrice?: number
 }
 
-/** 过磅行（严格语义：结算方式就是「过磅」）。 */
-export function isPurchaseReturnWeighedItem(
-  item: Pick<PurchaseReturnCandidateItem, 'settlementMode'>,
-): boolean {
-  return (
-    String(item.settlementMode ?? '').trim() ===
-    PURCHASE_RETURN_SETTLEMENT_MODE_WEIGHED
-  )
-}
-
 /**
  * 该行的退货吨位是否**允许按实退磅重覆盖**：过磅与混合都允许（理算不允许）。
  *
@@ -209,14 +199,20 @@ export function resolvePurchaseReturnQuantity(
   return Math.max(0, Math.min(requested, returnable))
 }
 
-/** 是否把该行的可退量**全部**退掉（末件收口的判据）。 */
+/**
+ * 是否把来源入库行的剩余件数**全部**退掉（尾件收口的判据，与后端
+ * `PurchaseReturnApplyService` `cumulativeQuantity == sourceQuantity - returnedQuantity` 同口径）。
+ *
+ * <p>若存在销售占货（`salesAllocatedQuantity > 0`），即使选满 `returnableQuantity`
+ * 也不是退完整个入库行，不能走整行剩余吨位/金额收口（否则前端把占货部分一并算进退货）。</p>
+ */
 export function isPurchaseReturnSelectionFull(
   selection: PurchaseReturnSourceSelection,
 ): boolean {
-  const returnable = Math.max(0, selection.item.returnableQuantity)
-  return (
-    returnable > 0 && resolvePurchaseReturnQuantity(selection) >= returnable
-  )
+  const inbound = Math.max(0, selection.item.inboundQuantity)
+  const returned = Math.max(0, selection.item.returnedQuantity)
+  const remaining = Math.max(inbound - returned, 0)
+  return remaining > 0 && resolvePurchaseReturnQuantity(selection) >= remaining
 }
 
 /** 本行退货单价：缺省取来源入库行单价，负数与非数值视为无效并回退。 */
@@ -253,9 +249,11 @@ export function resolvePurchaseReturnWeightTonOverride(
 }
 
 /**
- * 用户**手填**的退货单价（仅合法非负数值时返回）；未手改返回 `undefined`。
+ * 用户**手填**且异于来源入库单价的退货单价（仅合法非负数值且与来源单价不同时返回）；
+ * 未手改或改回来源原单价均返回 `undefined`。
  *
- * <p>保存载荷据此决定是否传 `unitPrice`：传了就等于声明「按这个价」，后端不会再收口。</p>
+ * <p>保存载荷据此决定是否传 `unitPrice`：传了就等于声明「按这个价」，后端不会再收口；
+ * 与后端 `unitPrice.compareTo(sourceUnitPrice) != 0` 保持同一覆盖判据。</p>
  */
 export function resolvePurchaseReturnUnitPriceOverride(
   selection: PurchaseReturnSourceSelection,
@@ -264,22 +262,40 @@ export function resolvePurchaseReturnUnitPriceOverride(
   if (requested === undefined || !Number.isFinite(requested) || requested < 0) {
     return undefined
   }
+  const sourceUnitPrice = roundDecimal(
+    Math.max(0, selection.item.unitPrice),
+    AMOUNT_SCALE,
+  )
+  if (roundDecimal(requested, AMOUNT_SCALE) === sourceUnitPrice) {
+    return undefined
+  }
   return requested
 }
 
 /**
- * 是否存在**任何**人工覆盖（改单价，或在过磅/混合行改实退磅重）。
+ * 是否存在**任何**人工覆盖（单价异于来源单价，或在过磅/混合行改写实退磅重）。
  *
- * <p>尾件收口只在「无覆盖」时生效 —— 这正是 P0-2 的根因：旧实现把收口放在
- * 「只判断单价是否等于来源单价」上，用户折价 + 尾件时收口会静默吞掉折价。</p>
+ * <p>尾件收口只在「无覆盖」时生效 —— 与后端 `PurchaseReturnApplyService` 同一张规则表：
+ * 尾行上若回填的实退磅重恰好等于 `remainingWeightTon` 且未改价，不视为覆盖。</p>
  */
 export function hasPurchaseReturnOverride(
   selection: PurchaseReturnSourceSelection,
 ): boolean {
-  return (
-    resolvePurchaseReturnUnitPriceOverride(selection) !== undefined ||
-    resolvePurchaseReturnWeightTonOverride(selection) !== undefined
-  )
+  if (resolvePurchaseReturnUnitPriceOverride(selection) !== undefined) {
+    return true
+  }
+  const weightOverride = resolvePurchaseReturnWeightTonOverride(selection)
+  if (weightOverride === undefined) {
+    return false
+  }
+  if (isPurchaseReturnSelectionFull(selection)) {
+    const remainingWeightTon = roundDecimal(
+      Math.max(0, selection.item.remainingWeightTon),
+      WEIGHT_SCALE,
+    )
+    return weightOverride !== remainingWeightTon
+  }
+  return true
 }
 
 /**
@@ -349,7 +365,14 @@ export function resolvePurchaseReturnAmount(
     isPurchaseReturnSelectionFull(selection) &&
     !hasPurchaseReturnOverride(selection)
   ) {
-    return roundDecimal(remainingAmount, AMOUNT_SCALE)
+    const tailClosingAmount = Math.max(
+      0,
+      selection.item.tailClosingAmount ?? remainingAmount,
+    )
+    return roundDecimal(
+      Math.min(tailClosingAmount, remainingAmount),
+      AMOUNT_SCALE,
+    )
   }
 
   return roundDecimal(
@@ -399,7 +422,7 @@ function toSaveItem(
     quantityUnit: item.quantityUnit ?? undefined,
     pieceWeightTon: item.pieceWeightTon,
     piecesPerBundle: item.piecesPerBundle,
-    weightTon: weightTonOverride,
+    weightTon: hasOverride ? weightTonOverride : undefined,
     unitPrice: unitPriceOverride,
     amount: hasOverride ? resolvePurchaseReturnAmount(selection) : undefined,
   }

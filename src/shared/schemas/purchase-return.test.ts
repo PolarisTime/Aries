@@ -526,4 +526,19 @@ describe('采购退货来源候选契约', () => {
     })
     expect(parsed.items).toHaveLength(0)
   })
+
+  it('候选行 tailClosingAmount 可选且拒绝负数', () => {
+    const withTail = purchaseReturnCandidatesSchema.parse({
+      ...candidates,
+      items: [{ ...candidates.items[0], tailClosingAmount: 800 }],
+    })
+    expect(withTail.items[0].tailClosingAmount).toBe(800)
+
+    expect(() =>
+      purchaseReturnCandidatesSchema.parse({
+        ...candidates,
+        items: [{ ...candidates.items[0], tailClosingAmount: -1 }],
+      }),
+    ).toThrow()
+  })
 })

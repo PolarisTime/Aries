@@ -14,7 +14,6 @@ import {
   canRegisterPurchaseReturnRefund,
   hasPurchaseReturnOverride,
   isPurchaseReturnSelectionFull,
-  isPurchaseReturnWeighedItem,
   isPurchaseReturnWeightOverridable,
   PURCHASE_RETURN_REFUND_STATUS_LABEL_KEYS,
   type PurchaseReturnSourceSelection,
@@ -300,18 +299,22 @@ describe('退货吨位/金额口径', () => {
     expect(resolvePurchaseReturnAmount(selection(item, 2))).toBe(500)
   })
 
-  it('末件收口：件数选满时直接取后端剩余吨位与剩余金额（不留尾差）', () => {
+  it('末件收口：无销售占货且件数退完入库剩余量时直接取后端剩余吨位与收口金额（不留尾差）', () => {
     const item = candidateItem({
       pieceWeightTon: 0.3333,
+      inboundQuantity: 10,
+      returnedQuantity: 7,
+      salesAllocatedQuantity: 0,
       returnableQuantity: 3,
       remainingWeightTon: 10,
       remainingAmount: 5000,
+      tailClosingAmount: 5000,
       unitPrice: 500,
     })
     const full = selection(item, 3)
 
     expect(isPurchaseReturnSelectionFull(full)).toBe(true)
-    // 3 × 0.3333 = 0.9999，但可退剩余是 10 吨 —— 收口必须取 10
+    // 3 × 0.3333 = 0.9999，但整行退完的剩余是 10 吨 —— 收口必须取 10
     expect(resolvePurchaseReturnWeightTon(full)).toBe(10)
     expect(resolvePurchaseReturnAmount(full)).toBe(5000)
   })
@@ -325,7 +328,7 @@ describe('退货吨位/金额口径', () => {
       remainingAmount: 1250,
     })
 
-    expect(isPurchaseReturnWeighedItem(item)).toBe(true)
+    expect(isPurchaseReturnWeightOverridable(item)).toBe(true)
     expect(
       resolvePurchaseReturnWeightTon(
         selection(item, 2, { actualWeightTon: 1.2 }),
@@ -343,7 +346,6 @@ describe('退货吨位/金额口径', () => {
 
   it('理算行不接受实退磅重覆盖（混合行可以，见 Golden Cases）', () => {
     const item = candidateItem({ settlementMode: '理算' })
-    expect(isPurchaseReturnWeighedItem(item)).toBe(false)
     expect(isPurchaseReturnWeightOverridable(item)).toBe(false)
     expect(
       resolvePurchaseReturnWeightTon(
@@ -442,9 +444,12 @@ describe('Golden Cases（前后端同一张口径表）', () => {
     return candidateItem({
       settlementMode: '理算',
       inboundQuantity: 15,
+      returnedQuantity: 0,
+      salesAllocatedQuantity: 0,
       effectiveWeightTon: 12,
       remainingWeightTon: 12,
       remainingAmount: 12000,
+      tailClosingAmount: 12000,
       unitPrice: 1000,
       pieceWeightTon: 0.8,
       returnableQuantity: 15,
@@ -459,9 +464,12 @@ describe('Golden Cases（前后端同一张口径表）', () => {
     return candidateItem({
       settlementMode: '过磅',
       inboundQuantity: 15,
+      returnedQuantity: 0,
+      salesAllocatedQuantity: 0,
       effectiveWeightTon: 12.345,
       remainingWeightTon: 12.345,
       remainingAmount: 12300,
+      tailClosingAmount: 12300,
       unitPrice: 1000,
       pieceWeightTon: 0.8,
       returnableQuantity: 15,
@@ -510,9 +518,11 @@ describe('Golden Cases（前后端同一张口径表）', () => {
 
     // 第一段退完后来源行的剩余量（后端按已退重算后返回）
     const second = weighedItem({
+      returnedQuantity: 7,
       returnableQuantity: 8,
       remainingWeightTon: 6.584,
       remainingAmount: 6539,
+      tailClosingAmount: 6539,
     })
     const secondSegment = selection(second, 8)
     expect(resolvePurchaseReturnWeightTon(secondSegment)).toBe(6.584)
@@ -537,6 +547,75 @@ describe('Golden Cases（前后端同一张口径表）', () => {
     const overridden = selection(item, 1, { actualWeightTon: 0.9 })
     expect(resolvePurchaseReturnWeightTon(overridden)).toBe(0.9)
     expect(resolvePurchaseReturnAmount(overridden)).toBe(900)
+  })
+
+  it('GC-8 前批折价 14 件@3500 + 尾件 1 件原价 4000 → 收口 4000.00（绝不取 remainingAmount 11000）', () => {
+    const item = arithmeticItem({
+      inboundQuantity: 15,
+      returnedQuantity: 14,
+      salesAllocatedQuantity: 0,
+      returnableQuantity: 1,
+      effectiveWeightTon: 15,
+      remainingWeightTon: 1,
+      remainingAmount: 11000,
+      tailClosingAmount: 4000,
+      unitPrice: 4000,
+      pieceWeightTon: 1,
+    })
+    const tail = selection(item, 1)
+    expect(isPurchaseReturnSelectionFull(tail)).toBe(true)
+    expect(resolvePurchaseReturnWeightTon(tail)).toBe(1)
+    expect(resolvePurchaseReturnAmount(tail)).toBe(4000)
+  })
+
+  it('GC-9 填回与来源一致的单价或尾行剩余磅重不算覆盖，仍保留过磅正磅差收口', () => {
+    const item = weighedItem({
+      inboundQuantity: 10,
+      returnedQuantity: 0,
+      salesAllocatedQuantity: 0,
+      returnableQuantity: 10,
+      effectiveWeightTon: 9.8,
+      remainingWeightTon: 9.8,
+      remainingAmount: 10200,
+      tailClosingAmount: 10200,
+      unitPrice: 1000,
+    })
+    const unchanged = selection(item, 10, {
+      unitPrice: 1000,
+      actualWeightTon: 9.8,
+    })
+    expect(hasPurchaseReturnOverride(unchanged)).toBe(false)
+    expect(resolvePurchaseReturnWeightTon(unchanged)).toBe(9.8)
+    expect(resolvePurchaseReturnAmount(unchanged)).toBe(10200)
+
+    const loweredWeight = selection(item, 10, {
+      unitPrice: 1000,
+      actualWeightTon: 9.5,
+    })
+    expect(hasPurchaseReturnOverride(loweredWeight)).toBe(true)
+    expect(resolvePurchaseReturnWeightTon(loweredWeight)).toBe(9.5)
+    expect(resolvePurchaseReturnAmount(loweredWeight)).toBe(9500)
+  })
+
+  it('GC-10 存在销售占货时选满 returnableQuantity 不是整行尾件收口（与后端同口径）', () => {
+    // 入库 10 / 已退 2 / 占货 3 / 可退 5；后端 remainingWeightTon=4.0、remainingAmount=2000（不含占货扣减）
+    const item = candidateItem({
+      settlementMode: '理算',
+      inboundQuantity: 10,
+      returnedQuantity: 2,
+      salesAllocatedQuantity: 3,
+      returnableQuantity: 5,
+      effectiveWeightTon: 5,
+      remainingWeightTon: 4,
+      remainingAmount: 2000,
+      tailClosingAmount: 2000,
+      unitPrice: 500,
+    })
+    const allReturnable = selection(item, 5)
+    // 仍有 3 件销售占货未退，不是退完入库行：按比例 5 × 5 / 10 = 2.500t / 1250.00，不是 4.000t / 2000.00
+    expect(isPurchaseReturnSelectionFull(allReturnable)).toBe(false)
+    expect(resolvePurchaseReturnWeightTon(allReturnable)).toBe(2.5)
+    expect(resolvePurchaseReturnAmount(allReturnable)).toBe(1250)
   })
 })
 

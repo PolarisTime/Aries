@@ -135,6 +135,75 @@ describe('收款单切换用途/往来方时清空采购退货来源（P0-3）',
     expect(form.sourcePurchaseReturnId).toBe('')
     expect(form.sourcePurchaseReturnNo).toBe('')
   })
+
+  it('用途从客户结算收款手选为供应商用途时同步切 counterpartyType 并清空客户上下文', () => {
+    const form = syncReceiptEditorForm(
+      {
+        receiptPurpose: 'SUPPLIER_PREPAYMENT_REFUND',
+        counterpartyType: '客户',
+        counterpartyId: '1001',
+        counterpartyName: '客户甲',
+        customerId: '1001',
+        projectId: '3001',
+        projectName: '项目甲',
+        sourceCustomerStatementId: '5001',
+        settlementCompanyId: '2001',
+        settlementCompanyName: '主体甲',
+        ...sourceRow,
+      },
+      ['receiptPurpose'],
+    )
+
+    expect(form.counterpartyType).toBe('供应商')
+    expect(form.counterpartyId).toBe('')
+    expect(form.customerId).toBe('')
+    expect(form.projectId).toBe('')
+    expect(form.sourceCustomerStatementId).toBe('')
+    expect(form.settlementCompanyId).toBe('')
+    expect(form.sourcePurchaseReturnId).toBe('')
+    expect(form.sourcePurchaseReturnNo).toBe('')
+  })
+
+  it('用途从采购退货退款切到客户结算收款时同步切回客户并清空供应商与退货来源', () => {
+    const form = syncReceiptEditorForm(
+      {
+        receiptPurpose: 'CUSTOMER_STATEMENT_SETTLEMENT',
+        counterpartyType: '供应商',
+        counterpartyId: '9001',
+        counterpartyName: '供应商甲',
+        settlementCompanyId: '2001',
+        settlementCompanyName: '主体甲',
+        ...sourceRow,
+      },
+      ['receiptPurpose'],
+    )
+
+    expect(form.counterpartyType).toBe('客户')
+    expect(form.counterpartyId).toBe('')
+    expect(form.settlementCompanyId).toBe('')
+    expect(form.sourcePurchaseReturnId).toBe('')
+    expect(form.sourcePurchaseReturnNo).toBe('')
+  })
+
+  it('供应商内部切用途（采购退货退款 → 供应商其他收款）只清退货来源、保留已选供应商', () => {
+    const form = syncReceiptEditorForm(
+      {
+        receiptPurpose: 'SUPPLIER_OTHER_RECEIPT',
+        counterpartyType: '供应商',
+        counterpartyId: '9001',
+        counterpartyName: '供应商甲',
+        settlementCompanyId: '2001',
+        ...sourceRow,
+      },
+      ['receiptPurpose'],
+    )
+
+    expect(form.counterpartyType).toBe('供应商')
+    expect(form.counterpartyId).toBe('9001')
+    expect(form.settlementCompanyId).toBe('2001')
+    expect(form.sourcePurchaseReturnId).toBe('')
+    expect(form.sourcePurchaseReturnNo).toBe('')
+  })
 })
 
 /**

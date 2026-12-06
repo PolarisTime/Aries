@@ -1117,8 +1117,10 @@ export const purchaseReturnCandidateItemSchema = z.looseObject({
   effectiveWeightTon: nonNegativeDecimalSchema,
   /** 剩余可退吨位。 */
   remainingWeightTon: nonNegativeDecimalSchema,
-  /** 剩余可退金额（单行累计退货金额上限 = 入库行结算金额）。 */
+  /** 剩余可退金额（单行累计退货金额上限 = 入库行结算金额 − 已审退货金额）。 */
   remainingAmount: nonNegativeDecimalSchema,
+  /** 尾件收口金额（已扣除前批协商折价让渡额，缺省回退 remainingAmount）。 */
+  tailClosingAmount: nonNegativeDecimalSchema.optional(),
   unitPrice: nonNegativeDecimalSchema,
 })
 
