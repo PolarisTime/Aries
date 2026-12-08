@@ -11,6 +11,8 @@ import type { AppLayoutClockDisplay } from '@/layouts/app-layout-utils'
 type LayoutHeaderSearchProps = Omit<AppHeaderSearchProps, 'className'>
 
 interface SharedHeaderProps {
+  /** 当前登录账号：两种导航布局的用户胶囊都要展示，故上提到共享属性。 */
+  currentUserLoginName: string
   currentUserName: string
   onOpenPersonalSettings: () => void
   onSignOut: () => void
@@ -19,7 +21,6 @@ interface SharedHeaderProps {
 }
 
 interface TopNavigationHeaderProps extends SharedHeaderProps {
-  currentUserLoginName: string
   kind: 'top'
   clockDisplay: AppLayoutClockDisplay
   onDashboardClick: () => void

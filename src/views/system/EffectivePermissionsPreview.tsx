@@ -26,10 +26,13 @@ interface EffectivePermissionGroup {
 
 /**
  * 有效权限预览：实时汇总所选角色的权限并集，按资源分组只读展示。
- * 供用户配置向导判断"该用户最终能做什么"。
+ * 供用户账号弹层判断「该账号最终能做什么」。
  *
  * <p>展示口径与权限矩阵一致：资源名中文化、字段级权限保留「动作·字段」，
  * 因此此处复用 {@link getResourceLabel}/{@link getPermissionCodeLabel}。</p>
+ *
+ * <p><b>不渲染自己的标题</b>：调用方（`user-role-selection`）把它挂在折叠面板里，
+ * 面板标题已经是「有效权限预览」，本组件再画一个标题就会重复。</p>
  */
 export function EffectivePermissionsPreview({
   roleIds,
@@ -80,9 +83,8 @@ export function EffectivePermissionsPreview({
 
   return (
     <div className="effective-permissions-preview">
-      <Typography.Title level={5} style={{ marginBlockEnd: 8 }}>
-        {t('system.userAccount.effectivePermissions')}
-      </Typography.Title>
+      {/* 标题由调用方提供（如 user-role-selection 的折叠面板标题）：这里再渲染一个
+          Typography.Title 会在弹层里叠出两个同名标题，且页面内已禁止可见大标题。 */}
       {wildcard ? (
         <Alert
           type="info"

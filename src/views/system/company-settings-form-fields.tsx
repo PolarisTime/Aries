@@ -1,6 +1,7 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import type { FormListFieldData, TableColumnsType } from 'antd'
 import { Button, Col, Empty, Form, Input, Row, Select, Table } from 'antd'
+import type { ReactNode } from 'react'
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SETTLEMENT_TYPE, STATUS } from '@/constants/status-constants'
@@ -9,75 +10,107 @@ import { useColumnSettingsSupport } from '@/hooks/useColumnSettingsSupport'
 import { sumColumnWidths } from '@/views/modules/components/business-grid-table-utils'
 import { createEmptySettlementAccount } from '@/views/system/company-settings-view-utils'
 
-export function SubjectProfileFields() {
-  const { t } = useTranslation()
+/**
+ * 编辑区的扁平分段：小标题 + `1px` 分割线（复用骨架 B 的 `.surface-panel__section-title`），
+ * 替代原先 `Card → Collapse` 的折叠套框。`action` 渲染在小标题行最右端。
+ */
+function CompanySettingsSection({
+  title,
+  action,
+  children,
+}: {
+  title: string
+  action?: ReactNode
+  children: ReactNode
+}) {
   return (
-    <Row gutter={[16, 0]}>
-      <Col span={12}>
-        <Form.Item
-          name="companyName"
-          label={t('system.companySubject.companyName')}
-          rules={[
-            {
-              required: true,
-              whitespace: true,
-              message: t('system.companySubject.companyNamePlaceholder'),
-            },
-          ]}
-        >
-          <Input
-            allowClear
-            placeholder={t('system.companySubject.companyNamePlaceholder')}
-          />
-        </Form.Item>
-      </Col>
-      <Col span={12}>
-        <Form.Item
-          name="taxNo"
-          label={t('system.companySubject.taxNo')}
-          rules={[
-            {
-              required: true,
-              whitespace: true,
-              message: t('system.companySubject.taxNoPlaceholder'),
-            },
-          ]}
-        >
-          <Input
-            allowClear
-            placeholder={t('system.companySubject.taxNoPlaceholder')}
-          />
-        </Form.Item>
-      </Col>
-      <Col span={12}>
-        <Form.Item
-          name="status"
-          label={t('system.companySubject.status')}
-          rules={[
-            {
-              required: true,
-              message: t('system.companySubject.status'),
-            },
-          ]}
-        >
-          <Select
-            options={[
-              {
-                label: t('system.companySubject.statusNormal'),
-                value: STATUS.NORMAL,
-              },
-              {
-                label: t('system.companySubject.statusDisabled'),
-                value: STATUS.DISABLED,
-              },
-            ]}
-          />
-        </Form.Item>
-      </Col>
-    </Row>
+    <section className="company-settings-section">
+      <div className="surface-panel__section-title">
+        <h2 className="company-settings-section__heading">{title}</h2>
+        {action}
+      </div>
+      <div className="company-settings-section__body">{children}</div>
+    </section>
   )
 }
 
+/**
+ * 基础资料分段：单行 3 列（`span={8}`），不再出现「2 + 1 缺角」。
+ */
+export function SubjectProfileFields() {
+  const { t } = useTranslation()
+  return (
+    <CompanySettingsSection title={t('system.companySubject.sectionTitle')}>
+      <Row gutter={[16, 0]}>
+        <Col span={8}>
+          <Form.Item
+            name="companyName"
+            label={t('system.companySubject.companyName')}
+            rules={[
+              {
+                required: true,
+                whitespace: true,
+                message: t('system.companySubject.companyNamePlaceholder'),
+              },
+            ]}
+          >
+            <Input
+              allowClear
+              placeholder={t('system.companySubject.companyNamePlaceholder')}
+            />
+          </Form.Item>
+        </Col>
+        <Col span={8}>
+          <Form.Item
+            name="taxNo"
+            label={t('system.companySubject.taxNo')}
+            rules={[
+              {
+                required: true,
+                whitespace: true,
+                message: t('system.companySubject.taxNoPlaceholder'),
+              },
+            ]}
+          >
+            <Input
+              allowClear
+              placeholder={t('system.companySubject.taxNoPlaceholder')}
+            />
+          </Form.Item>
+        </Col>
+        <Col span={8}>
+          <Form.Item
+            name="status"
+            label={t('system.companySubject.status')}
+            rules={[
+              {
+                required: true,
+                message: t('system.companySubject.status'),
+              },
+            ]}
+          >
+            <Select
+              options={[
+                {
+                  label: t('system.companySubject.statusNormal'),
+                  value: STATUS.NORMAL,
+                },
+                {
+                  label: t('system.companySubject.statusDisabled'),
+                  value: STATUS.DISABLED,
+                },
+              ]}
+            />
+          </Form.Item>
+        </Col>
+      </Row>
+    </CompanySettingsSection>
+  )
+}
+
+/**
+ * 结算银行账户分段：分段标题行最右端固定「+ 新增银行」，空态与非空态按钮位置不再跳动。
+ */
 export function SettlementAccountsTable({
   onChange,
 }: {
@@ -258,52 +291,60 @@ export function SettlementAccountsTable({
       {(fields, { add, remove }) => {
         removeFieldRef.current = remove
         return (
-          <div className="company-settings-bank-section">
-            <Table
-              size="small"
-              bordered
-              rowKey="key"
-              columns={resizableColumns}
-              components={components}
-              dataSource={fields}
-              pagination={false}
-              scroll={{ x: tableScrollX }}
-              locale={{
-                emptyText: (
-                  <Empty
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description={t('system.company.noSettlementAccounts')}
-                  >
-                    <Button
-                      size="small"
-                      icon={<PlusOutlined />}
-                      onClick={() => {
-                        add(createEmptySettlementAccount())
-                        onChange()
-                      }}
-                    >
-                      {t('system.company.addBank')}
-                    </Button>
-                  </Empty>
-                ),
-              }}
-            />
-          </div>
+          <CompanySettingsSection
+            title={t('system.company.settlementBanks')}
+            action={
+              <Button
+                icon={<PlusOutlined />}
+                onClick={() => {
+                  add(createEmptySettlementAccount())
+                  onChange()
+                }}
+              >
+                {t('system.company.addBank')}
+              </Button>
+            }
+          >
+            <div className="company-settings-bank-section">
+              <Table
+                size="small"
+                rowKey="key"
+                columns={resizableColumns}
+                components={components}
+                dataSource={fields}
+                pagination={false}
+                scroll={{ x: tableScrollX }}
+                locale={{
+                  emptyText: (
+                    <Empty
+                      image={Empty.PRESENTED_IMAGE_SIMPLE}
+                      description={t('system.company.noSettlementAccounts')}
+                    />
+                  ),
+                }}
+              />
+            </div>
+          </CompanySettingsSection>
         )
       }}
     </Form.List>
   )
 }
 
+/**
+ * 补充说明分段。
+ */
 export function CompanyRemarkField() {
   const { t } = useTranslation()
   return (
-    <Form.Item name="remark" className="mb-0">
-      <Input.TextArea
-        allowClear
-        rows={5}
-        placeholder={t('system.company.subjectRemarkPlaceholder')}
-      />
-    </Form.Item>
+    <CompanySettingsSection title={t('system.company.supplementNote')}>
+      <Form.Item name="remark" className="mb-0">
+        <Input.TextArea
+          allowClear
+          rows={4}
+          placeholder={t('system.company.subjectRemarkPlaceholder')}
+        />
+      </Form.Item>
+    </CompanySettingsSection>
   )
 }

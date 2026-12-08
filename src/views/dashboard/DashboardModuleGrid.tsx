@@ -179,9 +179,14 @@ export function DashboardModuleGrid() {
               const Icon = tile.icon
               return (
                 <div key={tile.key} className="dashboard-module-tile-wrap">
+                  {/*
+                   * 2 列紧凑磁贴下文字空间有限（侧栏最窄 280px，单格约 140px），
+                   * 超长模块名会被省略号截断；`title` 让鼠标悬停仍能读到全称。
+                   */}
                   <button
                     type="button"
                     className="dashboard-module-tile"
+                    title={t(tile.titleKey)}
                     onClick={() => openTab({ pathname: tile.path })}
                   >
                     <span className="dashboard-module-tile-icon" aria-hidden>
@@ -216,14 +221,19 @@ export function DashboardModuleGrid() {
         </section>
       ))}
 
+      {/*
+       * 弹窗内直接落链路本身（`bare`）：标题已由 `Modal title` 给出，
+       * 不再套第二层 Card、不再给折叠按钮，避免双重套框。
+       */}
       <Modal
         title={t('dashboard.sections.businessFlow')}
         open={flowOpen}
         footer={null}
         width={880}
+        destroyOnHidden
         onCancel={() => setFlowOpen(false)}
       >
-        <DashboardFlowCard />
+        <DashboardFlowCard bare />
       </Modal>
     </Card>
   )

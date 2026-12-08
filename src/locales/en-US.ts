@@ -183,6 +183,8 @@ export const enUS = {
       forceRefresh: 'Force refresh',
     },
     metrics: {
+      pendingGroupTitle: 'Pending',
+      monthGroupTitle: 'This month',
       purchaseAudit: 'Purchases to Approve',
       outboundTask: 'Outbound Tasks',
       statementConfirm: 'Statements to Confirm',
@@ -2052,12 +2054,13 @@ export const enUS = {
         topFailedTitle: 'Most failed modules',
         noFailedModules: 'No failures',
         failureReason: 'Failure reason',
-        actions: 'Actions',
-        openDetail: 'Details',
         openDetailA11y: 'Open details of log {{logNo}}',
+        rowDetailHint: 'Click to view details',
+        advancedFilters: 'Show filters',
+        collapseFilters: 'Hide filters',
+        relatedSwitchA11y: 'View details of the operation at {{time}}',
         detailTitle: 'Log details',
         sectionRequest: 'Request',
-        sectionError: 'Error',
         sectionRelated: 'Other operations on the same document',
         relatedNoBusinessNo: 'No business No. on this log, cannot link',
         relatedEmpty: 'No other operations for this document',
@@ -2279,9 +2282,7 @@ export const enUS = {
   },
   layouts: {
     userMenu: {
-      /** Accessible name of the user-menu trigger (icon-only button). */
-      open: 'Open user menu',
-      /** Top-nav avatar button shows a user name next to it; include it in the name. */
+      /** Accessible name of the user-menu trigger: includes the name; top and side nav share one capsule. */
       openFor: 'Open the user menu for {{name}}',
       personalSettings: 'Personal Settings',
       logout: 'Sign Out',
@@ -2410,6 +2411,9 @@ export const enUS = {
       remarkPlaceholder: 'Account usage or description',
       subjectRemarkPlaceholder:
         'Subject header, settlement habits or financial notes',
+      draftSubject: 'New entity (draft)',
+      draftHint: 'Not saved yet',
+      unsavedChanges: 'Unsaved changes',
     },
     printTemplate: {
       title: 'Print Templates',
@@ -2429,13 +2433,11 @@ export const enUS = {
       assetRef: 'Asset Ref',
       settlementCompany: 'Settlement Company',
       unassignedCompany: 'Unassigned Company',
-      status: 'Status',
       statusActive: 'Active',
       statusDisabled: 'Disabled',
       syncMode: 'Sync Mode',
       syncModeManual: 'Manual',
       syncModeFile: 'File Managed',
-      sourceRef: 'Source File',
       fileManagedEditHint:
         'File managed templates should be changed in the source file and synced after backend restart',
       uploadJson: 'Upload JSON',
@@ -2448,6 +2450,8 @@ export const enUS = {
         'File managed templates are managed by deployment files and cannot be uploaded. Copy it as a manual template first.',
       deleteContent: 'Delete template "{{name}}"?',
       inputTemplateContent: 'Please enter template content',
+      detailTabBasic: 'Basic settings',
+      detailTabSource: 'Template source',
     },
     account: {
       loginName: 'Login Name',
@@ -2483,8 +2487,7 @@ export const enUS = {
       templateApply: 'Apply',
       templateCancel: 'Cancel',
       wizardStepPermissions: 'Permissions',
-      wizardNext: 'Next',
-      wizardPrevious: 'Previous',
+      configurePermissions: 'Configure permissions',
       cloneRole: 'Clone Role',
       cloneNameSuffix: ' Copy',
       editRole: 'Edit Role',
@@ -2623,8 +2626,6 @@ export const enUS = {
       newUser: 'New User',
       wizardStepBasic: 'Basic Info',
       wizardStepRoles: 'Role Assignment',
-      wizardNext: 'Next',
-      wizardPrevious: 'Previous',
       effectivePermissions: 'Effective Permissions',
       effectivePermissionsEmpty: 'No role selected; no effective permissions',
       effectivePermissionsWildcard: 'Includes all permissions (*)',
@@ -2692,6 +2693,12 @@ export const enUS = {
     printTemplateEditor: {
       editTitle: 'Edit Template',
       createTitle: 'New Template',
+      backToList: 'Back to list',
+      createTitleFull: 'New print template',
+      editTitleWithName: 'Edit print template ({{name}})',
+      copyFieldAria: 'Copy field expression {{field}}',
+      fieldCopied: 'Copied field expression {{field}}',
+      copyFieldFailed: 'Copy failed, please select the text manually',
       basicInfo: 'Basic Info',
       availableFields: 'Available Fields',
       billType: 'Bill Type',

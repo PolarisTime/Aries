@@ -3,24 +3,22 @@ import {
   DeleteOutlined,
   EditOutlined,
   EyeOutlined,
-  FileTextOutlined,
   MoreOutlined,
   PlusOutlined,
   ReloadOutlined,
+  SearchOutlined,
   UploadOutlined,
 } from '@ant-design/icons'
+import type { MenuProps } from 'antd'
 import {
   Button,
-  Card,
   Descriptions,
   Dropdown,
   Empty,
-  Flex,
   Input,
+  Segmented,
   Select,
-  Space,
   Spin,
-  Tag,
   Tooltip,
   Typography,
   Upload,
@@ -28,7 +26,6 @@ import {
 import type { RcFile } from 'antd/es/upload/interface'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { StatusTag } from '@/components/StatusTag'
 import { buildPrintTemplateTargetOptions } from '@/config/print-template-targets'
 import type { PrintTemplateRecord } from '@/shared/schemas'
 import { formatDateTime } from '@/utils/formatters'
@@ -53,6 +50,11 @@ interface Props {
   onActiveChange: (id: string) => void
 }
 
+type DetailTab = 'basic' | 'source'
+
+/** 下拉菜单项类型（与 antd `Dropdown` 的 `menu.items` 同一口径）。 */
+type MenuItem = Required<MenuProps>['items'][number]
+
 function templateTypeLabel(record: PrintTemplateRecord) {
   return record.templateType === 'PDF_FORM' ? 'PDF_FORM' : 'COORD'
 }
@@ -68,169 +70,175 @@ function canEditRecord(record: PrintTemplateRecord) {
   return record.syncMode !== 'FILE'
 }
 
-interface PrintTemplateStatusTagProps {
-  record: PrintTemplateRecord
-  statusMap: Parameters<typeof StatusTag>[0]['statusMap']
-}
-
-function PrintTemplateStatusTag({
+/** 状态小圆点：读屏有人工名，鼠标悬停给完整状态文案。 */
+function PrintTemplateStatusDot({
   record,
-  statusMap,
-}: PrintTemplateStatusTagProps) {
-  const status = record.status === 'DISABLED' ? 'disabled' : 'active'
-  return <StatusTag status={status} statusMap={statusMap} />
-}
-
-interface PrintTemplateSyncTagProps {
+  activeLabel,
+  disabledLabel,
+}: {
   record: PrintTemplateRecord
-  fileLabel: string
-  manualLabel: string
-}
-
-function PrintTemplateSyncTag({
-  record,
-  fileLabel,
-  manualLabel,
-}: PrintTemplateSyncTagProps) {
-  return record.syncMode === 'FILE' ? (
-    <Tag color="blue" title={record.sourceRef || undefined}>
-      {fileLabel}
-    </Tag>
-  ) : (
-    <Tag>{manualLabel}</Tag>
+  activeLabel: string
+  disabledLabel: string
+}) {
+  const enabled = record.status !== 'DISABLED'
+  const label = enabled ? activeLabel : disabledLabel
+  return (
+    <Tooltip title={label}>
+      <span
+        aria-label={label}
+        className={`print-template-status-dot ${
+          enabled ? 'is-active' : 'is-disabled'
+        }`}
+        role="img"
+      />
+    </Tooltip>
   )
 }
 
-interface PrintTemplateActionsProps {
+/** 上传 JSON 入口（仅 PDF_FORM + 手动维护；文件托管模板给出禁用原因）。 */
+function PrintTemplateUploadJson({
+  record,
+  uploadPending,
+  label,
+  disabledHint,
+  onUploadJson,
+  asMenuItem,
+}: {
   record: PrintTemplateRecord
   uploadPending: boolean
-  labels: {
-    copy: string
-    delete: string
-    edit: string
-    editHint: string
-    more: string
-    preview: string
-    uploadJson: string
-    uploadJsonHint: string
-  }
-  onCopy: (record: PrintTemplateRecord) => void
-  onDelete: (record: PrintTemplateRecord) => void
-  onEdit: (record: PrintTemplateRecord) => void
-  onPreview: (record: PrintTemplateRecord) => void
+  label: string
+  disabledHint: string
   onUploadJson: (record: PrintTemplateRecord, file: File) => void
+  asMenuItem?: boolean
+}) {
+  const enabled =
+    record.templateType === 'PDF_FORM' && record.syncMode !== 'FILE'
+  const disabledHintVisible =
+    record.templateType === 'PDF_FORM' && record.syncMode === 'FILE'
+
+  if (!enabled) {
+    if (!disabledHintVisible) return null
+    return asMenuItem ? (
+      <Tooltip title={disabledHint}>
+        <span className="print-template-menu-item">
+          <UploadOutlined /> {label}
+        </span>
+      </Tooltip>
+    ) : (
+      <Tooltip title={disabledHint}>
+        <Button disabled icon={<UploadOutlined />}>
+          {label}
+        </Button>
+      </Tooltip>
+    )
+  }
+
+  return (
+    <Upload
+      accept=".json,application/json"
+      beforeUpload={(file: RcFile) => {
+        if (uploadPending) return false
+        onUploadJson(record, file)
+        return false
+      }}
+      showUploadList={false}
+    >
+      {asMenuItem ? (
+        <span className="print-template-menu-item">
+          <UploadOutlined /> {label}
+        </span>
+      ) : (
+        <Button icon={<UploadOutlined />} loading={uploadPending}>
+          {label}
+        </Button>
+      )}
+    </Upload>
+  )
 }
 
-function PrintTemplateActions({
+/** 行尾 / 详情区共用的「更多」菜单（复制 + 上传 JSON + 删除）。 */
+function PrintTemplateMoreMenu({
   record,
   uploadPending,
   labels,
   onCopy,
   onDelete,
-  onEdit,
-  onPreview,
   onUploadJson,
-}: PrintTemplateActionsProps) {
-  const isPdfForm = record.templateType === 'PDF_FORM'
-  const isFileManaged = record.syncMode === 'FILE'
-  const canUploadJson = isPdfForm && !isFileManaged
-  const showUploadJsonHint = isPdfForm && isFileManaged
-  const canEditRecord = record.syncMode !== 'FILE'
+}: {
+  record: PrintTemplateRecord
+  uploadPending: boolean
+  labels: {
+    copy: string
+    delete: string
+    more: string
+    uploadJson: string
+    uploadJsonHint: string
+  }
+  onCopy: (record: PrintTemplateRecord) => void
+  onDelete: (record: PrintTemplateRecord) => void
+  onUploadJson: (record: PrintTemplateRecord, file: File) => void
+}) {
+  /*
+   * 「上传 JSON」只对 PDF_FORM 有意义：非 PDF_FORM 模板连菜单项都不进数组，
+   * 否则 antd 会渲染出一条空行（menu item 的 label 无条件渲染）。
+   */
+  const uploadItem: MenuItem =
+    record.templateType === 'PDF_FORM'
+      ? {
+          key: 'upload',
+          label: (
+            <PrintTemplateUploadJson
+              asMenuItem
+              disabledHint={labels.uploadJsonHint}
+              label={labels.uploadJson}
+              record={record}
+              uploadPending={uploadPending}
+              onUploadJson={onUploadJson}
+            />
+          ),
+        }
+      : null
 
   return (
-    <Space size={4}>
-      <Tooltip title={labels.preview}>
-        <Button
-          type="text"
-          size="small"
-          icon={<EyeOutlined />}
-          aria-label={labels.preview}
-          onClick={(event) => {
-            event.stopPropagation()
-            onPreview(record)
-          }}
-        />
-      </Tooltip>
-      <Tooltip title={canEditRecord ? labels.edit : labels.editHint}>
-        <Button
-          type="text"
-          size="small"
-          icon={<EditOutlined />}
-          aria-label={labels.edit}
-          disabled={!canEditRecord}
-          onClick={(event) => {
-            event.stopPropagation()
-            onEdit(record)
-          }}
-        />
-      </Tooltip>
-      <Dropdown
-        trigger={['click']}
-        menu={{
-          items: [
-            {
-              key: 'copy',
-              icon: <CopyOutlined />,
-              label: labels.copy,
-              onClick: () => onCopy(record),
-            },
-            canUploadJson
-              ? {
-                  key: 'upload',
-                  label: (
-                    <Upload
-                      accept=".json,application/json"
-                      beforeUpload={(file: RcFile) => {
-                        if (uploadPending) return false
-                        onUploadJson(record, file)
-                        return false
-                      }}
-                      showUploadList={false}
-                    >
-                      <span>
-                        <UploadOutlined className="mr-8" />
-                        {labels.uploadJson}
-                      </span>
-                    </Upload>
-                  ),
-                  disabled: uploadPending,
-                }
-              : showUploadJsonHint
-                ? {
-                    key: 'upload',
-                    label: (
-                      <Tooltip title={labels.uploadJsonHint}>
-                        <span>
-                          <UploadOutlined className="mr-8" />
-                          {labels.uploadJson}
-                        </span>
-                      </Tooltip>
-                    ),
-                    disabled: true,
-                  }
-                : null,
-            {
-              key: 'delete',
-              danger: true,
-              icon: <DeleteOutlined />,
-              label: labels.delete,
-              onClick: () => onDelete(record),
-            },
-          ].filter(Boolean),
-        }}
-      >
-        <Button
-          type="text"
-          size="small"
-          icon={<MoreOutlined />}
-          aria-label={labels.more}
-          onClick={(event) => event.stopPropagation()}
-        />
-      </Dropdown>
-    </Space>
+    <Dropdown
+      trigger={['click']}
+      menu={{
+        items: [
+          {
+            key: 'copy',
+            icon: <CopyOutlined />,
+            label: labels.copy,
+            onClick: () => onCopy(record),
+          },
+          uploadItem,
+          {
+            key: 'delete',
+            danger: true,
+            icon: <DeleteOutlined />,
+            label: labels.delete,
+            onClick: () => onDelete(record),
+          },
+        ].filter(Boolean),
+      }}
+    >
+      <Button
+        aria-label={labels.more}
+        icon={<MoreOutlined />}
+        size="small"
+        type="text"
+        onClick={(event) => event.stopPropagation()}
+      />
+    </Dropdown>
   )
 }
 
+/**
+ * 打印模板工作台：**顶部统一工具栏 + 左列表 + 右详情**，整块收在单张白底圆角面板里。
+ *
+ * <p>改造要点：筛选控件不再被劈在右上（单据类型）和左上（搜索框）两处；左侧列表项从
+ * 「4 个彩色 Tag + 3 个图标」瘦成「名称 + 状态圆点 / 编码 · 引擎 · 同步方式」两行；
+ * 右侧详情不再被 520px 高的 `<pre>` 撑满，改为 Segmented 切换「基础配置 / 模板源码」。</p>
+ */
 export function PrintTemplateTableCard({
   selectedBillType,
   activeTemplateId,
@@ -250,6 +258,7 @@ export function PrintTemplateTableCard({
 }: Props) {
   const { t } = useTranslation()
   const [keyword, setKeyword] = useState('')
+  const [detailTab, setDetailTab] = useState<DetailTab>('basic')
   const activeTemplate =
     templates.find((template) => template.id === activeTemplateId) ??
     pickDefaultPrintTemplate(templates) ??
@@ -273,40 +282,42 @@ export function PrintTemplateTableCard({
     )
   })()
 
-  const statusMap = {
-    active: {
-      color: 'green',
-      label: t('system.printTemplate.statusActive'),
-    },
-    disabled: {
-      color: 'default',
-      label: t('system.printTemplate.statusDisabled'),
-    },
-  }
-  const actionLabels = {
+  const menuLabels = {
     copy: t('system.printTemplate.copy'),
     delete: t('common.delete'),
-    edit: t('common.edit'),
-    editHint: t('system.printTemplate.fileManagedEditHint'),
     more: t('common.more'),
-    preview: t('system.printTemplate.preview'),
     uploadJson: t('system.printTemplate.uploadJson'),
     uploadJsonHint: t('system.printTemplate.uploadJsonHint'),
   }
-  const syncLabels = {
-    file: t('system.printTemplate.syncModeFile'),
-    manual: t('system.printTemplate.syncModeManual'),
-  }
+  const syncLabel = (record: PrintTemplateRecord) =>
+    record.syncMode === 'FILE'
+      ? t('system.printTemplate.syncModeFile')
+      : t('system.printTemplate.syncModeManual')
+
   return (
-    <div className="print-template-workbench">
-      <Flex className="mb-16" align="center" justify="flex-end">
-        <Space wrap>
+    <div className="surface-panel print-template-workbench">
+      <div className="surface-toolbar print-template-toolbar">
+        <div className="surface-toolbar__main">
           <Select
+            aria-label={t('system.printTemplate.billType')}
+            className="print-template-bill-type"
+            options={buildPrintTemplateTargetOptions(t)}
             value={selectedBillType}
             onChange={onBillTypeChange}
-            className="w-240"
-            options={buildPrintTemplateTargetOptions(t)}
           />
+          <Input
+            allowClear
+            aria-label={t('system.printTemplate.searchPlaceholder')}
+            className="print-template-search"
+            id="print-template-search"
+            name="print-template-search"
+            placeholder={t('system.printTemplate.searchPlaceholder')}
+            prefix={<SearchOutlined />}
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+          />
+        </div>
+        <div className="surface-toolbar__actions">
           <Button
             icon={<ReloadOutlined />}
             loading={refreshing}
@@ -314,27 +325,24 @@ export function PrintTemplateTableCard({
           >
             {t('common.refresh')}
           </Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={onCreate}>
+          <Button icon={<PlusOutlined />} type="primary" onClick={onCreate}>
             {t('system.printTemplate.newTemplate')}
           </Button>
-        </Space>
-      </Flex>
-      <div className="print-template-shell">
-        <div className="print-template-list-pane">
-          <Input.Search
-            id="print-template-search"
-            name="print-template-search"
-            allowClear
-            value={keyword}
-            placeholder={t('system.printTemplate.searchPlaceholder')}
-            onChange={(event) => setKeyword(event.target.value)}
-            className="mb-12"
-          />
+        </div>
+      </div>
+
+      <div className="surface-panel__body print-template-workbench__body">
+        <aside className="print-template-list-pane">
           <Spin spinning={loading}>
             <div className="print-template-list">
               {filteredTemplates.length > 0 ? (
                 filteredTemplates.map((record) => {
                   const active = activeTemplate?.id === record.id
+                  const meta = [
+                    record.templateCode,
+                    record.engine,
+                    syncLabel(record),
+                  ].filter(Boolean)
                   return (
                     <div
                       key={record.id}
@@ -343,53 +351,40 @@ export function PrintTemplateTableCard({
                       }`}
                     >
                       <button
-                        type="button"
-                        className="print-template-list-main"
                         aria-pressed={active}
+                        className="print-template-list-main"
+                        type="button"
                         onClick={() => onActiveChange(record.id)}
                       >
-                        <div className="flex items-center gap-8">
-                          <Typography.Text strong className="truncate">
+                        <span className="print-template-list-title-row">
+                          <Typography.Text
+                            className="print-template-list-name"
+                            strong
+                          >
                             {record.templateName}
                           </Typography.Text>
-                        </div>
-                        <div className="mt-8 flex flex-wrap gap-4">
-                          <Tag color="processing">
-                            {templateTypeLabel(record)}
-                          </Tag>
-                          <PrintTemplateStatusTag
-                            record={record}
-                            statusMap={statusMap}
-                          />
-                          <PrintTemplateSyncTag
-                            record={record}
-                            fileLabel={syncLabels.file}
-                            manualLabel={syncLabels.manual}
-                          />
-                          <Tag>
-                            {settlementCompanyLabel(
-                              record,
-                              t('system.printTemplate.unassignedCompany'),
+                          <PrintTemplateStatusDot
+                            activeLabel={t('system.printTemplate.statusActive')}
+                            disabledLabel={t(
+                              'system.printTemplate.statusDisabled',
                             )}
-                          </Tag>
-                        </div>
-                        <Typography.Text
-                          type="secondary"
-                          className="mt-8 block truncate"
-                        >
-                          {record.templateCode || t('common.noData')}
-                        </Typography.Text>
+                            record={record}
+                          />
+                        </span>
+                        <span className="print-template-list-meta">
+                          {meta.join(' · ') || t('common.noData')}
+                        </span>
                       </button>
-                      <PrintTemplateActions
-                        record={record}
-                        uploadPending={uploadPending}
-                        labels={actionLabels}
-                        onCopy={onCopy}
-                        onDelete={onDelete}
-                        onEdit={onEdit}
-                        onPreview={onPreview}
-                        onUploadJson={onUploadJson}
-                      />
+                      <div className="print-template-list-actions">
+                        <PrintTemplateMoreMenu
+                          labels={menuLabels}
+                          record={record}
+                          uploadPending={uploadPending}
+                          onCopy={onCopy}
+                          onDelete={onDelete}
+                          onUploadJson={onUploadJson}
+                        />
+                      </div>
                     </div>
                   )
                 })
@@ -398,103 +393,162 @@ export function PrintTemplateTableCard({
               )}
             </div>
           </Spin>
-        </div>
+        </aside>
 
-        <div className="print-template-detail-pane">
+        <section className="print-template-detail-pane">
           {activeTemplate ? (
-            <Space orientation="vertical" size={16} className="w-full">
-              <Card
-                size="small"
-                title={
-                  <Space>
-                    <FileTextOutlined />
-                    <span>{activeTemplate.templateName}</span>
-                  </Space>
-                }
-                extra={
-                  <Space>
-                    <Button
-                      icon={<EyeOutlined />}
-                      onClick={() => onPreview(activeTemplate)}
-                    >
-                      {t('system.printTemplate.preview')}
-                    </Button>
-                    <Button
-                      icon={<EditOutlined />}
-                      disabled={!canEditRecord(activeTemplate)}
-                      onClick={() => onEdit(activeTemplate)}
-                    >
-                      {t('common.edit')}
-                    </Button>
-                  </Space>
-                }
-              >
-                <Descriptions size="small" column={2} bordered>
-                  <Descriptions.Item label={t('system.printTemplate.billType')}>
-                    {getPrintTemplateBillTypeLabel(
-                      activeTemplate.billType || selectedBillType,
-                      t,
-                    )}
-                  </Descriptions.Item>
-                  <Descriptions.Item
-                    label={t('system.printTemplate.templateType')}
+            <>
+              <header className="print-template-detail-header">
+                <div className="print-template-detail-heading">
+                  <Typography.Text className="print-template-detail-title">
+                    {activeTemplate.templateName}
+                  </Typography.Text>
+                  <PrintTemplateStatusDot
+                    activeLabel={t('system.printTemplate.statusActive')}
+                    disabledLabel={t('system.printTemplate.statusDisabled')}
+                    record={activeTemplate}
+                  />
+                  <Typography.Text
+                    className="print-template-detail-code"
+                    type="secondary"
                   >
-                    <Tag color="processing">
-                      {templateTypeLabel(activeTemplate)}
-                    </Tag>
-                  </Descriptions.Item>
-                  <Descriptions.Item label={t('system.printTemplate.engine')}>
-                    {activeTemplate.engine || '--'}
-                  </Descriptions.Item>
-                  <Descriptions.Item label={t('system.printTemplate.status')}>
-                    <PrintTemplateStatusTag
-                      record={activeTemplate}
-                      statusMap={statusMap}
-                    />
-                  </Descriptions.Item>
-                  <Descriptions.Item label={t('system.printTemplate.syncMode')}>
-                    <PrintTemplateSyncTag
-                      record={activeTemplate}
-                      fileLabel={syncLabels.file}
-                      manualLabel={syncLabels.manual}
-                    />
-                  </Descriptions.Item>
-                  <Descriptions.Item
-                    label={t('system.printTemplate.sourceRef')}
+                    {activeTemplate.templateCode || '—'}
+                  </Typography.Text>
+                </div>
+                <div className="print-template-detail-actions">
+                  <Button
+                    icon={<EyeOutlined />}
+                    size="small"
+                    onClick={() => onPreview(activeTemplate)}
                   >
-                    {activeTemplate.sourceRef || '--'}
-                  </Descriptions.Item>
-                  <Descriptions.Item label={t('system.printTemplate.assetRef')}>
-                    {activeTemplate.assetRef || '--'}
-                  </Descriptions.Item>
-                  <Descriptions.Item
-                    label={t('system.printTemplate.settlementCompany')}
+                    {t('system.printTemplate.preview')}
+                  </Button>
+                  <Button
+                    disabled={!canEditRecord(activeTemplate)}
+                    icon={<EditOutlined />}
+                    size="small"
+                    onClick={() => onEdit(activeTemplate)}
                   >
-                    {settlementCompanyLabel(
-                      activeTemplate,
-                      t('system.printTemplate.unassignedCompany'),
-                    )}
-                  </Descriptions.Item>
-                  <Descriptions.Item label={t('common.updatedAt')}>
-                    {formatDateTime(activeTemplate.updateTime, '--')}
-                  </Descriptions.Item>
-                </Descriptions>
-              </Card>
+                    {t('common.edit')}
+                  </Button>
+                  <PrintTemplateUploadJson
+                    disabledHint={menuLabels.uploadJsonHint}
+                    label={t('system.printTemplate.uploadJson')}
+                    record={activeTemplate}
+                    uploadPending={uploadPending}
+                    onUploadJson={onUploadJson}
+                  />
+                  <PrintTemplateMoreMenu
+                    labels={menuLabels}
+                    record={activeTemplate}
+                    uploadPending={uploadPending}
+                    onCopy={onCopy}
+                    onDelete={onDelete}
+                    onUploadJson={onUploadJson}
+                  />
+                </div>
+              </header>
 
-              <Card
-                size="small"
-                title={t('system.printTemplate.templateContent')}
-              >
-                <pre className="print-template-preview-code">
-                  {activeTemplate.templateHtml ||
-                    t('system.printTemplatePreview.emptyTemplate')}
-                </pre>
-              </Card>
-            </Space>
+              <Segmented<DetailTab>
+                className="print-template-detail-tabs"
+                options={[
+                  {
+                    label: t('system.printTemplate.detailTabBasic'),
+                    value: 'basic',
+                  },
+                  {
+                    label: t('system.printTemplate.detailTabSource'),
+                    value: 'source',
+                  },
+                ]}
+                value={detailTab}
+                onChange={setDetailTab}
+              />
+
+              {detailTab === 'basic' ? (
+                <Descriptions
+                  className="print-template-detail-descriptions"
+                  column={3}
+                  items={[
+                    {
+                      key: 'billType',
+                      label: t('system.printTemplate.billType'),
+                      children: getPrintTemplateBillTypeLabel(
+                        activeTemplate.billType || selectedBillType,
+                        t,
+                      ),
+                    },
+                    {
+                      key: 'templateCode',
+                      label: t('system.printTemplateEditor.templateCode'),
+                      children: activeTemplate.templateCode || '—',
+                    },
+                    {
+                      key: 'templateType',
+                      label: t('system.printTemplate.templateType'),
+                      children: templateTypeLabel(activeTemplate),
+                    },
+                    {
+                      key: 'engine',
+                      label: t('system.printTemplate.engine'),
+                      children: activeTemplate.engine || '—',
+                    },
+                    {
+                      key: 'syncMode',
+                      label: t('system.printTemplate.syncMode'),
+                      children: (
+                        <Typography.Text
+                          title={activeTemplate.sourceRef || undefined}
+                        >
+                          {syncLabel(activeTemplate)}
+                          {activeTemplate.sourceRef
+                            ? ` · ${activeTemplate.sourceRef}`
+                            : ''}
+                        </Typography.Text>
+                      ),
+                    },
+                    {
+                      key: 'settlementCompany',
+                      label: t('system.printTemplate.settlementCompany'),
+                      children: settlementCompanyLabel(
+                        activeTemplate,
+                        t('system.printTemplate.unassignedCompany'),
+                      ),
+                    },
+                    {
+                      key: 'assetRef',
+                      label: t('system.printTemplate.assetRef'),
+                      children: activeTemplate.assetRef || '—',
+                    },
+                    {
+                      key: 'versionNo',
+                      label: t('system.printTemplateEditor.versionNo'),
+                      children: activeTemplate.versionNo ?? '—',
+                    },
+                    {
+                      key: 'updatedAt',
+                      label: t('common.updatedAt'),
+                      children: formatDateTime(activeTemplate.updateTime, '—'),
+                    },
+                  ]}
+                  size="small"
+                />
+              ) : (
+                <section
+                  aria-label={t('system.printTemplate.templateContent')}
+                  className="print-template-source-region"
+                >
+                  <pre className="print-template-preview-code">
+                    {activeTemplate.templateHtml ||
+                      t('system.printTemplatePreview.emptyTemplate')}
+                  </pre>
+                </section>
+              )}
+            </>
           ) : (
             <Empty description={t('system.printTemplate.emptyList')} />
           )}
-        </div>
+        </section>
       </div>
     </div>
   )

@@ -80,6 +80,15 @@ export const layoutFields = [
   'footerDateTop',
 ]
 
+/**
+ * 字段 → 模板表达式（帮助面板点一下就把 `{{fieldName}}` 复制走）。
+ *
+ * <p>语法与 `system.printTemplateEditor.syntaxHint` 保持一致：主表/明细字段都用双花括号。</p>
+ */
+export function buildFieldExpression(field: string) {
+  return `{{${field}}}`
+}
+
 export function defaultEngineForTemplateType(
   templateType: string | undefined,
 ): PrintTemplateEditorFormValues['engine'] {

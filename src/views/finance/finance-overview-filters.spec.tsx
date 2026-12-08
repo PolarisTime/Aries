@@ -10,7 +10,10 @@ import { createInitialState } from './finance-overview-state'
 
 const baseProps = () => ({
   dispatch: vi.fn(),
+  onRefresh: vi.fn(),
   optionsLoading: false,
+  refreshDisabled: false,
+  refreshLoading: false,
   settlementCompanies: [{ label: '主体A', value: '10' }],
   settlementCompanyId: '10',
   state: createInitialState(),
@@ -115,6 +118,26 @@ describe('FinanceOverviewFilters 渲染冒烟', () => {
       resetButton?.click()
     })
     expect(props.dispatch).toHaveBeenCalledWith({ type: 'reset-filters' })
+  })
+
+  it('刷新按钮收在筛选动作组内并触发 onRefresh', () => {
+    const props = renderFilters()
+    const refreshButton = container.querySelector<HTMLButtonElement>(
+      '.finance-filter-actions button[aria-label="刷新财务概览"]',
+    )
+    expect(refreshButton).toBeTruthy()
+    act(() => {
+      refreshButton?.click()
+    })
+    expect(props.onRefresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('刷新按钮禁用态不派发 onRefresh', () => {
+    renderFilters({ refreshDisabled: true })
+    const refreshButton = container.querySelector<HTMLButtonElement>(
+      '.finance-filter-actions button[aria-label="刷新财务概览"]',
+    )
+    expect(refreshButton?.disabled).toBe(true)
   })
 
   it('默认隐藏高级筛选行，展开后 PAYABLE 方向显示往来类型', () => {

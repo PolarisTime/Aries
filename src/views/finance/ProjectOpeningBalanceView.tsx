@@ -1,5 +1,3 @@
-import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
-import { Button, Space, Tooltip } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { AppProPage } from '@/components/AppProPage'
 import { ProjectOpeningBalanceEditorOverlay } from './ProjectOpeningBalanceEditorOverlay'
@@ -16,59 +14,47 @@ export function ProjectOpeningBalanceView() {
       className="finance-overview-pro-page"
       title={t('openingBalance.title')}
       description={t('openingBalance.description')}
-      extra={
-        <Space size={8}>
-          {state.capabilities.canCreate ? (
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => state.openEditor(null)}
-            >
-              {t('openingBalance.createButton')}
-            </Button>
-          ) : null}
-          <Tooltip title={t('common.refresh')}>
-            <Button
-              aria-label={t('common.refresh')}
-              icon={<ReloadOutlined />}
-              loading={
-                state.listQuery.isFetching || state.summaryQuery.isFetching
-              }
-              onClick={() => {
-                void state.listQuery.refetch()
-                void state.summaryQuery.refetch()
-              }}
-            />
-          </Tooltip>
-        </Space>
-      }
     >
       <div className="module-page-stack finance-overview-page">
         <div className="module-grid-workspace">
+          {/*
+           * 「新建 / 刷新」原本挂在 `AppProPage extra`，在贴边白底页面上形成顶部一条孤立按钮带。
+           * 骨架 A 的规范是「筛选区（含动作）→ 指标条 → 表格」，所以两个按钮并入筛选区右侧
+           * 的动作组，与「搜索 / 重置」同一条工具行。
+           */}
           <ProjectOpeningBalanceToolbar
-            projectSelectOptions={state.projectSelectOptions}
-            customerSelectOptions={state.customerSelectOptions}
-            settlementCompanies={state.settlementCompanies}
-            projectsLoading={state.projectQuery.isLoading}
-            customersLoading={state.customerQuery.isLoading}
+            canCreate={state.capabilities.canCreate}
             companiesLoading={state.companiesLoading}
-            filterProjectId={state.filterProjectId}
-            filterCustomerId={state.filterCustomerId}
-            filterCompanyId={state.filterCompanyId}
-            filterBalanceType={state.filterBalanceType}
-            filterStatus={state.filterStatus}
+            customerSelectOptions={state.customerSelectOptions}
+            customersLoading={state.customerQuery.isLoading}
             cutoffRange={state.cutoffRange}
+            filterBalanceType={state.filterBalanceType}
+            filterCompanyId={state.filterCompanyId}
+            filterCustomerId={state.filterCustomerId}
+            filterProjectId={state.filterProjectId}
+            filterStatus={state.filterStatus}
             keyword={state.keyword}
+            projectSelectOptions={state.projectSelectOptions}
+            projectsLoading={state.projectQuery.isLoading}
+            refreshLoading={
+              state.listQuery.isFetching || state.summaryQuery.isFetching
+            }
+            settlementCompanies={state.settlementCompanies}
             summary={state.summary}
-            onProjectChange={state.setFilterProjectId}
-            onCustomerChange={state.setFilterCustomerId}
-            onCompanyChange={state.setFilterCompanyId}
             onBalanceTypeChange={state.setFilterBalanceType}
-            onStatusChange={state.setFilterStatus}
+            onCompanyChange={state.setFilterCompanyId}
+            onCreate={() => state.openEditor(null)}
+            onCustomerChange={state.setFilterCustomerId}
             onCutoffRangeChange={state.setCutoffRange}
             onKeywordChange={state.setKeyword}
-            onSearch={state.handleSearch}
+            onProjectChange={state.setFilterProjectId}
+            onRefresh={() => {
+              void state.listQuery.refetch()
+              void state.summaryQuery.refetch()
+            }}
             onReset={state.handleReset}
+            onSearch={state.handleSearch}
+            onStatusChange={state.setFilterStatus}
           />
 
           <ProjectOpeningBalanceTable

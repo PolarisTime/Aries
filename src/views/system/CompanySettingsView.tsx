@@ -36,7 +36,9 @@ export function CompanySettingsView() {
   if (companyQuery.isPending) {
     return (
       <CompanySettingsPageShell>
-        <Skeleton active paragraph={{ rows: 10 }} />
+        <div className="company-settings-state">
+          <Skeleton active paragraph={{ rows: 10 }} />
+        </div>
       </CompanySettingsPageShell>
     )
   }
@@ -44,23 +46,25 @@ export function CompanySettingsView() {
   if (companyQuery.isError) {
     return (
       <CompanySettingsPageShell>
-        <AppResult
-          status="error"
-          title={t('system.company.loadFailed')}
-          subTitle={t('result.error.subTitle')}
-          extra={
-            <Button
-              type="primary"
-              icon={<ReloadOutlined />}
-              loading={companyQuery.isFetching}
-              onClick={() => {
-                void companyQuery.refetch()
-              }}
-            >
-              {t('error.retry')}
-            </Button>
-          }
-        />
+        <div className="company-settings-state">
+          <AppResult
+            status="error"
+            title={t('system.company.loadFailed')}
+            subTitle={t('result.error.subTitle')}
+            extra={
+              <Button
+                type="primary"
+                icon={<ReloadOutlined />}
+                loading={companyQuery.isFetching}
+                onClick={() => {
+                  void companyQuery.refetch()
+                }}
+              >
+                {t('error.retry')}
+              </Button>
+            }
+          />
+        </div>
       </CompanySettingsPageShell>
     )
   }

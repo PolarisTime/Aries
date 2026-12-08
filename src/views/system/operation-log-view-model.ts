@@ -99,6 +99,63 @@ export function applyQuickFilter(
   return next
 }
 
+/**
+ * 筛选条的**草稿态**：文本输入与日期先落在本地草稿里，只有回车或点「查询」才提交成
+ * 真正的 `OperationLogFilters`（否则每敲一个字符都会同时触发日志表与概览两个请求）。
+ *
+ * <p>文本字段用 `''` 而不是 `undefined`，这样 antd `Input` 始终受控，清空后也不会从
+ * uncontrolled 变 controlled（React 会警告）。</p>
+ */
+export type OperationLogFilterDraft = {
+  keyword: string
+  operatorName: string
+  businessNo: string
+  moduleName?: string
+  actionType?: string
+  resultStatus?: string
+  category?: string
+  startTime?: string
+  endTime?: string
+}
+
+/** 已提交的筛选 → 草稿（重置、快捷筛选后回填输入框）。 */
+export function draftFromFilters(
+  filters: OperationLogFilters,
+): OperationLogFilterDraft {
+  return {
+    keyword: filters.keyword ?? '',
+    operatorName: filters.operatorName ?? '',
+    businessNo: filters.businessNo ?? '',
+    moduleName: filters.moduleName,
+    actionType: filters.actionType,
+    resultStatus: filters.resultStatus,
+    category: filters.category,
+    startTime: filters.startTime,
+    endTime: filters.endTime,
+  }
+}
+
+/** 草稿 → 已提交的筛选：空白文本一律收敛成 `undefined`，避免把 `''` 传给后端。 */
+export function filtersFromDraft(
+  draft: OperationLogFilterDraft,
+): OperationLogFilters {
+  const optionalText = (value: string) => {
+    const text = value.trim()
+    return text ? text : undefined
+  }
+  return {
+    keyword: optionalText(draft.keyword),
+    operatorName: optionalText(draft.operatorName),
+    businessNo: optionalText(draft.businessNo),
+    moduleName: draft.moduleName,
+    actionType: draft.actionType,
+    resultStatus: draft.resultStatus,
+    category: draft.category,
+    startTime: draft.startTime,
+    endTime: draft.endTime,
+  }
+}
+
 const CSV_COLUMNS: { key: keyof OperationLogRecord; title: string }[] = [
   { key: 'operationTime', title: '时间' },
   { key: 'operatorName', title: '操作人' },

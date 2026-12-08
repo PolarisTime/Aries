@@ -6,11 +6,11 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/i18n'
 import {
-  CompanySettingsPageActions,
+  CompanySettingsHeaderActions,
   CompanySettingsPageShell,
 } from './company-settings-page-shell'
 
-describe('CompanySettingsPageShell / PageActions 渲染冒烟', () => {
+describe('CompanySettingsPageShell / HeaderActions 渲染冒烟', () => {
   let container: HTMLDivElement
   let root: Root
 
@@ -42,27 +42,34 @@ describe('CompanySettingsPageShell / PageActions 渲染冒烟', () => {
     vi.clearAllMocks()
   })
 
-  it('Shell 渲染标题描述与 extra 内容', () => {
+  it('Shell 渲染骨架 B 容器（.settings-standard-page + .surface-panel）与无障碍标题', () => {
     act(() => {
       root.render(
         createElement(
           CompanySettingsPageShell,
-          { extra: createElement('span', null, 'extra-content') },
+          null,
           createElement('main', null, 'page-body'),
         ),
       )
     })
-    expect(container.textContent).toContain('extra-content')
     expect(container.textContent).toContain('page-body')
     expect(container.querySelector('.settings-standard-page')).toBeTruthy()
+    expect(
+      container.querySelector('.settings-standard-page > .surface-panel'),
+    ).toBeTruthy()
+    // 页面标题只保留 AppProPage 视觉隐藏的无障碍 h1，页面内不再渲染可见大标题
+    expect(
+      container.querySelector('.app-pro-page-accessible-header h1')
+        ?.textContent,
+    ).toBe(i18n.t('system.companyHeader.title'))
   })
 
-  it('Actions 渲染刷新按钮并触发 onRefresh', () => {
+  it('HeaderActions 渲染刷新按钮并触发 onRefresh', () => {
     const onRefresh = vi.fn()
     const onSave = vi.fn()
     act(() => {
       root.render(
-        createElement(CompanySettingsPageActions, {
+        createElement(CompanySettingsHeaderActions, {
           canSave: true,
           loading: false,
           saving: false,
@@ -92,7 +99,7 @@ describe('CompanySettingsPageShell / PageActions 渲染冒烟', () => {
   it('canSave 为 false 时隐藏保存按钮', () => {
     act(() => {
       root.render(
-        createElement(CompanySettingsPageActions, {
+        createElement(CompanySettingsHeaderActions, {
           canSave: false,
           loading: false,
           saving: false,

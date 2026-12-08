@@ -1,6 +1,7 @@
 import { CopyOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import {
+  Alert,
   Button,
   Descriptions,
   Divider,
@@ -9,6 +10,7 @@ import {
   Flex,
   Spin,
   Tag,
+  Timeline,
   Typography,
 } from 'antd'
 import { useTranslation } from 'react-i18next'
@@ -45,10 +47,17 @@ type Props = {
   open: boolean
   record: OperationLogRecord | null
   onClose: () => void
+  /** 同单据时间线点击其它记录时，直接把抽屉切到那一条（不必关掉再点行）。 */
+  onSelectRecord: (record: OperationLogRecord) => void
 }
 
-/** 详情抽屉：概要 / 请求（含脱敏请求体）/ 错误 / 同单据操作时间线。 */
-export function OperationLogDetailDrawer({ open, record, onClose }: Props) {
+/** 详情抽屉：概要 / 请求（含脱敏请求体）/ 失败原因 Alert / 同单据操作时间线。 */
+export function OperationLogDetailDrawer({
+  open,
+  record,
+  onClose,
+  onSelectRecord,
+}: Props) {
   const { t } = useTranslation()
 
   const relatedQuery = useQuery({
@@ -94,6 +103,8 @@ export function OperationLogDetailDrawer({ open, record, onClose }: Props) {
         traceId: record.traceId,
       }
     : {}
+
+  const relatedRecords = relatedQuery.data?.content ?? []
 
   return (
     <Drawer
@@ -201,6 +212,18 @@ export function OperationLogDetailDrawer({ open, record, onClose }: Props) {
             size="small"
           />
 
+          {failed ? (
+            <Alert
+              className="oplog-failure-alert"
+              description={
+                failure ?? t('modules.pages.operationLog.unknownError')
+              }
+              showIcon
+              title={t('modules.pages.operationLog.failureReason')}
+              type="error"
+            />
+          ) : null}
+
           <Divider plain styles={{ content: { margin: 0 } }}>
             {t('modules.pages.operationLog.sectionRequest')}
           </Divider>
@@ -223,17 +246,6 @@ export function OperationLogDetailDrawer({ open, record, onClose }: Props) {
             </Flex>
           )}
 
-          {failed ? (
-            <>
-              <Divider plain styles={{ content: { margin: 0 } }}>
-                {t('modules.pages.operationLog.sectionError')}
-              </Divider>
-              <Typography.Text type="danger">
-                {failure ?? t('modules.pages.operationLog.unknownError')}
-              </Typography.Text>
-            </>
-          ) : null}
-
           <Divider plain styles={{ content: { margin: 0 } }}>
             {t('modules.pages.operationLog.sectionRelated')}
           </Divider>
@@ -243,23 +255,57 @@ export function OperationLogDetailDrawer({ open, record, onClose }: Props) {
             </Typography.Text>
           ) : relatedQuery.isPending ? (
             <Spin />
-          ) : relatedQuery.data?.content.length ? (
-            <Flex className="oplog-related" vertical gap={4}>
-              {relatedQuery.data.content.map((item) => (
-                <Flex align="center" gap={8} key={item.id}>
-                  <Typography.Text type="secondary">
-                    {item.operationTime?.replace('T', ' ').slice(0, 19)}
-                  </Typography.Text>
-                  <Typography.Text>{item.actionType}</Typography.Text>
-                  <Typography.Text ellipsis type="secondary">
-                    {item.operatorName}
-                  </Typography.Text>
-                  <Tag color={isFailure(item) ? 'error' : 'success'}>
-                    {item.resultStatus}
-                  </Tag>
-                </Flex>
-              ))}
-            </Flex>
+          ) : relatedRecords.length ? (
+            <Timeline
+              className="oplog-related-timeline"
+              items={relatedRecords.map((item) => {
+                const current = item.id === record.id
+                const failedItem = isFailure(item)
+                const time = item.operationTime?.replace('T', ' ').slice(0, 19)
+                return {
+                  key: String(item.id),
+                  color: failedItem ? 'red' : 'green',
+                  content: current ? (
+                    <Flex
+                      align="center"
+                      className="oplog-timeline-current"
+                      gap={8}
+                      wrap
+                    >
+                      <Typography.Text type="secondary">{time}</Typography.Text>
+                      <Typography.Text strong>
+                        {item.actionType}
+                      </Typography.Text>
+                      <Typography.Text type="secondary">
+                        {item.operatorName}
+                      </Typography.Text>
+                      <Tag color={failedItem ? 'error' : 'success'}>
+                        {item.resultStatus}
+                      </Tag>
+                    </Flex>
+                  ) : (
+                    <button
+                      aria-label={t(
+                        'modules.pages.operationLog.relatedSwitchA11y',
+                        { time },
+                      )}
+                      className="oplog-timeline-link"
+                      type="button"
+                      onClick={() => onSelectRecord(item)}
+                    >
+                      <Typography.Text type="secondary">{time}</Typography.Text>
+                      <Typography.Text>{item.actionType}</Typography.Text>
+                      <Typography.Text ellipsis type="secondary">
+                        {item.operatorName}
+                      </Typography.Text>
+                      <Tag color={failedItem ? 'error' : 'success'}>
+                        {item.resultStatus}
+                      </Tag>
+                    </button>
+                  ),
+                }
+              })}
+            />
           ) : (
             <Empty description={t('modules.pages.operationLog.relatedEmpty')} />
           )}

@@ -1,7 +1,12 @@
-import { Card, Flex, Skeleton, Tooltip, Typography } from 'antd'
+import { Flex, Skeleton, Tooltip, Typography } from 'antd'
 import { useTranslation } from 'react-i18next'
 import type { OperationLogSummary } from '@/api/system/operation-logs'
 import { fillTrend, formatDuration } from './operation-log-view-model'
+
+/** 迷你柱状图的最大柱高（px 只用于行内 style，字号仍走 CSS 变量）。 */
+const TREND_BAR_MAX_HEIGHT = 34
+/** Top 失败模块在等高条里最多列 3 行，再多会撑破 96px。 */
+const TOP_FAILED_LIMIT = 3
 
 type Props = {
   summary: OperationLogSummary | undefined
@@ -10,8 +15,14 @@ type Props = {
   onPickDay?: (date: string) => void
 }
 
-/** 概览：4 个指标 + 近 7 天趋势（纯 CSS 柱）+ 失败最多模块。 */
-export function OperationLogSummaryCards({
+/**
+ * 概览带：**单块等高横向条**（约 96px），左 4 项 KPI 竖线分隔、中近 7 天迷你柱状图、
+ * 右 Top 失败模块。
+ *
+ * <p>改造前是 6 张各自 `flex-start` 的卡片，内容长度不同就互相参差成锯齿；现在整条
+ * 定高 + 三段等高，视觉上是一条连续的带子。</p>
+ */
+export function OperationLogSummaryBar({
   summary,
   loading,
   today,
@@ -44,51 +55,52 @@ export function OperationLogSummaryCards({
     },
   ] as const
 
+  const topFailed = (summary?.topFailedModules ?? []).slice(0, TOP_FAILED_LIMIT)
+
   return (
-    <Flex className="oplog-summary" gap={12} wrap>
-      <Flex className="oplog-metrics" gap={12} wrap>
+    <div className="oplog-summary">
+      <div className="oplog-summary-kpis">
         {metrics.map((metric) => (
-          <Card className="oplog-metric" key={metric.label} size="small">
-            <Typography.Text className="oplog-metric-label" type="secondary">
+          <div className="oplog-kpi" key={metric.label}>
+            <Typography.Text className="oplog-kpi-label" type="secondary">
               {metric.label}
             </Typography.Text>
             <Typography.Text
-              className={`oplog-metric-value oplog-metric-value--${metric.tone}`}
+              className={`oplog-kpi-value oplog-kpi-value--${metric.tone}`}
             >
-              {loading ? <Skeleton.Input active size="small" /> : metric.value}
+              {loading ? (
+                <Skeleton.Input active size="small" />
+              ) : (
+                String(metric.value)
+              )}
             </Typography.Text>
-          </Card>
+          </div>
         ))}
-      </Flex>
+      </div>
 
-      <Card
-        className="oplog-trend"
-        size="small"
-        title={t('modules.pages.operationLog.trendTitle')}
-      >
-        <Flex align="flex-end" className="oplog-trend-bars" gap={8}>
+      <div className="oplog-summary-trend">
+        <Typography.Text className="oplog-summary-title" type="secondary">
+          {t('modules.pages.operationLog.trendTitle')}
+        </Typography.Text>
+        <Flex align="flex-end" className="oplog-trend-bars" gap={6}>
           {trend.map((day) => {
-            const height = Math.max(4, Math.round((day.total / maxTotal) * 56))
+            const height = Math.max(
+              3,
+              Math.round((day.total / maxTotal) * TREND_BAR_MAX_HEIGHT),
+            )
             const failedHeight =
               day.total > 0 ? Math.round((day.failed / day.total) * height) : 0
+            const tooltip = t('modules.pages.operationLog.trendTooltip', {
+              date: day.date,
+              total: day.total,
+              failed: day.failed,
+            })
             return (
-              <Tooltip
-                key={day.date}
-                title={t('modules.pages.operationLog.trendTooltip', {
-                  date: day.date,
-                  total: day.total,
-                  failed: day.failed,
-                })}
-              >
+              <Tooltip key={day.date} title={tooltip}>
                 <button
-                  aria-label={t('modules.pages.operationLog.trendTooltip', {
-                    date: day.date,
-                    total: day.total,
-                    failed: day.failed,
-                  })}
+                  aria-label={tooltip}
                   className="oplog-trend-bar"
                   onClick={() => onPickDay?.(day.date)}
-                  style={{ height: `${height + 18}px` }}
                   type="button"
                 >
                   <span
@@ -108,16 +120,15 @@ export function OperationLogSummaryCards({
             )
           })}
         </Flex>
-      </Card>
+      </div>
 
-      <Card
-        className="oplog-top-failed"
-        size="small"
-        title={t('modules.pages.operationLog.topFailedTitle')}
-      >
-        {summary?.topFailedModules.length ? (
-          <Flex className="oplog-top-failed-list" vertical gap={4}>
-            {summary.topFailedModules.map((item) => (
+      <div className="oplog-summary-failed">
+        <Typography.Text className="oplog-summary-title" type="secondary">
+          {t('modules.pages.operationLog.topFailedTitle')}
+        </Typography.Text>
+        {topFailed.length ? (
+          <Flex className="oplog-top-failed-list" vertical gap={2}>
+            {topFailed.map((item) => (
               <Flex align="center" gap={8} key={item.moduleName}>
                 <Typography.Text className="oplog-top-failed-name" ellipsis>
                   {item.moduleName}
@@ -132,11 +143,11 @@ export function OperationLogSummaryCards({
             ))}
           </Flex>
         ) : (
-          <Typography.Text type="secondary">
+          <Typography.Text className="oplog-top-failed-empty" type="secondary">
             {t('modules.pages.operationLog.noFailedModules')}
           </Typography.Text>
         )}
-      </Card>
-    </Flex>
+      </div>
+    </div>
   )
 }

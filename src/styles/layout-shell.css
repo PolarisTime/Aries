@@ -93,26 +93,34 @@ button,
   box-shadow: none;
 }
 
+/*
+ * 侧栏品牌区高度与顶栏拉齐（68px → 52px）。
+ *
+ * <p>背景：顶栏在导航改造后收敛到 `--app-header-height: 52px`，品牌区还固定 68px，
+ * 两条水平分隔线（品牌区底边 / `.leo-header` 底边）差 16px，侧栏与顶栏的接缝在视觉上是错位的。
+ * 统一取 `--app-header-height` 并补一条同色底线后两侧天然对齐。</p>
+ */
 .leo-brand {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  height: 68px;
+  height: var(--app-header-height);
   padding: 0 var(--space-md);
   overflow: hidden;
   color: var(--theme-sider-text);
+  border-bottom: 1px solid var(--theme-border-subtle);
 }
 
 .leo-brand-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   border-radius: var(--ant-border-radius-lg);
   background: var(--theme-primary);
   color: var(--ant-color-text-light-solid, #fff);
-  font-size: calc(var(--app-font-size) + 6px);
+  font-size: calc(var(--app-font-size) + 2px);
   font-weight: 600;
   letter-spacing: 0;
   box-shadow: none;
@@ -137,7 +145,7 @@ button,
 }
 
 .leo-menu {
-  height: calc(100dvh - 68px);
+  height: calc(100dvh - var(--app-header-height));
   overflow-y: auto;
   border-inline-end: none !important;
   border-top: none !important;
@@ -456,7 +464,6 @@ button,
 .app-trigger:focus-visible,
 .app-top-user-trigger:focus-visible,
 .app-top-brand:focus-visible,
-.app-user-settings-trigger:focus-visible,
 .app-dev-refresh-btn:focus-visible {
   outline: 2px solid var(--theme-highlight-border);
   outline-offset: 2px;
@@ -717,22 +724,27 @@ button,
   white-space: nowrap;
 }
 
-.user-wrapper .action {
-  display: inline-flex;
-  align-items: center;
-  height: var(--app-header-height);
-  padding: 0 var(--space-2);
-  color: var(--theme-header-text);
+/*
+ * 后端连通性状态点。
+ *
+ * <p>替代侧边导航原来那两枚彩色 `Tag`（「API 正常」绿 Tag + 时间灰 Tag）：Tag 的体量在 52px
+ * 顶栏里比用户胶囊还抢眼，且只有侧栏有、顶栏没有，切换布局时右上角会整体换脸。
+ * 状态语义不靠颜色单独承载 —— 文案由 `role="img"` + `aria-label`（`layouts.sideNav.apiOnline`
+ * / `apiOffline`）给出，颜色只是冗余视觉提示。</p>
+ */
+.app-header-status-dot {
   flex: 0 0 auto;
-  white-space: nowrap;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--space-xxs);
+  background: var(--color-danger);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--color-danger-bg);
 }
 
-.user-wrapper .action-tag {
-  padding-right: var(--space-xxs);
-}
-
-.user-wrapper .user-name {
-  font-weight: 500;
+.app-header-status-dot.is-online {
+  background: var(--color-success-active);
+  box-shadow: 0 0 0 3px var(--color-success-bg);
 }
 
 .app-top-user-trigger {
@@ -797,7 +809,6 @@ button,
   font-size: var(--app-font-size-2xs);
 }
 
-.app-user-settings-trigger.ant-btn-text:not(:disabled):hover,
 .app-top-user-trigger:hover {
   color: var(--theme-primary-text);
   background: var(--theme-surface-hover);
@@ -1017,13 +1028,97 @@ button,
   padding-top: var(--space-xxs);
 }
 
+/*
+ * ── 骨架 B：浅灰画布 + 轻描边纯白卡 ────────────────────────────────────────
+ *
+ * <p>适用页面：工作台、系统设置 5 页（公司设置 / 用户账号 / 角色管理 / 打印模板 / 操作日志）、
+ * 行情同步、报单比价、单据详情。</p>
+ *
+ * <p>规范：`--theme-shell-bg` 浅灰画布 + 统一 16px 外边距，内容装进纯白卡片，卡片只有
+ * `1px` 浅描边 + 圆角、**无弹窗级重阴影**。业务列表页仍走骨架 A（纯白满铺 + 0 圆角 + 细横线分段）。</p>
+ */
 .settings-standard-page {
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
   max-height: 100%;
+  padding: var(--space-md);
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+  background: var(--theme-shell-bg);
+}
+
+/*
+ * 骨架 B 的通用白卡容器。页面只需挂类名，不必各自再写一遍「白底 + 描边 + 圆角 + 去阴影」。
+ *
+ * <p>用 flex 纵向栈排版：卡内常见结构是「工具栏 → 表格/列表」，两部分都要能吃掉剩余高度，
+ * 所以容器与主体都声明 `min-height: 0`，避免长表格把卡片撑破容器后出现页面级双滚动条。</p>
+ */
+.surface-panel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--theme-surface);
+  border: 1px solid var(--theme-card-border);
+  border-radius: var(--app-border-radius);
+  box-shadow: none;
+}
+
+/*
+ * 白卡顶部单行工具栏：左侧筛选/搜索、右侧操作，**主按钮永远在最右**。
+ *
+ * <p>`__actions` 用 `margin-inline-start: auto` 而不是容器的 `justify-content: space-between`，
+ * 这样只有一侧内容时不会被推到错误的一端（例如只有搜索框时仍应贴左）。</p>
+ */
+.surface-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 1px solid var(--theme-border-subtle);
+}
+
+.surface-toolbar__main,
+.surface-toolbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.surface-toolbar__actions {
+  margin-inline-start: auto;
+}
+
+/* 白卡主体：吃掉剩余高度并自己滚动，外层画布不再出第二条滚动条。 */
+.surface-panel__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/* 白卡内的横向分段线（编辑区分段小标题用）。 */
+.surface-panel__section-title {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md) var(--space-xxs);
+  color: var(--text-secondary);
+  font-weight: 600;
+  border-bottom: 1px solid var(--theme-border-subtle);
 }
 
 .settings-page-header {
@@ -1040,39 +1135,97 @@ button,
   margin-top: var(--space-xxs);
 }
 
-.company-settings-page {
+/*
+ * 公司设置：单块白底工作台（骨架 B）。
+ *
+ * <p>结构：`.surface-panel` 白卡内「左 280px 主体列表 + 1px 竖线 + 右侧自适应编辑区」；
+ * 右侧编辑区页头固定，只有字段区滚动。替代原先 `Card → Collapse → bordered Table → Input`
+ * 四层套框。</p>
+ */
+.company-settings-surface {
+  overflow: hidden;
+}
+
+.company-settings-state {
+  padding: var(--space-md);
+}
+
+.company-settings-workbench {
   display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.company-settings-sidebar {
+  display: flex;
+  flex: 0 0 280px;
+  width: 280px;
+  min-height: 0;
   flex-direction: column;
-  gap: var(--space-sm);
+  overflow: hidden;
+  border-right: 1px solid var(--theme-border-subtle);
+}
+
+@media (max-width: 1280px) {
+  .company-settings-sidebar {
+    flex-basis: 240px;
+    width: 240px;
+  }
+}
+
+.company-subject-list {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  gap: var(--space-xs);
+  overflow: hidden;
+  padding: var(--space-sm);
+}
+
+.company-subject-list__header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
   min-width: 0;
 }
 
-.company-subject-selector-card,
-.company-settings-editor-card {
-  border-radius: 8px;
-}
-
-.company-subject-selector-card .ant-card-body {
-  padding: var(--space-xs);
+.company-subject-list__title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--app-font-size-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .company-subject-selector-list {
-  display: grid;
-  width: 100%;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--space-xs);
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
-.company-subject-selector-list .company-subject-selector-item {
+.company-subject-selector-item {
   display: flex;
   min-width: 0;
-  min-height: 76px;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-xs);
-  padding: var(--space-10);
-  background: var(--theme-surface);
-  border: 1px solid var(--theme-border-subtle);
+  gap: var(--space-xxs);
+  padding: var(--space-xs);
+  /* 未选中时也占位 1px 描边，避免 hover/选中时列表跳动 */
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: 6px;
   margin: 0;
   transition:
@@ -1080,34 +1233,44 @@ button,
     background 0.2s ease;
 }
 
-.company-subject-selector-list .company-subject-selector-item:hover {
-  background: var(--theme-surface-hover);
-  border-color: var(--theme-highlight-border);
+/* 空态在 280px 栏内垂直居中，不贴顶 */
+.company-subject-selector-list > .ant-empty {
+  margin-block: auto;
 }
 
-.company-subject-selector-list .company-subject-selector-item.is-active {
+.company-subject-selector-item:hover {
+  background: var(--theme-surface-hover);
+}
+
+.company-subject-selector-item.is-active {
   background: var(--theme-highlight-bg);
   border-color: var(--theme-highlight-border);
 }
 
-.company-subject-selector-main {
+/* 新建主体草稿条目：虚线描边 + 主色浅底，与既有主体区分 */
+.company-subject-selector-item.is-draft {
+  background: var(--theme-highlight-bg);
+  border-color: var(--theme-highlight-border);
+  border-style: dashed;
+}
+
+.company-subject-selector-main,
+.company-subject-selector-draft {
   display: flex;
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-xs);
+  gap: var(--space-xxs);
   padding: 0;
   font: inherit;
   color: inherit;
   text-align: left;
-  cursor: pointer;
   background: transparent;
   border: 0;
 }
 
-.company-subject-selector-main .ant-typography {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.company-subject-selector-main {
+  cursor: pointer;
 }
 
 .company-subject-selector-main:focus-visible {
@@ -1115,30 +1278,156 @@ button,
   outline-offset: 2px;
 }
 
+.company-subject-selector-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-xxs);
+}
+
+.company-subject-selector-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.company-subject-selector-item.is-active .company-subject-selector-name {
+  font-weight: 600;
+}
+
+.company-subject-selector-meta {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--app-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .company-subject-selector-item > .ant-btn {
   flex: 0 0 auto;
+  opacity: 0.45;
+  transition: opacity 0.2s ease;
 }
 
-.company-settings-editor-card > .ant-card-body {
-  padding: var(--space-sm);
+.company-subject-selector-item:hover > .ant-btn,
+.company-subject-selector-item:focus-within > .ant-btn {
+  opacity: 1;
 }
 
-.company-settings-editor-card .ant-collapse-header {
-  align-items: center !important;
-  padding: var(--space-xs) var(--space-sm) !important;
+.company-settings-editor {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
 }
 
-.company-settings-editor-card .ant-collapse-content-box {
-  padding: var(--space-sm) !important;
+.company-settings-editor__header {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 1px solid var(--theme-border-subtle);
 }
 
-.company-settings-editor-card .ant-form-item {
-  margin-bottom: var(--space-sm);
+.company-settings-editor__identity {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.company-settings-editor__name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: var(--app-font-size-md);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 「未保存更改」实时轻提示：不打断操作，只在页头做低干扰提醒 */
+.company-settings-editor__dirty {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-xxs);
+  padding: 0 var(--space-xs);
+  color: var(--color-warning-active);
+  font-size: var(--app-font-size-xs);
+  line-height: 20px;
+  white-space: nowrap;
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  border-radius: 999px;
+}
+
+.company-settings-editor__dirty::before {
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+  content: "";
+}
+
+.company-settings-header-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.company-settings-editor__body > .ant-form {
+  min-width: 0;
+}
+
+.company-settings-section {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.company-settings-section__heading {
+  min-width: 0;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--app-font-size-sm);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.company-settings-section__body {
+  min-width: 0;
+  padding: var(--space-sm) var(--space-md) var(--space-md);
+}
+
+.company-settings-empty {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2xl) var(--space-md);
 }
 
 .company-settings-bank-section .ant-table-thead > tr > th,
 .company-settings-bank-section .ant-table-tbody > tr > td {
   padding: var(--space-6) var(--space-xs) !important;
+}
+
+.company-settings-bank-section .ant-table-thead > tr > th {
+  color: var(--text-secondary);
+  font-size: var(--app-font-size-xs);
+  font-weight: 600;
 }
 
 .company-settings-table-form-item {
@@ -1218,6 +1507,35 @@ button,
   width: 100%;
 }
 
+/*
+ * 项目期初余额的筛选行：7 个筛选控件 + 4 个动作（搜索/重置/刷新/新建）。
+ *
+ * <p>这一行原来是一段 `<Space wrap>` 裸排，四个动作挂在 `AppProPage extra` 的右上角浮动区；
+ * 动作搬进来后固定栅格在 1440 宽下会被挤到溢出（8 个轨道的最小宽度之和已超内容区），
+ * 所以用可换行的 flex：宽屏单行、动作经 `margin-left: auto` 贴右；窄屏自动折行，
+ * 动作仍独占行尾贴右，不出现横向滚动条。</p>
+ */
+.opening-balance-filter-row {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-md);
+}
+
+.opening-balance-filter-row > .finance-overview-filter {
+  flex: 1 1 170px;
+  max-width: 240px;
+}
+
+.opening-balance-filter-row > .finance-overview-filter--range {
+  flex: 1 1 240px;
+  max-width: 300px;
+}
+
+.opening-balance-filter-row > .finance-filter-actions {
+  margin-left: auto;
+}
+
 .finance-overview-summary {
   display: grid;
   flex: 0 0 auto;
@@ -1227,9 +1545,31 @@ button,
   border-bottom: 1px solid var(--theme-border-subtle);
 }
 
+/*
+ * 5 张指标卡的专用栅格。
+ *
+ * <p>背景：`.finance-overview-summary` 是 4 列定值，项目期初余额页塞 5 张卡进去，
+ * 第 5 张被挤到第二行单独成行（孤儿换行）。给它一个修饰类显式声明 5 列等宽；
+ * 窗口窄到放不下 5 列时回落为 `auto-fit`，避免每格被压到 180px 以下开始截断金额。</p>
+ */
+.finance-overview-summary--five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+@media (max-width: 1280px) {
+  .finance-overview-summary--five {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+}
+
+/*
+ * 指标卡不再额外叠一层内边距。
+ *
+ * <p>背景：这几张卡是 `<Card size="small">`，Card 自身 `.ant-card-body` 已有内边距，
+ * 外层再给 12px/16px 就形成双层内边距，卡片看起来「虚胖」且与表格左缘不齐。</p>
+ */
 .finance-overview-metric {
   min-width: 0;
-  padding: var(--space-sm) var(--space-md);
 }
 
 .finance-overview-metric:last-child {
@@ -1261,17 +1601,17 @@ button,
   min-width: 0;
 }
 
-.cash-ledger-actions {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: var(--space-xs);
-}
-
-.cash-ledger-filters {
-  max-height: min(38dvh, 280px);
-  overflow-y: auto;
-}
+/*
+ * 资金流水筛选区**不设** `max-height` / `overflow-y`（原为 `min(38dvh, 280px)` + `auto`）。
+ *
+ * <p>那条规则的本意是给「展开后的高级筛选」兜高度，但骨架 A 的一行式筛选区本来就装得下
+ * 主筛选行 + 高级筛选行；它实际起的作用是让筛选区自己长出一条内部滚动条，用户拖到底才发现
+ * 里面没有更多内容。筛选区是页面顶部的固定带，内容超出应由页面滚动承担。</p>
+ *
+ * <p>另外不能在这里补 `overflow: visible`：「同元素上 overflow-x 非 visible 时 overflow-y 的
+ * visible 会计算成 auto」（CSS overflow 计算规则），`.finance-filter-shell` 的 `overflow-x: auto`
+ * 会把刚删掉的纵向滚动条又算回来。所以这里**一条规则都不写**。</p>
+ */
 
 .cash-ledger-filter {
   display: grid;
@@ -1310,6 +1650,18 @@ button,
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
+}
+
+/*
+ * 页签条与下方筛选栏左缘对齐。
+ *
+ * <p>背景：库存查询的页签条铺满贴边，而下面的 `.inventory-filter-row` 有 16px 左缘，
+ * 两者错开一格；页签条自身再补一份白底，才能在浅灰画布上形成与筛选区一致的「白底工作区」。</p>
+ */
+.inventory-page > .ant-tabs > .ant-tabs-nav {
+  margin-bottom: 0;
+  padding: 0 var(--space-md);
+  background: var(--theme-surface);
 }
 
 .inventory-page .ant-tabs-body-holder {
@@ -1374,6 +1726,20 @@ button,
   flex: 0 0 auto;
   background: var(--theme-surface);
   border-bottom: 1px solid var(--theme-border-subtle);
+}
+
+/*
+ * 直接把 `<Space>` 丢进筛选区的页面（销售合同 / 区域报价 / 长度加价 / 别名取值）在这里统一补留白。
+ *
+ * <p>背景：标准业务列表页的筛选条件装在 `.module-filter-form-row` 里，留白由行容器给出；
+ * 这 4 个页面直接放 `<Space>`，于是筛选控件贴着容器上/左边缘（0 留白），与下方
+ * `.module-grid-command-region` 的 16px 左缘明显不齐。这里只兜底「直接子级是 `.ant-space`」的形态，
+ * 不影响使用 `.module-filter-top` 的标准页。</p>
+ */
+.module-grid-filter-region > .ant-space {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-sm) var(--space-md);
 }
 
 /*
@@ -1489,9 +1855,22 @@ button,
   }
 }
 
+/*
+ * 卡片只留 1px 细描边，不再压一层弹窗级重阴影。
+ *
+ * <p>背景：全站 `.ant-card` 原来统一套 `--ant-box-shadow`（弹窗层级阴影），普通内容卡也顶着一层
+ * 重投影，页面里同时出现「浮卡」与「贴边扁平」两种观感。收敛为骨架 A/B 后，卡片的边界靠
+ * `--theme-card-border` 的 1px 描边表达；只有真正可点击的 `hoverable` 卡片在 hover 态给一档轻投影
+ * 作为可交互暗示。</p>
+ */
 .ant-card {
   border-radius: var(--app-border-radius);
-  box-shadow: var(--ant-box-shadow);
+  box-shadow: none;
+}
+
+.ant-card-hoverable:hover,
+.ant-card.ant-card-hoverable:hover {
+  box-shadow: var(--ant-box-shadow-tertiary);
 }
 
 .dashboard-root {
@@ -1515,9 +1894,16 @@ button,
   min-width: 0;
 }
 
+/*
+ * 工作台左右分栏：主区自适应 + 右栏 280~360px。
+ *
+ * <p>右栏原来是 `minmax(220px, 7fr)`，跟随 17fr/7fr 的比例在窄屏被压到 220px 以下，
+ * 「全部模块」里的磁贴连 4 个中文模块名都放不下。改成下限 280px（够两列紧凑磁贴）、
+ * 上限 360px（宽屏不和主区抢空间）的定值区间，列宽可预测、不再随窗口抖动。</p>
+ */
 .dashboard-workplace-layout {
   display: grid;
-  grid-template-columns: minmax(0, 17fr) minmax(220px, 7fr);
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
   align-items: start;
   gap: var(--space-lg);
 }
@@ -1535,7 +1921,14 @@ button,
   gap: var(--space-md);
 }
 
-/* ===== 顶部数据指标栏：问候语（左） + 待处理指标卡（右） ===== */
+/*
+ * ===== 问候条：纯白 1px 细描边卡片（骨架 B） =====
+ *
+ * <p>原来这里铺了一层 `linear-gradient(120deg, primary-soft, transparent 42%)` 斜向渐变底，
+ * 外加 `.dashboard-greeting-avatar` 的 `0 0 0 6px` 外光晕和卡片自体的一档投影 ——
+ * 三层装饰叠在同一张首屏卡片上，是全站仅存的「渐变 + 光晕 + 重阴影」风格。骨架 B 只保留
+ * 「白底 + 1px 细描边 + 圆角」，内边距收敛为 `16px 20px`（原 `20px 28px`）。</p>
+ */
 .dashboard-header-band {
   display: flex;
   align-items: center;
@@ -1543,18 +1936,25 @@ button,
   flex-wrap: wrap;
   min-width: 0;
   gap: var(--space-md) var(--space-2xl);
-  padding: var(--space-lg) 28px;
-  background:
-    linear-gradient(120deg, var(--theme-primary-soft), transparent 42%),
-    var(--theme-surface);
+  padding: var(--space-md) var(--space-lg);
+  background: var(--theme-surface);
   border: 1px solid var(--theme-card-border);
   border-radius: var(--ant-border-radius-lg);
-  box-shadow: var(--ant-box-shadow-tertiary);
+  box-shadow: none;
 }
 
+/*
+ * 问候语占满整行剩余宽度。
+ *
+ * <p>`flex: 1 1 auto + width: 100%` 是「强制刷新」按钮悬空的直接修复：没有它，问候条本身
+ * 只有「头像 + 文案」的内容宽度，「强制刷新」的 `margin-left: auto` 只能把按钮推到**内容框**
+ * 右缘，而不是卡片右缘，视觉上按钮浮在中间。占满整行后 auto margin 才有意义。</p>
+ */
 .dashboard-greeting {
   display: flex;
   align-items: center;
+  flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
   gap: var(--space-md);
 }
@@ -1562,7 +1962,6 @@ button,
 .dashboard-greeting-avatar {
   color: var(--theme-header-text);
   background: var(--theme-primary);
-  box-shadow: 0 0 0 6px var(--theme-primary-soft);
   flex: 0 0 auto;
 }
 
@@ -1596,10 +1995,51 @@ button,
   line-height: 20px;
 }
 
+/*
+ * ===== 指标卡：拆成两行满宽网格 =====
+ *
+ * <p>7 张卡原来挤在同一个 `auto-fit minmax(150px, 1fr)` 网格里，列数完全由容器宽度决定：
+ * 1440 宽下是 5 列 → 「5+2」；1280 宽下是 4 列 → 「4+3」；更宽又会变「6+1」。
+ * 每次窗口变化换行方式都不同，还会把「待处理」和「本月经营」两类完全不同的指标混排在同一行。
+ * 现在按业务拆成两组定值满宽网格：待处理固定 4 列、本月经营固定 3 列，
+ * 两行都铺满、同组内每张卡等宽，行数恒定不随窗口抖动。</p>
+ */
+.dashboard-metric-rows {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.dashboard-metric-group {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.dashboard-metric-group-title {
+  color: var(--theme-text-muted-light);
+  font-size: var(--app-font-size-xs);
+  line-height: 20px;
+}
+
 .dashboard-metric-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: var(--space-md);
+}
+
+.dashboard-metric-grid--pending {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.dashboard-metric-grid--month {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* 窄屏放不下定值列数时回落为自适应，避免每格被压到 180px 以下开始截断金额 */
+@media (max-width: 1280px) {
+  .dashboard-metric-grid--pending,
+  .dashboard-metric-grid--month {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
 }
 
 .dashboard-metric-card {
@@ -1629,6 +2069,17 @@ button,
   color: var(--theme-primary-text);
 }
 
+/*
+ * 「本月经营」组的柔和语义色。
+ *
+ * <p>这一组（本月出库/入库/回款）原来完全没有配色，图标沿用继承色，和「待处理」组的
+ * 红/橙/蓝三色摆在一起像是没做完。这里给一档柔和的成功语义色（浅绿，本身还带 0.45 透明度），
+ * 与待处理的告警色系区分开：待处理=需要动作（红/橙/蓝），本月经营=已发生的正向单量（绿）。</p>
+ */
+.dashboard-metric-card.severity-month .dashboard-metric-icon {
+  color: var(--color-success);
+}
+
 .dashboard-metric-copy {
   min-width: 0;
 }
@@ -1647,7 +2098,16 @@ button,
   line-height: 30px;
 }
 
+/*
+ * hint 行固定最小高度。
+ *
+ * <p>7 张卡里只有「待确认对账」（带金额）和两张「待入库采购/本月单量」有 hint 文案，
+ * 其余是空 div。高度不固定时，同一行里有文案的卡比没文案的卡矮一截，卡片下缘参差。
+ * 固定 `min-height` 让每张卡的 hint 行占同样位（16px = 该行 `line-height` 值，
+ * 保证单行 hint 正好填满、不额外撑高）。</p>
+ */
 .dashboard-metric-hint {
+  min-height: 16px;
   margin-top: var(--space-2);
   color: var(--theme-text-muted-light);
   font-size: var(--app-font-size-2xs);
@@ -1741,13 +2201,21 @@ button,
   line-height: 18px;
 }
 
+/*
+ * 徽标文字用高对比语义色。
+ *
+ * <p>原来 pending 用 `--ant-color-warning`（#faad14，浅橙）压在 `warning-bg`（#fff7e6，浅米）
+ * 上，对比度约 1.9:1，远达不到 WCAG AA 的 4.5:1 —— 浅橙字在浅米底上几乎糊成一团；
+ * done 同理（`--ant-color-success` #52c41a 压 #f6ffed 约 2.4:1）。改用同色系里更深的
+ * `-active` 档（#d48806 / #389e0d），对比度分别升到约 4.6:1 / 4.9:1，色相不变、语义不变。</p>
+ */
 .dashboard-recent-badge.is-pending {
-  color: var(--ant-color-warning, #d46b08);
+  color: var(--color-warning-active);
   background: var(--ant-color-warning-bg, #fff7e6);
 }
 
 .dashboard-recent-badge.is-done {
-  color: var(--ant-color-success, #389e0d);
+  color: var(--color-success-active);
   background: var(--ant-color-success-bg, #f6ffed);
 }
 
@@ -1762,7 +2230,7 @@ button,
 }
 
 .dashboard-module-group + .dashboard-module-group {
-  margin-top: var(--space-xxs);
+  margin-top: var(--space-sm);
 }
 
 .dashboard-module-group-title {
@@ -1771,23 +2239,39 @@ button,
   font-size: var(--app-font-size-xs);
 }
 
+/*
+ * 固定 2 列横向紧凑磁贴。
+ *
+ * <p>原来是 `auto-fill minmax(84px, 1fr)` 的竖排磁贴（icon 在上、文字在下）：右栏 220~280px
+ * 下恰好排到 3 列，于是「采购链路」「销售链路」各 4 项被排成「3 + 1」—— 第 4 项孤零零占一行
+ * 左半边，右边空着，四个分组的收尾形态各不相同。改成固定 2 列后 4 项正好「2 + 2」。
+ * 3 项的分组（物流协同、基础建档）会留下「2 + 1」的孤儿行，由下面 `:nth-child(odd):last-child`
+ * 让最后一个磁贴铺满整行来消除。横向布局（icon 左、文字右）在 2 列窄格里比竖排更省高度。</p>
+ */
 .dashboard-module-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-xs);
+}
+
+/* 单数分组的末位磁贴：铺满整行，不留半行空白 */
+.dashboard-module-tile-wrap:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .dashboard-module-tile-wrap {
   position: relative;
+  min-width: 0;
 }
 
 .dashboard-module-tile {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: var(--space-6);
+  gap: var(--space-xs);
   width: 100%;
-  padding: var(--space-sm) var(--space-xxs);
+  min-width: 0;
+  /* 右内边距常驻 26px：留给绝对定位的「＋ 直达新建」，文字省略号不会跑到它下面 */
+  padding: var(--space-xs) 26px var(--space-xs) var(--space-sm);
   cursor: pointer;
   background: var(--theme-surface-hover);
   border: 1px solid transparent;
@@ -1806,26 +2290,45 @@ button,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
   color: var(--theme-primary-text);
-  font-size: calc(var(--app-font-size) + 3px);
+  font-size: var(--app-font-size);
   background: var(--theme-primary-soft);
-  border-radius: 9px;
+  border-radius: 8px;
+  flex: 0 0 auto;
 }
 
+/*
+ * 模块名省略保护。
+ *
+ * <p>2 列定宽后单格只有约 140px，`客户对账单` 这类 5 字模块名必然放不下。原来没有
+ * `min-width: 0` / `text-overflow`，超长时会直接溢出磁贴边框压到相邻格子上。
+ * 这里补省略三件套；TSX 侧同时给按钮加了 `title` 以便悬停读全称。</p>
+ */
 .dashboard-module-tile-title {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
   color: var(--text-primary);
-  font-size: calc(var(--app-font-size) * 0.893);
+  font-size: var(--app-font-size-sm);
   line-height: 18px;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/*
+ * 「＋ 直达新建」悬浮角标。
+ *
+ * <p>原实现是 `display: none → hover 时 inline-flex`，代价是它彻底不在 tab 序列里 ——
+ * 键盘用户永远拿不到这个「直达新建」入口。改为常驻 DOM、`opacity` 控制可见，
+ * 并在 `:focus-within` 时同样显形，键盘也能用；`pointer-events` 保证隐藏时不挡点击。</p>
+ */
 .dashboard-module-tile-create {
   position: absolute;
-  top: 5px;
-  right: 5px;
-  display: none;
+  top: 50%;
+  right: var(--space-xxs);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 20px;
@@ -1837,10 +2340,16 @@ button,
   background: var(--theme-primary);
   border: none;
   border-radius: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: opacity 0.2s;
 }
 
-.dashboard-module-tile-wrap:hover .dashboard-module-tile-create {
-  display: inline-flex;
+.dashboard-module-tile-wrap:hover .dashboard-module-tile-create,
+.dashboard-module-tile-wrap:focus-within .dashboard-module-tile-create {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .dashboard-skeleton-panel {
@@ -1848,12 +2357,11 @@ button,
   background: var(--theme-surface);
   border: 1px solid var(--theme-card-border);
   border-radius: var(--app-border-radius);
-  box-shadow: var(--ant-box-shadow);
+  box-shadow: none;
 }
 
 .dashboard-skeleton-block,
-.dashboard-skeleton-avatar,
-.dashboard-skeleton-chip {
+.dashboard-skeleton-avatar {
   background: linear-gradient(
     90deg,
     var(--theme-skeleton-from) 0%,
@@ -1908,24 +2416,6 @@ button,
   border-radius: var(--ant-border-radius-lg);
 }
 
-.dashboard-skeleton-flow-title {
-  width: 96px;
-  height: 18px;
-  border-radius: var(--ant-border-radius);
-}
-
-.dashboard-skeleton-chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-}
-
-.dashboard-skeleton-chip {
-  width: 148px;
-  height: 60px;
-  border-radius: var(--ant-border-radius);
-}
-
 .login-skeleton-block {
   background: linear-gradient(
     90deg,
@@ -1938,10 +2428,11 @@ button,
   border-radius: var(--ant-border-radius);
 }
 
+/* 卡片形态的链路视图（弹窗场景走 `bare`，不再套这张卡）；与骨架 B 一致：不压投影 */
 .dashboard-flow-card {
   overflow: hidden;
   border-color: var(--theme-card-border);
-  box-shadow: var(--ant-box-shadow-tertiary);
+  box-shadow: none;
 }
 
 .dashboard-flow-card > .ant-card-head {

@@ -2,9 +2,18 @@ import {
   ClearOutlined,
   DownOutlined,
   FilterOutlined,
+  ReloadOutlined,
   UpOutlined,
 } from '@ant-design/icons'
-import { Button, DatePicker, Input, Segmented, Select, Typography } from 'antd'
+import {
+  Button,
+  DatePicker,
+  Input,
+  Segmented,
+  Select,
+  Tooltip,
+  Typography,
+} from 'antd'
 import dayjs from 'dayjs'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -17,16 +26,27 @@ import {
   type FinanceOverviewState,
 } from './finance-overview-state'
 
-/** 主筛选行 + 高级筛选行；高级区展开状态为组件内部 UI 状态 */
+/**
+ * 主筛选行 + 高级筛选行；高级区展开状态为组件内部 UI 状态。
+ *
+ * <p>「刷新」由 `AppProPage extra` 的右上角浮动按钮搬进本行右侧的动作组：
+ * 骨架 A 页面顶部不允许再有一条孤立按钮带，刷新属于「筛完就看结果」的同一组动作。</p>
+ */
 export function FinanceOverviewFilters({
   dispatch,
+  onRefresh,
   optionsLoading,
+  refreshDisabled,
+  refreshLoading,
   settlementCompanies,
   settlementCompanyId,
   state,
 }: {
   dispatch: FinanceOverviewDispatch
+  onRefresh: () => void
   optionsLoading: boolean
+  refreshDisabled: boolean
+  refreshLoading: boolean
   settlementCompanies: { label: string; value: string | number }[]
   settlementCompanyId?: string
   state: FinanceOverviewState
@@ -168,6 +188,18 @@ export function FinanceOverviewFilters({
             {t('finance.filters.advanced')}
             {advancedFiltersOpen ? <UpOutlined /> : <DownOutlined />}
           </Button>
+          {/* 禁用态的 antd 按钮不派发 mouse 事件，tooltip 需要 span 承接指针事件 */}
+          <Tooltip title={t('common.refresh')}>
+            <span>
+              <Button
+                aria-label={t('finance.overview.refreshAria')}
+                icon={<ReloadOutlined />}
+                loading={refreshLoading}
+                disabled={refreshDisabled}
+                onClick={onRefresh}
+              />
+            </span>
+          </Tooltip>
         </div>
       </div>
 

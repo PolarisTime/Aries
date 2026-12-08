@@ -1,19 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Form, Modal, Select } from 'antd'
-import { useEffect } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Modal } from 'antd'
 import { useTranslation } from 'react-i18next'
-import { listRoles } from '@/api/system/roles'
-import { getUserRoles, updateUserRoles } from '@/api/system/user-roles'
+import { updateUserRoles } from '@/api/system/user-roles'
 import { QUERY_KEYS } from '@/constants/query-keys'
 import { useRequestError } from '@/hooks/useRequestError'
 import type { UserAccountResponse } from '@/shared/schemas'
 import { message } from '@/utils/antd-app'
-
-const ROLE_OPTIONS_PAGE_SIZE = 200
-
-interface RolesFormValues {
-  roleIds: string[]
-}
+import { ModalFooterActions } from '@/views/system/modal-footer-actions'
+import {
+  UserRoleSelectionSection,
+  useUserRoleSelection,
+} from '@/views/system/user-role-selection'
 
 interface Props {
   user: UserAccountResponse | null
@@ -22,44 +19,21 @@ interface Props {
 }
 
 /**
- * 分配角色浮层：复用 `GET /roles` 选项与 `GET/PUT /users/{id}/roles`。
+ * 独立「分配角色」弹窗：复用 {@link UserRoleSelectionSection} 的角色选择与折叠式有效权限预览。
  *
- * 当账号缺少 `roles:read` 时，`GET /roles` 会返回 403；此时区块优雅降级为
- * 提示信息并禁用保存，避免整页报错崩溃。
+ * <p>改造前这里只有一个角色下拉框，改完看不到「最终给了哪些权限」；现在与新建/编辑弹层
+ * 共用同一套子块，两处口径完全一致。账号缺少 `roles:read` 时由子块降级为提示并禁用保存。</p>
+ *
+ * <p>调用方需按账号 id 传 `key`：本组件内的「用户改动」状态按弹窗实例保存，
+ * 换账号必须重挂载，否则会串到上一个账号的角色选择。</p>
  */
 export function UserRoleAssignmentModal({ user, onSaved, onClose }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const { showError } = useRequestError()
-  const [form] = Form.useForm<RolesFormValues>()
   const open = Boolean(user)
   const userId = user?.id ?? ''
-
-  const roleOptionsQuery = useQuery({
-    queryKey: QUERY_KEYS.roles({
-      keyword: '',
-      status: undefined,
-      page: 0,
-      size: ROLE_OPTIONS_PAGE_SIZE,
-    }),
-    queryFn: ({ signal }) =>
-      listRoles({ page: 0, size: ROLE_OPTIONS_PAGE_SIZE }, signal),
-    enabled: open,
-    retry: false,
-  })
-
-  const userRolesQuery = useQuery({
-    queryKey: QUERY_KEYS.userRoles(userId),
-    queryFn: ({ signal }) => getUserRoles(userId, signal),
-    enabled: open && Boolean(userId),
-    retry: false,
-  })
-
-  useEffect(() => {
-    if (!open) return
-    if (!userRolesQuery.data) return
-    form.setFieldsValue({ roleIds: userRolesQuery.data })
-  }, [form, open, userRolesQuery.data])
+  const roles = useUserRoleSelection(open, userId)
 
   const saveMutation = useMutation({
     mutationFn: ({ id, roleIds }: { id: string; roleIds: string[] }) =>
@@ -77,13 +51,9 @@ export function UserRoleAssignmentModal({ user, onSaved, onClose }: Props) {
       showError(error, t('system.userAccount.rolesSaveFailed')),
   })
 
-  const rolesUnavailable = roleOptionsQuery.isError || userRolesQuery.isError
-  const loading = roleOptionsQuery.isPending || userRolesQuery.isPending
-
-  const handleOk = async () => {
-    if (rolesUnavailable || !user) return
-    const values = await form.validateFields()
-    saveMutation.mutate({ id: user.id, roleIds: values.roleIds ?? [] })
+  const handleSubmit = () => {
+    if (!user || roles.rolesUnavailable || !roles.ready) return
+    saveMutation.mutate({ id: user.id, roleIds: roles.roleIds })
   }
 
   return (
@@ -92,39 +62,23 @@ export function UserRoleAssignmentModal({ user, onSaved, onClose }: Props) {
       title={t('system.userAccount.assignRolesTitle', {
         name: user?.userName || user?.loginName || '',
       })}
-      okText={t('common.save')}
-      cancelText={t('common.cancel')}
-      confirmLoading={saveMutation.isPending}
-      okButtonProps={{ disabled: rolesUnavailable }}
-      onOk={() => {
-        void handleOk()
-      }}
+      width="min(640px, calc(100vw - 32px))"
+      footer={
+        <ModalFooterActions
+          saving={saveMutation.isPending}
+          submitDisabled={roles.rolesUnavailable || !roles.ready}
+          onSubmit={handleSubmit}
+          onClose={onClose}
+        />
+      }
       onCancel={onClose}
       destroyOnHidden
     >
-      {rolesUnavailable ? (
-        <Alert
-          type="warning"
-          showIcon
-          title={t('system.userAccount.rolesUnavailable')}
-        />
-      ) : (
-        <Form form={form} layout="vertical" preserve={false}>
-          <Form.Item name="roleIds" label={t('system.userAccount.rolesLabel')}>
-            <Select
-              id="roleIds"
-              mode="multiple"
-              allowClear
-              loading={loading}
-              placeholder={t('system.userAccount.rolesPlaceholder')}
-              options={(roleOptionsQuery.data?.content ?? []).map((role) => ({
-                value: role.id,
-                label: `${role.name} (${role.code})`,
-              }))}
-            />
-          </Form.Item>
-        </Form>
-      )}
+      <UserRoleSelectionSection
+        model={roles}
+        fieldId="user-role-assignment-roles"
+        disabled={saveMutation.isPending}
+      />
     </Modal>
   )
 }

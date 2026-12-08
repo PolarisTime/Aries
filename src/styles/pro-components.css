@@ -19,11 +19,20 @@
   border: 0;
 }
 
+/*
+ * 页头右侧的「孤立操作条」。
+ *
+ * <p>背景：`.leo-content-inner` 与 `.ant-pro-page-container-children-container` 的 `padding: 0`
+ * 被 `page-chrome-css.spec.ts` 锁死（业务窗口要铺满内容区），于是放在 `extra` 里的按钮
+ * 会直接贴到内容区左右边缘。留白只能在页面级容器或这里补，故此处补一份水平内边距。
+ * 财务 3 页的按钮已收进各自的筛选/工具动作区，这里只兜底残留场景。</p>
+ */
 .app-pro-page-extra {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: flex-end;
+  padding: 0 var(--space-md);
   margin-bottom: var(--space-sm);
 }
 

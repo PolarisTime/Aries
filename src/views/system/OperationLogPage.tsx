@@ -1,6 +1,5 @@
-import { DownloadOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Flex, Table, Tag, Tooltip, Typography } from 'antd'
+import { Flex, Table, Tag, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { useMemo, useState } from 'react'
@@ -11,6 +10,7 @@ import {
   type OperationLogFilters,
   type OperationLogRecord,
 } from '@/api/system/operation-logs'
+import { AppProPage } from '@/components/AppProPage'
 import { useAuthStore } from '@/stores/authStore'
 import { message } from '@/utils/antd-app'
 import { OperationLogDetailDrawer } from './operation-log-detail-drawer'
@@ -18,7 +18,7 @@ import {
   OperationLogFilters as FilterBar,
   type QuickFilterKey,
 } from './operation-log-filters'
-import { OperationLogSummaryCards } from './operation-log-summary'
+import { OperationLogSummaryBar } from './operation-log-summary'
 import {
   applyQuickFilter,
   buildCsv,
@@ -33,10 +33,15 @@ import './operation-log-page.css'
 const DEFAULT_PAGE_SIZE = 30
 
 /**
- * 操作日志页（重做版）：筛选栏 → 概览指标与趋势 → 日志表 → 详情抽屉。
+ * 操作日志页（骨架 B）：单块白卡 = 顶部筛选条 → 概览带 → 日志表，详情走抽屉。
  *
- * <p>与原「模块通用表格」相比的关键变化：时间/结果不再被挤到屏幕外（时间左固定、结果右固定）、
- * 失败原因直接可见、点行可看请求体/错误/同单据时间线，并可按操作人/单据号/类别/耗时筛选。</p>
+ * <p>与上一版相比的关键变化：</p>
+ * <ul>
+ *   <li>去掉与面包屑重复的可见 h4 大标题，只保留 `AppProPage` 的无障碍 h1；</li>
+ *   <li>筛选条默认 1 行、文本输入走草稿态（仅回车/点「查询」才发请求，不再每敲一键打两个请求）；</li>
+ *   <li>概览带收敛成等高横向条；</li>
+ *   <li>去掉右侧固定的「详情」列：整行可点，行上有轻提示，键盘 Enter/Space 同样可开。</li>
+ * </ul>
  */
 export function OperationLogPage() {
   const { t } = useTranslation()
@@ -46,10 +51,17 @@ export function OperationLogPage() {
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(DEFAULT_PAGE_SIZE)
   const [detail, setDetail] = useState<OperationLogRecord | null>(null)
+  const [exporting, setExporting] = useState(false)
+  /*
+   * 草稿态下「查询」可能提交出与当前完全相同的条件（例如用户只是想刷新一次），
+   * 光靠 filters 变化不会让 react-query 重新取数，因此用一个自增 token 进 queryKey，
+   * 保证「点一次查询 = 恰好一次请求」，而不是旧条件先打一次、新条件再打一次。
+   */
+  const [reloadToken, setReloadToken] = useState(0)
   const today = dayjs().format('YYYY-MM-DD')
 
   const logsQuery = useQuery({
-    queryKey: ['operation-logs', 'page', filters, page, size],
+    queryKey: ['operation-logs', 'page', filters, page, size, reloadToken],
     queryFn: ({ signal }) =>
       fetchOperationLogs(
         { ...filters, page, size, sortBy: 'operationTime', direction: 'desc' },
@@ -59,31 +71,27 @@ export function OperationLogPage() {
   })
 
   const summaryQuery = useQuery({
-    queryKey: ['operation-logs', 'summary', filters],
+    queryKey: ['operation-logs', 'summary', filters, reloadToken],
     queryFn: ({ signal }) => fetchOperationLogSummary(filters, signal),
     staleTime: 0,
   })
 
-  const patchFilters = (patch: Partial<OperationLogFilters>) => {
-    setFilters((current) => ({ ...current, ...patch }))
+  /** 提交一组**已确认**的筛选条件（草稿由筛选条内部持有）。 */
+  const applyFilters = (next: OperationLogFilters) => {
+    setFilters(next)
     setPage(0)
+    setReloadToken((token) => token + 1)
   }
 
-  const quickChange = (next: QuickFilterKey) => {
+  const quickChange = (next: QuickFilterKey, base: OperationLogFilters) => {
     setQuick(next)
-    setFilters((current) =>
-      applyQuickFilter(next, current, { today, loginName }),
-    )
-    setPage(0)
+    applyFilters(applyQuickFilter(next, base, { today, loginName }))
   }
 
   const reset = () => {
     setQuick('all')
-    setFilters({})
-    setPage(0)
+    applyFilters({})
   }
-
-  const [exporting, setExporting] = useState(false)
 
   /** 导出「当前筛选」的全部结果（分页拉取，最多 2000 条，避免一次拉爆）。 */
   const exportCsv = async () => {
@@ -165,7 +173,6 @@ export function OperationLogPage() {
       title: t('modules.pages.operationLog.operator'),
       dataIndex: 'operatorName',
       width: 140,
-      fixed: 'left',
       render: (_value, record) => (
         <Flex vertical gap={0}>
           <Typography.Text>{record.operatorName || '—'}</Typography.Text>
@@ -255,109 +262,89 @@ export function OperationLogPage() {
       width: 130,
       render: (value?: string) => value || '—',
     },
-    {
-      title: t('modules.pages.operationLog.actions'),
-      key: 'actions',
-      width: 80,
-      fixed: 'right',
-      render: (_value, record) => (
-        <Button
-          aria-label={t('modules.pages.operationLog.openDetailA11y', {
-            logNo: record.logNo,
-          })}
-          size="small"
-          type="link"
-          onClick={(event) => {
-            event.stopPropagation()
-            setDetail(record)
-          }}
-        >
-          {t('modules.pages.operationLog.openDetail')}
-        </Button>
-      ),
-    },
   ]
 
   return (
-    <Flex className="oplog-page" vertical gap={12}>
-      <Flex align="center" gap={8} justify="space-between" wrap>
-        <Flex vertical gap={2}>
-          <Typography.Title className="oplog-title" level={4}>
-            {t('modules.pages.operationLog.operationLog')}
-          </Typography.Title>
-          <Typography.Text type="secondary">
-            {t('modules.pages.operationLog.operationLogDesc')}
-          </Typography.Text>
-        </Flex>
-        <Flex align="center" gap={8}>
-          <Button
-            icon={<DownloadOutlined />}
-            loading={exporting}
-            onClick={() => void exportCsv()}
-          >
-            {t('modules.pages.operationLog.exportCsv')}
-          </Button>
-          <Button
-            icon={<ReloadOutlined />}
+    <AppProPage
+      className="oplog-view"
+      description={t('modules.pages.operationLog.operationLogDesc')}
+      title={t('modules.pages.operationLog.operationLog')}
+    >
+      <div className="page-stack settings-standard-page oplog-page">
+        <div className="surface-panel oplog-panel">
+          <FilterBar
+            exporting={exporting}
             loading={logsQuery.isFetching}
-            onClick={() => void logsQuery.refetch()}
-          >
-            {t('common.refresh')}
-          </Button>
-        </Flex>
-      </Flex>
+            quick={quick}
+            refreshing={logsQuery.isFetching}
+            value={filters}
+            onExport={() => void exportCsv()}
+            onQuickChange={quickChange}
+            onRefresh={() => setReloadToken((token) => token + 1)}
+            onReset={reset}
+            onSubmit={applyFilters}
+          />
 
-      <FilterBar
-        loading={logsQuery.isFetching}
-        quick={quick}
-        onChange={patchFilters}
-        onQuickChange={quickChange}
-        onReset={reset}
-        onSearch={() => setPage(0)}
-        value={filters}
-      />
+          <div className="surface-panel__body oplog-panel-body">
+            <OperationLogSummaryBar
+              loading={summaryQuery.isPending}
+              onPickDay={(date) =>
+                applyFilters({ ...filters, startTime: date, endTime: date })
+              }
+              summary={summaryQuery.data}
+              today={today}
+            />
 
-      <OperationLogSummaryCards
-        loading={summaryQuery.isPending}
-        onPickDay={(date) => patchFilters({ startTime: date, endTime: date })}
-        summary={summaryQuery.data}
-        today={today}
-      />
+            <Table<OperationLogRecord>
+              className="oplog-table"
+              columns={columns}
+              dataSource={logsQuery.data?.content ?? []}
+              loading={logsQuery.isPending}
+              onRow={(record) => ({
+                'aria-keyshortcuts': 'Enter Space',
+                /* 整行可点：让读屏/键盘用户仍知道「这一行能打开详情」。 */
+                'aria-label': t('modules.pages.operationLog.openDetailA11y', {
+                  logNo: record.logNo,
+                }),
+                title: t('modules.pages.operationLog.rowDetailHint'),
+                tabIndex: 0,
+                onClick: () => setDetail(record),
+                onKeyDown: (event) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return
+                  event.preventDefault()
+                  setDetail(record)
+                },
+              })}
+              pagination={{
+                current: page + 1,
+                pageSize: size,
+                total: logsQuery.data?.totalElements ?? 0,
+                showSizeChanger: true,
+                pageSizeOptions: [20, 30, 50, 100],
+                showTotal: (total) =>
+                  t('modules.pages.operationLog.totalCount', { total }),
+                onChange: (nextPage, nextSize) => {
+                  setPage(nextSize === size ? nextPage - 1 : 0)
+                  setSize(nextSize)
+                },
+              }}
+              rowClassName={(record) =>
+                isFailure(record) ? 'oplog-row oplog-row--failed' : 'oplog-row'
+              }
+              rowKey="id"
+              scroll={{ x: 1200 }}
+              size="small"
+            />
+          </div>
+        </div>
 
-      <Table<OperationLogRecord>
-        className="oplog-table"
-        columns={columns}
-        dataSource={logsQuery.data?.content ?? []}
-        loading={logsQuery.isPending}
-        onRow={(record) => ({
-          onClick: () => setDetail(record),
-        })}
-        pagination={{
-          current: page + 1,
-          pageSize: size,
-          total: logsQuery.data?.totalElements ?? 0,
-          showSizeChanger: true,
-          pageSizeOptions: [20, 30, 50, 100],
-          showTotal: (total) =>
-            t('modules.pages.operationLog.totalCount', { total }),
-          onChange: (nextPage, nextSize) => {
-            setPage(nextSize === size ? nextPage - 1 : 0)
-            setSize(nextSize)
-          },
-        }}
-        rowClassName={(record) =>
-          isFailure(record) ? 'oplog-row oplog-row--failed' : 'oplog-row'
-        }
-        rowKey="id"
-        scroll={{ x: 1400 }}
-        size="small"
-      />
-
-      <OperationLogDetailDrawer
-        onClose={() => setDetail(null)}
-        open={detail !== null}
-        record={detail}
-      />
-    </Flex>
+        <OperationLogDetailDrawer
+          onClose={() => setDetail(null)}
+          onSelectRecord={setDetail}
+          open={detail !== null}
+          record={detail}
+        />
+      </div>
+    </AppProPage>
   )
 }

@@ -1,91 +1,149 @@
-/* 操作日志页：筛选 → 概览（指标/趋势/失败模块）→ 表格 → 详情抽屉。 */
+/*
+ * 操作日志页（骨架 B）：浅灰画布 → 单块白卡 → 顶部筛选条 → 等高概览带 → 日志表 → 详情抽屉。
+ *
+ * 页面级滚动容器由 `.oplog-page` 自己承担：改版前它只有 `min-width: 0`，缺
+ * `overflow-y` 导致内容超屏时底部（分页器）被直接截断且无法滚动。
+ */
 .oplog-page {
+  box-sizing: border-box;
+  min-width: 0;
+  height: 100%;
+  padding: var(--space-md);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/* 白卡：工具栏自带左右内边距，因此这里不再叠一层 padding。 */
+.oplog-panel {
   min-width: 0;
 }
 
-.oplog-title {
-  margin: 0 !important;
+.oplog-panel-body {
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md) var(--space-md);
 }
 
-.oplog-filters .oplog-filter-keyword {
-  width: 220px;
+/* ── 筛选条 ─────────────────────────────────────────────────────── */
+.oplog-filter-main {
+  flex: 1 1 auto;
 }
 
-.oplog-filters .oplog-filter-input {
-  width: 140px;
-}
-
-.oplog-filters .oplog-filter-select {
-  width: 140px;
-}
-
-.oplog-filters .oplog-filter-select--narrow {
-  width: 110px;
-}
-
-.oplog-filter-row .ant-picker {
+.oplog-filter-keyword {
   width: 240px;
 }
 
-.oplog-summary {
-  align-items: flex-start;
+.oplog-filter-date {
+  width: 240px;
 }
 
-/* 筛选控件固定宽度：antd Input 默认 width:100%，在 flex 里会各占一行 */
-.oplog-filter-row {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.oplog-filter-row > .ant-input,
-.oplog-filter-row > .ant-input-affix-wrapper,
-.oplog-filter-row > .ant-select,
-.oplog-filter-row > .ant-picker {
+/* 展开后的高级筛选：4 列等宽（窄屏回落 2 列 / 1 列），不再各自甩一个自由宽度。 */
+.oplog-advanced-filters {
+  display: grid;
   flex: 0 0 auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--ant-color-fill-quaternary);
+  border-bottom: 1px solid var(--theme-border-subtle);
 }
 
-.oplog-metrics {
-  flex: 2 1 440px;
+.oplog-advanced-field {
+  width: 100%;
 }
 
-.oplog-metric {
-  flex: 1 1 120px;
-  min-width: 120px;
-  align-self: flex-start;
+@media (max-width: 1280px) {
+  .oplog-advanced-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-.oplog-metric-label {
-  display: block;
+@media (max-width: 720px) {
+  .oplog-advanced-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── 概览带：单块等高横向条（≈96px）───────────────────────────── */
+.oplog-summary {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+  box-sizing: border-box;
+  height: 96px;
+  overflow: hidden;
+  background: var(--theme-surface);
+  border: 1px solid var(--theme-card-border);
+  border-radius: var(--app-border-radius);
+}
+
+.oplog-summary-kpis {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+}
+
+.oplog-kpi {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 112px;
+  padding: 0 var(--space-md);
+  border-inline-end: 1px solid var(--theme-border-subtle);
+}
+
+.oplog-kpi-label {
   font-size: var(--app-font-size-xs);
+  white-space: nowrap;
 }
 
-.oplog-metric-value {
+.oplog-kpi-value {
   display: block;
-  margin-top: 4px;
-  font-size: var(--app-font-size-2xl);
+  font-size: var(--app-font-size-xl);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   line-height: 1.2;
 }
 
-.oplog-metric-value--success {
+.oplog-kpi-value--success {
   color: var(--ant-color-success, #52c41a);
 }
 
-.oplog-metric-value--danger {
+.oplog-kpi-value--danger {
   color: var(--ant-color-error, #ff4d4f);
 }
 
-.oplog-trend {
-  flex: 1 1 320px;
-  min-width: 280px;
-  align-self: flex-start;
+.oplog-summary-trend {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 var(--space-md);
+  border-inline-end: 1px solid var(--theme-border-subtle);
+}
+
+.oplog-summary-failed {
+  display: flex;
+  flex: 0 0 240px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 var(--space-md);
+}
+
+.oplog-summary-title {
+  font-size: var(--app-font-size-xs);
+  white-space: nowrap;
 }
 
 .oplog-trend-bars {
   align-items: flex-end;
-  height: 84px;
-  padding-top: 4px;
+  height: 52px;
 }
 
 .oplog-trend-bar {
@@ -94,12 +152,12 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
-  min-width: 24px;
-  min-height: 24px;
+  gap: 3px;
+  min-width: 20px;
+  min-height: 20px;
   padding: 0;
-  border: 0;
   background: transparent;
+  border: 0;
   cursor: pointer;
 }
 
@@ -107,28 +165,22 @@
   position: relative;
   display: flex;
   align-items: flex-end;
-  width: 22px;
-  border-radius: 3px;
-  background: var(--ant-color-primary-bg, #e6f4ff);
+  width: 18px;
   overflow: hidden;
+  background: var(--ant-color-primary-bg, #e6f4ff);
+  border-radius: 3px;
 }
 
 .oplog-trend-bar-failed {
   width: 100%;
-  border-radius: 3px 3px 0 0;
   background: var(--ant-color-error, #ff4d4f);
+  border-radius: 3px 3px 0 0;
 }
 
 .oplog-trend-bar-label {
-  font-size: var(--app-font-size-2xs);
   color: var(--ant-color-text-tertiary, rgb(0 0 0 / 45%));
+  font-size: var(--app-font-size-2xs);
   white-space: nowrap;
-}
-
-.oplog-top-failed {
-  flex: 1 1 240px;
-  min-width: 220px;
-  align-self: flex-start;
 }
 
 .oplog-top-failed-name {
@@ -141,12 +193,49 @@
   font-variant-numeric: tabular-nums;
 }
 
+.oplog-top-failed-empty {
+  font-size: var(--app-font-size-xs);
+}
+
+@media (max-width: 1180px) {
+  .oplog-summary {
+    height: auto;
+    flex-wrap: wrap;
+    padding: var(--space-sm) 0;
+  }
+
+  .oplog-summary-kpis {
+    width: 100%;
+  }
+
+  .oplog-kpi {
+    flex: 1 1 25%;
+  }
+
+  .oplog-summary-trend,
+  .oplog-summary-failed {
+    flex: 1 1 100%;
+    padding: var(--space-sm) var(--space-md) 0;
+    border-inline-end: 0;
+  }
+}
+
+/* ── 表格 ───────────────────────────────────────────────────────── */
 .oplog-table .oplog-row {
   cursor: pointer;
 }
 
+/* 去掉固定「详情」列后，靠行 hover 高亮轻提示「整行可点」。 */
+.oplog-table .oplog-row:hover > td {
+  background: var(--theme-highlight-bg);
+}
+
 .oplog-table .oplog-row--failed > td {
   background: var(--ant-color-error-bg, #fff2f0);
+}
+
+.oplog-table .oplog-row--failed:hover > td {
+  background: var(--theme-highlight-bg);
 }
 
 .oplog-time-abs {
@@ -160,16 +249,21 @@
   line-height: 16px;
 }
 
+/* ── 详情抽屉 ───────────────────────────────────────────────────── */
 .oplog-json {
   max-height: 260px;
   padding: 8px;
-  border-radius: 4px;
+  overflow: auto;
   background: var(--ant-color-fill-quaternary, rgb(0 0 0 / 4%));
+  border-radius: 4px;
   font-size: var(--app-font-size-xs);
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-all;
-  overflow: auto;
+}
+
+.oplog-failure-alert {
+  margin: 0;
 }
 
 /* 详情卡片：label 定宽 + 值可换行，避免「Request MethodPOST」这种粘连/溢出 */
@@ -183,7 +277,45 @@
   word-break: break-all;
 }
 
-.oplog-related {
-  max-height: 200px;
+/* 同单据记录：竖向时间线，除当前这条外都可点，点一下直接把抽屉切过去。 */
+.oplog-related-timeline {
+  max-height: 240px;
+  padding-top: var(--space-xs);
   overflow: auto;
+}
+
+.oplog-related-timeline .ant-timeline-item-content {
+  min-width: 0;
+}
+
+.oplog-timeline-link,
+.oplog-timeline-current {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  min-width: 0;
+  padding: 2px var(--space-xs);
+  border-radius: var(--ant-border-radius);
+}
+
+.oplog-timeline-link {
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.oplog-timeline-link:hover {
+  background: var(--theme-highlight-bg);
+}
+
+.oplog-timeline-link > .ant-typography {
+  flex: none;
+}
+
+.oplog-timeline-link > .ant-typography:nth-child(3) {
+  flex: 1 1 auto;
+  min-width: 0;
 }

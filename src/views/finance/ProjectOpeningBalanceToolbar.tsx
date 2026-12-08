@@ -1,4 +1,13 @@
-import { Button, Card, DatePicker, Input, Select, Space, Statistic } from 'antd'
+import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
+import {
+  Button,
+  Card,
+  DatePicker,
+  Input,
+  Select,
+  Statistic,
+  Tooltip,
+} from 'antd'
 import type { Dayjs } from 'dayjs'
 import { useTranslation } from 'react-i18next'
 import type {
@@ -15,12 +24,14 @@ interface SelectOptionItem {
 }
 
 interface Props {
+  canCreate: boolean
   projectSelectOptions: SelectOptionItem[]
   customerSelectOptions: SelectOptionItem[]
   settlementCompanies: Array<{ label: string; value: string | number }>
   projectsLoading: boolean
   customersLoading: boolean
   companiesLoading: boolean
+  refreshLoading: boolean
   filterProjectId?: string
   filterCustomerId?: string
   filterCompanyId?: string
@@ -36,17 +47,32 @@ interface Props {
   onStatusChange: (value: ProjectOpeningBalanceStatus | undefined) => void
   onCutoffRangeChange: (value: [Dayjs | null, Dayjs | null] | null) => void
   onKeywordChange: (value: string) => void
+  onCreate: () => void
+  onRefresh: () => void
   onSearch: () => void
   onReset: () => void
 }
 
+/**
+ * 项目期初余额的「筛选 + 指标」区。
+ *
+ * <p>「新建 / 刷新」原先挂在 `AppProPage extra` 上，是一段浮在页面右上角、与筛选区之间只靠
+ * 一条 1px 线勉强关联的孤立按钮带。骨架 A 的规范是「筛选区（含动作）→ 指标条 → 表格」，
+ * 因此四个动作（搜索 / 重置 / 刷新 / 新建）统一收进筛选行最右的动作组，
+ * 主操作「新建」摆在整行最右端。</p>
+ *
+ * <p>筛选控件统一套 `.finance-overview-filter`：该原子类负责 `min-width: 0` 与「子控件宽度铺满
+ * 栅格列」，避免各控件历史上各写一份 `style={{ width: 220 }}` 硬宽度在窄屏上互相顶出滚动条。</p>
+ */
 export function ProjectOpeningBalanceToolbar({
+  canCreate,
   projectSelectOptions,
   customerSelectOptions,
   settlementCompanies,
   projectsLoading,
   customersLoading,
   companiesLoading,
+  refreshLoading,
   filterProjectId,
   filterCustomerId,
   filterCompanyId,
@@ -62,6 +88,8 @@ export function ProjectOpeningBalanceToolbar({
   onStatusChange,
   onCutoffRangeChange,
   onKeywordChange,
+  onCreate,
+  onRefresh,
   onSearch,
   onReset,
 }: Props) {
@@ -82,106 +110,137 @@ export function ProjectOpeningBalanceToolbar({
   return (
     <>
       <section className="finance-filter-shell">
-        <Space wrap size={[12, 8]}>
-          <Select
-            allowClear
-            showSearch={projectSmartSelect.showSearch}
-            style={{ width: 220 }}
-            placeholder={t('openingBalance.filterProject')}
-            aria-label={t('openingBalance.filterProject')}
-            value={filterProjectId}
-            loading={projectsLoading}
-            options={projectSmartSelect.options}
-            onSelect={projectSmartSelect.onSelect}
-            onOpenChange={projectSmartSelect.onOpenChange}
-            onChange={(value) => onProjectChange(value || undefined)}
-          />
-          <Select
-            allowClear
-            showSearch={customerSmartSelect.showSearch}
-            style={{ width: 180 }}
-            placeholder={t('openingBalance.filterCustomer')}
-            aria-label={t('openingBalance.filterCustomer')}
-            value={filterCustomerId}
-            loading={customersLoading}
-            options={customerSmartSelect.options}
-            onSelect={customerSmartSelect.onSelect}
-            onOpenChange={customerSmartSelect.onOpenChange}
-            onChange={(value) => onCustomerChange(value || undefined)}
-          />
-          <Select
-            allowClear
-            showSearch={companySmartSelect.showSearch}
-            style={{ width: 180 }}
-            placeholder={t('openingBalance.settlementCompany')}
-            aria-label={t('openingBalance.settlementCompany')}
-            value={filterCompanyId}
-            loading={companiesLoading}
-            options={companySmartSelect.options}
-            onSelect={companySmartSelect.onSelect}
-            onOpenChange={companySmartSelect.onOpenChange}
-            onChange={(value) =>
-              onCompanyChange(value ? String(value) : undefined)
-            }
-          />
-          <Select
-            allowClear
-            style={{ width: 130 }}
-            placeholder={t('openingBalance.balanceType')}
-            aria-label={t('openingBalance.balanceType')}
-            value={filterBalanceType}
-            options={[
-              {
-                label: t('openingBalance.typeReceivable'),
-                value: 'RECEIVABLE',
-              },
-              {
-                label: t('openingBalance.typeAdvance'),
-                value: 'ADVANCE',
-              },
-            ]}
-            onChange={(value) => onBalanceTypeChange(value)}
-          />
-          <Select
-            allowClear
-            style={{ width: 130 }}
-            placeholder={t('modules.columns.status')}
-            aria-label={t('modules.columns.status')}
-            value={filterStatus}
-            options={[
-              {
-                label: t('openingBalance.statusDraft'),
-                value: 'DRAFT',
-              },
-              {
-                label: t('openingBalance.statusConfirmed'),
-                value: 'CONFIRMED',
-              },
-            ]}
-            onChange={(value) => onStatusChange(value)}
-          />
-          <DatePicker.RangePicker
-            format={DATE_PICKER_FORMATS}
-            value={cutoffRange}
-            onChange={(dates) => onCutoffRangeChange(dates)}
-          />
-          <Input
-            allowClear
-            style={{ width: 200 }}
-            placeholder={t('openingBalance.keywordPlaceholder')}
-            aria-label={t('openingBalance.keywordPlaceholder')}
-            value={keyword}
-            onChange={(event) => onKeywordChange(event.target.value)}
-            onPressEnter={onSearch}
-          />
-          <Button type="primary" onClick={onSearch}>
-            {t('common.search')}
-          </Button>
-          <Button onClick={onReset}>{t('common.reset')}</Button>
-        </Space>
+        <div className="opening-balance-filter-row">
+          <div className="finance-overview-filter">
+            <Select
+              allowClear
+              showSearch={projectSmartSelect.showSearch}
+              placeholder={t('openingBalance.filterProject')}
+              aria-label={t('openingBalance.filterProject')}
+              value={filterProjectId}
+              loading={projectsLoading}
+              options={projectSmartSelect.options}
+              onSelect={projectSmartSelect.onSelect}
+              onOpenChange={projectSmartSelect.onOpenChange}
+              onChange={(value) => onProjectChange(value || undefined)}
+            />
+          </div>
+          <div className="finance-overview-filter">
+            <Select
+              allowClear
+              showSearch={customerSmartSelect.showSearch}
+              placeholder={t('openingBalance.filterCustomer')}
+              aria-label={t('openingBalance.filterCustomer')}
+              value={filterCustomerId}
+              loading={customersLoading}
+              options={customerSmartSelect.options}
+              onSelect={customerSmartSelect.onSelect}
+              onOpenChange={customerSmartSelect.onOpenChange}
+              onChange={(value) => onCustomerChange(value || undefined)}
+            />
+          </div>
+          <div className="finance-overview-filter">
+            <Select
+              allowClear
+              showSearch={companySmartSelect.showSearch}
+              placeholder={t('openingBalance.settlementCompany')}
+              aria-label={t('openingBalance.settlementCompany')}
+              value={filterCompanyId}
+              loading={companiesLoading}
+              options={companySmartSelect.options}
+              onSelect={companySmartSelect.onSelect}
+              onOpenChange={companySmartSelect.onOpenChange}
+              onChange={(value) =>
+                onCompanyChange(value ? String(value) : undefined)
+              }
+            />
+          </div>
+          <div className="finance-overview-filter">
+            <Select
+              allowClear
+              placeholder={t('openingBalance.balanceType')}
+              aria-label={t('openingBalance.balanceType')}
+              value={filterBalanceType}
+              options={[
+                {
+                  label: t('openingBalance.typeReceivable'),
+                  value: 'RECEIVABLE',
+                },
+                {
+                  label: t('openingBalance.typeAdvance'),
+                  value: 'ADVANCE',
+                },
+              ]}
+              onChange={(value) => onBalanceTypeChange(value)}
+            />
+          </div>
+          <div className="finance-overview-filter">
+            <Select
+              allowClear
+              placeholder={t('modules.columns.status')}
+              aria-label={t('modules.columns.status')}
+              value={filterStatus}
+              options={[
+                {
+                  label: t('openingBalance.statusDraft'),
+                  value: 'DRAFT',
+                },
+                {
+                  label: t('openingBalance.statusConfirmed'),
+                  value: 'CONFIRMED',
+                },
+              ]}
+              onChange={(value) => onStatusChange(value)}
+            />
+          </div>
+          <div className="finance-overview-filter finance-overview-filter--range">
+            <DatePicker.RangePicker
+              aria-label={t('openingBalance.cutoffDate')}
+              format={DATE_PICKER_FORMATS}
+              value={cutoffRange}
+              onChange={(dates) => onCutoffRangeChange(dates)}
+            />
+          </div>
+          <div className="finance-overview-filter">
+            <Input
+              allowClear
+              placeholder={t('openingBalance.keywordPlaceholder')}
+              aria-label={t('openingBalance.keywordPlaceholder')}
+              value={keyword}
+              onChange={(event) => onKeywordChange(event.target.value)}
+              onPressEnter={onSearch}
+            />
+          </div>
+          <div className="finance-filter-actions">
+            <Button icon={<SearchOutlined />} onClick={onSearch}>
+              {t('common.search')}
+            </Button>
+            <Button onClick={onReset}>{t('common.reset')}</Button>
+            {/* 禁用态的 antd 按钮不派发 mouse 事件，tooltip 需要 span 承接指针事件 */}
+            <Tooltip title={t('common.refresh')}>
+              <span>
+                <Button
+                  aria-label={t('common.refresh')}
+                  icon={<ReloadOutlined />}
+                  loading={refreshLoading}
+                  onClick={onRefresh}
+                />
+              </span>
+            </Tooltip>
+            {canCreate ? (
+              <Button type="primary" icon={<PlusOutlined />} onClick={onCreate}>
+                {t('openingBalance.createButton')}
+              </Button>
+            ) : null}
+          </div>
+        </div>
       </section>
 
-      <section className="finance-overview-summary">
+      {/*
+       * 5 张指标卡必须挂 `--five` 修饰类：默认的 `.finance-overview-summary` 是 4 列定值，
+       * 第 5 张会被挤到第二行单独成行（孤儿换行）。
+       */}
+      <section className="finance-overview-summary finance-overview-summary--five">
         <Card size="small" className="finance-overview-metric">
           <Statistic
             title={t('openingBalance.summaryReceivable')}

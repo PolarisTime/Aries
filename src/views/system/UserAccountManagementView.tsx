@@ -8,7 +8,15 @@ import { UserAccountWizardModal } from '@/views/system/UserAccountWizardModal'
 import { UserPasswordResetModal } from '@/views/system/UserPasswordResetModal'
 import { UserRoleAssignmentModal } from '@/views/system/UserRoleAssignmentModal'
 import { useUserAccountManagement } from '@/views/system/useUserAccountManagement'
+import '@/views/system/user-role-page.css'
 
+/**
+ * 系统设置 → 用户账号。
+ *
+ * <p>骨架 B：`AppProPage`（只保留视觉隐藏的无障碍 h1）+ `.settings-standard-page` 浅灰画布，
+ * 列表整体装进 `.surface-panel` 白卡。页面内不再渲染可见大标题 —— 面包屑已展示页名，
+ * 再画一个 h4 会与顶部面包屑重复并挤压首屏高度。</p>
+ */
 export function UserAccountManagementView() {
   const { t } = useTranslation()
   const model = useUserAccountManagement()
@@ -46,8 +54,7 @@ export function UserAccountManagementView() {
             page={model.page}
             pageSize={model.pageSize}
             total={model.total}
-            statusPending={model.statusPending}
-            deletePending={model.deletePending}
+            mutatingId={model.mutatingId}
             onKeywordInputChange={model.setKeywordInput}
             onKeywordSearch={model.applyKeyword}
             onStatusChange={model.setStatus}
@@ -82,6 +89,7 @@ export function UserAccountManagementView() {
           onClose={model.closeReset}
         />
         <UserRoleAssignmentModal
+          key={model.rolesUser?.id ?? 'none'}
           user={model.rolesUser}
           onSaved={model.refresh}
           onClose={model.closeRoles}

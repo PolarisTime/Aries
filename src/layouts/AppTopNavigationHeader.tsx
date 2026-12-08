@@ -1,8 +1,9 @@
-import { DownOutlined, ReloadOutlined } from '@ant-design/icons'
-import { Dropdown, Menu } from 'antd'
+import { ReloadOutlined } from '@ant-design/icons'
+import { Menu } from 'antd'
 import type { MenuProps } from 'antd/es/menu'
 import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AppHeaderUserCapsule } from '@/layouts/AppHeaderUserCapsule'
 import type { AppLayoutClockDisplay } from '@/layouts/app-layout-utils'
 import {
   LazyAppHeaderSearch,
@@ -96,37 +97,14 @@ export function AppTopNavigationHeader({
           {...search}
         />
 
-        <div className="user-wrapper user-wrapper-top" style={shellFontStyle}>
-          <div className="app-top-header-meta">
-            <span className="app-top-header-date">{clockDisplay.dateText}</span>
-            <strong className="app-top-header-time">
-              {clockDisplay.timeText}
-            </strong>
-          </div>
-          <Dropdown
-            menu={userMenu}
-            trigger={['click']}
-            placement="bottomRight"
-            arrow={{ pointAtCenter: true }}
-          >
-            <button
-              type="button"
-              className="app-top-user-trigger"
-              aria-label={t('layouts.userMenu.openFor', {
-                name: currentUserName || currentUserLoginName,
-              })}
-            >
-              <span className="app-top-user-avatar">
-                {currentUserName.trim().charAt(0).toUpperCase() || 'U'}
-              </span>
-              <span className="app-top-user-copy">
-                <strong>{currentUserName}</strong>
-                <small>{currentUserLoginName}</small>
-              </span>
-              <DownOutlined className="app-top-user-caret" />
-            </button>
-          </Dropdown>
-        </div>
+        <AppHeaderUserCapsule
+          className="user-wrapper-top"
+          clockDisplay={clockDisplay}
+          currentUserLoginName={currentUserLoginName}
+          currentUserName={currentUserName}
+          style={shellFontStyle}
+          userMenu={userMenu}
+        />
       </div>
     </header>
   )

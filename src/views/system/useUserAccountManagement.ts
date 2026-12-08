@@ -172,12 +172,26 @@ export function useUserAccountManagement() {
     saveMutation.mutate(submit)
   }
 
+  /*
+   * 行级 loading：只让「正在变更的那一行」进入 pending。
+   * 改造前 `statusPending` / `deletePending` 是全表共用的布尔，点任意一行的
+   * 启用/停用/删除，整表所有行的按钮都会一起转圈，用户看不出到底在改哪一行。
+   */
+  const statusMutatingId =
+    statusMutation.isPending && statusMutation.variables
+      ? statusMutation.variables.id
+      : null
+  const deleteMutatingId =
+    deleteMutation.isPending && typeof deleteMutation.variables === 'string'
+      ? deleteMutation.variables
+      : null
+  const mutatingId = statusMutatingId ?? deleteMutatingId
+
   return {
     applyKeyword,
     closeEditor,
     closeReset: () => setResetUser(null),
     closeRoles: () => setRolesUser(null),
-    deletePending: deleteMutation.isPending,
     editingUser,
     editorOpen,
     handleDelete,
@@ -185,6 +199,7 @@ export function useUserAccountManagement() {
     isFetching: userListQuery.isFetching,
     isLoading: userListQuery.isPending,
     keywordInput,
+    mutatingId,
     openCreate,
     openEdit,
     openReset: (user: UserAccountResponse) => setResetUser(user),
@@ -212,7 +227,6 @@ export function useUserAccountManagement() {
       setPage(1)
     },
     status,
-    statusPending: statusMutation.isPending,
     toggleStatus,
     total: userListQuery.data?.totalElements ?? 0,
     users: userListQuery.data?.content ?? [],

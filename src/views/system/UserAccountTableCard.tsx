@@ -1,13 +1,12 @@
 import {
   DeleteOutlined,
-  EditOutlined,
+  DownOutlined,
   KeyOutlined,
   PlusOutlined,
   ReloadOutlined,
-  SafetyOutlined,
 } from '@ant-design/icons'
-import type { TableColumnsType } from 'antd'
-import { Button, Empty, Flex, Input, Select, Space, Table, Tooltip } from 'antd'
+import type { MenuProps, TableColumnsType } from 'antd'
+import { Button, Dropdown, Empty, Input, Select, Space, Table } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { StatusTag } from '@/components/StatusTag'
 import { useHasPermission } from '@/hooks/usePermission'
@@ -23,8 +22,8 @@ interface Props {
   page: number
   pageSize: number
   total: number
-  statusPending: boolean
-  deletePending: boolean
+  /** 正在做启用/停用/删除的账号 id：只有该行显示行级 loading。 */
+  mutatingId: string | null
   onKeywordInputChange: (value: string) => void
   onKeywordSearch: (value: string) => void
   onStatusChange: (value: string | undefined) => void
@@ -42,6 +41,16 @@ function formatLastLogin(value: string | null | undefined): string {
   return formatDateTime(value, '--')
 }
 
+/**
+ * 用户账号列表卡片：骨架 B 的统一圆角白底单面板。
+ *
+ * <p>结构固定为「单行工具栏（左搜索/状态筛选 → 右刷新 + 主按钮）→ 表格与分页」：
+ * 改造前搜索、筛选、刷新、新建散在两行 flex 里且各自贴边，页面看起来像原生组件裸排。</p>
+ *
+ * <p>行内操作收敛为「编辑 · 分配角色 · 更多 ▾」三条：改造前是 5 个异形控件混拼
+ * （2 个图标按钮 + 2 个图标按钮 + 1 个文字按钮），列宽 220px 仍然拥挤，
+ * 且「启用/停用」这种低频操作占了最显眼的位置。</p>
+ */
 export function UserAccountTableCard({
   users,
   loading,
@@ -51,8 +60,7 @@ export function UserAccountTableCard({
   page,
   pageSize,
   total,
-  statusPending,
-  deletePending,
+  mutatingId,
   onKeywordInputChange,
   onKeywordSearch,
   onStatusChange,
@@ -75,6 +83,50 @@ export function UserAccountTableCard({
       color: 'default',
       label: t('system.userAccount.statusDisabled'),
     },
+  }
+
+  /**
+   * 「更多 ▾」菜单：重置密码 / 启用·停用 / 删除。
+   *
+   * <p>`onClick` 里显式 `stopPropagation`：表格行后续若加整行点击（如打开详情），
+   * 菜单项点击不应顺带触发行级动作。</p>
+   */
+  const buildMoreMenu = (record: UserAccountResponse): MenuProps => {
+    const busy = mutatingId === record.id
+    const needsWrite = !canWrite || busy
+    const items: MenuProps['items'] = [
+      {
+        key: 'reset-password',
+        icon: <KeyOutlined />,
+        label: t('system.userAccount.resetPassword'),
+        disabled: needsWrite,
+      },
+      {
+        key: 'toggle-status',
+        label:
+          record.status === 'NORMAL'
+            ? t('system.userAccount.disable')
+            : t('system.userAccount.enable'),
+        disabled: needsWrite,
+      },
+      { type: 'divider' },
+      {
+        key: 'delete',
+        danger: true,
+        icon: <DeleteOutlined />,
+        label: t('common.delete'),
+        disabled: needsWrite,
+      },
+    ]
+    return {
+      items,
+      onClick: ({ key, domEvent }) => {
+        domEvent.stopPropagation()
+        if (key === 'reset-password') onReset(record)
+        else if (key === 'toggle-status') onToggleStatus(record)
+        else if (key === 'delete') onDelete(record)
+      },
+    }
   }
 
   const columns: TableColumnsType<UserAccountResponse> = [
@@ -122,60 +174,45 @@ export function UserAccountTableCard({
         if (!canWrite && !canAssignRoles) {
           return '--'
         }
+        const busy = mutatingId === record.id
         return (
-          <Space size={4}>
-            <Tooltip title={t('common.edit')}>
-              <Button
-                type="text"
-                size="small"
-                icon={<EditOutlined />}
-                aria-label={t('common.edit')}
-                disabled={!canWrite}
-                onClick={() => onEdit(record)}
-              />
-            </Tooltip>
-            <Tooltip title={t('system.userAccount.assignRoles')}>
-              <Button
-                type="text"
-                size="small"
-                icon={<SafetyOutlined />}
-                aria-label={t('system.userAccount.assignRoles')}
-                disabled={!canAssignRoles}
-                onClick={() => onRoles(record)}
-              />
-            </Tooltip>
-            <Tooltip title={t('system.userAccount.resetPassword')}>
-              <Button
-                type="text"
-                size="small"
-                icon={<KeyOutlined />}
-                aria-label={t('system.userAccount.resetPassword')}
-                disabled={!canWrite}
-                onClick={() => onReset(record)}
-              />
-            </Tooltip>
+          <Space size={4} className="user-role-row-actions">
             <Button
+              type="link"
               size="small"
-              loading={statusPending}
-              disabled={!canWrite}
-              onClick={() => onToggleStatus(record)}
+              disabled={!canWrite || busy}
+              onClick={() => onEdit(record)}
             >
-              {record.status === 'NORMAL'
-                ? t('system.userAccount.disable')
-                : t('system.userAccount.enable')}
+              {t('common.edit')}
             </Button>
-            <Tooltip title={t('system.userAccount.deleteUser')}>
+            <Button
+              type="link"
+              size="small"
+              disabled={!canAssignRoles || busy}
+              onClick={() => onRoles(record)}
+            >
+              {t('system.userAccount.assignRoles')}
+            </Button>
+            <Dropdown
+              trigger={['click']}
+              disabled={!canWrite}
+              menu={buildMoreMenu(record)}
+            >
+              {/*
+                aria-haspopup 声明这是一个展开菜单的触发器；aria-label 补上账号名，
+                否则表格里有 20 行时读屏只能听到 20 个一模一样的「更多」。
+              */}
               <Button
-                type="text"
+                type="link"
                 size="small"
-                danger
-                icon={<DeleteOutlined />}
-                aria-label={t('common.delete')}
-                disabled={!canWrite}
-                loading={deletePending}
-                onClick={() => onDelete(record)}
-              />
-            </Tooltip>
+                aria-haspopup="menu"
+                aria-label={`${t('common.more')}: ${record.loginName}`}
+                loading={busy}
+              >
+                {t('common.more')}
+                <DownOutlined />
+              </Button>
+            </Dropdown>
           </Space>
         )
       },
@@ -183,9 +220,9 @@ export function UserAccountTableCard({
   ]
 
   return (
-    <Flex vertical gap={12}>
-      <Flex align="center" justify="space-between" gap={16} wrap>
-        <Space wrap>
+    <div className="surface-panel">
+      <div className="surface-toolbar">
+        <div className="surface-toolbar__main">
           <Input.Search
             id="user-account-search"
             name="user-account-search"
@@ -217,8 +254,8 @@ export function UserAccountTableCard({
             ]}
             onChange={(value) => onStatusChange(value)}
           />
-        </Space>
-        <Space>
+        </div>
+        <div className="surface-toolbar__actions">
           <Button
             icon={<ReloadOutlined />}
             loading={refreshing}
@@ -234,32 +271,34 @@ export function UserAccountTableCard({
           >
             {t('system.userAccount.newUser')}
           </Button>
-        </Space>
-      </Flex>
-      <Table<UserAccountResponse>
-        rowKey="id"
-        size="small"
-        columns={columns}
-        dataSource={users}
-        loading={loading}
-        scroll={{ x: 980 }}
-        locale={{
-          emptyText: (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={t('system.userAccount.emptyList')}
-            />
-          ),
-        }}
-        pagination={{
-          current: page,
-          pageSize,
-          total,
-          showSizeChanger: true,
-          showTotal: (count) => t('common.total', { count }),
-          onChange: onPageChange,
-        }}
-      />
-    </Flex>
+        </div>
+      </div>
+      <div className="surface-panel__body">
+        <Table<UserAccountResponse>
+          rowKey="id"
+          size="small"
+          columns={columns}
+          dataSource={users}
+          loading={loading}
+          scroll={{ x: 980 }}
+          locale={{
+            emptyText: (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={t('system.userAccount.emptyList')}
+              />
+            ),
+          }}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showSizeChanger: true,
+            showTotal: (count) => t('common.total', { count }),
+            onChange: onPageChange,
+          }}
+        />
+      </div>
+    </div>
   )
 }

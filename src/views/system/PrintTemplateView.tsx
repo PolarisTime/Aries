@@ -8,6 +8,10 @@ import { PrintTemplatePreviewModal } from '@/views/system/PrintTemplatePreviewMo
 import { PrintTemplateTableCard } from '@/views/system/PrintTemplateTableCard'
 import { usePrintTemplateView } from '@/views/system/usePrintTemplateView'
 
+/**
+ * 打印模板页：列表态是单块白底工作台；编辑态整页切到 `PrintTemplateEditorModal`
+ * （带 `← 返回列表` 的页内顶栏，不再是「浮在页面上的全屏弹窗」）。
+ */
 export function PrintTemplateView() {
   const { t } = useTranslation()
   const view = usePrintTemplateView()
@@ -37,21 +41,23 @@ export function PrintTemplateView() {
     >
       <div className="page-stack settings-standard-page">
         {view.isQueryError ? (
-          <AppResult
-            status="error"
-            title={t('system.printTemplate.loadFailed')}
-            subTitle={t('result.error.subTitle')}
-            extra={
-              <Button
-                type="primary"
-                icon={<ReloadOutlined />}
-                loading={view.isFetching}
-                onClick={view.refresh}
-              >
-                {t('error.retry')}
-              </Button>
-            }
-          />
+          <div className="surface-panel print-template-error">
+            <AppResult
+              status="error"
+              title={t('system.printTemplate.loadFailed')}
+              subTitle={t('result.error.subTitle')}
+              extra={
+                <Button
+                  type="primary"
+                  icon={<ReloadOutlined />}
+                  loading={view.isFetching}
+                  onClick={view.refresh}
+                >
+                  {t('error.retry')}
+                </Button>
+              }
+            />
+          </div>
         ) : (
           <PrintTemplateTableCard
             selectedBillType={view.selectedBillType}

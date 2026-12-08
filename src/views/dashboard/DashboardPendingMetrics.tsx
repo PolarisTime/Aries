@@ -60,7 +60,57 @@ const AWAITING_INBOUND_TARGET = {
   search: 'status=已审核',
 }
 
-/** 工作台顶部指标条：待处理指标（点击带「待处理」筛选直达）+ 本月经营单量 */
+type MetricSeverity = DashboardPendingMetric['severity'] | 'month'
+
+interface MetricCardProps {
+  count: number
+  hint?: string
+  icon: typeof AuditOutlined
+  onOpen: () => void
+  severity: MetricSeverity
+  title: string
+}
+
+/**
+ * 单张指标卡的外壳。
+ *
+ * <p>7 张卡拆成「待处理 / 本月经营」两行后有两套来源（接口指标、本月单量、待入库固定卡），
+ * 三处各自手写一遍 Card + icon + Statistic + hint 必然长歪；抽成一个渲染单元，
+ * `.dashboard-metric-hint` 的齐高只由 CSS 的 `min-height` 负责。</p>
+ */
+function MetricCard({
+  count,
+  hint,
+  icon: Icon,
+  onOpen,
+  severity,
+  title,
+}: MetricCardProps) {
+  return (
+    <Card
+      hoverable
+      size="small"
+      className={`dashboard-metric-card severity-${severity}`}
+      onClick={onOpen}
+    >
+      <span className="dashboard-metric-icon" aria-hidden>
+        <Icon />
+      </span>
+      <div className="dashboard-metric-copy">
+        <Statistic title={title} value={count} />
+        <div className="dashboard-metric-hint">{hint}</div>
+      </div>
+    </Card>
+  )
+}
+
+/**
+ * 工作台顶部指标条：待处理指标（4 列满宽）+ 本月经营单量（3 列满宽）。
+ *
+ * <p>7 张卡塞进同一个 `auto-fit` 网格时列数由容器宽度决定，必然出现「6+1」「5+2」这类
+ * 参差换行，卡内 hint 有文案与无文案也导致同行卡片高度不齐。改为两组定值列数的满宽网格：
+ * 待处理固定 4 列、本月经营固定 3 列，两行都铺满、同组内每张卡等宽等高。</p>
+ */
 export function DashboardPendingMetrics() {
   const { t } = useTranslation()
   const openTab = useTabOpen()
@@ -83,98 +133,88 @@ export function DashboardPendingMetrics() {
   }
 
   return (
-    <div className="dashboard-metric-grid">
-      {metrics.map((metric) => {
-        const Icon = METRIC_ICONS[metric.key]
-        const target = DASHBOARD_METRIC_TARGETS[metric.key]
-        return (
-          <Card
-            key={metric.key}
-            hoverable
-            size="small"
-            className={`dashboard-metric-card severity-${metric.severity}`}
-            onClick={() =>
-              openTab({
-                pathname: target.pathname,
-                search: target.search,
-                forceSearch: true,
-              })
-            }
-          >
-            <span className="dashboard-metric-icon" aria-hidden>
-              <Icon />
-            </span>
-            <div className="dashboard-metric-copy">
-              <Statistic
-                title={t(METRIC_TITLE_KEYS[metric.key])}
-                value={metric.count}
-              />
-              <div className="dashboard-metric-hint">
-                {metric.key === 'statement-confirm' && metric.amount != null
-                  ? t('dashboard.metrics.statementAmount', {
-                      amount: formatAmount(metric.amount),
-                    })
-                  : null}
-              </div>
-            </div>
-          </Card>
-        )
-      })}
-      <Card
-        hoverable
-        size="small"
-        className="dashboard-metric-card severity-warning"
-        onClick={() =>
-          openTab({
-            pathname: AWAITING_INBOUND_TARGET.pathname,
-            search: AWAITING_INBOUND_TARGET.search,
-            forceSearch: true,
-          })
-        }
+    <div className="dashboard-metric-rows">
+      <section
+        className="dashboard-metric-group"
+        aria-label={t('dashboard.metrics.pendingGroupTitle')}
       >
-        <span className="dashboard-metric-icon" aria-hidden>
-          <InboxOutlined />
-        </span>
-        <div className="dashboard-metric-copy">
-          <Statistic
-            title={t('dashboard.metrics.awaitingInbound')}
-            value={awaitingInboundCount ?? 0}
-          />
-          <div className="dashboard-metric-hint">
-            {t('dashboard.metrics.awaitingInboundHint')}
-          </div>
+        <div className="dashboard-metric-group-title">
+          {t('dashboard.metrics.pendingGroupTitle')}
         </div>
-      </Card>
-      {(
-        Object.keys(MONTH_TITLE_KEYS) as Array<keyof typeof MONTH_TITLE_KEYS>
-      ).map((key) => {
-        const Icon = MONTH_ICONS[key]
-        const count = monthCounts?.[key]
-        return (
-          <Card
-            key={key}
-            hoverable
-            size="small"
-            className="dashboard-metric-card severity-month"
-            onClick={() =>
+        <div className="dashboard-metric-grid dashboard-metric-grid--pending">
+          {metrics.map((metric) => {
+            const target = DASHBOARD_METRIC_TARGETS[metric.key]
+            return (
+              <MetricCard
+                key={metric.key}
+                count={metric.count}
+                hint={
+                  metric.key === 'statement-confirm' && metric.amount != null
+                    ? t('dashboard.metrics.statementAmount', {
+                        amount: formatAmount(metric.amount),
+                      })
+                    : undefined
+                }
+                icon={METRIC_ICONS[metric.key]}
+                severity={metric.severity}
+                title={t(METRIC_TITLE_KEYS[metric.key])}
+                onOpen={() =>
+                  openTab({
+                    pathname: target.pathname,
+                    search: target.search,
+                    forceSearch: true,
+                  })
+                }
+              />
+            )
+          })}
+          <MetricCard
+            count={awaitingInboundCount ?? 0}
+            hint={t('dashboard.metrics.awaitingInboundHint')}
+            icon={InboxOutlined}
+            severity="warning"
+            title={t('dashboard.metrics.awaitingInbound')}
+            onOpen={() =>
               openTab({
-                pathname: MONTH_TARGET_PATHS[key],
+                pathname: AWAITING_INBOUND_TARGET.pathname,
+                search: AWAITING_INBOUND_TARGET.search,
                 forceSearch: true,
               })
             }
-          >
-            <span className="dashboard-metric-icon" aria-hidden>
-              <Icon />
-            </span>
-            <div className="dashboard-metric-copy">
-              <Statistic title={t(MONTH_TITLE_KEYS[key])} value={count ?? 0} />
-              <div className="dashboard-metric-hint">
-                {t('dashboard.metrics.monthUnit')}
-              </div>
-            </div>
-          </Card>
-        )
-      })}
+          />
+        </div>
+      </section>
+
+      <section
+        className="dashboard-metric-group"
+        aria-label={t('dashboard.metrics.monthGroupTitle')}
+      >
+        <div className="dashboard-metric-group-title">
+          {t('dashboard.metrics.monthGroupTitle')}
+        </div>
+        <div className="dashboard-metric-grid dashboard-metric-grid--month">
+          {(
+            Object.keys(MONTH_TITLE_KEYS) as Array<
+              keyof typeof MONTH_TITLE_KEYS
+            >
+          ).map((key) => (
+            <MetricCard
+              key={key}
+              count={monthCounts?.[key] ?? 0}
+              hint={t('dashboard.metrics.monthUnit')}
+              icon={MONTH_ICONS[key]}
+              severity="month"
+              title={t(MONTH_TITLE_KEYS[key])}
+              onOpen={() =>
+                openTab({
+                  pathname: MONTH_TARGET_PATHS[key],
+                  forceSearch: true,
+                })
+              }
+            />
+          ))}
+        </div>
+      </section>
     </div>
   )
 }

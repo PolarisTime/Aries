@@ -6,6 +6,7 @@ import {
   focusFirstInvalidField,
   readAntdFormValidationErrorFields,
 } from '@/utils/form-control-a11y'
+import { ModalFooterActions } from '@/views/system/modal-footer-actions'
 
 interface PasswordResetFormValues {
   newPassword: string
@@ -62,12 +63,16 @@ export function UserPasswordResetModal({
       title={t('system.userAccount.resetPasswordTitle', {
         name: user?.userName || user?.loginName || '',
       })}
-      okText={t('common.confirm')}
-      cancelText={t('common.cancel')}
-      confirmLoading={saving}
-      onOk={() => {
-        void handleOk()
-      }}
+      footer={
+        <ModalFooterActions
+          saving={saving}
+          submitLabel={t('common.confirm')}
+          onSubmit={() => {
+            void handleOk()
+          }}
+          onClose={onClose}
+        />
+      }
       onCancel={onClose}
       destroyOnHidden
     >

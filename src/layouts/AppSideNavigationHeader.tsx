@@ -2,12 +2,11 @@ import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   ReloadOutlined,
-  SettingOutlined,
 } from '@ant-design/icons'
-import { Button, Dropdown, Tag } from 'antd'
 import type { MenuProps } from 'antd/es/menu'
 import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AppHeaderUserCapsule } from '@/layouts/AppHeaderUserCapsule'
 import type { AppLayoutClockDisplay } from '@/layouts/app-layout-utils'
 import {
   LazyAppHeaderSearch,
@@ -20,6 +19,7 @@ interface Props {
   backendOnline: boolean
   clockDisplay: AppLayoutClockDisplay
   collapsed: boolean
+  currentUserLoginName: string
   currentUserName: string
   onToggleCollapsed: () => void
   search: LayoutHeaderSearchProps
@@ -27,10 +27,20 @@ interface Props {
   userMenu: MenuProps
 }
 
+/**
+ * 侧边导航布局的顶栏。
+ *
+ * <p>右上角与顶部导航统一渲染共享的「时钟 + 头像双行」用户胶囊：原来这里是
+ * 「两枚彩色 Tag（API 正常 / 时间） + 纯文字姓名 + 独立齿轮图标按钮」，
+ * 与顶部导航的胶囊完全不是一套造型，切布局时右上角会整体换脸。现在：
+ * 后端连通性降级为胶囊左侧的一颗极简状态圆点（`role="img"` + 文案，不靠颜色单独传意），
+ * 时钟与用户信息由同一颗胶囊承担，齿轮按钮的职责并入胶囊本身的用户菜单。</p>
+ */
 export function AppSideNavigationHeader({
   backendOnline,
   clockDisplay,
   collapsed,
+  currentUserLoginName,
   currentUserName,
   onToggleCollapsed,
   search,
@@ -57,48 +67,34 @@ export function AppSideNavigationHeader({
 
       <LazyAppHeaderSearch className="header-global-search" {...search} />
 
-      <div className="user-wrapper" style={shellFontStyle}>
-        <span className="action action-tag">
-          <Tag color={backendOnline ? 'green' : 'red'}>
-            {backendOnline
-              ? t('layouts.sideNav.apiOnline')
-              : t('layouts.sideNav.apiOffline')}
-          </Tag>
-          <Tag color="default">{clockDisplay.timeText}</Tag>
-        </span>
-        <span className="action user-name">{currentUserName}</span>
-        <span className="action">
-          <Dropdown menu={userMenu} trigger={['click']}>
-            <Button
-              aria-label={t('layouts.userMenu.open')}
-              type="text"
-              className="app-user-settings-trigger"
-              icon={<SettingOutlined />}
-            />
-          </Dropdown>
-        </span>
-        {import.meta.env.DEV ? (
-          <button
-            type="button"
-            className="app-dev-refresh-btn"
-            title={devTimeString}
-            onClick={() => {
-              if ('caches' in window) {
-                void caches
-                  .keys()
-                  .then((keys) =>
-                    Promise.all(keys.map((k) => caches.delete(k))),
-                  )
-                  .catch(() => {})
-              }
-              window.location.reload()
-            }}
-          >
-            <ReloadOutlined />
-            {t('common.refresh')}
-          </button>
-        ) : null}
-      </div>
+      <AppHeaderUserCapsule
+        backendOnline={backendOnline}
+        clockDisplay={clockDisplay}
+        currentUserLoginName={currentUserLoginName}
+        currentUserName={currentUserName}
+        style={shellFontStyle}
+        userMenu={userMenu}
+      />
+
+      {import.meta.env.DEV ? (
+        <button
+          type="button"
+          className="app-dev-refresh-btn"
+          title={devTimeString}
+          onClick={() => {
+            if ('caches' in window) {
+              void caches
+                .keys()
+                .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+                .catch(() => {})
+            }
+            window.location.reload()
+          }}
+        >
+          <ReloadOutlined />
+          {t('common.refresh')}
+        </button>
+      ) : null}
     </div>
   )
 }

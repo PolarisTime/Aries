@@ -1,16 +1,15 @@
 import {
   CopyOutlined,
   DeleteOutlined,
-  EditOutlined,
+  DownOutlined,
   PlusOutlined,
   ReloadOutlined,
-  SafetyOutlined,
 } from '@ant-design/icons'
-import type { TableColumnsType } from 'antd'
+import type { MenuProps, TableColumnsType } from 'antd'
 import {
   Button,
+  Dropdown,
   Empty,
-  Flex,
   Input,
   Select,
   Space,
@@ -34,8 +33,8 @@ interface Props {
   page: number
   pageSize: number
   total: number
-  statusPending: boolean
-  deletePending: boolean
+  /** 正在做启用/停用/删除的角色 id：只有该行显示行级 loading。 */
+  mutatingId: string | null
   onKeywordInputChange: (value: string) => void
   onKeywordSearch: (value: string) => void
   onStatusChange: (value: string | undefined) => void
@@ -49,6 +48,15 @@ interface Props {
   onDelete: (role: RoleResponse) => void
 }
 
+/**
+ * 角色列表卡片：与用户账号页**完全同构**的骨架 B 圆角白底单面板。
+ *
+ * <p>两页保持同构是刻意设计：管理员在「用户账号」与「角色管理」之间来回切换时，
+ * 搜索框、状态筛选、刷新与主按钮的位置一模一样，不需要重新建立空间记忆。</p>
+ *
+ * <p>行内操作收敛为「配置权限 · 编辑 · 更多 ▾」：配置权限是最高频动作（配角色主要就是配权限），
+ * 克隆/启用停用/删除都是低频，收进「更多」后操作列从 5 个异形按钮降到 3 个干净文字链接。</p>
+ */
 export function RoleTableCard({
   roles,
   loading,
@@ -58,8 +66,7 @@ export function RoleTableCard({
   page,
   pageSize,
   total,
-  statusPending,
-  deletePending,
+  mutatingId,
   onKeywordInputChange,
   onKeywordSearch,
   onStatusChange,
@@ -78,6 +85,61 @@ export function RoleTableCard({
   const statusMap = {
     正常: { color: 'green', label: t('system.role.statusNormal') },
     禁用: { color: 'default', label: t('system.role.statusDisabled') },
+  }
+
+  /**
+   * 内置角色禁用项的说明。
+   *
+   * <p>菜单项被 `disabled` 后点不动，用户只会以为「坏了」；把原因挂在 label 上的
+   * Tooltip 里，鼠标停在灰掉的项上就能看到「内置角色不可删除」。</p>
+   */
+  const builtinHint = (label: string, unauthorized: boolean) =>
+    unauthorized ? (
+      <Tooltip title={t('system.role.builtinHint')}>
+        <span>{label}</span>
+      </Tooltip>
+    ) : (
+      label
+    )
+
+  /** 「更多 ▾」菜单：克隆 / 启用·停用 / 删除。 */
+  const buildMoreMenu = (record: RoleResponse): MenuProps => {
+    const busy = mutatingId === record.id
+    const items: MenuProps['items'] = [
+      {
+        key: 'clone',
+        icon: <CopyOutlined />,
+        label: t('system.role.cloneRole'),
+        disabled: busy,
+      },
+      {
+        key: 'toggle-status',
+        label: builtinHint(
+          record.status === STATUS.NORMAL
+            ? t('system.role.disable')
+            : t('system.role.enable'),
+          record.builtin,
+        ),
+        disabled: busy || record.builtin,
+      },
+      { type: 'divider' },
+      {
+        key: 'delete',
+        danger: true,
+        icon: <DeleteOutlined />,
+        label: builtinHint(t('common.delete'), record.builtin),
+        disabled: busy || !canDeleteRole(record),
+      },
+    ]
+    return {
+      items,
+      onClick: ({ key, domEvent }) => {
+        domEvent.stopPropagation()
+        if (key === 'clone') onClone(record)
+        else if (key === 'toggle-status') onToggleStatus(record)
+        else if (key === 'delete') onDelete(record)
+      },
+    }
   }
 
   const columns: TableColumnsType<RoleResponse> = [
@@ -134,71 +196,47 @@ export function RoleTableCard({
     {
       title: t('common.actions'),
       key: 'actions',
-      width: 180,
+      width: 200,
       fixed: 'right',
       render: (_value, record) => {
         if (!canWrite) {
           return '--'
         }
+        const busy = mutatingId === record.id
         return (
-          <Space size={4}>
-            <Tooltip title={t('common.edit')}>
-              <Button
-                type="text"
-                size="small"
-                icon={<EditOutlined />}
-                aria-label={t('common.edit')}
-                onClick={() => onEdit(record)}
-              />
-            </Tooltip>
-            <Tooltip title={t('system.role.cloneRole')}>
-              <Button
-                type="text"
-                size="small"
-                icon={<CopyOutlined />}
-                aria-label={t('system.role.cloneRole')}
-                onClick={() => onClone(record)}
-              />
-            </Tooltip>
-            <Tooltip title={t('system.role.permissions')}>
-              <Button
-                type="text"
-                size="small"
-                icon={<SafetyOutlined />}
-                aria-label={t('system.role.permissions')}
-                onClick={() => onPermissions(record)}
-              />
-            </Tooltip>
-            <Tooltip
-              title={record.builtin ? t('system.role.builtinHint') : undefined}
+          <Space size={4} className="user-role-row-actions">
+            <Button
+              type="link"
+              size="small"
+              disabled={busy}
+              onClick={() => onPermissions(record)}
             >
+              {t('system.role.configurePermissions')}
+            </Button>
+            <Button
+              type="link"
+              size="small"
+              disabled={busy}
+              onClick={() => onEdit(record)}
+            >
+              {t('common.edit')}
+            </Button>
+            <Dropdown trigger={['click']} menu={buildMoreMenu(record)}>
+              {/*
+                aria-haspopup 声明这是展开菜单的触发器；aria-label 补上角色名，
+                否则表格里多行时读屏只能听到一串一模一样的「更多」。
+              */}
               <Button
+                type="link"
                 size="small"
-                loading={statusPending}
-                disabled={record.builtin}
-                onClick={() => onToggleStatus(record)}
+                aria-haspopup="menu"
+                aria-label={`${t('common.more')}: ${record.name}`}
+                loading={busy}
               >
-                {record.status === STATUS.NORMAL
-                  ? t('system.role.disable')
-                  : t('system.role.enable')}
+                {t('common.more')}
+                <DownOutlined />
               </Button>
-            </Tooltip>
-            <Tooltip
-              title={
-                canDeleteRole(record) ? undefined : t('system.role.builtinHint')
-              }
-            >
-              <Button
-                type="text"
-                size="small"
-                danger
-                icon={<DeleteOutlined />}
-                aria-label={t('common.delete')}
-                disabled={!canDeleteRole(record)}
-                loading={deletePending}
-                onClick={() => onDelete(record)}
-              />
-            </Tooltip>
+            </Dropdown>
           </Space>
         )
       },
@@ -206,9 +244,9 @@ export function RoleTableCard({
   ]
 
   return (
-    <Flex vertical gap={12}>
-      <Flex align="center" justify="space-between" gap={16} wrap>
-        <Space wrap>
+    <div className="surface-panel">
+      <div className="surface-toolbar">
+        <div className="surface-toolbar__main">
           <Input.Search
             id="role-management-search"
             name="role-management-search"
@@ -240,8 +278,8 @@ export function RoleTableCard({
             ]}
             onChange={(value) => onStatusChange(value)}
           />
-        </Space>
-        <Space>
+        </div>
+        <div className="surface-toolbar__actions">
           <Button
             icon={<ReloadOutlined />}
             loading={refreshing}
@@ -257,32 +295,34 @@ export function RoleTableCard({
           >
             {t('system.role.newRole')}
           </Button>
-        </Space>
-      </Flex>
-      <Table<RoleResponse>
-        rowKey="id"
-        size="small"
-        columns={columns}
-        dataSource={roles}
-        loading={loading}
-        scroll={{ x: 1080 }}
-        locale={{
-          emptyText: (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={t('system.role.emptyList')}
-            />
-          ),
-        }}
-        pagination={{
-          current: page,
-          pageSize,
-          total,
-          showSizeChanger: true,
-          showTotal: (count) => t('common.total', { count }),
-          onChange: onPageChange,
-        }}
-      />
-    </Flex>
+        </div>
+      </div>
+      <div className="surface-panel__body">
+        <Table<RoleResponse>
+          rowKey="id"
+          size="small"
+          columns={columns}
+          dataSource={roles}
+          loading={loading}
+          scroll={{ x: 1080 }}
+          locale={{
+            emptyText: (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={t('system.role.emptyList')}
+              />
+            ),
+          }}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showSizeChanger: true,
+            showTotal: (count) => t('common.total', { count }),
+            onChange: onPageChange,
+          }}
+        />
+      </div>
+    </div>
   )
 }

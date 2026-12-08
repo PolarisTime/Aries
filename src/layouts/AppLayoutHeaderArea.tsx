@@ -83,6 +83,7 @@ export function AppLayoutHeaderArea({
           shellFontStyle={shellFontStyle}
           clockDisplay={clockDisplay}
           currentUserName={currentUserName}
+          currentUserLoginName={currentUserLoginName}
           onOpenPersonalSettings={onOpenPersonalSettings}
           onSignOut={onSignOut}
           search={search}

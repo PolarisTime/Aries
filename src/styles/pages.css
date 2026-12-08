@@ -65,9 +65,15 @@
   vertical-align: middle !important;
   white-space: nowrap;
   background: var(--theme-sider-surface);
-  border: 1px dashed var(--theme-card-border);
+  border: 1px solid var(--theme-border-subtle);
 }
 
+/*
+ * 明细表网格线由虚线改实线。
+ *
+ * <p>背景：`1px dashed` 在长明细表里会形成连续的视觉噪点，看起来像「未完成 / 占位」而不是数据边界；
+ * 与业务列表统一成实线后，只看线的深浅就能读出层级，不必再靠线型区分。</p>
+ */
 .module-detail-table tbody > tr > td,
 .module-detail-table .ant-table-tbody > tr > td,
 .module-detail-table .ant-table-tbody .ant-table-cell {
@@ -76,7 +82,7 @@
   text-align: center !important;
   vertical-align: middle !important;
   white-space: nowrap;
-  border: 1px dashed var(--theme-card-border);
+  border: 1px solid var(--theme-border-subtle);
 }
 
 .module-detail-table .ant-table-tbody .ant-table-cell > * {
@@ -225,10 +231,6 @@
     flex-basis: 260px;
     width: 260px;
   }
-
-  .user-wrapper .action {
-    padding: 0 var(--space-2);
-  }
 }
 
 @media (max-width: 1280px) {
@@ -250,14 +252,6 @@
 
   .app-top-user-copy small {
     display: none;
-  }
-
-  .user-wrapper .action-tag {
-    display: none;
-  }
-
-  .user-wrapper .action {
-    padding: 0 var(--space-2);
   }
 }
 
@@ -513,59 +507,214 @@
   height: 80vh;
 }
 
-.print-template-shell {
+/* ── 打印模板工作台：单张白卡（顶部统一工具栏 + 左列表 + 右详情）─────────── */
+.print-template-workbench {
+  min-width: 0;
+  min-height: 0;
+}
+
+.print-template-toolbar .print-template-bill-type {
+  width: 200px;
+}
+
+.print-template-toolbar .print-template-search {
+  width: 300px;
+}
+
+/*
+ * 左右分栏复用 `.surface-panel__body`（它是纵向 flex），这里用双类选择器改成两列网格：
+ * 特异性更高，因此不依赖 layout-shell.css / pages.css 的加载顺序。
+ */
+.surface-panel__body.print-template-workbench__body {
   display: grid;
-  grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
   gap: var(--space-md);
-  min-height: 560px;
+  padding: var(--space-md);
+  overflow: hidden;
+}
+
+.print-template-list-pane,
+.print-template-detail-pane {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
 .print-template-list-pane {
-  min-width: 0;
+  padding-inline-end: var(--space-md);
+  border-inline-end: 1px solid var(--theme-border-subtle);
 }
 
 .print-template-detail-pane {
-  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
 }
 
+.print-template-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+/*
+ * 列表项瘦身：首行「名称 + 状态圆点」，次行「编码 · 引擎 · 同步方式」灰字元数据。
+ * 原来每项 4 个彩色 Tag + 3 个散落图标已移除，操作收进行尾「更多 ▾」。
+ */
 .print-template-list-item {
-  padding: var(--space-sm) !important;
-  margin-bottom: var(--space-xs);
-  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--ant-color-bg-container);
   border: 1px solid var(--theme-card-border);
   border-radius: var(--ant-border-radius);
-  background: var(--ant-color-bg-container);
   transition:
     border-color 0.16s ease,
-    background-color 0.16s ease,
-    box-shadow 0.16s ease;
+    background-color 0.16s ease;
 }
 
 .print-template-list-item:hover {
-  border-color: var(--theme-highlight-border);
   background: var(--theme-highlight-bg);
+  border-color: var(--theme-highlight-border);
 }
 
 .print-template-list-item.is-active {
-  border-color: var(--theme-highlight-border);
   background: var(--theme-highlight-bg);
+  border-color: var(--theme-highlight-border);
   box-shadow: inset 3px 0 0 var(--ant-color-primary);
 }
 
 .print-template-list-main {
-  width: 100%;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
   padding: 0;
   color: inherit;
   text-align: left;
-  cursor: pointer;
   background: transparent;
   border: 0;
+  cursor: pointer;
 }
 
+.print-template-list-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+.print-template-list-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.print-template-list-meta {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--app-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 状态小圆点：启用绿 / 停用灰（完整状态文案挂在 Tooltip 与 aria-label 上）。 */
+.print-template-status-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.print-template-status-dot.is-active {
+  background: var(--ant-color-success, #52c41a);
+}
+
+.print-template-status-dot.is-disabled {
+  background: var(--ant-color-text-quaternary, rgb(0 0 0 / 25%));
+}
+
+/* 行尾操作：默认隐形，悬停 / 键盘聚焦 / 选中时浮现，不再长期占两行宽度。 */
+.print-template-list-actions {
+  flex: none;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.print-template-list-item:hover .print-template-list-actions,
+.print-template-list-item:focus-within .print-template-list-actions,
+.print-template-list-item.is-active .print-template-list-actions {
+  opacity: 1;
+}
+
+/* 详情区头部：标题 + 状态 + 编码，右侧动作组（预览 / 编辑 / 上传 JSON / 更多）。 */
+.print-template-detail-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-bottom: var(--space-sm);
+  border-bottom: 1px solid var(--theme-border-subtle);
+}
+
+.print-template-detail-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.print-template-detail-title {
+  overflow: hidden;
+  font-size: var(--app-font-size-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.print-template-detail-code {
+  font-size: var(--app-font-size-xs);
+}
+
+.print-template-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-inline-start: auto;
+}
+
+.print-template-detail-tabs {
+  align-self: flex-start;
+}
+
+/* 基础配置：3×3 无重框网格（Descriptions 默认无边框，这里只收敛留白与标签色）。 */
+.print-template-detail-descriptions .ant-descriptions-item-label {
+  color: var(--text-secondary);
+  font-size: var(--app-font-size-xs);
+}
+
+.print-template-detail-descriptions .ant-descriptions-item-content {
+  min-width: 0;
+  word-break: break-word;
+}
+
+/* 模板源码区：外层 section 负责吃掉剩余高度（并承载无障碍名字）。 */
+.print-template-source-region {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* 模板源码：不再用 520px 定高撑满右侧，改为吃掉剩余高度并自己滚动。 */
 .print-template-preview-code {
-  min-height: 360px;
-  max-height: 520px;
+  flex: 1 1 auto;
+  min-height: 220px;
+  max-height: none;
   margin: 0;
   padding: var(--space-sm);
   overflow: auto;
@@ -577,6 +726,91 @@
   background: var(--ant-color-fill-quaternary);
   border: 1px solid var(--theme-card-border);
   border-radius: var(--ant-border-radius);
+}
+
+/* 加载失败：整块白卡里居中，不再裸挂一个结果页。 */
+.print-template-error {
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-md);
+}
+
+/* ── 打印模板编辑视图（整页替换列表）─────────────────────────────── */
+.print-template-editor {
+  min-width: 0;
+  min-height: 0;
+}
+
+.print-template-editor-bar .print-template-editor-title {
+  overflow: hidden;
+  min-width: 0;
+  font-size: var(--app-font-size-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.print-template-editor-divider {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 16px;
+  background: var(--theme-border-subtle);
+}
+
+.print-template-editor__body {
+  padding: var(--space-md);
+  overflow: auto;
+}
+
+/* 帮助面板的可用字段：Tag 升级成「点一下就复制 {{fieldName}}」的按钮。 */
+.print-template-field-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xxs);
+  margin-top: var(--space-xs);
+}
+
+.print-template-field-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  max-width: 100%;
+  padding: 1px var(--space-xs);
+  color: var(--ant-color-text);
+  font-size: var(--app-font-size-xs);
+  line-height: 1.45;
+  background: var(--ant-color-fill-quaternary);
+  border: 1px solid var(--theme-card-border);
+  border-radius: var(--ant-border-radius);
+  cursor: pointer;
+}
+
+.print-template-field-tag:hover {
+  color: var(--ant-color-primary);
+  background: var(--theme-highlight-bg);
+  border-color: var(--theme-highlight-border);
+}
+
+.print-template-field-tag-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.print-template-field-tag-icon {
+  flex: none;
+  opacity: 0.35;
+}
+
+.print-template-field-tag:hover .print-template-field-tag-icon {
+  opacity: 1;
+}
+
+/* 下拉菜单里的「上传 JSON」：图标与文案按 antd menu item 排版对齐。 */
+.print-template-menu-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
 }
 
 /* ── 角色权限向导：模板选择与影响面提示 ───────────────────────────── */

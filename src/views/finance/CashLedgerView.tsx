@@ -287,42 +287,11 @@ function CashLedgerWorkspace({ model }: { model: CashLedgerWorkspaceModel }) {
     <AppProPage
       className="cash-ledger-pro-page"
       description={t('finance.cashLedger.description')}
-      extra={
-        <div className="cash-ledger-actions">
-          <Tooltip title={t('finance.cashLedger.exportFiltered')}>
-            <span>
-              <Button
-                icon={<DownloadOutlined />}
-                loading={model.exportPending}
-                disabled={
-                  !model.queryEnabled || model.isFetching || model.exportPending
-                }
-                onClick={model.onExport}
-              >
-                {t('common.export')}
-              </Button>
-            </span>
-          </Tooltip>
-          <Tooltip title={t('common.refresh')}>
-            <span>
-              <Button
-                aria-label={t('finance.cashLedger.refreshAria')}
-                icon={<ReloadOutlined />}
-                loading={model.isFetching}
-                disabled={
-                  !model.queryEnabled || model.exportPending || model.isFetching
-                }
-                onClick={model.onRefresh}
-              />
-            </span>
-          </Tooltip>
-        </div>
-      }
       title={t('finance.cashLedger.title')}
     >
       <div className="module-page-stack cash-ledger-page">
         <div className="module-grid-workspace">
-          <section className="finance-filter-shell cash-ledger-filters">
+          <section className="finance-filter-shell">
             <div className="finance-filter-primary-row cash-ledger-primary-row">
               <div className="cash-ledger-filter">
                 <Typography.Text type="secondary">结算主体</Typography.Text>
@@ -409,6 +378,41 @@ function CashLedgerWorkspace({ model }: { model: CashLedgerWorkspaceModel }) {
                   {t('finance.filters.advanced')}
                   {advancedFiltersOpen ? <UpOutlined /> : <DownOutlined />}
                 </Button>
+                {/*
+                 * 「导出 / 刷新」原在 `AppProPage extra` 的右上角孤立按钮带里，现并入筛选动作组。
+                 * 禁用态的 antd 按钮不派发 mouse 事件，tooltip 需要 span 承接指针事件。
+                 */}
+                <Tooltip title={t('finance.cashLedger.exportFiltered')}>
+                  <span>
+                    <Button
+                      icon={<DownloadOutlined />}
+                      loading={model.exportPending}
+                      disabled={
+                        !model.queryEnabled ||
+                        model.isFetching ||
+                        model.exportPending
+                      }
+                      onClick={model.onExport}
+                    >
+                      {t('common.export')}
+                    </Button>
+                  </span>
+                </Tooltip>
+                <Tooltip title={t('common.refresh')}>
+                  <span>
+                    <Button
+                      aria-label={t('finance.cashLedger.refreshAria')}
+                      icon={<ReloadOutlined />}
+                      loading={model.isFetching}
+                      disabled={
+                        !model.queryEnabled ||
+                        model.exportPending ||
+                        model.isFetching
+                      }
+                      onClick={model.onRefresh}
+                    />
+                  </span>
+                </Tooltip>
               </div>
             </div>
 

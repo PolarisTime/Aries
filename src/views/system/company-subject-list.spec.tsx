@@ -31,6 +31,7 @@ const companies: CompanySettingProfile[] = [
 const baseProps = {
   companies,
   selectedId: '1',
+  isDraft: false,
   deletingId: null,
   onCreate: vi.fn(),
   onDelete: vi.fn(),
@@ -106,6 +107,31 @@ describe('CompanySubjectList 渲染冒烟', () => {
     })
     expect(baseProps.onDelete).toHaveBeenCalledWith('1')
     expect(baseProps.onSelect).toHaveBeenCalledTimes(1)
+  })
+
+  it('isDraft 时列表顶部呈现高亮的「新建主体（草稿）」条目', () => {
+    renderList({ isDraft: true })
+    const draftItem = container.querySelector(
+      '.company-subject-selector-item.is-draft',
+    )
+    expect(draftItem).toBeTruthy()
+    expect(draftItem?.classList.contains('is-active')).toBe(true)
+    expect(draftItem?.textContent).toContain(
+      i18n.t('system.company.draftSubject'),
+    )
+    expect(draftItem?.textContent).toContain(i18n.t('system.company.draftHint'))
+    // 草稿条目必须是列表首项，明确处于新建上下文
+    expect(
+      container.querySelector(
+        '.company-subject-selector-list > .company-subject-selector-item',
+      ),
+    ).toBe(draftItem)
+    // 已在新建上下文中，「新增主体」不可重复触发
+    const createButton = Array.from(container.querySelectorAll('button')).find(
+      (button) =>
+        button.textContent?.includes(i18n.t('system.company.addSubject')),
+    )
+    expect(createButton?.disabled).toBe(true)
   })
 
   it('无公司时渲染空态', () => {

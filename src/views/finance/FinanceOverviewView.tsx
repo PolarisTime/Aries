@@ -1,7 +1,6 @@
-import { ReloadOutlined } from '@ant-design/icons'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { Alert, Button, Card, Statistic, Tooltip } from 'antd'
+import { Alert, Button, Card, Statistic } from 'antd'
 import { useCallback, useMemo, useReducer, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -167,27 +166,25 @@ export function FinanceOverviewView() {
     <AppProPage
       className="finance-overview-pro-page"
       description={t('finance.overview.description')}
-      extra={
-        <Tooltip title={t('common.refresh')}>
-          <Button
-            aria-label={t('finance.overview.refreshAria')}
-            icon={<ReloadOutlined />}
-            loading={overviewQuery.isFetching}
-            disabled={!queryEnabled || overviewQuery.isFetching}
-            onClick={() => void handleRefresh()}
-          />
-        </Tooltip>
-      }
       title={t('finance.overview.title')}
     >
       <div className="module-page-stack finance-overview-page">
         <div className="module-grid-workspace">
+          {/*
+           * 「刷新」原本放在 `AppProPage extra`（右上角浮动区），在骨架 A 的贴边白底页面里
+           * 表现为顶部孤立的一条按钮：与筛选区之间只靠一条 1px 线勉强关联，且每次筛选区换行
+           * 它就跳到另一高度。骨架 A 的规范是「筛选区 → 指标条 → 表格」，所以把刷新收进
+           * 筛选区右侧的动作组，成为一个单一工具条。
+           */}
           <FinanceOverviewFilters
             dispatch={dispatch}
             optionsLoading={optionsLoading}
+            refreshDisabled={!queryEnabled || overviewQuery.isFetching}
+            refreshLoading={overviewQuery.isFetching}
             settlementCompanies={settlementCompanies}
             settlementCompanyId={settlementCompanyId}
             state={state}
+            onRefresh={() => void handleRefresh()}
           />
 
           {overviewQuery.isError ? (

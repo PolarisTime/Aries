@@ -1,0 +1,98 @@
+/**
+ * 系统设置 →「用户账号」与「角色管理」两页的页面级样式。
+ *
+ * <p>只服务于 `UserAccountManagementView` / `RoleManagementView` 及其弹层，
+ * 因此刻意不放进 `src/styles/pages.css`（全局样式表由公共阶段统一收口）：
+ * 两页的骨架（`.settings-standard-page` / `.surface-panel` / `.surface-toolbar`）
+ * 已经在 `layout-shell.css` 里，这里只补本页弹层内部的排版细节。</p>
+ *
+ * <p>字号一律走 `--app-font-size*` 变量（`typography-consistency-css.spec.ts` 禁止
+ * 硬编码绝对像素字号）。</p>
+ */
+
+/* ── 弹层内的分段小标题（基本信息 / 角色分配 等） ───────────────── */
+
+.user-role-modal-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.user-role-modal-section + .user-role-modal-section {
+  margin-top: var(--space-lg);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--theme-border-subtle);
+}
+
+.user-role-modal-section__title {
+  margin: 0;
+  color: var(--ant-color-text);
+  font-weight: 600;
+  font-size: var(--app-font-size-md);
+  line-height: 1.5;
+}
+
+/* ── 用户账号：角色选择 + 折叠式有效权限预览 ────────────────────── */
+
+.user-role-selection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.user-role-selection__label {
+  color: var(--ant-color-text);
+  font-weight: 500;
+}
+
+.user-role-selection__select {
+  width: 100%;
+}
+
+.user-role-selection__preview {
+  margin-top: var(--space-xxs);
+  background: var(--ant-color-fill-quaternary);
+  border-radius: var(--app-border-radius);
+}
+
+.user-role-selection__preview .ant-collapse-header {
+  padding: var(--space-xs) var(--space-sm);
+}
+
+.user-role-selection__preview .ant-collapse-content-box {
+  padding: var(--space-xs) var(--space-sm) var(--space-sm);
+}
+
+/* ── 角色管理：基本信息 Tab 的窄栏 ─────────────────────────────────
+ * 弹层为权限矩阵保留了约 1040px 宽；基本信息只有 3 个输入框，
+ * 让它跟着铺满整宽会被拉成一条超长输入框，既难读也难扫。
+ */
+
+.role-form-basic-section {
+  max-width: 560px;
+}
+
+/* 权限 Tab：模板条 + 矩阵编辑器纵向排布。 */
+.role-permission-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+/* 独立「配置权限」弹窗里的矩阵：给一个稳定高度，避免切模板时弹层高度跳动。 */
+.role-permission-modal-body {
+  min-height: 360px;
+}
+
+/* ── 行内操作列 ─────────────────────────────────────────────────
+ * 「文字链接 + 更多 ▾」三枚按钮由 `<Space size={4}>` 排布，间距已经够紧；
+ * 这里**不覆盖按钮的内边距** —— antd 的 padding 是 24×24 命中区的一部分
+ * （`src/styles/touch-targets.css` 的 WCAG 2.2 SC 2.5.8 补丁依赖它）。
+ */
+
+.user-role-row-actions {
+  align-items: center;
+}

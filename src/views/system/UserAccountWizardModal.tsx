@@ -1,44 +1,25 @@
-import { useQuery } from '@tanstack/react-query'
-import {
-  Alert,
-  Form,
-  type FormInstance,
-  Input,
-  Modal,
-  Select,
-  Skeleton,
-  Steps,
-} from 'antd'
-import { useState } from 'react'
+import { Col, Form, Input, Modal, Row, Select } from 'antd'
 import { useTranslation } from 'react-i18next'
-import { listRoles } from '@/api/system/roles'
-import { getUserRoles } from '@/api/system/user-roles'
-import { QUERY_KEYS } from '@/constants/query-keys'
 import type {
   UserAccountResponse,
   UserFormValues,
   UserUpdatePayload,
 } from '@/shared/schemas'
-import { EffectivePermissionsPreview } from '@/views/system/EffectivePermissionsPreview'
+import {
+  focusFirstInvalidField,
+  readAntdFormValidationErrorFields,
+} from '@/utils/form-control-a11y'
+import { ModalFooterActions } from '@/views/system/modal-footer-actions'
 import {
   buildUserCreatePayload,
   buildUserUpdatePayload,
   emptyUserFormValues,
   userToFormValues,
 } from '@/views/system/user-account-form-utils'
-import { WizardFooterActions } from './wizard-footer-actions'
-
-const ROLE_OPTIONS_PAGE_SIZE = 200
-
-interface RolesFormValues {
-  roleIds: string[]
-}
-
-export interface UserWizardSubmit {
-  id?: string
-  payload: UserUpdatePayload
-  roleIds?: string[]
-}
+import {
+  UserRoleSelectionSection,
+  useUserRoleSelection,
+} from '@/views/system/user-role-selection'
 
 interface Props {
   open: boolean
@@ -48,7 +29,13 @@ interface Props {
   onClose: () => void
 }
 
-/** 提交载荷：新建走创建 DTO, 编辑走更新 DTO。 */
+export interface UserWizardSubmit {
+  id?: string
+  payload: UserUpdatePayload
+  roleIds?: string[]
+}
+
+/** 提交载荷：新建走创建 DTO，编辑走更新 DTO。 */
 function buildUserPayload(
   values: UserFormValues,
   editing: boolean,
@@ -59,189 +46,17 @@ function buildUserPayload(
 }
 
 /**
- * 实际生效的角色：角色步骤被改过就用当前选择, 否则沿用已保存角色(新建为空数组)。
- * 抽成组件外的纯函数, 视图层的分支才不会堆在同一个组件里。
- */
-function resolveEffectiveRoleIds(
-  rolesTouched: boolean,
-  roleIds: string[],
-  savedRoleIds: string[],
-  hasUser: boolean,
-): string[] {
-  if (rolesTouched) return roleIds
-  return hasUser ? savedRoleIds : []
-}
-
-/** 向导第一步：基本信息表单(新建时可填密码, 编辑时账号只读)。 */
-function BasicInfoStep({
-  form,
-  hidden,
-  user,
-}: {
-  form: FormInstance<UserFormValues>
-  hidden: boolean
-  user: UserAccountResponse | null
-}) {
-  const { t } = useTranslation()
-  const editing = Boolean(user)
-  const statusOptions = [
-    { value: 'NORMAL', label: t('system.userAccount.statusNormal') },
-    { value: 'DISABLED', label: t('system.userAccount.statusDisabled') },
-  ]
-  return (
-    <div hidden={hidden}>
-      <Form
-        form={form}
-        layout="vertical"
-        initialValues={user ? userToFormValues(user) : emptyUserFormValues()}
-      >
-        <Form.Item
-          name="loginName"
-          label={t('system.userAccount.loginName')}
-          rules={[
-            { required: true, whitespace: true },
-            { max: 64 },
-            { pattern: /^[A-Za-z0-9][A-Za-z0-9_.@-]*$/ },
-          ]}
-        >
-          <Input
-            maxLength={64}
-            disabled={editing}
-            autoComplete="off"
-            placeholder={t('system.userAccount.loginNamePlaceholder')}
-          />
-        </Form.Item>
-        <Form.Item
-          name="userName"
-          label={t('system.userAccount.userName')}
-          rules={[{ required: true, whitespace: true }, { max: 64 }]}
-        >
-          <Input
-            maxLength={64}
-            placeholder={t('system.userAccount.userNamePlaceholder')}
-          />
-        </Form.Item>
-        {editing ? null : (
-          <Form.Item
-            name="password"
-            label={t('system.userAccount.password')}
-            rules={[
-              { required: true },
-              { min: 8 },
-              { max: 128 },
-              {
-                pattern: /^(?=.*[A-Za-z])(?=.*\d).+$/,
-                message: t('system.userAccount.passwordStrength'),
-              },
-            ]}
-          >
-            <Input.Password
-              maxLength={128}
-              autoComplete="new-password"
-              placeholder={t('system.userAccount.passwordPlaceholder')}
-            />
-          </Form.Item>
-        )}
-        <Form.Item
-          name="mobile"
-          label={t('system.userAccount.mobile')}
-          rules={[{ max: 20 }, { pattern: /^$|^1\d{10}$/ }]}
-        >
-          <Input
-            maxLength={20}
-            placeholder={t('system.userAccount.mobilePlaceholder')}
-          />
-        </Form.Item>
-        <Form.Item
-          name="status"
-          label={t('system.userAccount.status')}
-          rules={[{ required: true }]}
-        >
-          <Select options={statusOptions} />
-        </Form.Item>
-      </Form>
-    </div>
-  )
-}
-
-/** 向导第二步：角色分配；无 roles:read 权限时降级为提示, 数据未就绪时显示骨架屏。 */
-function RolesStep({
-  form,
-  hidden,
-  enabled,
-  user,
-  savedRoleIds,
-  rolesUnavailable,
-  rolesLoading,
-  roleFormReady,
-  roleOptions,
-  previewRoleIds,
-  onRolesChange,
-}: {
-  form: FormInstance<RolesFormValues>
-  hidden: boolean
-  enabled: boolean
-  user: UserAccountResponse | null
-  savedRoleIds: string[]
-  rolesUnavailable: boolean
-  rolesLoading: boolean
-  roleFormReady: boolean
-  roleOptions: { value: string; label: string }[]
-  previewRoleIds: string[]
-  onRolesChange: (roleIds: string[]) => void
-}) {
-  const { t } = useTranslation()
-  return (
-    <div hidden={hidden}>
-      {rolesUnavailable ? (
-        <Alert
-          type="warning"
-          showIcon
-          title={t('system.userAccount.rolesUnavailable')}
-        />
-      ) : roleFormReady ? (
-        <>
-          <Form
-            key={user?.id ?? 'new'}
-            form={form}
-            layout="vertical"
-            initialValues={{
-              roleIds: user?.id ? savedRoleIds : [],
-            }}
-            onValuesChange={(_changed, all) => onRolesChange(all.roleIds ?? [])}
-          >
-            <Form.Item
-              name="roleIds"
-              label={t('system.userAccount.rolesLabel')}
-            >
-              <Select
-                id="user-wizard-roleIds"
-                mode="multiple"
-                allowClear
-                loading={rolesLoading}
-                placeholder={t('system.userAccount.rolesPlaceholder')}
-                options={roleOptions}
-              />
-            </Form.Item>
-          </Form>
-          <EffectivePermissionsPreview
-            roleIds={previewRoleIds}
-            enabled={enabled}
-          />
-        </>
-      ) : (
-        <Skeleton active paragraph={{ rows: 4 }} />
-      )}
-    </div>
-  )
-}
-
-/** 向导底部操作区：上一步 / 下一步 / 保存 / 取消。 */
-/**
- * 用户配置向导：基本信息 → 角色分配。
- * 新建时先建号再写入角色；编辑时先更新资料再覆盖角色。
- * 无 `roles:read` 权限时角色步骤优雅降级为提示并跳过角色写入。
- * 调用方通过 key 在每次打开时重挂载本组件，保证步骤/表单初值重置。
+ * 用户账号的新建 / 编辑弹层。
+ *
+ * <p><b>为什么不再是两步向导</b>：整个表单只有 5 个字段 + 1 个角色选择器，
+ * 改造前却要求先点「下一步」才能看到角色，改个手机号也得先翻页；`WizardFooterActions`
+ * 还把主按钮放在了「取消」左边。现在是一屏分段弹层：上半「基本信息」2 列紧凑表单，
+ * 下半「角色分配 + 折叠式有效权限预览」，任何时刻右下角都能直接点「保存」。</p>
+ *
+ * <p><b>文件名为什么还叫 WizardModal</b>：组件名与路径被路由/视图引用，改名会在并行
+ * 开发期间制造无谓的冲突面；交互已完全不是向导，历史命名保留，注释即真相。</p>
+ *
+ * <p>调用方通过 `key` 在每次打开时重挂载本组件，保证表单初值重置。</p>
  */
 export function UserAccountWizardModal({
   open,
@@ -252,68 +67,32 @@ export function UserAccountWizardModal({
 }: Props) {
   const { t } = useTranslation()
   const [form] = Form.useForm<UserFormValues>()
-  const [rolesForm] = Form.useForm<RolesFormValues>()
-  const [current, setCurrent] = useState(0)
-  const [roleIds, setRoleIds] = useState<string[]>([])
-  /*
-   * 角色步骤是否被用户改过: 它同时决定权限预览与提交取「当前选择」还是「已保存角色」,
-   * 属于渲染要读的状态 —— 用 state 而不是 ref, 避免渲染期访问 ref.current。
-   */
-  const [rolesTouched, setRolesTouched] = useState(false)
   const editing = Boolean(user)
-  const userId = user?.id ?? ''
+  const roles = useUserRoleSelection(open, user?.id ?? '')
 
-  const roleOptionsQuery = useQuery({
-    queryKey: QUERY_KEYS.roles({
-      keyword: '',
-      status: undefined,
-      page: 0,
-      size: ROLE_OPTIONS_PAGE_SIZE,
-    }),
-    queryFn: ({ signal }) =>
-      listRoles({ page: 0, size: ROLE_OPTIONS_PAGE_SIZE }, signal),
-    enabled: open,
-    retry: false,
-  })
-
-  const userRolesQuery = useQuery({
-    queryKey: QUERY_KEYS.userRoles(userId),
-    queryFn: ({ signal }) => getUserRoles(userId, signal),
-    enabled: open && Boolean(userId),
-    retry: false,
-  })
-
-  const rolesUnavailable = roleOptionsQuery.isError || userRolesQuery.isError
-  const rolesLoading = roleOptionsQuery.isPending || userRolesQuery.isPending
-
-  // 有效权限预览与提交共用的角色来源（编辑态未改动时取已保存角色）。
-  const savedRoleIds = userRolesQuery.data ?? []
-  const effectiveRoleIds = resolveEffectiveRoleIds(
-    rolesTouched,
-    roleIds,
-    savedRoleIds,
-    Boolean(user?.id),
-  )
-
-  const goNext = async () => {
-    await form.validateFields()
-    setCurrent(1)
-  }
+  const statusOptions = [
+    { value: 'NORMAL', label: t('system.userAccount.statusNormal') },
+    { value: 'DISABLED', label: t('system.userAccount.statusDisabled') },
+  ]
 
   const submit = async () => {
-    const values = await form.validateFields()
-    onSave({
-      id: user?.id,
-      payload: buildUserPayload(values, editing),
-      roleIds: rolesUnavailable ? undefined : effectiveRoleIds,
-    })
+    try {
+      const values = await form.validateFields()
+      onSave({
+        id: user?.id,
+        payload: buildUserPayload(values, editing),
+        // 角色列表取不到时不下发角色：否则会把该账号已有角色覆盖成空。
+        roleIds: roles.rolesUnavailable ? undefined : roles.roleIds,
+      })
+    } catch (error) {
+      /*
+       * 校验失败是正常路径（用户还没填完），不能让它冒泡成未处理的 Promise rejection；
+       * 顺带把焦点移到第一个非法字段，键盘/读屏用户不必自己去找哪一项没填。
+       */
+      const errorFields = readAntdFormValidationErrorFields(error)
+      if (errorFields) focusFirstInvalidField(form, errorFields)
+    }
   }
-
-  const roleFormReady = !user?.id || Boolean(userRolesQuery.data)
-  const roleOptions = (roleOptionsQuery.data?.content ?? []).map((role) => ({
-    value: role.id,
-    label: `${role.name} (${role.code})`,
-  }))
 
   return (
     <Modal
@@ -324,53 +103,118 @@ export function UserAccountWizardModal({
           ? t('system.userAccount.editUser')
           : t('system.userAccount.newUser')
       }
-      width={720}
-      footer={null}
+      width="min(760px, calc(100vw - 32px))"
+      footer={
+        <ModalFooterActions
+          saving={saving}
+          submitDisabled={!roles.ready}
+          onSubmit={() => {
+            void submit()
+          }}
+          onClose={onClose}
+        />
+      }
       onCancel={onClose}
       destroyOnHidden
       mask={{ closable: false }}
     >
-      <Steps
-        size="small"
-        current={current}
-        items={[
-          { title: t('system.userAccount.wizardStepBasic') },
-          { title: t('system.userAccount.wizardStepRoles') },
-        ]}
-      />
-      <div style={{ marginTop: 16, minHeight: 300 }}>
-        <BasicInfoStep form={form} hidden={current !== 0} user={user} />
-        <RolesStep
-          form={rolesForm}
-          hidden={current !== 1}
-          enabled={open && current === 1}
-          user={user}
-          savedRoleIds={savedRoleIds}
-          rolesUnavailable={rolesUnavailable}
-          rolesLoading={rolesLoading}
-          roleFormReady={roleFormReady}
-          roleOptions={roleOptions}
-          previewRoleIds={effectiveRoleIds}
-          onRolesChange={(nextRoleIds) => {
-            setRolesTouched(true)
-            setRoleIds(nextRoleIds)
-          }}
+      <section className="user-role-modal-section">
+        <h2 className="user-role-modal-section__title">
+          {t('system.userAccount.wizardStepBasic')}
+        </h2>
+        <Form
+          form={form}
+          layout="vertical"
+          initialValues={user ? userToFormValues(user) : emptyUserFormValues()}
+        >
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item
+                name="loginName"
+                label={t('system.userAccount.loginName')}
+                rules={[
+                  { required: true, whitespace: true },
+                  { max: 64 },
+                  { pattern: /^[A-Za-z0-9][A-Za-z0-9_.@-]*$/ },
+                ]}
+              >
+                <Input
+                  maxLength={64}
+                  disabled={editing}
+                  autoComplete="off"
+                  placeholder={t('system.userAccount.loginNamePlaceholder')}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name="userName"
+                label={t('system.userAccount.userName')}
+                rules={[{ required: true, whitespace: true }, { max: 64 }]}
+              >
+                <Input
+                  maxLength={64}
+                  placeholder={t('system.userAccount.userNamePlaceholder')}
+                />
+              </Form.Item>
+            </Col>
+            {editing ? null : (
+              <Col span={12}>
+                <Form.Item
+                  name="password"
+                  label={t('system.userAccount.password')}
+                  rules={[
+                    { required: true },
+                    { min: 8 },
+                    { max: 128 },
+                    {
+                      pattern: /^(?=.*[A-Za-z])(?=.*\d).+$/,
+                      message: t('system.userAccount.passwordStrength'),
+                    },
+                  ]}
+                >
+                  <Input.Password
+                    maxLength={128}
+                    autoComplete="new-password"
+                    placeholder={t('system.userAccount.passwordPlaceholder')}
+                  />
+                </Form.Item>
+              </Col>
+            )}
+            <Col span={12}>
+              <Form.Item
+                name="mobile"
+                label={t('system.userAccount.mobile')}
+                rules={[{ max: 20 }, { pattern: /^$|^1\d{10}$/ }]}
+              >
+                <Input
+                  maxLength={20}
+                  placeholder={t('system.userAccount.mobilePlaceholder')}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name="status"
+                label={t('system.userAccount.status')}
+                rules={[{ required: true }]}
+              >
+                <Select options={statusOptions} />
+              </Form.Item>
+            </Col>
+          </Row>
+        </Form>
+      </section>
+      <section className="user-role-modal-section">
+        <h2 className="user-role-modal-section__title">
+          {t('system.userAccount.wizardStepRoles')}
+        </h2>
+        <UserRoleSelectionSection
+          model={roles}
+          fieldId="user-account-editor-roles"
+          disabled={saving}
         />
-      </div>
-      <WizardFooterActions
-        current={current}
-        saving={saving}
-        previousLabel={t('system.userAccount.wizardPrevious')}
-        nextLabel={t('system.userAccount.wizardNext')}
-        onPrevious={() => setCurrent(0)}
-        onNext={() => {
-          void goNext()
-        }}
-        onSubmit={() => {
-          void submit()
-        }}
-        onClose={onClose}
-      />
+      </section>
     </Modal>
   )
 }

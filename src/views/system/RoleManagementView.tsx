@@ -7,7 +7,15 @@ import { RolePermissionMatrixModal } from '@/views/system/RolePermissionMatrixMo
 import { RoleTableCard } from '@/views/system/RoleTableCard'
 import { RoleWizardModal } from '@/views/system/RoleWizardModal'
 import { useRoleManagement } from '@/views/system/useRoleManagement'
+import '@/views/system/user-role-page.css'
 
+/**
+ * 系统设置 → 角色管理。
+ *
+ * <p>骨架 B 与用户账号页完全同构：`AppProPage`（只保留视觉隐藏的无障碍 h1）+
+ * `.settings-standard-page` 浅灰画布 + `.surface-panel` 白卡。页面内不渲染可见大标题，
+ * 面包屑已经承担页名。</p>
+ */
 export function RoleManagementView() {
   const { t } = useTranslation()
   const model = useRoleManagement()
@@ -45,8 +53,7 @@ export function RoleManagementView() {
             page={model.page}
             pageSize={model.pageSize}
             total={model.total}
-            statusPending={model.statusPending}
-            deletePending={model.deletePending}
+            mutatingId={model.mutatingId}
             onKeywordInputChange={model.setKeywordInput}
             onKeywordSearch={model.applyKeyword}
             onStatusChange={model.setStatus}
@@ -76,6 +83,7 @@ export function RoleManagementView() {
           onClose={model.closeEditor}
         />
         <RolePermissionMatrixModal
+          key={model.permissionRole?.id ?? 'none'}
           role={model.permissionRole}
           saving={model.permissionPending}
           onSave={({ id, permissions }) => {

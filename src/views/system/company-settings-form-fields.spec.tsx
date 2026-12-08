@@ -60,7 +60,7 @@ describe('CompanySettings 表单字段渲染冒烟', () => {
     vi.clearAllMocks()
   })
 
-  it('SubjectProfileFields 在 Form 内渲染基础信息字段', () => {
+  it('SubjectProfileFields 渲染扁平分段小标题与单行 3 列基础字段', () => {
     act(() => {
       root.render(
         createElement(Form, null, createElement(SubjectProfileFields)),
@@ -68,11 +68,14 @@ describe('CompanySettings 表单字段渲染冒烟', () => {
     })
     const inputs = container.querySelectorAll('input')
     expect(inputs.length).toBeGreaterThanOrEqual(2)
+    expect(container.textContent).toContain('主体资料')
     expect(container.textContent).toContain('结算主体名称')
     expect(container.textContent).toContain('税号')
+    // 3 个字段同一行等宽：span={8} → .ant-col-8
+    expect(container.querySelectorAll('.ant-col-8').length).toBe(3)
   })
 
-  it('SettlementAccountsTable 渲染空态并支持添加行回调', () => {
+  it('SettlementAccountsTable 分段标题行固定渲染「新增银行」并支持添加行回调', () => {
     const onChange = vi.fn()
     act(() => {
       root.render(
@@ -83,12 +86,14 @@ describe('CompanySettings 表单字段渲染冒烟', () => {
         ),
       )
     })
-    const emptyAddButton = Array.from(
-      container.querySelectorAll('button'),
-    ).find((button) => button.textContent?.includes('新增银行'))
-    expect(emptyAddButton).toBeTruthy()
+    expect(container.textContent).toContain('结算银行')
+    expect(container.querySelector('.ant-empty')).toBeTruthy()
+    const addButton = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent?.includes('新增银行'),
+    )
+    expect(addButton).toBeTruthy()
     act(() => {
-      emptyAddButton?.click()
+      addButton?.click()
     })
     expect(onChange).toHaveBeenCalled()
   })
@@ -115,6 +120,7 @@ describe('CompanySettings 表单字段渲染冒烟', () => {
     act(() => {
       root.render(createElement(Form, null, createElement(CompanyRemarkField)))
     })
+    expect(container.textContent).toContain('补充说明')
     expect(container.querySelector('textarea')).toBeTruthy()
   })
 })

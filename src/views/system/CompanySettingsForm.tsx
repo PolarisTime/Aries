@@ -1,8 +1,10 @@
 import { PlusOutlined } from '@ant-design/icons'
-import { Button, Card, Col, Collapse, Empty, Form, Row } from 'antd'
-import { useEffect, useMemo, useRef } from 'react'
+import { Button, Empty, Form, Tag } from 'antd'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CompanySettingProfile } from '@/api/system/company-settings'
+import { getStatusText } from '@/constants/document-status'
+import { STATUS } from '@/constants/status-constants'
 import { validateForm } from '@/lib/antd-form'
 import { message, modal } from '@/utils/antd-app'
 import {
@@ -20,10 +22,9 @@ import {
   normalizeSubmittedSettlementAccounts,
 } from './company-settings-form-model'
 import {
-  CompanySettingsPageActions,
+  CompanySettingsHeaderActions,
   CompanySettingsPageShell,
 } from './company-settings-page-shell'
-import { createEmptySettlementAccount } from './company-settings-view-utils'
 import { CompanySubjectList } from './company-subject-list'
 import { useCompanySettingsMutations } from './use-company-settings-mutations'
 
@@ -37,6 +38,17 @@ interface CompanySettingsFormProps {
   onCreateDraft: () => void
 }
 
+/**
+ * 公司设置工作台：单块白底卡内的「左 280px 主体列表 + 1px 竖线 + 右侧自适应编辑区」。
+ *
+ * <p>阶段二重构要点：</p>
+ * <ul>
+ *   <li>拆掉 `Card → Collapse → bordered Table → Input` 四层套框，编辑区改为无折叠扁平分段；</li>
+ *   <li>右侧固定页头承载「当前主体名称 + 状态标签 + 未保存更改实时提示 + 刷新/保存」，
+ *       脏状态由 `isDirtyRef` 改为 React state，页头才能实时刷新；</li>
+ *   <li>点「新增主体」后左侧列表顶部立即出现高亮的「新建主体（草稿）」条目。</li>
+ * </ul>
+ */
 export function CompanySettingsForm({
   companies,
   isFetching,
@@ -48,12 +60,12 @@ export function CompanySettingsForm({
 }: CompanySettingsFormProps) {
   const { t } = useTranslation()
   const [form] = Form.useForm<CompanySettingFormValues>()
-  const isDirtyRef = useRef(false)
+  const [isDirty, setIsDirty] = useState(false)
   const markDirty = () => {
-    isDirtyRef.current = true
+    setIsDirty(true)
   }
   const clearDirty = () => {
-    isDirtyRef.current = false
+    setIsDirty(false)
   }
   const selectedProfile = useMemo(
     () => companies.find((item) => item.id === selectedId) ?? null,
@@ -64,12 +76,17 @@ export function CompanySettingsForm({
     () => buildCompanySettingFormValues(selectedProfile),
     [selectedProfile],
   )
+  const watchedCompanyName = Form.useWatch<string | undefined>(
+    'companyName',
+    form,
+  )
+  const watchedStatus = Form.useWatch<string | undefined>('status', form)
 
   useEffect(() => {
-    if (isDirtyRef.current) return
+    if (isDirty) return
     form.resetFields()
     form.setFieldsValue(initialValues)
-  }, [form, initialValues])
+  }, [form, initialValues, isDirty])
 
   const { saveMutation, deleteMutation } = useCompanySettingsMutations({
     companies,
@@ -78,15 +95,6 @@ export function CompanySettingsForm({
     onSelectSaved,
     clearDirty,
   })
-
-  const handleAddSettlementAccount = () => {
-    const current = form.getFieldValue('settlementAccounts')
-    form.setFieldValue('settlementAccounts', [
-      ...(Array.isArray(current) ? current : []),
-      createEmptySettlementAccount(),
-    ])
-    markDirty()
-  }
 
   const handleSave = async () => {
     try {
@@ -118,7 +126,7 @@ export function CompanySettingsForm({
   }
 
   const confirmDiscardChanges = (onConfirm: () => void) => {
-    if (!isDirtyRef.current) {
+    if (!isDirty) {
       onConfirm()
       return
     }
@@ -146,7 +154,7 @@ export function CompanySettingsForm({
   }
 
   const handleDelete = (id: string) => {
-    const deletesCurrentDirtyDraft = id === selectedId && isDirtyRef.current
+    const deletesCurrentDirtyDraft = id === selectedId && isDirty
     modal.confirm({
       title: t('system.company.deleteSubject'),
       content: deletesCurrentDirtyDraft
@@ -169,68 +177,67 @@ export function CompanySettingsForm({
     })
   }
 
-  const collapseItems = [
-    {
-      key: 'profile',
-      label: t('system.companySubject.sectionTitle'),
-      children: <SubjectProfileFields />,
-    },
-    {
-      key: 'banks',
-      label: t('system.company.settlementBanks'),
-      extra: (
-        <Button
-          type="link"
-          size="small"
-          icon={<PlusOutlined />}
-          onClick={(event) => {
-            event.stopPropagation()
-            handleAddSettlementAccount()
-          }}
-        >
-          {t('system.company.addBank')}
-        </Button>
-      ),
-      children: <SettlementAccountsTable onChange={markDirty} />,
-    },
-    {
-      key: 'remark',
-      label: t('system.company.supplementNote'),
-      children: <CompanyRemarkField />,
-    },
-  ]
+  const headerName = isDraft
+    ? watchedCompanyName?.trim() || t('system.company.draftSubject')
+    : watchedCompanyName?.trim() ||
+      selectedProfile?.companyName?.trim() ||
+      t('system.companySubject.pendingCompany')
+  const headerStatus = watchedStatus || selectedProfile?.status || STATUS.NORMAL
 
   return (
-    <CompanySettingsPageShell
-      extra={
-        <CompanySettingsPageActions
-          canSave={Boolean(selectedId)}
-          loading={isFetching}
-          saving={saveMutation.isPending}
-          onRefresh={handleRefresh}
-          onSave={() => {
-            void handleSave()
-          }}
-        />
-      }
-    >
-      <div className="company-settings-page">
-        <Row gutter={[16, 16]} align="top">
-          <Col span={6}>
-            <CompanySubjectList
-              companies={companies}
-              selectedId={selectedId}
-              deletingId={
-                deleteMutation.isPending
-                  ? String(deleteMutation.variables ?? '')
-                  : null
-              }
-              onCreate={handleCreateDraft}
-              onDelete={handleDelete}
-              onSelect={handleSelect}
+    <CompanySettingsPageShell>
+      <div className="company-settings-workbench">
+        <aside className="company-settings-sidebar">
+          <CompanySubjectList
+            companies={companies}
+            selectedId={selectedId}
+            isDraft={isDraft}
+            deletingId={
+              deleteMutation.isPending
+                ? String(deleteMutation.variables ?? '')
+                : null
+            }
+            onCreate={handleCreateDraft}
+            onDelete={handleDelete}
+            onSelect={handleSelect}
+          />
+        </aside>
+        <section className="company-settings-editor">
+          <header className="company-settings-editor__header">
+            <div className="company-settings-editor__identity">
+              <span className="company-settings-editor__name">
+                {selectedId ? headerName : t('system.company.noSubjects')}
+              </span>
+              {selectedId ? (
+                <Tag
+                  color={
+                    headerStatus === STATUS.NORMAL ? 'processing' : 'default'
+                  }
+                >
+                  {getStatusText(headerStatus, t)}
+                </Tag>
+              ) : null}
+              {isDirty ? (
+                <span
+                  className="company-settings-editor__dirty"
+                  role="status"
+                  aria-live="polite"
+                >
+                  {t('system.company.unsavedChanges')}
+                </span>
+              ) : null}
+            </div>
+            <CompanySettingsHeaderActions
+              canSave={Boolean(selectedId)}
+              loading={isFetching}
+              saving={saveMutation.isPending}
+              onRefresh={handleRefresh}
+              onSave={() => {
+                void handleSave()
+              }}
             />
-          </Col>
-          <Col span={18}>
+          </header>
+          <div className="company-settings-editor__body surface-panel__body">
             {selectedId ? (
               <Form
                 key={selectedId}
@@ -239,16 +246,12 @@ export function CompanySettingsForm({
                 initialValues={initialValues}
                 onValuesChange={markDirty}
               >
-                <Card className="company-settings-editor-card" size="small">
-                  <Collapse
-                    defaultActiveKey={['profile', 'banks', 'remark']}
-                    size="small"
-                    items={collapseItems}
-                  />
-                </Card>
+                <SubjectProfileFields />
+                <SettlementAccountsTable onChange={markDirty} />
+                <CompanyRemarkField />
               </Form>
             ) : (
-              <Card>
+              <div className="company-settings-empty">
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
                   description={t('system.company.noSubjects')}
@@ -261,10 +264,10 @@ export function CompanySettingsForm({
                     {t('system.company.addSubject')}
                   </Button>
                 </Empty>
-              </Card>
+              </div>
             )}
-          </Col>
-        </Row>
+          </div>
+        </section>
       </div>
     </CompanySettingsPageShell>
   )

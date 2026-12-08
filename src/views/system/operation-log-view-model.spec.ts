@@ -4,8 +4,10 @@ import {
   applyQuickFilter,
   buildCsv,
   categoryOf,
+  draftFromFilters,
   failureSummary,
   fillTrend,
+  filtersFromDraft,
   formatDuration,
   isFailure,
   relativeTimeParts,
@@ -165,5 +167,53 @@ describe('CSV 与趋势补零', () => {
       { date: '2026-10-27', total: 0, failed: 0 },
       { date: '2026-10-28', total: 3, failed: 1 },
     ])
+  })
+})
+
+describe('筛选草稿态（文本输入不实时提交）', () => {
+  it('已提交条件回填成草稿，缺失的文本字段用空串（受控输入不回退成非受控）', () => {
+    expect(
+      draftFromFilters({
+        moduleName: '供应商报价表',
+        startTime: '2026-10-01',
+        endTime: '2026-10-28',
+      }),
+    ).toEqual({
+      keyword: '',
+      operatorName: '',
+      businessNo: '',
+      moduleName: '供应商报价表',
+      actionType: undefined,
+      resultStatus: undefined,
+      category: undefined,
+      startTime: '2026-10-01',
+      endTime: '2026-10-28',
+    })
+  })
+
+  it('草稿提交时空白文本收敛为 undefined，避免把空串传给后端', () => {
+    expect(
+      filtersFromDraft({
+        keyword: '  ',
+        operatorName: ' 张三 ',
+        businessNo: '',
+        moduleName: undefined,
+        actionType: '修改',
+        resultStatus: 'FAILED',
+        category: 'BUSINESS',
+        startTime: '2026-10-28',
+        endTime: '2026-10-28',
+      }),
+    ).toEqual({
+      keyword: undefined,
+      operatorName: '张三',
+      businessNo: undefined,
+      moduleName: undefined,
+      actionType: '修改',
+      resultStatus: 'FAILED',
+      category: 'BUSINESS',
+      startTime: '2026-10-28',
+      endTime: '2026-10-28',
+    })
   })
 })

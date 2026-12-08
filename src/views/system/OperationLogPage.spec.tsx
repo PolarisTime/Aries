@@ -151,7 +151,39 @@ describe('操作日志页（重做版）', () => {
     await flush()
   }
 
-  it('渲染指标卡、趋势与表格，失败行直接显示失败原因', async () => {
+  const click = async (node: Element | null | undefined) => {
+    await act(async () => {
+      node?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    await flush()
+  }
+
+  /** 展开高级筛选（操作人/单据号等条件默认折叠，保持筛选条 1 行）。 */
+  async function expandFilters() {
+    const toggle = Array.from(container.querySelectorAll('button')).find(
+      (button) =>
+        (button.textContent ?? '').includes(
+          i18n.t('modules.pages.operationLog.advancedFilters'),
+        ),
+    )
+    expect(toggle).toBeTruthy()
+    await click(toggle)
+  }
+
+  const typeInto = async (input: HTMLInputElement | null, value: string) => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        'value',
+      )?.set?.call(input, value)
+      input?.dispatchEvent(new Event('input', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    await flush()
+  }
+
+  it('渲染概览带、趋势与表格，失败行直接显示失败原因', async () => {
     await render()
 
     expect(container.textContent).toContain(
@@ -161,25 +193,38 @@ describe('操作日志页（重做版）', () => {
     // 结果列与时间列在表格里（不再被挤到屏幕外）
     expect(container.textContent).toContain('成功')
     expect(container.textContent).toContain('失败')
+    // 概览带收敛成单块等高条
+    expect(container.querySelector('.oplog-summary')).not.toBeNull()
   })
 
-  it('输入操作人筛选会带上 operatorName 重新查询', async () => {
+  it('操作人输入先进草稿，回车后才带上 operatorName 重新查询', async () => {
     await render()
+    await expandFilters()
+
     const operator = container.querySelector<HTMLInputElement>(
       `input[aria-label="${i18n.t('modules.pages.operationLog.operatorFilter')}"]`,
     )
     expect(operator).not.toBeNull()
+
+    // 草稿态：只敲键盘不提交，不应再触发请求（改造前每个字符都会打两次）
+    const beforeTyping = api.fetchOperationLogs.mock.calls.length
+    await typeInto(operator, '张三')
+    expect(api.fetchOperationLogs.mock.calls.length).toBe(beforeTyping)
+
     await act(async () => {
-      Object.getOwnPropertyDescriptor(
-        window.HTMLInputElement.prototype,
-        'value',
-      )?.set?.call(operator, '张三')
-      operator?.dispatchEvent(new Event('input', { bubbles: true }))
+      operator?.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          code: 'Enter',
+          bubbles: true,
+        }),
+      )
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
     await flush()
 
     const calls = api.fetchOperationLogs.mock.calls
+    expect(calls.length).toBeGreaterThan(beforeTyping)
     expect(calls.at(-1)?.[0]).toMatchObject({ operatorName: '张三', page: 0 })
   })
 
@@ -193,26 +238,32 @@ describe('操作日志页（重做版）', () => {
       ),
     )
     expect(failedTab).toBeTruthy()
-    await act(async () => {
-      failedTab?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
+    await click(failedTab)
     await flush()
 
     const calls = api.fetchOperationLogs.mock.calls
     expect(calls.at(-1)?.[0]).toMatchObject({ resultStatus: 'FAILED' })
   })
 
-  it('点「详情」打开抽屉，展示请求体与错误信息', async () => {
+  it('点整行（不再是固定「详情」列）打开抽屉，展示请求体、失败原因 Alert 与同单据时间线', async () => {
     await render()
-    const detailButton = Array.from(container.querySelectorAll('button')).find(
-      (button) => (button.getAttribute('aria-label') ?? '').includes('OP2'),
+    // 右侧固定的「详情」操作列已移除
+    expect(
+      Array.from(container.querySelectorAll('button')).some((button) =>
+        (button.getAttribute('aria-label') ?? '').includes('OP2'),
+      ),
+    ).toBe(false)
+
+    const failedRow = container.querySelector<HTMLTableRowElement>(
+      'tr.oplog-row--failed',
     )
-    expect(detailButton).toBeTruthy()
-    await act(async () => {
-      detailButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
+    expect(failedRow).not.toBeNull()
+    expect(failedRow?.getAttribute('title')).toBe(
+      i18n.t('modules.pages.operationLog.rowDetailHint'),
+    )
+    expect(failedRow?.getAttribute('aria-label')).toContain('OP2')
+
+    await click(failedRow)
     await flush()
 
     const drawer = document.querySelector('.oplog-drawer')
@@ -221,5 +272,8 @@ describe('操作日志页（重做版）', () => {
     expect(document.body.textContent).toContain(
       i18n.t('modules.pages.operationLog.sectionRequest'),
     )
+    // 失败原因升级成 error Alert，同单据记录升级成可点击时间线
+    expect(document.querySelector('.oplog-failure-alert')).not.toBeNull()
+    expect(document.querySelector('.oplog-timeline-link')).not.toBeNull()
   })
 })
