@@ -26,6 +26,8 @@ interface Props {
   onThemeModeChange: (value: ThemeMode) => void
   editorActionPlacement: EditorActionPlacement
   onEditorActionPlacementChange: (value: EditorActionPlacement) => void
+  selectRecentEnabled: boolean
+  onSelectRecentEnabledChange: (value: boolean) => void
   contextMenu: AppliedContextMenuSettings
   onToggleContextMenuAction: (actionKey: string, visible: boolean) => void
   onContextMenuGroupVisibleChange: (

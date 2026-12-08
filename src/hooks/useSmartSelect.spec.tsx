@@ -44,6 +44,7 @@ import {
   readSection,
   resetUserSettingsSyncForTests,
 } from '@/services/user-settings-sync'
+import { useUiSettingsStore } from '@/stores/uiSettingsStore'
 import {
   SELECT_USAGE_SECTION,
   type SelectUsageSectionValue,
@@ -93,6 +94,7 @@ describe('useSmartSelect —— 两段分组、打开冻结、搜索平铺与云
       globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = true
     window.localStorage.clear()
+    useUiSettingsStore.getState().clearSettings()
     resetSelectUsageStoreForTests()
     resetUserSettingsBindingsForTests()
     resetUserSettingsSyncForTests()
@@ -120,6 +122,7 @@ describe('useSmartSelect —— 两段分组、打开冻结、搜索平铺与云
   afterEach(() => {
     act(() => root.unmount())
     container.remove()
+    useUiSettingsStore.getState().clearSettings()
     resetSelectUsageStoreForTests()
     resetUserSettingsBindingsForTests()
     resetUserSettingsSyncForTests()
@@ -278,5 +281,39 @@ describe('useSmartSelect —— 两段分组、打开冻结、搜索平铺与云
     })
     expect(latest.isGrouped).toBe(false)
     expect(getDomainUsageScores('customer').size).toBe(0)
+  })
+
+  it('个人设置关闭「下拉最近常用」后立即恢复原排序且不再记录，重新开启保留历史记录', async () => {
+    await bootstrapUserSettings()
+    await mount({ domain: 'customer', options: CUSTOMER_OPTIONS })
+
+    act(() => {
+      latest.onSelect('c7', CUSTOMER_OPTIONS[6])
+    })
+    expect(latest.isGrouped).toBe(true)
+    expect(latest.showSearch.filterSort).toBeTypeOf('function')
+
+    // 关闭开关：立即恢复平铺原顺序、搜索态不重排、选中新项不再写入记录
+    act(() => {
+      useUiSettingsStore.getState().setSettings({ selectRecentEnabled: false })
+    })
+    expect(latest.isGrouped).toBe(false)
+    expect(latest.options).toEqual(CUSTOMER_OPTIONS)
+    expect(latest.showSearch.filterSort).toBeUndefined()
+
+    act(() => {
+      latest.onSelect('c5', CUSTOMER_OPTIONS[4])
+    })
+    expect(getDomainUsageScores('customer').get('c5')).toBeUndefined()
+    expect(getDomainUsageScores('customer').get('c7')).toBe(1)
+
+    // 重新开启：保留原有历史记录并恢复分组与 filterSort
+    act(() => {
+      useUiSettingsStore.getState().setSettings({ selectRecentEnabled: true })
+    })
+    expect(latest.isGrouped).toBe(true)
+    expect(latest.showSearch.filterSort).toBeTypeOf('function')
+    const recentGroup = latest.options[0] as SmartSelectOptionGroup
+    expect(recentGroup.options.map((o) => o.value)).toEqual(['c7'])
   })
 })

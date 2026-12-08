@@ -1,15 +1,14 @@
 import { Select, Spin } from 'antd'
 import i18next from 'i18next'
-import { useMemo } from 'react'
-import { useSmartSelect } from '@/hooks/useSmartSelect'
 import type { ModuleLineItem } from '@/types/module-page'
+import { createStructuredMaterialFilterOption } from '@/utils/pinyin-search'
 import { asString } from '@/utils/type-narrowing'
 import {
   type MaterialSelectOption,
   withCurrentMaterialOption,
 } from './module-editor-material-options'
 
-/** 商品下拉的服务端搜索控制器：输入时回调关键词，关闭下拉时复位。 */
+/** 商品类下拉服务端搜索防抖间隔。 */
 export interface MaterialSearchController {
   searching: boolean
   onSearch: (keyword: string) => void
@@ -23,8 +22,10 @@ interface Props {
   onChange: (materialId: string) => void
 }
 
+const filterMaterialOption = createStructuredMaterialFilterOption()
+
 /**
- * 商品编码单元格下拉：本地结构化/拼音过滤、个人常用智能排序与服务端搜索并用。
+ * 商品编码单元格下拉：本地结构化/拼音过滤与服务端搜索并用，始终保持原始排序（不启用「最近常用」分组）。
  * 本地只预加载首页 200 条，超出部分必须依赖输入关键词触发服务端搜索。
  */
 export function ModuleEditorMaterialSelect({
@@ -34,35 +35,26 @@ export function ModuleEditorMaterialSelect({
   onChange,
 }: Props) {
   const materialValue = asString(record.materialId).trim()
-  const mergedOptions = useMemo(
-    () => withCurrentMaterialOption(options, record),
-    [options, record],
-  )
-  const smartSelect = useSmartSelect<MaterialSelectOption>({
-    domain: 'material',
-    options: mergedOptions,
-    searchMode: 'material',
-    onSearch: search.onSearch,
-    onOpenChange: (open) => {
-      if (!open) {
-        search.onClose()
-      }
-    },
-  })
 
   return (
     <Select
       value={materialValue || undefined}
-      showSearch={smartSelect.showSearch}
+      showSearch={{
+        filterOption: filterMaterialOption,
+        onSearch: search.onSearch,
+      }}
       allowClear
       className="w-full"
       placeholder={i18next.t('modules.itemColumns.materialSearchPlaceholder')}
       optionLabelProp="label"
       notFoundContent={search.searching ? <Spin size="small" /> : undefined}
-      onOpenChange={smartSelect.onOpenChange}
-      onSelect={smartSelect.onSelect}
+      onOpenChange={(open) => {
+        if (!open) {
+          search.onClose()
+        }
+      }}
       onChange={(selectedValue) => onChange(String(selectedValue || ''))}
-      options={smartSelect.options}
+      options={withCurrentMaterialOption(options, record)}
     />
   )
 }

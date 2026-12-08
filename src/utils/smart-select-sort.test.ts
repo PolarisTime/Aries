@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildSmartSelectDisplayOptions,
-  computeMaterialMatchRank,
   computePinyinMatchRank,
   createSmartSelectFilterSort,
   SMART_SELECT_MAX_RECENT,
@@ -139,7 +138,6 @@ describe('smart-select-sort —— 两段分组与相关性排序', () => {
     const sort = createSmartSelectFilterSort({
       options,
       scores,
-      searchMode: 'pinyin',
     })
 
     const chineseMatches = [
@@ -164,56 +162,5 @@ describe('smart-select-sort —— 两段分组与相关性排序', () => {
       'initials-high',
       'initials-low',
     ])
-  })
-
-  it('商品结构化相关性排序：精确规格/品牌前缀优先，同档按个人常用度破平局', () => {
-    const items = [
-      {
-        label: '永钢 | 直条 | HRB400E | 12 | 9米',
-        value: 'm1',
-        brand: '永钢',
-        material: 'HRB400E',
-        spec: '12',
-        code: '100001',
-      },
-      {
-        label: '中天 | 直条 | HRB400E | 12 | 9米',
-        value: 'm2',
-        brand: '中天',
-        material: 'HRB400E',
-        spec: '12',
-        code: '100002',
-      },
-      {
-        label: '新中天 | 直条 | HRB400E | 12 | 9米',
-        value: 'm3',
-        brand: '新中天',
-        material: 'HRB400E',
-        spec: '12',
-        code: '100003',
-      },
-    ]
-    const scores = new Map([
-      ['m3', 20],
-      ['m2', 5],
-    ])
-    const sort = createSmartSelectFilterSort({
-      options: items,
-      scores,
-      searchMode: 'material',
-    })
-
-    expect(computeMaterialMatchRank('中天', items[1])).toBe(0)
-    expect(computeMaterialMatchRank('中天', items[2])).toBe(4)
-
-    const ranked = [items[2], items[1]].sort((a, b) =>
-      sort(a, b, { searchValue: '中天' }),
-    )
-    expect(ranked.map((item) => item.value)).toEqual(['m2', 'm3'])
-
-    const specRanked = [items[0], items[1]].sort((a, b) =>
-      sort(a, b, { searchValue: '12' }),
-    )
-    expect(specRanked.map((item) => item.value)).toEqual(['m2', 'm1'])
   })
 })

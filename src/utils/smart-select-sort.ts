@@ -1,7 +1,4 @@
-import {
-  buildPinyinSearchTokens,
-  type StructuredMaterialOption,
-} from '@/utils/pinyin-search'
+import { buildPinyinSearchTokens } from '@/utils/pinyin-search'
 
 /**
  * 下拉智能排序的纯排序与两段分组引擎（全站唯一实现出口）。
@@ -212,55 +209,11 @@ export function computePinyinMatchRank(
   return 4
 }
 
-/**
- * 商品结构化搜索相关性分档（与 `createStructuredMaterialFilterOption` 同口径）：
- * 0 规格精确/品牌精确/编码精确 → 1 品牌/编码/材质前缀 → 2 品牌首字母前缀 → 3 品牌全拼前缀 → 4 其它匹配。
- */
-export function computeMaterialMatchRank(
-  rawInput: string,
-  option: StructuredMaterialOption & { label?: unknown },
-): number {
-  const query = asNormalizedSearchText(rawInput)
-  if (!query) return 4
-
-  const keywords = query.split(/\s+/).filter(Boolean)
-  const code = asNormalizedSearchText(option.code)
-  const brand = asNormalizedSearchText(option.brand)
-  const material = asNormalizedSearchText(option.material)
-  const spec = asNormalizedSearchText(option.spec)
-  const [fullPinyin = '', initials = ''] = buildPinyinSearchTokens(brand)
-
-  let bestRank = 4
-  for (const keyword of keywords) {
-    let rank = 4
-    if (/^\d+$/.test(keyword)) {
-      if (spec === keyword || code === keyword) {
-        rank = 0
-      } else if (code.startsWith(keyword) || material.startsWith(keyword)) {
-        rank = 1
-      }
-    } else if (brand === keyword || material === keyword) {
-      rank = 0
-    } else if (brand.startsWith(keyword) || material.startsWith(keyword)) {
-      rank = 1
-    } else if (initials && initials.startsWith(keyword)) {
-      rank = 2
-    } else if (fullPinyin && fullPinyin.startsWith(keyword)) {
-      rank = 3
-    }
-    if (rank < bestRank) {
-      bestRank = rank
-    }
-  }
-  return bestRank
-}
-
 export interface CreateSmartFilterSortInput<
   OptionType extends SmartSelectBaseOption,
 > {
   options: readonly OptionType[]
   scores: ReadonlyMap<string, number>
-  searchMode: 'pinyin' | 'material'
   searchTextProp?: string
   pinnedTopValues?: ReadonlySet<string>
   pinnedBottomValues?: ReadonlySet<string>
@@ -278,7 +231,6 @@ export function createSmartSelectFilterSort<
 >({
   options,
   scores,
-  searchMode,
   searchTextProp,
   pinnedTopValues,
   pinnedBottomValues,
@@ -315,14 +267,8 @@ export function createSmartSelectFilterSort<
 
     const searchValue = info?.searchValue ?? ''
     if (searchValue.trim()) {
-      const rankA =
-        searchMode === 'material'
-          ? computeMaterialMatchRank(searchValue, optionA)
-          : computePinyinMatchRank(searchValue, optionA, searchTextProp)
-      const rankB =
-        searchMode === 'material'
-          ? computeMaterialMatchRank(searchValue, optionB)
-          : computePinyinMatchRank(searchValue, optionB, searchTextProp)
+      const rankA = computePinyinMatchRank(searchValue, optionA, searchTextProp)
+      const rankB = computePinyinMatchRank(searchValue, optionB, searchTextProp)
       if (rankA !== rankB) {
         return rankA - rankB
       }

@@ -8,9 +8,10 @@ import {
   subscribeSelectUsage,
 } from '@/services/select-usage-store'
 import {
-  createPinyinFilterOption,
-  createStructuredMaterialFilterOption,
-} from '@/utils/pinyin-search'
+  isSelectRecentEnabled,
+  useUiSettingsStore,
+} from '@/stores/uiSettingsStore'
+import { createPinyinFilterOption } from '@/utils/pinyin-search'
 import { buildDomainScoreMap } from '@/utils/select-usage-model'
 import {
   buildSmartSelectDisplayOptions,
@@ -22,7 +23,6 @@ import {
 
 const EMPTY_SCORES: ReadonlyMap<string, number> = new Map()
 const defaultPinyinFilter = createPinyinFilterOption()
-const defaultMaterialFilter = createStructuredMaterialFilterOption()
 
 function isOptionGroup<OptionType extends SmartSelectBaseOption>(
   entry: SmartSelectOptionEntry<OptionType> | undefined,
@@ -41,8 +41,6 @@ export interface UseSmartSelectParams<
   pinnedTopOptions?: readonly OptionType[]
   /** 固定置底项（如费用快捷新增），不参与分组与 Frecency 记录。 */
   pinnedBottomOptions?: readonly OptionType[]
-  /** 搜索过滤策略：默认中文 + 拼音；商品下拉使用结构化过滤。 */
-  searchMode?: 'pinyin' | 'material'
   /** 可选自定义搜索字段名（透传给 `createPinyinFilterOption`）。 */
   searchTextProp?: string
   /** 额外排除记录的选项值（置顶/置底项与 disabled 项已自动排除）。 */
@@ -62,7 +60,7 @@ export interface SmartSelectShowSearchConfig<
     input: string,
     option?: SmartSelectOptionEntry<OptionType>,
   ) => boolean
-  filterSort: (
+  filterSort?: (
     optionA: SmartSelectOptionEntry<OptionType>,
     optionB: SmartSelectOptionEntry<OptionType>,
     info: { searchValue: string },
@@ -100,7 +98,6 @@ export function useSmartSelect<OptionType extends SmartSelectBaseOption>({
   options,
   pinnedTopOptions,
   pinnedBottomOptions,
-  searchMode = 'pinyin',
   searchTextProp,
   ignoreUsageValues,
   onSearch,
@@ -108,6 +105,10 @@ export function useSmartSelect<OptionType extends SmartSelectBaseOption>({
   onOpenChange,
 }: UseSmartSelectParams<OptionType>): UseSmartSelectResult<OptionType> {
   const { t } = useTranslation()
+  const selectRecentEnabled = useUiSettingsStore((state) =>
+    isSelectRecentEnabled(state.settings),
+  )
+  const effectiveDomain = selectRecentEnabled ? domain : undefined
   const [searchValue, setSearchValue] = useState('')
   /** 打开面板瞬间捕获的 Frecency 快照，面板开启期间保持不变以防列表跳动。 */
   const [frozenScores, setFrozenScores] = useState<ReadonlyMap<
@@ -122,10 +123,10 @@ export function useSmartSelect<OptionType extends SmartSelectBaseOption>({
   )
 
   const activeScores = useMemo(() => {
-    if (!domain) return EMPTY_SCORES
+    if (!effectiveDomain) return EMPTY_SCORES
     if (frozenScores !== null) return frozenScores
-    return buildDomainScoreMap(usageSnapshot, domain, Date.now())
-  }, [domain, frozenScores, usageSnapshot])
+    return buildDomainScoreMap(usageSnapshot, effectiveDomain, Date.now())
+  }, [effectiveDomain, frozenScores, usageSnapshot])
 
   const pinnedTopValues = useMemo(() => {
     if (!pinnedTopOptions?.length) return undefined
@@ -163,12 +164,6 @@ export function useSmartSelect<OptionType extends SmartSelectBaseOption>({
   )
 
   const baseFilterOption = useMemo(() => {
-    if (searchMode === 'material') {
-      return defaultMaterialFilter as (
-        input: string,
-        option?: OptionType,
-      ) => boolean
-    }
     if (!searchTextProp) {
       return defaultPinyinFilter as (
         input: string,
@@ -179,7 +174,7 @@ export function useSmartSelect<OptionType extends SmartSelectBaseOption>({
       input: string,
       option?: OptionType,
     ) => boolean
-  }, [searchMode, searchTextProp])
+  }, [searchTextProp])
 
   const filterOption = useMemo(() => {
     return (input: string, option?: SmartSelectOptionEntry<OptionType>) => {
@@ -199,7 +194,6 @@ export function useSmartSelect<OptionType extends SmartSelectBaseOption>({
       createSmartSelectFilterSort({
         options,
         scores: activeScores,
-        searchMode,
         searchTextProp,
         pinnedTopValues,
         pinnedBottomValues,
@@ -209,7 +203,6 @@ export function useSmartSelect<OptionType extends SmartSelectBaseOption>({
       options,
       pinnedBottomValues,
       pinnedTopValues,
-      searchMode,
       searchTextProp,
     ],
   )
@@ -241,7 +234,7 @@ export function useSmartSelect<OptionType extends SmartSelectBaseOption>({
     if (isOptionGroup(option)) {
       return
     }
-    if (domain && !option.disabled) {
+    if (effectiveDomain && !option.disabled) {
       const normalizedKey = String(value ?? '').trim()
       const ignored =
         !normalizedKey ||
@@ -249,7 +242,7 @@ export function useSmartSelect<OptionType extends SmartSelectBaseOption>({
         Boolean(pinnedBottomValues?.has(normalizedKey)) ||
         Boolean(ignoreUsageValues?.has(normalizedKey))
       if (!ignored) {
-        recordSelectUsage(domain, normalizedKey)
+        recordSelectUsage(effectiveDomain, normalizedKey)
       }
     }
     onSelect?.(value, option)
@@ -257,7 +250,9 @@ export function useSmartSelect<OptionType extends SmartSelectBaseOption>({
 
   const handleOpenChange = (open: boolean) => {
     if (open) {
-      setFrozenScores(domain ? getDomainUsageScores(domain) : null)
+      setFrozenScores(
+        effectiveDomain ? getDomainUsageScores(effectiveDomain) : null,
+      )
     } else {
       setFrozenScores(null)
       setSearchValue('')
@@ -270,7 +265,7 @@ export function useSmartSelect<OptionType extends SmartSelectBaseOption>({
     isGrouped,
     showSearch: {
       filterOption,
-      filterSort,
+      ...(effectiveDomain ? { filterSort } : {}),
       onSearch: handleSearch,
     },
     onSelect: handleSelect,

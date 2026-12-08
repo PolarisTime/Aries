@@ -5,8 +5,8 @@
  * 共享选项解析器函数对象上，读取端不再依赖函数引用相等，拆 chunk 或混版本窗口内不会静默失效。</p>
  *
  * <p>刻意只覆盖**主数据/业务实体**域（客户、项目、供应商、承运商、仓库、结算主体、资金账户、
- * 品牌、商品、费用项、车牌、取价地区）。状态、方向、结算方式、长度等固定枚举与自然数值序列
- * 不打标记，保持固定顺序。</p>
+ * 品牌、费用项、车牌、取价地区）。商品选择框始终保持原始排序不参与智能排序；状态、方向、
+ * 结算方式、长度等固定枚举与自然数值序列同样不打标记，保持固定顺序。</p>
  */
 export const SMART_SELECT_DOMAIN_TAG = Symbol.for('leo.smartSelectDomain')
 
@@ -21,7 +21,6 @@ export type SmartSelectDomain =
   | 'settlementCompany'
   | 'settlementAccount'
   | 'brand'
-  | 'material'
   | 'expense'
   | 'quoteRegion'
 
@@ -36,7 +35,6 @@ export const SMART_SELECT_DOMAINS: ReadonlySet<SmartSelectDomain> = new Set([
   'settlementCompany',
   'settlementAccount',
   'brand',
-  'material',
   'expense',
   'quoteRegion',
 ])

@@ -100,6 +100,8 @@ type PersonalSettingsHostProps = {
   layoutMode: LayoutMode
   editorActionPlacement: EditorActionPlacement
   onEditorActionPlacementChange: (value: EditorActionPlacement) => void
+  selectRecentEnabled: boolean
+  onSelectRecentEnabledChange: (value: boolean) => void
   onClose: () => void
   onFontSizeChange: (value: number) => void
   onLayoutModeChange: (value: LayoutMode) => void
@@ -123,6 +125,8 @@ function PersonalSettingsHost({
   layoutMode,
   editorActionPlacement,
   onEditorActionPlacementChange,
+  selectRecentEnabled,
+  onSelectRecentEnabledChange,
   onClose,
   onFontSizeChange,
   onLayoutModeChange,
@@ -149,6 +153,8 @@ function PersonalSettingsHost({
       onLayoutModeChange={onLayoutModeChange}
       editorActionPlacement={editorActionPlacement}
       onEditorActionPlacementChange={onEditorActionPlacementChange}
+      selectRecentEnabled={selectRecentEnabled}
+      onSelectRecentEnabledChange={onSelectRecentEnabledChange}
       themeMode={themeMode}
       onThemeModeChange={onThemeModeChange}
       contextMenu={contextMenu}
@@ -192,6 +198,8 @@ export function AppLayout() {
     setThemeMode,
     editorActionPlacement,
     setEditorActionPlacement,
+    selectRecentEnabled,
+    setSelectRecentEnabled,
     contextMenu,
     toggleContextMenuAction,
     setContextMenuGroupVisible,
@@ -437,6 +445,8 @@ export function AppLayout() {
         onThemeModeChange={setThemeMode}
         editorActionPlacement={editorActionPlacement}
         onEditorActionPlacementChange={setEditorActionPlacement}
+        selectRecentEnabled={selectRecentEnabled}
+        onSelectRecentEnabledChange={setSelectRecentEnabled}
         contextMenu={contextMenu}
         onToggleContextMenuAction={toggleContextMenuAction}
         onContextMenuGroupVisibleChange={setContextMenuGroupVisible}

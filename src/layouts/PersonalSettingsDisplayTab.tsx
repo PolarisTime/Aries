@@ -1,4 +1,4 @@
-import { Button, Radio, Select } from 'antd'
+import { Button, Radio, Select, Switch } from 'antd'
 import { useTranslation } from 'react-i18next'
 import {
   fontSizeOptions,
@@ -16,6 +16,8 @@ interface Props {
   themeMode: ThemeMode
   editorActionPlacement: EditorActionPlacement
   onEditorActionPlacementChange: (value: EditorActionPlacement) => void
+  selectRecentEnabled: boolean
+  onSelectRecentEnabledChange: (value: boolean) => void
   onFontSizeChange: (value: number) => void
   onLayoutModeChange: (value: LayoutMode) => void
   onThemeModeChange: (value: ThemeMode) => void
@@ -29,6 +31,8 @@ export function PersonalSettingsDisplayTab({
   themeMode,
   editorActionPlacement,
   onEditorActionPlacementChange,
+  selectRecentEnabled,
+  onSelectRecentEnabledChange,
   onFontSizeChange,
   onLayoutModeChange,
   onThemeModeChange,
@@ -137,6 +141,21 @@ export function PersonalSettingsDisplayTab({
             (item) => item.value === editorActionPlacement,
           )?.description
         }
+      </div>
+      <div className="personal-setting-block">
+        <div className="personal-setting-row">
+          <span className="personal-setting-label">
+            {t('layouts.settings.selectRecent.label')}
+          </span>
+          <Switch
+            checked={selectRecentEnabled}
+            aria-label={t('layouts.settings.selectRecent.label')}
+            onChange={onSelectRecentEnabledChange}
+          />
+        </div>
+        <div className="personal-layout-mode-desc">
+          {t('layouts.settings.selectRecent.desc')}
+        </div>
       </div>
       <div className="personal-setting-actions">
         <Button onClick={onResetDisplay}>

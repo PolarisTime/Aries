@@ -3,7 +3,9 @@ import { contextMenuActionKeysByGroup } from '@/layouts/context-menu-actions'
 import {
   type ContextMenuSettings,
   DEFAULT_EDITOR_ACTION_PLACEMENT,
+  DEFAULT_SELECT_RECENT_ENABLED,
   type EditorActionPlacement,
+  isSelectRecentEnabled,
   type PersonalSettings,
   type ThemeMode,
   useUiSettingsStore,
@@ -57,6 +59,7 @@ function normalizePersonalSettings(
     editorActionPlacement: normalizeEditorActionPlacement(
       settings?.editorActionPlacement,
     ),
+    selectRecentEnabled: isSelectRecentEnabled(settings),
     fontSize: settings?.fontSize || defaultFontSize,
     layoutMode:
       settings?.layoutMode === 'top' || settings?.layoutMode === 'sider'
@@ -125,6 +128,12 @@ export function usePersonalSettings(options: UsePersonalSettingsOptions = {}) {
     useState<EditorActionPlacement>(initialSettings.editorActionPlacement)
   const [appliedEditorActionPlacement, setAppliedEditorActionPlacement] =
     useState<EditorActionPlacement>(initialSettings.editorActionPlacement)
+  const [selectRecentEnabled, setSelectRecentEnabled] = useState(
+    initialSettings.selectRecentEnabled,
+  )
+  const [appliedSelectRecentEnabled, setAppliedSelectRecentEnabled] = useState(
+    initialSettings.selectRecentEnabled,
+  )
   const [contextMenu, setContextMenu] = useState<AppliedContextMenuSettings>(
     initialSettings.contextMenu,
   )
@@ -176,6 +185,8 @@ export function usePersonalSettings(options: UsePersonalSettingsOptions = {}) {
     setAppliedThemeMode(normalized.themeMode)
     setEditorActionPlacement(normalized.editorActionPlacement)
     setAppliedEditorActionPlacement(normalized.editorActionPlacement)
+    setSelectRecentEnabled(normalized.selectRecentEnabled)
+    setAppliedSelectRecentEnabled(normalized.selectRecentEnabled)
     setContextMenu(normalized.contextMenu)
     setAppliedContextMenu(normalized.contextMenu)
   }
@@ -197,6 +208,7 @@ export function usePersonalSettings(options: UsePersonalSettingsOptions = {}) {
     setLayoutMode(appliedLayoutMode)
     setThemeMode(appliedThemeMode)
     setEditorActionPlacement(appliedEditorActionPlacement)
+    setSelectRecentEnabled(appliedSelectRecentEnabled)
     setContextMenu(appliedContextMenu)
     setVisible(false)
   }
@@ -206,6 +218,7 @@ export function usePersonalSettings(options: UsePersonalSettingsOptions = {}) {
     setLayoutMode(defaultLayoutMode)
     setThemeMode('system')
     setEditorActionPlacement(DEFAULT_EDITOR_ACTION_PLACEMENT)
+    setSelectRecentEnabled(DEFAULT_SELECT_RECENT_ENABLED)
     setContextMenu(DEFAULT_CONTEXT_MENU_SETTINGS)
   }
 
@@ -214,12 +227,14 @@ export function usePersonalSettings(options: UsePersonalSettingsOptions = {}) {
     setAppliedLayoutMode(layoutMode)
     setAppliedThemeMode(themeMode)
     setAppliedEditorActionPlacement(editorActionPlacement)
+    setAppliedSelectRecentEnabled(selectRecentEnabled)
     setAppliedContextMenu(contextMenu)
     persistSettings({
       fontSize,
       layoutMode,
       themeMode,
       editorActionPlacement,
+      selectRecentEnabled,
       contextMenu,
     })
     window.dispatchEvent(new CustomEvent('personal-settings-changed'))
@@ -240,6 +255,9 @@ export function usePersonalSettings(options: UsePersonalSettingsOptions = {}) {
     editorActionPlacement,
     appliedEditorActionPlacement,
     setEditorActionPlacement,
+    selectRecentEnabled,
+    appliedSelectRecentEnabled,
+    setSelectRecentEnabled,
     contextMenu,
     appliedContextMenu,
     toggleContextMenuAction,

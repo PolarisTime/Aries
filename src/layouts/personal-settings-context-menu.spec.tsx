@@ -135,4 +135,45 @@ describe('个人设置 · 右键菜单', () => {
     })
     expect(normalized).toEqual({ fontSize: 15 })
   })
+
+  it('下拉最近常用开关: 默认开启，草稿修改保存/取消回滚/恢复默认，且只保留布尔值', () => {
+    render()
+    expect(current().selectRecentEnabled).toBe(true)
+
+    // 草稿修改不落库，取消后回滚
+    act(() => current().setSelectRecentEnabled(false))
+    expect(current().selectRecentEnabled).toBe(false)
+    expect(
+      useUiSettingsStore.getState().settings?.selectRecentEnabled,
+    ).toBeUndefined()
+
+    act(() => current().close())
+    expect(current().selectRecentEnabled).toBe(true)
+
+    // 保存后落库
+    act(() => current().setSelectRecentEnabled(false))
+    act(() => current().save())
+    expect(useUiSettingsStore.getState().settings?.selectRecentEnabled).toBe(
+      false,
+    )
+
+    // 重开后读取已保存的 false
+    render()
+    expect(current().selectRecentEnabled).toBe(false)
+
+    // 恢复默认后回到 true
+    act(() => current().reset())
+    expect(current().selectRecentEnabled).toBe(true)
+
+    // 归一化保留合法布尔并过滤非法值
+    expect(
+      normalizePersonalSettings({ selectRecentEnabled: false })
+        ?.selectRecentEnabled,
+    ).toBe(false)
+    expect(
+      normalizePersonalSettings({
+        selectRecentEnabled: 'false' as unknown as boolean,
+      }),
+    ).toBeNull()
+  })
 })

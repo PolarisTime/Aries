@@ -5,6 +5,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/i18n'
+import { SELECT_USAGE_SECTION } from '@/utils/select-usage-model'
 import type { MaterialSelectOption } from './module-editor-material-options'
 import { ModuleEditorMaterialSelect } from './module-editor-material-select'
 
@@ -146,5 +147,65 @@ describe('ModuleEditorMaterialSelect', () => {
     await flushAsync()
 
     expect(container.textContent).toContain('泸钢 | 盘螺 | HRB400E | 10 | -')
+  })
+
+  it('不启用「最近常用」分组且保持原始排序，选中不写入 selectUsage', async () => {
+    const manyOptions: MaterialSelectOption[] = Array.from(
+      { length: 7 },
+      (_, index) => ({
+        label: `品牌${index + 1} | 盘螺 | HRB400E | ${8 + index} | -`,
+        value: `mat-${index + 1}`,
+        code: `10000${index + 1}`,
+        brand: `品牌${index + 1}`,
+        material: 'HRB400E',
+        category: '盘螺',
+        spec: String(8 + index),
+        length: '-',
+      }),
+    )
+
+    act(() => {
+      root.render(
+        createElement(ModuleEditorMaterialSelect, {
+          record: { id: 'row-1' },
+          options: manyOptions,
+          search: {
+            searching: false,
+            onSearch: () => {},
+            onClose: () => {},
+          },
+          onChange: () => {},
+        }),
+      )
+    })
+    await flushAsync()
+
+    const selector = container.querySelector('.ant-select')
+    expect(selector).toBeTruthy()
+    act(() => {
+      selector?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    })
+    await flushAsync()
+
+    const optionEls = Array.from(
+      document.body.querySelectorAll('.ant-select-item-option-content'),
+    )
+    expect(optionEls.map((el) => el.textContent)).toEqual(
+      manyOptions.map((item) => item.label),
+    )
+    expect(document.body.textContent).not.toContain('最近常用')
+
+    const targetOption = document.body.querySelectorAll(
+      '.ant-select-item-option',
+    )[5]
+    act(() => {
+      targetOption?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    await flushAsync()
+
+    const rawMirror = window.localStorage.getItem(
+      `aries-user-settings:${SELECT_USAGE_SECTION}`,
+    )
+    expect(rawMirror).toBeNull()
   })
 })

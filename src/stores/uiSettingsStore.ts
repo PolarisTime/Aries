@@ -36,12 +36,16 @@ export type EditorActionPlacement = 'top' | 'bottom'
 
 export const DEFAULT_EDITOR_ACTION_PLACEMENT: EditorActionPlacement = 'top'
 
+export const DEFAULT_SELECT_RECENT_ENABLED = true
+
 export interface PersonalSettings {
   fontSize?: number
   layoutMode?: LayoutMode
   themeMode?: ThemeMode
   /** 单据动作按钮的位置；缺省 `top`。 */
   editorActionPlacement?: EditorActionPlacement
+  /** 下拉选择是否启用「最近常用」智能排序；缺省 `true`（开启）。 */
+  selectRecentEnabled?: boolean
   /** 行右键菜单的显示偏好；缺省 = 三组全显示。 */
   contextMenu?: ContextMenuSettings
 }
@@ -138,12 +142,23 @@ export function normalizePersonalSettings(
   ) {
     settings.editorActionPlacement = candidate.editorActionPlacement
   }
+  if (typeof candidate.selectRecentEnabled === 'boolean') {
+    settings.selectRecentEnabled = candidate.selectRecentEnabled
+  }
   const contextMenu = normalizeContextMenuSettings(candidate.contextMenu)
   if (contextMenu) {
     settings.contextMenu = contextMenu
   }
 
   return Object.keys(settings).length > 0 ? settings : null
+}
+
+/** 读取下拉「最近常用」是否开启（唯一口径，缺省开启）。 */
+export function isSelectRecentEnabled(
+  settings: PersonalSettings | null | undefined = useUiSettingsStore.getState()
+    .settings,
+): boolean {
+  return settings?.selectRecentEnabled ?? DEFAULT_SELECT_RECENT_ENABLED
 }
 
 function readPersistedPersonalSettings(

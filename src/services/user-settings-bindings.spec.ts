@@ -101,16 +101,20 @@ describe('用户设置同步接线', () => {
     void i18next.changeLanguage('zh-CN')
   })
 
-  it('个人设置变更写入 ui 分片（含 locale / toursSeen）', () => {
-    useUiSettingsStore
-      .getState()
-      .setSettings({ fontSize: 16, themeMode: 'dark', layoutMode: 'sider' })
+  it('个人设置变更写入 ui 分片（含 locale / toursSeen / selectRecentEnabled）', () => {
+    useUiSettingsStore.getState().setSettings({
+      fontSize: 16,
+      themeMode: 'dark',
+      layoutMode: 'sider',
+      selectRecentEnabled: false,
+    })
 
     const ui = readSection<UiSettingsSectionValue>('ui')
     expect(ui).toMatchObject({
       fontSize: 16,
       themeMode: 'dark',
       layoutMode: 'sider',
+      selectRecentEnabled: false,
       locale: 'zh-CN',
       toursSeen: [],
     })
@@ -120,12 +124,14 @@ describe('用户设置同步接线', () => {
     applyUiSettingsSection({
       fontSize: 18,
       themeMode: 'system',
+      selectRecentEnabled: false,
       locale: 'en-US',
     })
 
     expect(useUiSettingsStore.getState().settings).toMatchObject({
       fontSize: 18,
       themeMode: 'system',
+      selectRecentEnabled: false,
     })
     expect(i18next.language).toBe('en-US')
   })

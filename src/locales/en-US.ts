@@ -2332,6 +2332,10 @@ export const enUS = {
         bottomDesc:
           'Pinned to the bottom-right of the dialog so they stay visible while scrolling.',
       },
+      selectRecent: {
+        label: 'Recently used in dropdowns',
+        desc: 'Pin "Recently used" and sort by usage frequency in entity dropdowns such as customers, projects, suppliers, and warehouses; turn off to restore original order (material dropdown always keeps original order).',
+      },
       theme: {
         light: 'Light',
         dark: 'Dark',

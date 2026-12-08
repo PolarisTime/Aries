@@ -13,6 +13,7 @@ import {
   patchUserSection,
   readSection,
 } from '@/services/user-settings-sync'
+import { isSelectRecentEnabled } from '@/stores/uiSettingsStore'
 import {
   buildDomainScoreMap,
   normalizeSelectUsageSection,
@@ -85,6 +86,7 @@ export function recordSelectUsage(
   value: unknown,
   now: number = Date.now(),
 ): void {
+  if (!isSelectRecentEnabled()) return
   const current = readCurrentSection()
   const next = recordSelectUsageInSection(current, domain, value, now)
   if (!next) return

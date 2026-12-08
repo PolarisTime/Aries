@@ -26,6 +26,8 @@ interface Props {
   onThemeModeChange: (value: ThemeMode) => void
   editorActionPlacement: EditorActionPlacement
   onEditorActionPlacementChange: (value: EditorActionPlacement) => void
+  selectRecentEnabled: boolean
+  onSelectRecentEnabledChange: (value: boolean) => void
   contextMenu: AppliedContextMenuSettings
   onToggleContextMenuAction: (actionKey: string, visible: boolean) => void
   onContextMenuGroupVisibleChange: (
@@ -49,6 +51,8 @@ export function PersonalSettingsModal({
   onThemeModeChange,
   editorActionPlacement,
   onEditorActionPlacementChange,
+  selectRecentEnabled,
+  onSelectRecentEnabledChange,
   contextMenu,
   onToggleContextMenuAction,
   onContextMenuGroupVisibleChange,
@@ -79,6 +83,8 @@ export function PersonalSettingsModal({
                 themeMode={themeMode}
                 editorActionPlacement={editorActionPlacement}
                 onEditorActionPlacementChange={onEditorActionPlacementChange}
+                selectRecentEnabled={selectRecentEnabled}
+                onSelectRecentEnabledChange={onSelectRecentEnabledChange}
                 onFontSizeChange={onFontSizeChange}
                 onLayoutModeChange={onLayoutModeChange}
                 onThemeModeChange={onThemeModeChange}

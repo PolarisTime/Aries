@@ -142,11 +142,12 @@ describe('select-usage-model —— 个人常用 Frecency 衰减与跨端合并'
     expect(areSelectUsageSectionsEqual(merged, mergedAgain)).toBe(true)
   })
 
-  it('清洗外部脏数据：未知域、非法分值或损坏结构一律安全降级', () => {
+  it('清洗外部脏数据：未知域（含已移除的 material）、非法分值或损坏结构一律安全降级', () => {
     const normalized = normalizeSelectUsageSection({
       v: 1,
       domains: {
         unknownDomain: { x: { s: 10, t: BASE_TIME } },
+        material: { m1: { s: 5, t: BASE_TIME } },
         customer: {
           ok: { s: 2.3456, t: BASE_TIME },
           badScore: { s: -1, t: BASE_TIME },
