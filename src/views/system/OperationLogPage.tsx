@@ -229,7 +229,9 @@ export function OperationLogPage() {
         return (
           <Flex align="center" gap={6}>
             <Tag color={failed ? 'error' : 'success'}>
-              {record.resultStatus}
+              {failed
+                ? t('modules.pages.operationLog.failed')
+                : t('modules.pages.operationLog.success')}
             </Tag>
             {duration ? (
               <Typography.Text type="secondary">{duration}</Typography.Text>

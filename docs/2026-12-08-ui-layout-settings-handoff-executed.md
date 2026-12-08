@@ -347,3 +347,15 @@ node /home/instance/Gemini/tmp/ui-dashboard-widths.mjs
 sha256sum -c /home/instance/Gemini/tmp/ui-baseline/forbidden.sha256
 git status --short --branch
 ```
+
+---
+
+## 十、复核补强记录（7 项已收口）
+
+1. **角色状态 Tag 变灰 Bug 修复**：`src/views/system/RoleTableCard.tsx` 的 `statusMap` 由中文旧键改用 `[STATUS.NORMAL]` / `[STATUS.DISABLED]`，并在 `user-role-page.spec.tsx` 补齐绿色状态标签断言。
+2. **工作台磁贴对齐修正**：`src/styles/layout-shell.css` 移除 `.dashboard-module-tile-wrap:last-child:nth-child(odd)` 末项通栏拉伸，并为 `.dashboard-module-tile` 增加 `text-align: left`。
+3. **操作日志抽屉与结果文案修正**：`operation-log-detail-drawer.tsx` 截断时间为 `YYYY-MM-DD HH:mm:ss` 且长字段（路径/UA/Trace ID/备注）跨 2 列整行显示；`OperationLogPage.tsx` 结果列 `<Tag>` 改为中文语义文案。
+4. **项目期初往来表格齐平与列宽调整**：`ProjectOpeningBalanceTable.tsx` 将 `cutoffDate` 列宽调至 `130` 防止表头折行，使用 `useTableBodyScrollY()` + `.finance-overview-table > .module-table-shell` 对齐边距并消除右侧固定列白影。
+5. **分页留白与列表删除按钮弱化**：`layout-shell.css` 补充 `.surface-panel__body .ant-table-pagination` 与 `.module-table-shell .ant-table-pagination` 内边距；`.company-subject-selector-item > .ant-btn` 设为默认 `opacity: 0.35`、悬停/激活/聚焦态 `opacity: 1`。
+6. **共享用户胶囊无障碍补强与单测**：`AppHeaderUserCapsule.tsx` 将 `Dropdown` 改为受控并补全 `aria-haspopup="menu"` + `aria-expanded`；新增 `src/layouts/AppHeaderUserCapsule.spec.tsx`（4 条用例）。
+7. **禁区文件核验**：9 项 `sha256sum -c` 全 `OK`，工作区既有的 8 个无关未提交文件逐字节未动。

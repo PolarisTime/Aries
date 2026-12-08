@@ -9,7 +9,7 @@
 import { DownOutlined } from '@ant-design/icons'
 import { Dropdown } from 'antd'
 import type { MenuProps } from 'antd/es/menu'
-import type { CSSProperties } from 'react'
+import { type CSSProperties, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AppLayoutClockDisplay } from '@/layouts/app-layout-utils'
 
@@ -50,6 +50,7 @@ export function AppHeaderUserCapsule({
   userMenu,
 }: AppHeaderUserCapsuleProps) {
   const { t } = useTranslation()
+  const [menuOpen, setMenuOpen] = useState(false)
   const displayName = currentUserName.trim() || currentUserLoginName
   const avatarText = displayName.charAt(0).toUpperCase() || 'U'
   const backendStatusText =
@@ -85,10 +86,14 @@ export function AppHeaderUserCapsule({
         trigger={['click']}
         placement="bottomRight"
         arrow={{ pointAtCenter: true }}
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
       >
         <button
           type="button"
           className="app-top-user-trigger"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
           aria-label={t('layouts.userMenu.openFor', { name: displayName })}
         >
           <span className="app-top-user-avatar">{avatarText}</span>

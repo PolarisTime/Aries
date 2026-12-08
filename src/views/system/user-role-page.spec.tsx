@@ -91,7 +91,7 @@ const ROLE = {
   code: 'SALES',
   name: '业务员',
   description: null,
-  status: '正常',
+  status: 'NORMAL',
   builtin: true,
   permissionCount: 3,
   userCount: 1,
@@ -376,6 +376,8 @@ describe('用户账号 / 角色管理 两页 UI 与交互契约', () => {
 
     expect(buttonByText(t('system.role.configurePermissions'))).toBeTruthy()
     expect(buttonByText(t('common.edit'))).toBeTruthy()
+    const statusTag = container.querySelector('.ant-tag-green')
+    expect(statusTag?.textContent).toBe(t('system.role.statusNormal'))
     const trigger = byAriaLabel(`${t('common.more')}: ${ROLE.name}`)
     expect(trigger?.getAttribute('aria-haspopup')).toBe('menu')
 

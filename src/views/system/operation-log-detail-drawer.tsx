@@ -161,7 +161,7 @@ export function OperationLogDetailDrawer({
               {
                 key: 'time',
                 label: t('modules.pages.operationLog.operationTime'),
-                children: record.operationTime?.replace('T', ' '),
+                children: record.operationTime?.replace('T', ' ').slice(0, 19),
               },
               {
                 key: 'module',
@@ -191,21 +191,25 @@ export function OperationLogDetailDrawer({
               {
                 key: 'path',
                 label: t('modules.pages.operationLog.requestPath'),
+                span: 2,
                 children: record.requestPath,
               },
               {
                 key: 'ua',
                 label: t('modules.pages.operationLog.userAgent'),
+                span: 2,
                 children: record.userAgent || '—',
               },
               {
                 key: 'trace',
                 label: t('modules.pages.operationLog.traceId'),
+                span: 2,
                 children: record.traceId || '—',
               },
               {
                 key: 'remark',
                 label: t('modules.pages.operationLog.remark'),
+                span: 2,
                 children: record.remark || '—',
               },
             ]}

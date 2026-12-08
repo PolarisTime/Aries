@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next'
 import type { ProjectOpeningBalanceRecord } from '@/api/finance/project-opening-balances'
 import { formatAmount, formatDate, formatDateTime } from '@/utils/formatters'
 import { renderProjectNameCell } from '@/utils/project-display'
+import { useTableBodyScrollY } from '@/views/modules/components/use-table-body-scroll-y'
 import {
   canUnlockOpeningBalance,
   isDraftOpeningBalance,
@@ -63,6 +64,7 @@ export function ProjectOpeningBalanceTable({
   onDelete,
 }: Props) {
   const { t } = useTranslation()
+  const { shellRef, scrollY, shellStyle } = useTableBodyScrollY()
 
   const columns = useMemo<ColumnsType<ProjectOpeningBalanceRecord>>(
     () => [
@@ -103,7 +105,7 @@ export function ProjectOpeningBalanceTable({
       {
         title: t('openingBalance.cutoffDate'),
         dataIndex: 'cutoffDate',
-        width: 115,
+        width: 130,
         render: (value: string) => formatDate(value),
       },
       {
@@ -303,20 +305,25 @@ export function ProjectOpeningBalanceTable({
   }
 
   return (
-    <Table<ProjectOpeningBalanceRecord>
-      rowKey="id"
-      columns={columns}
-      dataSource={records}
-      loading={loading}
-      scroll={{ x: 1860 }}
-      pagination={{
-        current: page,
-        pageSize,
-        total,
-        showSizeChanger: true,
-        showTotal: (count) => t('common.total', { count }),
-        onChange: onPageChange,
-      }}
-    />
+    <section className="finance-overview-table">
+      <div ref={shellRef} className="module-table-shell" style={shellStyle}>
+        <Table<ProjectOpeningBalanceRecord>
+          rowKey="id"
+          size="small"
+          columns={columns}
+          dataSource={records}
+          loading={loading}
+          scroll={{ x: 1875, y: scrollY }}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showSizeChanger: true,
+            showTotal: (count) => t('common.total', { count }),
+            onChange: onPageChange,
+          }}
+        />
+      </div>
+    </section>
   )
 }

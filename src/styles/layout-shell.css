@@ -1108,6 +1108,12 @@ button,
   scrollbar-gutter: stable;
 }
 
+/* 骨架 B 白卡内置分页器留白：覆盖 antd 默认外边距后补回内边距，防止贴底贴右。 */
+.surface-panel__body .ant-table-pagination {
+  margin: 0 !important;
+  padding: var(--space-sm) var(--space-md);
+}
+
 /* 白卡内的横向分段线（编辑区分段小标题用）。 */
 .surface-panel__section-title {
   display: flex;
@@ -1308,11 +1314,12 @@ button,
 
 .company-subject-selector-item > .ant-btn {
   flex: 0 0 auto;
-  opacity: 0.45;
-  transition: opacity 0.2s ease;
+  opacity: 0.35;
+  transition: opacity 0.16s ease;
 }
 
 .company-subject-selector-item:hover > .ant-btn,
+.company-subject-selector-item.is-active > .ant-btn,
 .company-subject-selector-item:focus-within > .ant-btn {
   opacity: 1;
 }
@@ -2254,11 +2261,6 @@ button,
   gap: var(--space-xs);
 }
 
-/* 单数分组的末位磁贴：铺满整行，不留半行空白 */
-.dashboard-module-tile-wrap:last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-}
-
 .dashboard-module-tile-wrap {
   position: relative;
   min-width: 0;
@@ -2272,6 +2274,7 @@ button,
   min-width: 0;
   /* 右内边距常驻 26px：留给绝对定位的「＋ 直达新建」，文字省略号不会跑到它下面 */
   padding: var(--space-xs) 26px var(--space-xs) var(--space-sm);
+  text-align: left;
   cursor: pointer;
   background: var(--theme-surface-hover);
   border: 1px solid transparent;
@@ -3091,6 +3094,7 @@ button,
 .module-table-shell .ant-table-pagination {
   flex-shrink: 0;
   margin: 0 !important;
+  padding: var(--space-xs) var(--space-md);
 }
 
 /*

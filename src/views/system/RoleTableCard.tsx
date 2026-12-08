@@ -83,8 +83,11 @@ export function RoleTableCard({
   const canWrite = useHasPermission('roles:write')
 
   const statusMap = {
-    正常: { color: 'green', label: t('system.role.statusNormal') },
-    禁用: { color: 'default', label: t('system.role.statusDisabled') },
+    [STATUS.NORMAL]: { color: 'green', label: t('system.role.statusNormal') },
+    [STATUS.DISABLED]: {
+      color: 'default',
+      label: t('system.role.statusDisabled'),
+    },
   }
 
   /**
