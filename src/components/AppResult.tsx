@@ -82,7 +82,8 @@ export function AppResult({
       <Typography.Text
         type="secondary"
         copyable={{ text: resolvedTraceId }}
-        className="font-mono text-[11px]"
+        className="font-mono"
+        style={{ fontSize: 'var(--app-font-size-2xs)' }}
       >
         Trace ID: {resolvedTraceId}
       </Typography.Text>

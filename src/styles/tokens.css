@@ -40,14 +40,15 @@
   --space-6: 6px;
   --space-10: 10px;
 
-  /* 字号阶梯：xs ~ 3xl（与 utilities.css 现有 .text-* 工具类取值一致），优先映射 antd 字号 token */
-  --font-size-xs: var(--ant-font-size-sm, 12px);
-  --font-size-sm: var(--ant-font-size, 14px);
-  --font-size-base: var(--ant-font-size-lg, 16px);
-  --font-size-lg: calc(var(--ant-font-size-lg, 16px) + 2px);
-  --font-size-xl: var(--ant-font-size-xl, 20px);
-  --font-size-2xl: var(--ant-font-size-heading-3, 24px);
-  --font-size-3xl: var(--ant-font-size-heading-2, 30px);
+  /* 字号阶梯：桥接到 variables.css 的 --app-font-size* 阶梯（随个人设置缩放）；
+     不引用 --ant-font-size-*（antd cssVar 仅注册在 .leo-antd-app 内，:root 下恒落兜底死值） */
+  --font-size-xs: var(--app-font-size-xs);
+  --font-size-sm: var(--app-font-size);
+  --font-size-base: var(--app-font-size-md);
+  --font-size-lg: var(--app-font-size-lg);
+  --font-size-xl: var(--app-font-size-xl);
+  --font-size-2xl: var(--app-font-size-2xl);
+  --font-size-3xl: var(--app-font-size-3xl);
 
   /* 焦点环：统一键盘可见焦点样式，供 focus.css 与组件级 :focus-visible 复用 */
   --focus-ring-color: var(

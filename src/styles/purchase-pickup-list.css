@@ -146,7 +146,7 @@
 
 .purchase-pickup-list-part-tag {
   margin-inline-end: 0;
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
 }
 
 .purchase-pickup-list-quantity-input {
@@ -188,7 +188,7 @@
 .purchase-pickup-list-split-part {
   padding: var(--space-2) var(--space-xs);
   border-radius: 4px;
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   font-variant-numeric: tabular-nums;
   background: var(--ant-color-bg-container, #fff);
   border: 1px solid var(--ant-color-border-secondary, #f0f0f0);

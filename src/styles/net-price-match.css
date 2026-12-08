@@ -13,7 +13,7 @@
 }
 
 .net-price-match-quiet .anticon {
-  font-size: 13px;
+  font-size: var(--app-font-size-sm);
 }
 
 /*

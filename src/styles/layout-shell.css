@@ -8,10 +8,7 @@
 .app-shell .ant-table,
 .app-shell .ant-menu,
 .app-shell .ant-card,
-.app-shell .ant-tag,
 .app-shell .ant-picker,
-.app-shell .ant-dropdown-menu,
-.app-shell .ant-modal,
 .app-shell .ant-descriptions,
 .app-shell .ant-empty,
 .app-shell .ant-pagination,
@@ -19,6 +16,31 @@
 .app-shell .ant-radio-wrapper,
 .app-shell .ant-breadcrumb {
   font-size: var(--app-font-size);
+  font-family: var(--app-font-family);
+}
+
+/*
+ * 全局表单控件与弹层字体兜底（不限 .app-shell）。
+ *
+ * <p>背景：`<input>` / `<textarea>` / `<select>` / `<button>` 在部分浏览器 + 系统字体组合下不继承
+ * 父级 font-family，会退回浏览器默认字体；且 Modal / Drawer / Popover / Dropdown 等弹层
+ * portal 到 document.body 后已处在 `.app-shell` 之外（登录/初始化/错误等独立页也在外），
+ * 因此这里全局统一兜底为 `--app-font-family`。</p>
+ */
+input,
+textarea,
+select,
+button,
+.ant-input,
+.ant-input-number-input,
+.ant-picker .ant-picker-input > input,
+.ant-select-input,
+.ant-input-affix-wrapper > input.ant-input,
+.ant-modal,
+.ant-drawer,
+.ant-popover,
+.ant-tooltip,
+.ant-dropdown-menu {
   font-family: var(--app-font-family);
 }
 
@@ -230,8 +252,8 @@
   padding: 0 !important;
   line-height: var(--app-header-height) !important;
   background: var(--theme-header-bg) !important;
-  border-bottom: 1px solid var(--theme-card-border);
-  box-shadow: var(--ant-box-shadow-tertiary);
+  border-bottom: 1px solid var(--theme-border-subtle);
+  box-shadow: none;
 }
 
 .app-fixed-header {
@@ -303,40 +325,47 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   color: var(--ant-color-text-light-solid, #fff);
-  font-size: calc(var(--app-font-size) + 5px);
+  font-size: var(--app-font-size-md);
   font-weight: 600;
   letter-spacing: 0;
   background: var(--theme-primary);
-  border-radius: var(--ant-border-radius);
-  box-shadow: 0 0 0 4px var(--theme-primary-soft);
+  border-radius: var(--ant-border-radius, 6px);
+  box-shadow: none;
   flex-shrink: 0;
 }
 
 .app-top-menu-shell {
   display: flex;
   flex: 1 1 auto;
+  align-items: center;
   min-width: 0;
-  height: calc(var(--app-header-height) - 16px);
-  padding: 0 var(--space-xxs);
+  height: var(--app-header-height);
+  padding: 0;
   overflow: hidden;
   background: transparent;
   border: 0;
-  border-radius: var(--ant-border-radius);
   box-shadow: none;
 }
 
 .leo-top-menu {
+  display: flex;
   flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-xxs);
   min-width: 0;
+  line-height: normal;
   border-bottom: none !important;
   background: transparent !important;
 }
 
-.leo-top-menu.ant-menu-horizontal::after {
+.leo-top-menu.ant-menu-horizontal::after,
+.leo-top-menu.ant-menu-horizontal > .ant-menu-item::after,
+.leo-top-menu.ant-menu-horizontal > .ant-menu-submenu::after {
   display: none !important;
+  border-bottom: none !important;
 }
 
 .leo-top-menu.ant-menu-horizontal > .ant-menu-item,
@@ -345,10 +374,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: calc(var(--app-header-height) - 20px);
+  height: var(--app-control-height);
   margin: 0;
-  line-height: calc(var(--app-header-height) - 20px);
-  border-radius: var(--ant-border-radius);
+  padding-inline: 0;
+  line-height: var(--app-control-height);
+  border-radius: var(--ant-border-radius, 6px);
   color: var(--theme-header-text) !important;
   transition:
     color var(--ant-motion-duration-fast) var(--ant-motion-ease-in-out),
@@ -363,10 +393,15 @@
 .leo-top-menu.ant-menu-horizontal
   > .ant-menu-submenu
   > .ant-menu-submenu-title {
-  height: calc(var(--app-header-height) - 20px);
+  display: inline-flex;
+  align-items: center;
+  height: var(--app-control-height);
   padding-inline: var(--space-sm) !important;
-  line-height: calc(var(--app-header-height) - 20px);
-  border-radius: var(--ant-border-radius);
+  line-height: var(--app-control-height);
+  border-radius: var(--ant-border-radius, 6px);
+  background: transparent !important;
+  transition: color var(--ant-motion-duration-fast)
+    var(--ant-motion-ease-in-out);
 }
 
 .leo-top-menu.ant-menu-horizontal > .ant-menu-item:hover,
@@ -378,15 +413,7 @@
 }
 
 .leo-top-menu.ant-menu-horizontal > .ant-menu-item-selected,
-.leo-top-menu.ant-menu-horizontal > .ant-menu-submenu-selected,
-/*
- * 子菜单的选中色写在 `.ant-menu-submenu-title` 上而不是 li 上（antd 用
- * `itemSelectedColor`/`horizontalItemSelectedColor` 注入），只染 li 的话标题里的
- * `-title-content` span 仍取到 #1677ff（白底 4.1:1）。这里把标题节点一并收口。
- */
-  .leo-top-menu.ant-menu-horizontal
-  > .ant-menu-submenu-selected
-  > .ant-menu-submenu-title {
+.leo-top-menu.ant-menu-horizontal > .ant-menu-submenu-selected {
   color: var(--theme-primary-text) !important;
   font-weight: 600;
   background: var(--theme-primary-soft);
@@ -395,9 +422,13 @@
 
 .leo-top-menu.ant-menu-horizontal
   > .ant-menu-submenu-selected
+  > .ant-menu-submenu-title,
+.leo-top-menu.ant-menu-horizontal
+  > .ant-menu-submenu-selected
   > .ant-menu-submenu-title
   .ant-menu-title-content {
   color: var(--theme-primary-text) !important;
+  font-weight: 600;
 }
 
 .leo-top-menu.ant-menu-horizontal > .ant-menu-item .ant-menu-title-content,
@@ -666,8 +697,8 @@
 .app-top-header-date {
   display: block;
   color: var(--theme-header-muted);
-  font-size: calc(var(--app-font-size) + 1px);
-  font-weight: 600;
+  font-size: var(--app-font-size-xs);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
@@ -676,9 +707,9 @@
 .app-top-header-time {
   display: block;
   width: 100%;
-  margin-top: var(--space-xxs);
+  margin-top: 2px;
   color: var(--theme-header-text);
-  font-size: calc(var(--app-font-size) + 1px);
+  font-size: var(--app-font-size-sm);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
@@ -709,7 +740,7 @@
   align-items: center;
   gap: var(--space-xs);
   min-width: 0;
-  height: calc(var(--app-header-height) - 12px);
+  height: 36px;
   padding: 0 14px 0 var(--space-10);
   color: var(--theme-header-text);
   cursor: pointer;
@@ -723,10 +754,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   color: var(--ant-color-text-light-solid, #fff);
-  font-size: calc(var(--app-font-size) + 1px);
+  font-size: var(--app-font-size-xs);
   font-weight: 600;
   background: var(--theme-primary);
   border-radius: 50%;
@@ -756,14 +787,14 @@
 }
 
 .app-top-user-copy small {
-  margin-top: 3px;
+  margin-top: 2px;
   color: var(--theme-header-muted);
-  font-size: calc(var(--app-font-size) - 1px);
+  font-size: var(--app-font-size-xs);
 }
 
 .app-top-user-caret {
   color: var(--theme-header-muted);
-  font-size: 11px;
+  font-size: var(--app-font-size-2xs);
 }
 
 .app-user-settings-trigger.ant-btn-text:not(:disabled):hover,
@@ -784,22 +815,22 @@
 }
 
 /*
- * 全局导航面包屑（页眉导航条）。
+ * 全局导航面包屑（轻量浅灰过渡带）。
  *
- * 与顶栏、筛选区共用同一套白底表面（--theme-surface）与 1px 细分隔线，
- * 消除「白底顶栏 + 透明灰缝 + 白底卡片」的割裂感；字号随个人设置缩放
- * （--app-font-size-sm），三态（可点链接 / 静态分组 / 当前页）清晰可辨。
+ * 铺画布浅灰底（--theme-shell-bg）+ 1px 细分隔线，在白底顶栏与白底业务工作区
+ * 之间建立柔和的明暗层次，避免连续四五层纯白横条叠罗汉；高度收紧至 30px、
+ * 字号随个人设置缩放（--app-font-size-xs），弱化视觉重量。
  */
 .leo-breadcrumb {
   display: flex;
   align-items: center;
   flex: 0 0 auto;
-  min-height: 36px;
-  padding: var(--space-6) var(--space-md);
-  font-size: var(--app-font-size-sm);
+  min-height: 30px;
+  padding: var(--space-xxs) var(--space-md);
+  font-size: var(--app-font-size-xs);
   font-family: var(--app-font-family);
-  line-height: 24px;
-  background: var(--theme-surface);
+  line-height: 22px;
+  background: var(--theme-shell-bg);
   border-bottom: 1px solid var(--theme-border-subtle);
 }
 
@@ -816,8 +847,8 @@
   display: inline-flex;
   align-items: center;
   color: var(--theme-text-muted);
-  font-size: var(--app-font-size-sm);
-  line-height: 24px;
+  font-size: var(--app-font-size-xs);
+  line-height: 22px;
 }
 
 .leo-breadcrumb .leo-breadcrumb-anchor,
@@ -826,11 +857,11 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-xxs);
-  min-height: 24px;
-  line-height: 24px;
+  min-height: 22px;
+  line-height: 22px;
 }
 
-/* 可点击父级节点：负外边距抵消内边距，保证视觉左缘严格对齐 --space-md(16px)，同时满足 24px 触控热区 */
+/* 可点击父级节点：负外边距抵消内边距，保证视觉左缘严格对齐 --space-md(16px) */
 .leo-breadcrumb a.leo-breadcrumb-anchor {
   height: auto;
   padding: 0 var(--space-6);
@@ -856,12 +887,13 @@
 .leo-breadcrumb .leo-breadcrumb-home-icon {
   font-size: var(--app-font-size-xs);
   line-height: 1;
+  opacity: 0.72;
 }
 
 .leo-breadcrumb li:last-child .ant-breadcrumb-link,
 .leo-breadcrumb .leo-breadcrumb-current {
   color: var(--text-primary);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .leo-breadcrumb .ant-breadcrumb-separator {
@@ -872,8 +904,9 @@
 }
 
 .leo-breadcrumb .leo-breadcrumb-sep {
-  font-size: var(--app-font-size-3xs);
+  font-size: var(--app-font-size-xs);
   line-height: 1;
+  opacity: 0.65;
 }
 
 /* 多标签页面板：常驻挂载，hidden 属性切换显隐以保留页面状态 */
@@ -953,7 +986,7 @@
   min-height: 36px;
   padding: var(--space-xs) var(--space-md) var(--space-sm);
   color: var(--theme-text-muted-light);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   line-height: 20px;
 }
 
@@ -1205,7 +1238,7 @@
 
 .finance-overview-metric .ant-statistic-content {
   overflow: hidden;
-  font-size: 20px;
+  font-size: var(--app-font-size-xl);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1546,7 +1579,7 @@
   margin: 0;
   overflow: hidden;
   color: var(--text-primary);
-  font-size: 20px;
+  font-size: var(--app-font-size-xl);
   font-weight: 600;
   line-height: 28px;
   text-overflow: ellipsis;
@@ -1559,7 +1592,7 @@
   gap: var(--space-xxs) var(--space-md);
   margin-top: var(--space-6);
   color: var(--theme-text-muted);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   line-height: 20px;
 }
 
@@ -1579,7 +1612,7 @@
   top: 50%;
   right: 14px;
   display: inline-flex;
-  font-size: 26px;
+  font-size: calc(var(--app-font-size) + 12px);
   opacity: 0.45;
   transform: translateY(-50%);
 }
@@ -1603,13 +1636,13 @@
 .dashboard-metric-copy .ant-statistic-title {
   margin-bottom: var(--space-2);
   color: var(--theme-text-muted);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   line-height: 18px;
 }
 
 .dashboard-metric-copy .ant-statistic-content {
   color: var(--text-primary);
-  font-size: 22px;
+  font-size: calc(var(--app-font-size) + 8px);
   font-weight: 600;
   line-height: 30px;
 }
@@ -1617,7 +1650,7 @@
 .dashboard-metric-hint {
   margin-top: var(--space-2);
   color: var(--theme-text-muted-light);
-  font-size: 11px;
+  font-size: var(--app-font-size-2xs);
   line-height: 16px;
 }
 
@@ -1628,7 +1661,7 @@
 
 .dashboard-recent-hint {
   color: var(--theme-text-muted-light);
-  font-size: 11px;
+  font-size: var(--app-font-size-2xs);
   font-weight: 400;
 }
 
@@ -1670,7 +1703,7 @@
 .dashboard-recent-copy strong {
   overflow: hidden;
   color: var(--theme-primary-text);
-  font-size: 13px;
+  font-size: var(--app-font-size-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1678,7 +1711,7 @@
 .dashboard-recent-copy small {
   overflow: hidden;
   color: var(--theme-text-muted-light);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1691,20 +1724,20 @@
 
 .dashboard-recent-figure strong {
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--app-font-size-sm);
   font-weight: 600;
 }
 
 .dashboard-recent-figure small {
   color: var(--theme-text-muted-light);
-  font-size: 11px;
+  font-size: var(--app-font-size-2xs);
 }
 
 .dashboard-recent-badge {
   flex: 0 0 auto;
   padding: 1px var(--space-xs);
   border-radius: 10px;
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   line-height: 18px;
 }
 
@@ -1735,7 +1768,7 @@
 .dashboard-module-group-title {
   padding: var(--space-xs) var(--space-xxs) var(--space-xs);
   color: var(--theme-text-muted-light);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
 }
 
 .dashboard-module-grid {
@@ -1776,14 +1809,14 @@
   width: 34px;
   height: 34px;
   color: var(--theme-primary-text);
-  font-size: 17px;
+  font-size: calc(var(--app-font-size) + 3px);
   background: var(--theme-primary-soft);
   border-radius: 9px;
 }
 
 .dashboard-module-tile-title {
   color: var(--text-primary);
-  font-size: 12.5px;
+  font-size: calc(var(--app-font-size) * 0.893);
   line-height: 18px;
   white-space: nowrap;
 }
@@ -1798,7 +1831,7 @@
   width: 20px;
   height: 20px;
   color: var(--ant-color-text-light-solid, #fff);
-  font-size: 13px;
+  font-size: var(--app-font-size-sm);
   line-height: 1;
   cursor: pointer;
   background: var(--theme-primary);
@@ -1925,14 +1958,14 @@
 
 .dashboard-flow-card-heading > span {
   color: var(--text-primary);
-  font-size: 16px;
+  font-size: var(--app-font-size-md);
   font-weight: 600;
   line-height: 24px;
 }
 
 .dashboard-flow-card-heading > small {
   color: var(--theme-text-muted);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   font-weight: 400;
   line-height: 20px;
 }
@@ -1980,7 +2013,7 @@
 .dashboard-flow-lane-desc {
   margin-top: var(--space-xxs);
   color: var(--theme-text-muted);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   line-height: 20px;
 }
 
@@ -2040,7 +2073,7 @@
   width: 32px;
   height: 32px;
   color: var(--theme-primary-text);
-  font-size: 16px;
+  font-size: var(--app-font-size-md);
   background: var(--theme-primary-soft);
   border-radius: var(--ant-border-radius);
   flex-shrink: 0;
@@ -2066,7 +2099,7 @@
   display: -webkit-box;
   overflow: hidden;
   color: var(--theme-text-muted);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   line-height: 20px;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
@@ -2074,7 +2107,7 @@
 
 .dashboard-flow-arrow {
   color: var(--theme-text-muted-light);
-  font-size: 14px;
+  font-size: var(--app-font-size);
   line-height: 1;
 }
 
@@ -2086,7 +2119,7 @@
 .dashboard-todo-feedback {
   padding: var(--space-xl) 0;
   color: var(--theme-text-muted);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   text-align: center;
 }
 
@@ -2110,7 +2143,7 @@
   padding: 0 5px;
   color: var(--theme-text-muted);
   font-family: inherit;
-  font-size: 10px;
+  font-size: var(--app-font-size-3xs);
   font-weight: 500;
   line-height: 16px;
   white-space: nowrap;
@@ -2258,7 +2291,7 @@
 .module-filter-field-label {
   flex: 0 0 auto;
   color: var(--theme-text-muted);
-  font-size: 12px;
+  font-size: var(--app-font-size);
   line-height: 1;
   white-space: nowrap;
 }
@@ -2330,7 +2363,7 @@
   min-width: 104px;
   padding: 0 var(--space-sm);
   color: var(--theme-text);
-  font-size: 13px;
+  font-size: var(--app-font-size);
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
@@ -2367,7 +2400,7 @@
 }
 
 .module-filter-chip-caret {
-  font-size: 10px;
+  font-size: var(--app-font-size-3xs);
   opacity: 0.65;
 }
 
@@ -2382,7 +2415,7 @@
   height: var(--app-control-height);
   padding: 0 var(--space-xs);
   color: var(--theme-primary-text);
-  font-size: 13px;
+  font-size: var(--app-font-size);
   white-space: nowrap;
   cursor: pointer;
   background: none;
@@ -2479,7 +2512,7 @@
   padding: 0 var(--space-xs);
   color: var(--theme-primary-text);
   font-weight: 500;
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   line-height: 20px;
   white-space: nowrap;
   background: var(--theme-primary-soft);
@@ -2626,7 +2659,7 @@
   padding: 0 var(--space-xxs);
   overflow: hidden;
   color: var(--theme-text-muted);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   text-overflow: ellipsis;
@@ -2770,7 +2803,7 @@
   flex-wrap: wrap;
   min-width: 0;
   color: var(--theme-text-muted);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
 }
 
 /* 口径组：口径文字（「已选 15 项」/「本页合计」）只出现一次，组内平铺各指标。
@@ -2822,7 +2855,7 @@
 
 .module-table-pagination-range {
   color: var(--theme-text-muted);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   white-space: nowrap;
 }
 

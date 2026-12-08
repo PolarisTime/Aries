@@ -26,7 +26,7 @@
 }
 
 .document-flow-summary-count {
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -40,7 +40,7 @@
 /* Tag 自带的 12px 高亮底在此处过重，压成与文字同层的浅底 */
 .document-flow-legend .ant-tag {
   margin-inline-end: 0;
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
 }
 
 .document-flow-legend-arrow {
@@ -85,7 +85,7 @@
 
 /* 连线上只画数量(件/吨); 类型文字改到 <title>, 避免汇聚干线上重复 */
 .document-flow-edge-metric {
-  font-size: 11px;
+  font-size: var(--app-font-size-2xs);
   fill: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
   font-variant-numeric: tabular-nums;
   /*
@@ -111,7 +111,7 @@
 }
 
 .document-flow-column-header-text {
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
 }
 
@@ -133,7 +133,7 @@
   background: var(--theme-surface, #fff);
   box-shadow: var(--ant-box-shadow-tertiary, 0 1px 2px rgba(0, 0, 0, 0.03));
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   line-height: 18px;
   text-align: left;
   transition:
@@ -170,7 +170,7 @@
 .document-flow-node-type {
   min-width: 0;
   overflow: hidden;
-  font-size: 11px;
+  font-size: var(--app-font-size-2xs);
   line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -181,14 +181,14 @@
   flex: none;
   margin-inline-end: 0;
   padding-inline: 6px;
-  font-size: 10px;
+  font-size: var(--app-font-size-3xs);
   line-height: 16px;
 }
 
 .document-flow-node-no {
   width: 100%;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--app-font-size-sm);
   line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -199,19 +199,19 @@
   display: flex;
   align-items: center;
   gap: var(--space-6);
-  font-size: 11px;
+  font-size: var(--app-font-size-2xs);
   line-height: 16px;
 }
 
 .document-flow-node-status.ant-tag {
   margin-inline-end: 0;
   padding-inline: 6px;
-  font-size: 10px;
+  font-size: var(--app-font-size-3xs);
   line-height: 16px;
 }
 
 .document-flow-node-date {
-  font-size: 11px;
+  font-size: var(--app-font-size-2xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -221,7 +221,7 @@
   flex-wrap: wrap;
   gap: var(--space-xs);
   width: 100%;
-  font-size: 11px;
+  font-size: var(--app-font-size-2xs);
   line-height: 15px;
 }
 
@@ -234,7 +234,7 @@
 
 .document-flow-node-metric-label,
 .document-flow-node-metric-value {
-  font-size: 11px;
+  font-size: var(--app-font-size-2xs);
 }
 
 /* ── 列表视图（antd Table） ─────────────────────────────────── */
@@ -255,25 +255,25 @@
 }
 
 .document-flow-list-title {
-  font-size: 13px;
+  font-size: var(--app-font-size-sm);
   line-height: 22px;
 }
 
 /* 表头压成 12px：弹层里空间紧，13-14px 表头会把数据行往下推 */
 .document-flow-list-table .ant-table-thead > tr > th {
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
 }
 
 /* 单号 / 数字统一等宽：单号是拿来比对的，比例字体会让每行长度不齐 */
 .document-flow-list-no {
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   font-variant-numeric: tabular-nums;
 }
 
 .document-flow-list-date,
 .document-flow-list-number,
 .document-flow-list-metric {
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -294,7 +294,7 @@
 
 .document-flow-list-empty {
   padding: var(--space-sm) 0;
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
 }
 
 /* ── 时间线视图：按单据日期升序的竖向链路 ────────────────────── */
@@ -360,7 +360,7 @@
   flex: none;
   min-width: 84px;
   padding-top: 4px;
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -385,14 +385,14 @@
   flex: none;
   margin-inline-end: 0;
   padding-inline: 6px;
-  font-size: 11px;
+  font-size: var(--app-font-size-2xs);
   line-height: 18px;
 }
 
 .document-flow-timeline-no {
   min-width: 0;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--app-font-size-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -409,6 +409,6 @@
   display: inline-flex;
   align-items: baseline;
   gap: var(--space-2);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   font-variant-numeric: tabular-nums;
 }

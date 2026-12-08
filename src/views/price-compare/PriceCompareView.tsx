@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { PriceCompareSaveStatus } from '@/components/PriceCompareSaveStatus'
 import { useLengthPremiumOptions } from '@/hooks/useLengthPremiumOptions'
 import { useAuthStore } from '@/stores/authStore'
+import { ANT_DESIGN_FONT_FAMILY } from '@/styles/antd-theme'
 import { message, modal } from '@/utils/antd-app'
 import { PriceCompareEditLockBanner } from './PriceCompareEditLockBanner'
 import { PriceCompareSheetMeta } from './PriceCompareSheetMeta'
@@ -416,7 +417,11 @@ function PriceCompareSheetArea({
     <Watermark
       content={[watermark, active.name]}
       gap={[140, 120]}
-      font={{ fontSize: 12, color: 'rgba(0,0,0,0.035)' }}
+      font={{
+        fontSize: 12,
+        fontFamily: ANT_DESIGN_FONT_FAMILY,
+        color: 'rgba(0,0,0,0.035)',
+      }}
     >
       <SheetPanel
         key={active.id}

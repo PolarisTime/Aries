@@ -92,7 +92,8 @@ export class AppErrorBoundary extends Component<Props, State> {
                 <div className="mt-1 flex items-center gap-2">
                   <Typography.Text
                     type="secondary"
-                    className="font-mono text-[11px]"
+                    className="font-mono"
+                    style={{ fontSize: 'var(--app-font-size-2xs)' }}
                     data-testid="app-error-boundary-copy-value"
                   >
                     {copyLabel}: {copyValue}

@@ -108,7 +108,10 @@ export function SalesReturnSourceImportActionTable({
                 id={errorId}
                 role="alert"
                 type="danger"
-                style={{ display: 'block', fontSize: 12 }}
+                style={{
+                  display: 'block',
+                  fontSize: 'var(--app-font-size-xs)',
+                }}
               >
                 {t(
                   'modules.pages.salesReturn.sourceImport.quantityOutOfRange',

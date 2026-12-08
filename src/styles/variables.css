@@ -49,7 +49,7 @@
 :root {
   --app-desktop-min-width: 1200px;
   /*
-   * 字体栈: 首选应用内捆绑的苹方(见上面的 @font-face, 只有 Regular 一个字面),
+   * 字体栈: 首选应用内捆绑的苹方(见上面的 @font-face, 含 Regular / Medium / Semibold 三个字面),
    * 其后是各平台常见中文黑体 —— 单一族名在未安装苹方的 Windows/Linux 上会直接落到
    * 浏览器默认(中文常退化为宋体), 字宽与设计基准(0.6em 数字 / 1em 汉字)都会漂,
    * 因此显式给出回退链; 末尾保留 system-ui / sans-serif 兜底。
@@ -77,7 +77,11 @@
   --app-font-size-2xs: calc(var(--app-font-size) * 0.786);
   --app-font-size-xs: calc(var(--app-font-size) * 0.857);
   --app-font-size-sm: calc(var(--app-font-size) * 0.929);
+  --app-font-size-md: calc(var(--app-font-size) + 2px);
   --app-font-size-lg: calc(var(--app-font-size) + 4px);
+  --app-font-size-xl: calc(var(--app-font-size) + 6px);
+  --app-font-size-2xl: calc(var(--app-font-size) + 10px);
+  --app-font-size-3xl: calc(var(--app-font-size) + 16px);
   /* 控件高度以 antd token 为单一来源，自定义元素与 antd 控件保持等高 */
   --app-control-height: var(--ant-control-height, 32px);
   --app-control-height-sm: var(--ant-control-height-sm, 24px);
@@ -166,7 +170,7 @@
   --status-tag-red-text: #b32430;
   --status-tag-blue-text: #0958d9;
   --status-tag-cyan-text: #006d75;
-  --app-header-height: 48px;
+  --app-header-height: 52px;
   --app-tabbar-height: 38px;
   --app-content-padding: 4px 0px 0px 0px;
   --app-page-gap: 0px;

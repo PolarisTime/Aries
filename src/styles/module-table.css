@@ -12,7 +12,7 @@
   margin: 0;
   padding: var(--space-xxs) var(--space-md);
   color: var(--theme-text-muted);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   line-height: 18px;
   background: var(--theme-surface-hover);
   border-bottom: 1px solid var(--theme-border-subtle);
@@ -303,7 +303,7 @@
   min-width: 56px;
   height: 56px;
   color: var(--ant-color-text-light-solid, #fff);
-  font-size: 13px;
+  font-size: var(--app-font-size-sm);
   font-weight: 600;
   background: var(--ant-color-error);
   border-radius: var(--ant-border-radius-lg);
@@ -317,7 +317,7 @@
   min-width: 56px;
   height: 56px;
   color: var(--theme-primary-text);
-  font-size: 18px;
+  font-size: var(--app-font-size-lg);
   background: var(--theme-primary-soft);
   border-radius: var(--ant-border-radius-lg);
 }
@@ -511,7 +511,7 @@
   white-space: normal;
   padding-top: var(--space-xxs, 4px);
   color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   line-height: 1.5;
 }
 
@@ -808,14 +808,14 @@
 .editor-items-metric .ant-statistic-title {
   margin-bottom: var(--space-xxs);
   color: var(--theme-text-muted);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   line-height: 18px;
 }
 
 .editor-items-metric .ant-statistic-content {
   overflow: hidden;
   color: var(--text-primary);
-  font-size: 20px;
+  font-size: var(--app-font-size-xl);
   font-weight: 600;
   line-height: 28px;
   text-overflow: ellipsis;
@@ -830,7 +830,7 @@
 .editor-items-metric-unit {
   margin-left: var(--space-xxs);
   color: var(--theme-text-muted);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   font-weight: 400;
 }
 
@@ -1221,7 +1221,7 @@
 .module-record-detail-descriptions .ant-descriptions-item-label {
   width: 116px;
   color: var(--theme-text-muted);
-  font-size: 13px;
+  font-size: var(--app-font-size-sm);
   white-space: nowrap;
 }
 
@@ -1309,7 +1309,7 @@
   flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-xxs);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   line-height: 20px;
 }
 
@@ -1326,7 +1326,7 @@
 .module-filter-active-clear.ant-btn {
   height: 20px;
   padding: 0 var(--space-xxs);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
 }
 
 /* ===== 行尾「更多操作」列（已退役）=====

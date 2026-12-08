@@ -68,6 +68,10 @@ describe('AppBreadcrumb —— 页眉导航面包屑', () => {
     const current = container.querySelector('.leo-breadcrumb-current')
     expect(current?.getAttribute('aria-current')).toBe('page')
     expect(current?.textContent?.trim()).toBeTruthy()
+
+    const seps = Array.from(container.querySelectorAll('.leo-breadcrumb-sep'))
+    expect(seps.length).toBeGreaterThan(0)
+    expect(seps.every((sep) => sep.textContent === '/')).toBe(true)
   })
 
   it('普通左键点击根节点走客户端路由 openTab，修饰键点击放行浏览器原生行为', () => {

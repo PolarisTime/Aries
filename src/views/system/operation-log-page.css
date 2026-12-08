@@ -56,13 +56,13 @@
 
 .oplog-metric-label {
   display: block;
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
 }
 
 .oplog-metric-value {
   display: block;
   margin-top: 4px;
-  font-size: 24px;
+  font-size: var(--app-font-size-2xl);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   line-height: 1.2;
@@ -120,7 +120,7 @@
 }
 
 .oplog-trend-bar-label {
-  font-size: 11px;
+  font-size: var(--app-font-size-2xs);
   color: var(--ant-color-text-tertiary, rgb(0 0 0 / 45%));
   white-space: nowrap;
 }
@@ -150,13 +150,13 @@
 }
 
 .oplog-time-abs {
-  font-size: 11px;
+  font-size: var(--app-font-size-2xs);
 }
 
 .oplog-category-tag {
   flex: none;
   margin-inline-end: 0;
-  font-size: 11px;
+  font-size: var(--app-font-size-2xs);
   line-height: 16px;
 }
 
@@ -165,7 +165,7 @@
   padding: 8px;
   border-radius: 4px;
   background: var(--ant-color-fill-quaternary, rgb(0 0 0 / 4%));
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-all;

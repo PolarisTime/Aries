@@ -1,4 +1,4 @@
-import { HomeOutlined, RightOutlined } from '@ant-design/icons'
+import { HomeOutlined } from '@ant-design/icons'
 import { useLocation } from '@tanstack/react-router'
 import { Breadcrumb } from 'antd'
 import type { MouseEvent } from 'react'
@@ -67,7 +67,9 @@ export function AppBreadcrumb() {
       aria-label={t('layouts.breadcrumb.ariaLabel')}
       className="leo-breadcrumb"
       separator={
-        <RightOutlined className="leo-breadcrumb-sep" aria-hidden="true" />
+        <span className="leo-breadcrumb-sep" aria-hidden="true">
+          /
+        </span>
       }
       items={items.map((item) => {
         const path = item.path

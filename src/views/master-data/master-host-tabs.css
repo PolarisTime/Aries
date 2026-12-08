@@ -24,7 +24,7 @@
   min-height: 0;
 }
 
-/* 标签条左右与页面内容对齐（--space-md = 16px），与上方白底页眉导航条同色无缝衔接 */
+/* 标签条左右与页面内容对齐（--space-md = 16px），承接上方浅灰面包屑过渡带开启白底工作区 */
 .master-host-tabs > .ant-tabs > .ant-tabs-nav {
   flex: 0 0 auto;
   margin: 0;

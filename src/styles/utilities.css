@@ -352,7 +352,7 @@
   font-size: var(--font-size-3xl);
 }
 .text-4xl {
-  font-size: 36px;
+  font-size: calc(var(--app-font-size) + 22px);
 }
 
 /* Font weight utilities */

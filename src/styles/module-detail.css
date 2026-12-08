@@ -118,7 +118,7 @@
   height: 32px;
   padding: 0;
   color: var(--ant-color-text-secondary, rgb(0 0 0 / 65%));
-  font-size: 16px;
+  font-size: var(--app-font-size-md);
   background: transparent;
   border: 0;
   border-radius: 6px;
@@ -137,14 +137,14 @@
   margin: 0;
   color: var(--ant-color-text, rgb(0 0 0 / 88%));
   font-weight: 600;
-  font-size: 20px;
+  font-size: var(--app-font-size-xl);
   line-height: 28px;
   white-space: nowrap;
 }
 
 /* 行展开的窄容器里标题降一级，避免和列表行的字号打架 */
 .module-detail-header--compact .module-detail-header__title {
-  font-size: 15px;
+  font-size: calc(var(--app-font-size) + 1px);
   line-height: 22px;
 }
 
@@ -155,7 +155,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--ant-color-text-secondary, rgb(0 0 0 / 65%));
-  font-size: 14px;
+  font-size: var(--app-font-size);
   line-height: 22px;
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
@@ -164,7 +164,7 @@
 
 /* 行展开里单号与状态都降一档（可用宽度只有几列） */
 .module-detail-header--compact .module-detail-header__no {
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   line-height: 18px;
 }
 
@@ -208,7 +208,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--ant-color-text-secondary, rgb(0 0 0 / 65%));
-  font-size: 14px;
+  font-size: var(--app-font-size);
   line-height: 22px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -247,20 +247,14 @@
 .module-detail-header__source-type {
   flex: none;
   color: var(--ant-color-text-tertiary, rgb(0 0 0 / 45%));
-  font-size: 11px;
+  font-size: var(--app-font-size-2xs);
 }
 
 .module-detail-header__source-no {
   min-width: 0;
   overflow: hidden;
-  font-family: var(
-    --font-family-code,
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace
-  );
-  font-size: 12px;
+  font-family: var(--app-font-family);
+  font-size: var(--app-font-size-xs);
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -323,7 +317,7 @@
   height: 32px;
   padding: 0;
   color: var(--ant-color-text-secondary, rgb(0 0 0 / 65%));
-  font-size: 14px;
+  font-size: var(--app-font-size);
   background: transparent;
   border: 0;
   border-radius: 6px;
@@ -366,7 +360,7 @@
   flex-wrap: wrap;
   gap: var(--space-xxs) var(--space-md);
   color: var(--theme-text-muted);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   line-height: 1.6;
 }
 
@@ -415,7 +409,7 @@
 .module-detail-metric__label {
   min-width: 0;
   overflow: hidden;
-  font-size: 14px;
+  font-size: var(--app-font-size);
   line-height: 22px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -434,7 +428,7 @@
  */
 .module-detail-metric__capsule {
   padding: 1px var(--space-xs, 8px);
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   line-height: 20px;
   white-space: nowrap;
   border: 1px solid transparent;
@@ -450,7 +444,7 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  font-size: 14px;
+  font-size: var(--app-font-size);
 }
 
 /* 值 + 次级说明同一行：值在前、说明紧随，两者都允许省略号裁切 */
@@ -465,7 +459,7 @@
   flex: none;
   overflow: hidden;
   font-weight: 700;
-  font-size: 28px;
+  font-size: calc(var(--app-font-size) + 14px);
   line-height: 36px;
   letter-spacing: -0.01em;
   text-overflow: ellipsis;
@@ -476,7 +470,7 @@
 .module-detail-metric__hint {
   flex: 1 1 auto;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--app-font-size-sm);
   line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -516,7 +510,7 @@
   align-items: baseline;
   gap: var(--space-xxs, 4px) var(--space-xs, 8px);
   margin-top: auto;
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   line-height: 20px;
 }
 
@@ -573,7 +567,7 @@
   margin: 0;
   color: var(--ant-color-text, rgb(0 0 0 / 88%));
   font-weight: 600;
-  font-size: 16px;
+  font-size: var(--app-font-size-md);
   line-height: 24px;
 }
 
@@ -589,7 +583,7 @@
 /* 标题栏右侧（如「最后更新于 …」）：12px 次要色，单行 */
 .module-detail-info__meta {
   color: var(--ant-color-text-secondary, rgb(0 0 0 / 65%));
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   line-height: 20px;
   white-space: nowrap;
 }
@@ -604,7 +598,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-md, 16px);
-  font-size: 14px;
+  font-size: var(--app-font-size);
   line-height: 22px;
 }
 
@@ -680,7 +674,7 @@
   flex: none;
   margin-top: 5px;
   color: var(--theme-primary, var(--ant-color-primary, #1677ff));
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
 }
 
 /* 无明细时的「关闭 / 打印」按钮行（卡片 gap 已给间距，不再叠 margin） */
@@ -824,7 +818,7 @@
   border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0) !important;
   background: var(--ant-color-fill-quaternary, #fafafa) !important;
   color: var(--ant-color-text-secondary, rgb(0 0 0 / 65%)) !important;
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   font-weight: 600;
 }
 
@@ -910,7 +904,7 @@
   border-radius: 999px;
   background: var(--ant-color-fill-secondary, rgb(0 0 0 / 6%));
   color: var(--ant-color-text-secondary, rgb(0 0 0 / 65%));
-  font-size: 12px;
+  font-size: var(--app-font-size-xs);
   font-weight: 400;
   line-height: 20px;
 }

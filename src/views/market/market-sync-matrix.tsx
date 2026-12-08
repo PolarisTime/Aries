@@ -341,7 +341,10 @@ export function MarketSyncMatrix({
                             {syncing ? (
                               <span aria-hidden="true">…</span>
                             ) : state === 'synced' ? (
-                              <Text strong={false} style={{ fontSize: 11 }}>
+                              <Text
+                                strong={false}
+                                style={{ fontSize: 'var(--app-font-size-2xs)' }}
+                              >
                                 {rows ?? '✓'}
                               </Text>
                             ) : (

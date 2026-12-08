@@ -85,13 +85,13 @@ describe('首位身份列样式契约', () => {
     expect(css).not.toContain('.module-row-more-actions')
   })
 
-  it('序号徽标: 18px 高、22px 起宽、浅色圆角底 + 弱化 12px 数字', () => {
+  it('序号徽标: 18px 高、22px 起宽、浅色圆角底 + 弱化 12px 档缩放数字', () => {
     const block = blockOf('.module-row-identity-seq')
     expect(block).toMatch(/min-width:\s*22px/)
     expect(block).toMatch(/height:\s*18px/)
     expect(block).toMatch(/background:\s*var\(--theme-surface-hover\)/)
     expect(block).toMatch(/border-radius:\s*6px/)
-    expect(block).toMatch(/font-size:\s*12px/)
+    expect(block).toMatch(/font-size:\s*var\(--app-font-size-xs\)/)
     expect(block).toMatch(/color:\s*var\(--theme-text-muted\)/)
     expect(block).toMatch(/font-variant-numeric:\s*tabular-nums/)
   })
