@@ -1,3 +1,19 @@
+# [16.10.0](https://github.com/PolarisTime/Aries/compare/v16.9.0...v16.10.0) (2026-12-09)
+
+
+### Bug Fixes
+
+* **purchase-return:** 修复前后端口径分叉、退款来源残留与注册表漏登记 ([b9d334d](https://github.com/PolarisTime/Aries/commit/b9d334dfb31a90874cb8ae6a70c6d1e19a1338e0))
+* **purchase-return:** 修复前批折价尾件收口与销售占货误收口并联动收款用途往来方 ([42f7129](https://github.com/PolarisTime/Aries/commit/42f712999fd64fde371df35ec27cfbcaafbaacb3))
+* **ui:** 修复布局复核发现的角色状态、抽屉断字、期初表与顶栏胶囊无障碍问题 ([76cdbae](https://github.com/PolarisTime/Aries/commit/76cdbaeab275f626226e328a6987293e27e7187f))
+
+
+### Features
+
+* **detail:** 统一销售合同与七个主数据模块详情页为方案 B 卡片式版式 ([2d7bf4a](https://github.com/PolarisTime/Aries/commit/2d7bf4af5abcfd6ba3f488a7003e468107c7b0b8))
+* **purchase-return:** 新增采购退货单页面与退货退款登记入口 ([f0b6d24](https://github.com/PolarisTime/Aries/commit/f0b6d2402516a383bd076b5f9a3aa604c9a4cd50))
+* **select:** 移除商品选择框最近常用排序并在个人设置新增下拉最近常用开关 ([4006099](https://github.com/PolarisTime/Aries/commit/40060993e4d44b1612d7f74aea623442225cedec))
+
 # [16.9.0](https://github.com/PolarisTime/Aries/compare/v16.8.0...v16.9.0) (2026-12-03)
 
 
