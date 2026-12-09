@@ -3,9 +3,18 @@
  *
  * 口径: 不加拖动手柄列 —— 整行即拖动区, 因此必须靠样式把"正在拖哪一行"和"会落到哪里"
  * 讲清楚, 否则用户松开前看不出结果:
- *   - 拖起态: 抬高的底色 + 浮层阴影 + grabbing 光标;
+ *   - 拖起态: 抬高的底色 + grabbing 光标 + 半透明;
  *   - 落位线: 目标行上/下沿 2px 主题色线, 方向与拖动方向一致。
  * 颜色一律取 antd 语义 token, 深浅色模式都跟随主题, 不在组件里写死色值。
+ *
+ * **落位线画在单元格上, 不给 <tr> 加定位**:
+ * CSS 2.1 对表格行上的 `position: relative` 明确写"未定义", Chromium 并不把 `<tr>` 当成
+ * 绝对定位元素的包含块 —— 行上的绝对定位 `::before/::after` 会退到**更外层的已定位祖先**
+ * 去定位, 于是 `left: 0; right: 0` 画出来的是"外层容器那么宽"的线(实测: 1290px 宽的行
+ * 画出 858px 宽的线; 表格比卡片窄时更明显 —— 线横穿整张卡, 看上去就是表格"变形")。
+ * 改用单元格的 inset 阴影后: 每格的阴影沿自身上/下边铺满, 相邻单元格首尾相接, 自然连成
+ * 一条与表格等宽的线; 既不需要任何定位, 也不受 `border-collapse: collapse` 影响
+ * (折叠边框下单元格边框由表格统一绘制, 行上的 `box-shadow` 同样画不出来)。
  */
 
 /* 整行即拖动区: 光标提示可抓取(行内输入控件会覆盖为自己的光标) */
@@ -13,51 +22,26 @@
   cursor: grab;
 }
 
-/* 插入位置线要相对行定位: 行与拖起态都需要 position: relative 的包含块 */
-.row-drag-sort-scope .ant-table-tbody > tr.row-drag-sort-row--over-above,
-.row-drag-sort-scope .ant-table-tbody > tr.row-drag-sort-row--over-below,
 .row-drag-sort-scope .ant-table-tbody > tr.row-drag-sort-row--dragging {
-  position: relative;
-}
-
-.row-drag-sort-scope .ant-table-tbody > tr.row-drag-sort-row--dragging {
-  z-index: 3;
   cursor: grabbing;
   /* 长按阈值(380ms)内浏览器可能已经起了选区: 拖动期间一律禁止连续选择 */
   user-select: none;
   opacity: 0.92;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 18%);
 }
 
+/* 抬起感: 用单元格的内阴影描边表达(行级 box-shadow 在折叠边框下不生效) */
 .row-drag-sort-scope .ant-table-tbody > tr.row-drag-sort-row--dragging > td {
   background: var(--ant-color-bg-elevated, #fff);
+  box-shadow:
+    inset 0 1px 0 var(--ant-color-border-secondary, #f0f0f0),
+    inset 0 -1px 0 var(--ant-color-border-secondary, #f0f0f0);
 }
 
-.row-drag-sort-scope
-  .ant-table-tbody
-  > tr.row-drag-sort-row--over-above::before,
-.row-drag-sort-scope
-  .ant-table-tbody
-  > tr.row-drag-sort-row--over-below::after {
-  content: "";
-  position: absolute;
-  z-index: 4;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: var(--ant-color-primary, #1677ff);
-  /* 指示线不能吃掉指针事件, 否则 dnd-kit 的命中的行会被线抢走 */
-  pointer-events: none;
+/* 落位线: 目标行上沿(向下拖)/下沿(向上拖), 由每个单元格的内阴影首尾相接成一条线 */
+.row-drag-sort-scope .ant-table-tbody > tr.row-drag-sort-row--over-above > td {
+  box-shadow: inset 0 2px 0 var(--ant-color-primary, #1677ff);
 }
 
-.row-drag-sort-scope
-  .ant-table-tbody
-  > tr.row-drag-sort-row--over-above::before {
-  top: -1px;
-}
-
-.row-drag-sort-scope
-  .ant-table-tbody
-  > tr.row-drag-sort-row--over-below::after {
-  bottom: -1px;
+.row-drag-sort-scope .ant-table-tbody > tr.row-drag-sort-row--over-below > td {
+  box-shadow: inset 0 -2px 0 var(--ant-color-primary, #1677ff);
 }
