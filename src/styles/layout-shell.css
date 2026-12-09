@@ -1454,95 +1454,6 @@ button,
   min-width: 0;
 }
 
-.finance-filter-shell {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-md);
-  overflow-x: auto;
-  background: var(--theme-surface);
-  border-bottom: 1px solid var(--theme-border-subtle);
-}
-
-.finance-filter-primary-row,
-.finance-filter-advanced-row {
-  display: grid;
-  align-items: end;
-  gap: var(--space-sm) var(--space-md);
-}
-
-.finance-overview-primary-row {
-  grid-template-columns:
-    max-content minmax(150px, 1fr) minmax(190px, 1.2fr) 150px max-content
-    max-content;
-}
-
-.cash-ledger-primary-row {
-  grid-template-columns:
-    minmax(170px, 1fr) minmax(250px, 1.35fr) minmax(240px, 1.25fr)
-    max-content;
-}
-
-.finance-filter-advanced-row {
-  grid-auto-columns: minmax(190px, 220px);
-  grid-auto-flow: column;
-  justify-content: start;
-}
-
-.finance-filter-actions {
-  display: flex;
-  align-items: center;
-  justify-self: end;
-  gap: var(--space-xs);
-  white-space: nowrap;
-}
-
-.finance-overview-primary-row > .ant-segmented {
-  margin-bottom: 1px;
-}
-
-.finance-overview-filter {
-  display: grid;
-  gap: var(--space-xxs);
-  min-width: 0;
-}
-
-.finance-overview-filter > .ant-select,
-.finance-overview-filter > .ant-picker,
-.finance-overview-filter > .ant-input-affix-wrapper {
-  width: 100%;
-}
-
-/*
- * 项目期初余额的筛选行：7 个筛选控件 + 4 个动作（搜索/重置/刷新/新建）。
- *
- * <p>这一行原来是一段 `<Space wrap>` 裸排，四个动作挂在 `AppProPage extra` 的右上角浮动区；
- * 动作搬进来后固定栅格在 1440 宽下会被挤到溢出（8 个轨道的最小宽度之和已超内容区），
- * 所以用可换行的 flex：宽屏单行、动作经 `margin-left: auto` 贴右；窄屏自动折行，
- * 动作仍独占行尾贴右，不出现横向滚动条。</p>
- */
-.opening-balance-filter-row {
-  display: flex;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: var(--space-sm) var(--space-md);
-}
-
-.opening-balance-filter-row > .finance-overview-filter {
-  flex: 1 1 170px;
-  max-width: 240px;
-}
-
-.opening-balance-filter-row > .finance-overview-filter--range {
-  flex: 1 1 240px;
-  max-width: 300px;
-}
-
-.opening-balance-filter-row > .finance-filter-actions {
-  margin-left: auto;
-}
-
 .finance-overview-summary {
   display: grid;
   flex: 0 0 auto;
@@ -1608,35 +1519,6 @@ button,
   min-width: 0;
 }
 
-/*
- * 资金流水筛选区**不设** `max-height` / `overflow-y`（原为 `min(38dvh, 280px)` + `auto`）。
- *
- * <p>那条规则的本意是给「展开后的高级筛选」兜高度，但骨架 A 的一行式筛选区本来就装得下
- * 主筛选行 + 高级筛选行；它实际起的作用是让筛选区自己长出一条内部滚动条，用户拖到底才发现
- * 里面没有更多内容。筛选区是页面顶部的固定带，内容超出应由页面滚动承担。</p>
- *
- * <p>另外不能在这里补 `overflow: visible`：「同元素上 overflow-x 非 visible 时 overflow-y 的
- * visible 会计算成 auto」（CSS overflow 计算规则），`.finance-filter-shell` 的 `overflow-x: auto`
- * 会把刚删掉的纵向滚动条又算回来。所以这里**一条规则都不写**。</p>
- */
-
-.cash-ledger-filter {
-  display: grid;
-  gap: var(--space-xxs);
-  min-width: 0;
-}
-
-.cash-ledger-summary {
-  flex: 0 0 auto;
-  padding: var(--space-sm) var(--space-md);
-  overflow-x: auto;
-  border-bottom: 1px solid var(--theme-border-subtle);
-}
-
-.cash-ledger-summary .ant-descriptions {
-  min-width: 620px;
-}
-
 .cash-ledger-table {
   flex: 1 1 auto;
   min-height: 0;
@@ -1662,7 +1544,7 @@ button,
 /*
  * 页签条与下方筛选栏左缘对齐。
  *
- * <p>背景：库存查询的页签条铺满贴边，而下面的 `.inventory-filter-row` 有 16px 左缘，
+ * <p>背景：库存查询的页签条铺满贴边，而下面的标准筛选区 `.module-filter-top` 有 16px 左缘，
  * 两者错开一格；页签条自身再补一份白底，才能在浅灰画布上形成与筛选区一致的「白底工作区」。</p>
  */
 .inventory-page > .ant-tabs > .ant-tabs-nav {
@@ -1694,10 +1576,6 @@ button,
 .inventory-page .inventory-workspace {
   height: 100%;
   min-height: 0;
-}
-
-.inventory-filter-row {
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
 }
 
 .inventory-table {
@@ -1733,20 +1611,6 @@ button,
   flex: 0 0 auto;
   background: var(--theme-surface);
   border-bottom: 1px solid var(--theme-border-subtle);
-}
-
-/*
- * 直接把 `<Space>` 丢进筛选区的页面（销售合同 / 区域报价 / 长度加价 / 别名取值）在这里统一补留白。
- *
- * <p>背景：标准业务列表页的筛选条件装在 `.module-filter-form-row` 里，留白由行容器给出；
- * 这 4 个页面直接放 `<Space>`，于是筛选控件贴着容器上/左边缘（0 留白），与下方
- * `.module-grid-command-region` 的 16px 左缘明显不齐。这里只兜底「直接子级是 `.ant-space`」的形态，
- * 不影响使用 `.module-filter-top` 的标准页。</p>
- */
-.module-grid-filter-region > .ant-space {
-  box-sizing: border-box;
-  width: 100%;
-  padding: var(--space-sm) var(--space-md);
 }
 
 /*
@@ -2718,6 +2582,31 @@ button,
   margin-inline-start: 0;
 }
 
+/* 财务 / 库存 / 合同等单组横排动作（查询 / 重置 / 高级筛选 / 刷新）使用横排不拉满整列宽 */
+.module-filter-top-actions--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-xs);
+  white-space: nowrap;
+}
+
+.module-filter-top-actions--inline > .ant-btn {
+  width: auto;
+}
+
+@media (max-width: 1440px) {
+  .module-filter-top:has(> .module-filter-top-actions--inline) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-sm);
+  }
+
+  .module-filter-top:has(> .module-filter-top-actions--inline)
+    > .module-filter-top-actions--inline {
+    justify-content: flex-end;
+  }
+}
+
 /*
  * 展开/收起与「重置」同款：两者是同一层的次级动作，视觉上应该是一对。
  * 与 `.module-filter-reset-button` 用同一组声明（边框色 + 次要文字色）。
@@ -2779,6 +2668,12 @@ button,
 .module-filter-field > .ant-picker,
 .module-filter-field > .module-filter-chip {
   flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 分段器按自身选项宽度收缩，避免在 4 列格内被强行拉长留空 */
+.module-filter-field > .ant-segmented {
+  flex: 0 1 auto;
   min-width: 0;
 }
 

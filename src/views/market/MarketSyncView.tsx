@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { getRuntimeConfig } from '@/api/system/runtime-config'
+import { AppProPage } from '@/components/AppProPage'
 import { QUERY_KEYS } from '@/constants/query-keys'
 import { STALE_LONG } from '@/constants/query-policies'
 import { MarketSyncDetailDrawer } from './market-sync-detail-drawer'
@@ -26,6 +28,7 @@ import './market-sync.css'
  * 内部用 1px 分隔线分段, 主体吃满剩余高度、矩阵自己纵向滚动。</p>
  */
 export function MarketSyncView() {
+  const { t } = useTranslation()
   const { data: runtimeConfig } = useQuery({
     queryKey: QUERY_KEYS.runtimeConfig,
     queryFn: getRuntimeConfig,
@@ -83,91 +86,97 @@ export function MarketSyncView() {
   const [detailOpen, setDetailOpen] = useState(false)
 
   return (
-    <div className="market-sync-page">
-      <MarketSyncHeader
-        calendarFetching={calendarQuery.isFetching}
-        onRefreshCalendar={() => void calendarQuery.refetch()}
-        source={source}
-        onSourceChange={setSource}
-        region={region}
-        onRegionChange={setRegion}
-        quoteRegions={runtimeConfig?.business?.quoteRegions}
-      />
+    <AppProPage
+      className="market-sync-pro-page"
+      title={t('marketSync.title')}
+      description={t('marketSync.desc')}
+    >
+      <div className="market-sync-page">
+        <div className="surface-panel market-sync-panel">
+          <MarketSyncHeader
+            calendarFetching={calendarQuery.isFetching}
+            onRefreshCalendar={() => void calendarQuery.refetch()}
+            source={source}
+            onSourceChange={setSource}
+            region={region}
+            onRegionChange={setRegion}
+            quoteRegions={runtimeConfig?.business?.quoteRegions}
+          />
 
-      <div className="market-sync-panel">
-        <MarketSyncToolbar
-          singleDate={singleDate}
-          onSingleDateChange={setSingleDate}
-          syncing={syncing}
-          onSync={() => void onSync()}
-          syncPeriods={syncPeriods}
-          onSyncPeriodsChange={setSyncPeriods}
-          backfillDays={backfillDays}
-          onBackfillDaysChange={setBackfillDays}
-          backfilling={backfilling}
-          onBackfill={() => void onBackfill()}
-          source={source}
-        />
+          <MarketSyncToolbar
+            singleDate={singleDate}
+            onSingleDateChange={setSingleDate}
+            syncing={syncing}
+            onSync={() => void onSync()}
+            syncPeriods={syncPeriods}
+            onSyncPeriodsChange={setSyncPeriods}
+            backfillDays={backfillDays}
+            onBackfillDaysChange={setBackfillDays}
+            backfilling={backfilling}
+            onBackfill={() => void onBackfill()}
+            source={source}
+          />
 
-        <MarketSyncMetrics
-          periods={activePeriods}
-          stats={stats}
-          latest={latestQuotedSlot(calendars)}
-        />
+          <MarketSyncMetrics
+            periods={activePeriods}
+            stats={stats}
+            latest={latestQuotedSlot(calendars)}
+          />
 
-        <MarketSyncNotices
-          backfillStatus={backfillStatus}
-          backfillTotalDays={backfillTotalDays}
-        />
+          <MarketSyncNotices
+            backfillStatus={backfillStatus}
+            backfillTotalDays={backfillTotalDays}
+          />
 
-        <div className="market-sync-body">
-          <MarketSyncMatrix
-            windowRange={windowRange}
-            windowCanPrev={canPrevWindow}
-            windowCanNext={canNextWindow}
-            windowIsLatest={isLatestWindow}
-            onPrevWindow={onPrevWindow}
-            onNextWindow={onNextWindow}
+          <div className="market-sync-body">
+            <MarketSyncMatrix
+              windowRange={windowRange}
+              windowCanPrev={canPrevWindow}
+              windowCanNext={canNextWindow}
+              windowIsLatest={isLatestWindow}
+              onPrevWindow={onPrevWindow}
+              onNextWindow={onNextWindow}
+              matrixDays={matrixDays}
+              periods={activePeriods}
+              calendars={calendars}
+              selected={selected}
+              syncingCell={syncingCell}
+              onSyncDate={(date, period) => void onSyncDate(date, period)}
+              onSelectQuote={(date, period) => {
+                selectQuote(date, period)
+                setDetailOpen(true)
+              }}
+            />
+          </div>
+
+          <MarketSyncGapList
+            calendars={calendars}
             matrixDays={matrixDays}
             periods={activePeriods}
-            calendars={calendars}
-            selected={selected}
             syncingCell={syncingCell}
             onSyncDate={(date, period) => void onSyncDate(date, period)}
-            onSelectQuote={(date, period) => {
-              selectQuote(date, period)
-              setDetailOpen(true)
-            }}
           />
         </div>
 
-        <MarketSyncGapList
-          calendars={calendars}
-          matrixDays={matrixDays}
-          periods={activePeriods}
-          syncingCell={syncingCell}
-          onSyncDate={(date, period) => void onSyncDate(date, period)}
+        <MarketSyncDetailDrawer
+          open={detailOpen}
+          onClose={() => setDetailOpen(false)}
+          selected={selected}
+          form={form}
+          onFormChange={setForm}
+          onApplyFilters={() => applyFilters(form)}
+          onResetFilters={resetFilters}
+          onExport={() => void onExport()}
+          quoteTotal={quoteTotal}
+          quotes={quotes}
+          quotesFetching={quotesQuery.isFetching}
+          sort={sort}
+          onChangeSort={changeSort}
+          quotePage={quotePage}
+          onPageChange={setQuotePage}
+          pageSize={detailPageSize}
         />
       </div>
-
-      <MarketSyncDetailDrawer
-        open={detailOpen}
-        onClose={() => setDetailOpen(false)}
-        selected={selected}
-        form={form}
-        onFormChange={setForm}
-        onApplyFilters={() => applyFilters(form)}
-        onResetFilters={resetFilters}
-        onExport={() => void onExport()}
-        quoteTotal={quoteTotal}
-        quotes={quotes}
-        quotesFetching={quotesQuery.isFetching}
-        sort={sort}
-        onChangeSort={changeSort}
-        quotePage={quotePage}
-        onPageChange={setQuotePage}
-        pageSize={detailPageSize}
-      />
-    </div>
+    </AppProPage>
   )
 }

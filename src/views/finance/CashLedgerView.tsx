@@ -10,17 +10,16 @@ import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import {
   Alert,
   Button,
+  Card,
   DatePicker,
-  Descriptions,
-  type DescriptionsProps,
   Empty,
   Input,
   Select,
+  Statistic,
   Table,
   type TableColumnsType,
   type TableProps,
   Tooltip,
-  Typography,
 } from 'antd'
 import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
@@ -103,31 +102,37 @@ function formatAmount(
   return value == null ? '--' : formatCellValue(value, 'amount')
 }
 
+interface CashLedgerSummaryCardItem {
+  key: string
+  label: string
+  displayValue: string
+}
+
 function buildSummaryItems(
   t: TFunction,
   summary: CashLedgerSummary,
   formatCellValue: FormatCellValue,
-): DescriptionsProps['items'] {
+): CashLedgerSummaryCardItem[] {
   return [
     {
       key: 'openingBalance',
       label: t('financeDetail.openingBalance'),
-      children: formatAmount(formatCellValue, summary.openingBalance),
+      displayValue: formatAmount(formatCellValue, summary.openingBalance),
     },
     {
       key: 'periodIncome',
       label: t('financeDetail.periodIncome'),
-      children: formatAmount(formatCellValue, summary.periodIncome),
+      displayValue: formatAmount(formatCellValue, summary.periodIncome),
     },
     {
       key: 'periodExpense',
       label: t('financeDetail.periodExpense'),
-      children: formatAmount(formatCellValue, summary.periodExpense),
+      displayValue: formatAmount(formatCellValue, summary.periodExpense),
     },
     {
       key: 'closingBalance',
       label: t('financeDetail.closingBalance'),
-      children: formatAmount(formatCellValue, summary.closingBalance),
+      displayValue: formatAmount(formatCellValue, summary.closingBalance),
     },
   ]
 }
@@ -291,75 +296,153 @@ function CashLedgerWorkspace({ model }: { model: CashLedgerWorkspaceModel }) {
     >
       <div className="module-page-stack cash-ledger-page">
         <div className="module-grid-workspace">
-          <section className="finance-filter-shell">
-            <div className="finance-filter-primary-row cash-ledger-primary-row">
-              <div className="cash-ledger-filter">
-                <Typography.Text type="secondary">结算主体</Typography.Text>
-                <Select
-                  aria-label={t('financeDetail.settlementCompany')}
-                  aria-required="true"
-                  value={model.state.settlementCompanyId}
-                  options={companySmartSelect.options}
-                  loading={model.optionsLoading}
-                  showSearch={companySmartSelect.showSearch}
-                  onSelect={companySmartSelect.onSelect}
-                  onOpenChange={companySmartSelect.onOpenChange}
-                  placeholder={t('financeDetail.selectSettlementCompany')}
-                  onChange={(value) => {
-                    model.dispatch({
-                      type: 'settlement-company-changed',
-                      value: value ? String(value) : undefined,
-                    })
-                  }}
-                />
+          <section className="module-grid-filter-region">
+            <div className="module-filter-top">
+              <div className="module-filter-fields">
+                <div className="module-filter-row">
+                  <div className="module-filter-field">
+                    <span className="module-filter-field-label">
+                      {t('financeDetail.settlementCompany')}
+                    </span>
+                    <Select
+                      aria-label={t('financeDetail.settlementCompany')}
+                      aria-required="true"
+                      value={model.state.settlementCompanyId}
+                      options={companySmartSelect.options}
+                      loading={model.optionsLoading}
+                      showSearch={companySmartSelect.showSearch}
+                      onSelect={companySmartSelect.onSelect}
+                      onOpenChange={companySmartSelect.onOpenChange}
+                      placeholder={t('financeDetail.selectSettlementCompany')}
+                      onChange={(value) => {
+                        model.dispatch({
+                          type: 'settlement-company-changed',
+                          value: value ? String(value) : undefined,
+                        })
+                      }}
+                    />
+                  </div>
+                  <div
+                    className="module-filter-field module-filter-field-range"
+                    style={{ gridColumn: 'span 2' }}
+                  >
+                    <span className="module-filter-field-label">
+                      {t('financeDetail.colBusinessDate')}
+                    </span>
+                    <DatePicker.RangePicker
+                      aria-label={t('financeDetail.colBusinessDate')}
+                      value={dateRangeValue}
+                      format={DATE_PICKER_FORMATS}
+                      onChange={(dates) => {
+                        model.dispatch({
+                          type: 'date-range-changed',
+                          startDate: dates?.[0]?.format('YYYY-MM-DD'),
+                          endDate: dates?.[1]?.format('YYYY-MM-DD'),
+                        })
+                      }}
+                    />
+                  </div>
+                  <div className="module-filter-field">
+                    <span className="module-filter-field-label">
+                      {t('financeDetail.keyword')}
+                    </span>
+                    <Input
+                      aria-label={t('financeDetail.keyword')}
+                      value={model.state.keywordInput}
+                      allowClear
+                      placeholder={t('financeDetail.keywordPlaceholder')}
+                      onChange={(event) => {
+                        model.dispatch({
+                          type: 'keyword-input-changed',
+                          value: event.target.value,
+                        })
+                      }}
+                      onBlur={(event) =>
+                        model.dispatch({
+                          type: 'keyword-committed',
+                          value: event.target.value,
+                        })
+                      }
+                      onPressEnter={(event) =>
+                        model.dispatch({
+                          type: 'keyword-committed',
+                          value: event.currentTarget.value,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                {advancedFiltersOpen ? (
+                  <div
+                    className="module-filter-row"
+                    id="cash-ledger-advanced-filters"
+                  >
+                    <div className="module-filter-field">
+                      <span className="module-filter-field-label">
+                        {t('financeDetail.colCounterpartyType')}
+                      </span>
+                      <Select
+                        aria-label={t('financeDetail.colCounterpartyType')}
+                        value={model.state.counterpartyType}
+                        options={counterpartyTypeOptions}
+                        allowClear
+                        placeholder={t('financeDetail.allCounterpartyTypes')}
+                        onChange={(value) => {
+                          model.dispatch({
+                            type: 'counterparty-type-changed',
+                            value,
+                          })
+                        }}
+                      />
+                    </div>
+                    <div className="module-filter-field">
+                      <span className="module-filter-field-label">
+                        {t('financeDetail.counterparty')}
+                      </span>
+                      <Select
+                        aria-label={t('financeDetail.counterparty')}
+                        value={model.state.counterpartyId}
+                        options={counterpartySmartSelect.options}
+                        loading={model.optionsLoading}
+                        disabled={!model.state.counterpartyType}
+                        showSearch={counterpartySmartSelect.showSearch}
+                        onSelect={counterpartySmartSelect.onSelect}
+                        onOpenChange={counterpartySmartSelect.onOpenChange}
+                        allowClear
+                        placeholder={
+                          model.state.counterpartyType
+                            ? t('financeDetail.allCounterparties')
+                            : t('financeDetail.selectTypeFirst')
+                        }
+                        onChange={(value) => {
+                          model.dispatch({
+                            type: 'counterparty-changed',
+                            value: value ? String(value) : undefined,
+                          })
+                        }}
+                      />
+                    </div>
+                    <div className="module-filter-field">
+                      <span className="module-filter-field-label">
+                        {t('financeDetail.colFlowType')}
+                      </span>
+                      <Select
+                        aria-label={t('financeDetail.colFlowType')}
+                        value={model.state.flowType}
+                        options={flowTypeOptions}
+                        allowClear
+                        placeholder={t('financeDetail.allFlowTypes')}
+                        onChange={(value) => {
+                          model.dispatch({ type: 'flow-type-changed', value })
+                        }}
+                      />
+                    </div>
+                  </div>
+                ) : null}
               </div>
-              <div className="cash-ledger-filter">
-                <Typography.Text type="secondary">
-                  {t('financeDetail.colBusinessDate')}
-                </Typography.Text>
-                <DatePicker.RangePicker
-                  aria-label={t('financeDetail.colBusinessDate')}
-                  value={dateRangeValue}
-                  format={DATE_PICKER_FORMATS}
-                  onChange={(dates) => {
-                    model.dispatch({
-                      type: 'date-range-changed',
-                      startDate: dates?.[0]?.format('YYYY-MM-DD'),
-                      endDate: dates?.[1]?.format('YYYY-MM-DD'),
-                    })
-                  }}
-                />
-              </div>
-              <div className="cash-ledger-filter">
-                <Typography.Text type="secondary">
-                  {t('financeDetail.keyword')}
-                </Typography.Text>
-                <Input
-                  aria-label={t('financeDetail.keyword')}
-                  value={model.state.keywordInput}
-                  allowClear
-                  placeholder={t('financeDetail.keywordPlaceholder')}
-                  onChange={(event) => {
-                    model.dispatch({
-                      type: 'keyword-input-changed',
-                      value: event.target.value,
-                    })
-                  }}
-                  onBlur={(event) =>
-                    model.dispatch({
-                      type: 'keyword-committed',
-                      value: event.target.value,
-                    })
-                  }
-                  onPressEnter={(event) =>
-                    model.dispatch({
-                      type: 'keyword-committed',
-                      value: event.currentTarget.value,
-                    })
-                  }
-                />
-              </div>
-              <div className="finance-filter-actions">
+
+              <div className="module-filter-top-actions module-filter-top-actions--inline finance-filter-actions">
                 <Button
                   icon={<ClearOutlined />}
                   onClick={() => {
@@ -415,74 +498,6 @@ function CashLedgerWorkspace({ model }: { model: CashLedgerWorkspaceModel }) {
                 </Tooltip>
               </div>
             </div>
-
-            {advancedFiltersOpen ? (
-              <div
-                className="finance-filter-advanced-row"
-                id="cash-ledger-advanced-filters"
-              >
-                <div className="cash-ledger-filter">
-                  <Typography.Text type="secondary">
-                    {t('financeDetail.colCounterpartyType')}
-                  </Typography.Text>
-                  <Select
-                    aria-label={t('financeDetail.colCounterpartyType')}
-                    value={model.state.counterpartyType}
-                    options={counterpartyTypeOptions}
-                    allowClear
-                    placeholder={t('financeDetail.allCounterpartyTypes')}
-                    onChange={(value) => {
-                      model.dispatch({
-                        type: 'counterparty-type-changed',
-                        value,
-                      })
-                    }}
-                  />
-                </div>
-                <div className="cash-ledger-filter">
-                  <Typography.Text type="secondary">
-                    {t('financeDetail.counterparty')}
-                  </Typography.Text>
-                  <Select
-                    aria-label={t('financeDetail.counterparty')}
-                    value={model.state.counterpartyId}
-                    options={counterpartySmartSelect.options}
-                    loading={model.optionsLoading}
-                    disabled={!model.state.counterpartyType}
-                    showSearch={counterpartySmartSelect.showSearch}
-                    onSelect={counterpartySmartSelect.onSelect}
-                    onOpenChange={counterpartySmartSelect.onOpenChange}
-                    allowClear
-                    placeholder={
-                      model.state.counterpartyType
-                        ? t('financeDetail.allCounterparties')
-                        : t('financeDetail.selectTypeFirst')
-                    }
-                    onChange={(value) => {
-                      model.dispatch({
-                        type: 'counterparty-changed',
-                        value: value ? String(value) : undefined,
-                      })
-                    }}
-                  />
-                </div>
-                <div className="cash-ledger-filter">
-                  <Typography.Text type="secondary">
-                    {t('financeDetail.colFlowType')}
-                  </Typography.Text>
-                  <Select
-                    aria-label={t('financeDetail.colFlowType')}
-                    value={model.state.flowType}
-                    options={flowTypeOptions}
-                    allowClear
-                    placeholder={t('financeDetail.allFlowTypes')}
-                    onChange={(value) => {
-                      model.dispatch({ type: 'flow-type-changed', value })
-                    }}
-                  />
-                </div>
-              </div>
-            ) : null}
           </section>
 
           {model.isError ? (
@@ -501,17 +516,22 @@ function CashLedgerWorkspace({ model }: { model: CashLedgerWorkspaceModel }) {
           ) : null}
 
           {model.summary && !model.isError ? (
-            <section className="cash-ledger-summary">
-              <Descriptions
-                size="small"
-                bordered
-                column={4}
-                items={buildSummaryItems(
-                  t,
-                  model.summary,
-                  model.formatCellValue,
-                )}
-              />
+            <section className="finance-overview-summary">
+              {buildSummaryItems(t, model.summary, model.formatCellValue).map(
+                (item) => (
+                  <Card
+                    key={item.key}
+                    size="small"
+                    className="finance-overview-metric"
+                  >
+                    <Statistic
+                      title={item.label}
+                      value={item.displayValue}
+                      formatter={() => item.displayValue}
+                    />
+                  </Card>
+                ),
+              )}
             </section>
           ) : null}
 

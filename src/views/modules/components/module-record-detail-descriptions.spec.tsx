@@ -269,4 +269,30 @@ describe('方案 B：无明细列时关闭入口落在卡片顶栏', () => {
     expect(host.querySelector('.module-detail-header')).not.toBeNull()
     expect(host.querySelector('.module-detail-header__close')).toBeNull()
   })
+
+  it('renderDetailExtras 的附加区块挂载在顶栏与字段网格之后', () => {
+    renderPlanB({
+      renderDetailExtras: () =>
+        createElement(
+          'section',
+          { 'data-testid': 'plan-b-extras-section' },
+          'extras',
+        ),
+    })
+    const header = host.querySelector('.module-detail-header')
+    const info = host.querySelector('.module-detail-info')
+    const extras = host.querySelector('[data-testid="plan-b-extras-section"]')
+    expect(header).not.toBeNull()
+    expect(info).not.toBeNull()
+    expect(extras).not.toBeNull()
+    if (header && info && extras) {
+      expect(
+        header.compareDocumentPosition(extras) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(
+        info.compareDocumentPosition(extras) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    }
+  })
 })

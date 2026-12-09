@@ -49,18 +49,15 @@ export function MarketSyncHeader({
   })
 
   return (
-    <header className="market-sync-head">
-      <div className="market-sync-head-main">
-        <div className="market-sync-head-title">
-          <h1>{t('marketSync.title')}</h1>
-          <span className="market-sync-chip">
-            {t('marketSync.windowChip', { days: MATRIX_DAYS })}
-          </span>
-        </div>
+    <header className="surface-toolbar market-sync-head">
+      <div className="surface-toolbar__main market-sync-head-main">
+        <span className="market-sync-chip">
+          {t('marketSync.windowChip', { days: MATRIX_DAYS })}
+        </span>
         <span className="market-sync-desc">{t('marketSync.desc')}</span>
       </div>
 
-      <div className="market-sync-head-actions">
+      <div className="surface-toolbar__actions market-sync-head-actions">
         <span className="market-sync-head-label">
           {t('marketSync.dataSource')}
         </span>

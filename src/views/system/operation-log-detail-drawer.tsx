@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query'
 import {
   Alert,
   Button,
-  Descriptions,
   Divider,
   Drawer,
   Empty,
@@ -19,6 +18,7 @@ import {
   type OperationLogRecord,
 } from '@/api/system/operation-logs'
 import { message } from '@/utils/antd-app'
+import { ModuleDetailFieldRows } from '@/views/modules/components/ModuleDetailFieldGrid'
 import {
   categoryOf,
   failureSummary,
@@ -153,67 +153,65 @@ export function OperationLogDetailDrawer({
             ) : null}
           </Flex>
 
-          <Descriptions
-            bordered
-            className="oplog-detail-descriptions"
-            column={2}
-            items={[
+          <ModuleDetailFieldRows
+            compact
+            rows={[
               {
                 key: 'time',
                 label: t('modules.pages.operationLog.operationTime'),
-                children: record.operationTime?.replace('T', ' ').slice(0, 19),
+                value:
+                  record.operationTime?.replace('T', ' ').slice(0, 19) || '—',
               },
               {
                 key: 'module',
                 label: t('modules.pages.operationLog.module'),
-                children: record.moduleName,
+                value: record.moduleName,
               },
               {
                 key: 'business',
                 label: t('modules.pages.operationLog.businessNo'),
-                children: record.businessNo || '—',
+                value: record.businessNo || '—',
               },
               {
                 key: 'logNo',
                 label: t('modules.pages.operationLog.logNo'),
-                children: record.logNo,
+                value: record.logNo,
               },
               {
                 key: 'ip',
                 label: t('modules.pages.operationLog.clientIp'),
-                children: record.clientIp || '—',
+                value: record.clientIp || '—',
               },
               {
                 key: 'method',
                 label: t('modules.pages.operationLog.requestMethod'),
-                children: record.requestMethod,
+                value: record.requestMethod,
               },
               {
                 key: 'path',
                 label: t('modules.pages.operationLog.requestPath'),
-                span: 2,
-                children: record.requestPath,
+                wide: true,
+                value: record.requestPath,
               },
               {
                 key: 'ua',
                 label: t('modules.pages.operationLog.userAgent'),
-                span: 2,
-                children: record.userAgent || '—',
+                wide: true,
+                value: record.userAgent || '—',
               },
               {
                 key: 'trace',
                 label: t('modules.pages.operationLog.traceId'),
-                span: 2,
-                children: record.traceId || '—',
+                wide: true,
+                value: record.traceId || '—',
               },
               {
                 key: 'remark',
                 label: t('modules.pages.operationLog.remark'),
-                span: 2,
-                children: record.remark || '—',
+                wide: true,
+                value: record.remark || '—',
               },
             ]}
-            size="small"
           />
 
           {failed ? (
@@ -284,7 +282,9 @@ export function OperationLogDetailDrawer({
                         {item.operatorName}
                       </Typography.Text>
                       <Tag color={failedItem ? 'error' : 'success'}>
-                        {item.resultStatus}
+                        {failedItem
+                          ? t('modules.pages.operationLog.failed')
+                          : t('modules.pages.operationLog.success')}
                       </Tag>
                     </Flex>
                   ) : (
@@ -303,7 +303,9 @@ export function OperationLogDetailDrawer({
                         {item.operatorName}
                       </Typography.Text>
                       <Tag color={failedItem ? 'error' : 'success'}>
-                        {item.resultStatus}
+                        {failedItem
+                          ? t('modules.pages.operationLog.failed')
+                          : t('modules.pages.operationLog.success')}
                       </Tag>
                     </button>
                   ),

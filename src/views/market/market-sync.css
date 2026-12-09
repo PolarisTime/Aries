@@ -12,7 +12,8 @@
   gap: var(--space-sm);
   height: 100%;
   min-height: 0;
-  padding: var(--space-sm);
+  padding: var(--space-md);
+  background: var(--theme-shell-bg);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -20,33 +21,18 @@
   scrollbar-gutter: stable;
 }
 
-/* ── 页首: 标题 + 口径说明 + 数据源上下文 ── */
+/* ── 页首: 窗口标签 + 口径说明 + 数据源上下文（面板顶部工具栏） ── */
 .market-sync-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-sm) var(--space-md);
+  flex: 0 0 auto;
 }
 
 .market-sync-head-main {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.market-sync-head-title {
-  display: flex;
+  flex-direction: row;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-xs);
-}
-
-.market-sync-head h1 {
-  margin: 0;
-  font-size: var(--app-font-size-lg);
-  font-weight: 600;
-  line-height: 1.4;
+  min-width: 0;
 }
 
 /* 「近 30 天」这类窗口标签: 说明统计范围, 不是可点控件 */
@@ -55,7 +41,7 @@
   align-items: center;
   height: 20px;
   padding: 0 var(--space-xs);
-  font-size: var(--font-size-xs);
+  font-size: var(--app-font-size-xs);
   color: var(--theme-primary);
   background: var(--ant-color-primary-bg, #e6f4ff);
   border-radius: 10px;
@@ -63,7 +49,7 @@
 }
 
 .market-sync-desc {
-  font-size: var(--font-size-xs);
+  font-size: var(--app-font-size-xs);
   line-height: 1.5;
   /* 对比度: placeholder 色不满足 AA, 说明性文字统一用 --text-secondary */
   color: var(--text-secondary);
@@ -90,7 +76,7 @@
   width: 110px;
 }
 
-/* ── 工作台面板: 全页唯一的外边框, 内部用分隔线分段 ── */
+/* ── 工作台面板: 骨架 B 浅描边纯白卡, 内部用分隔线分段 ── */
 .market-sync-panel {
   display: flex;
   /* 高度跟内容走: 只有 3 行时段, 强行撑满视口会在面板里留一大片空白 */
@@ -98,9 +84,10 @@
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  background: var(--theme-card-bg, #fff);
+  background: var(--theme-surface);
   border: 1px solid var(--theme-card-border);
   border-radius: var(--app-border-radius);
+  box-shadow: none;
 }
 
 /* ── 概览条: 面板里的一条指标带, 靠分隔线与上下文分段 ── */

@@ -303,8 +303,6 @@ export function ModuleRecordDetailContent({
         className="module-detail-surface module-detail-surface--plan-b"
         info={
           <>
-            {/* 只读详情面的模块级附加节点(如销售订单网价核查): 无 UI, 只负责准备派生展示的数据。 */}
-            {extras}
             {/*
               顶栏只承载「这是哪张单」：标题 / 单号 / 状态 / 关联项目 + 业务按钮组。
 
@@ -340,6 +338,12 @@ export function ModuleRecordDetailContent({
                 title={config.detailInfoTitle}
               />
             ) : null}
+            {/*
+              只读详情面的模块级附加节点：可挂载无 UI 的派生数据准备组件（如销售订单网价核查），
+              也可挂载主字段网格下方的模块专属附加区块（如项目详情的期初往来汇总），
+              必须放在顶栏与主信息网格下方，避免可见附加区块压在身份卡顶栏之前。
+            */}
+            {extras}
             {/*
               「打印」是无明细列时唯一还需要落在底部的动作。方案 B 分支此前只把
               `detailActions` 交给明细面板，于是这类模块切到方案 B 后按钮会**静默消失**。

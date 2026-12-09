@@ -5,15 +5,7 @@ import {
   ReloadOutlined,
   UpOutlined,
 } from '@ant-design/icons'
-import {
-  Button,
-  DatePicker,
-  Input,
-  Segmented,
-  Select,
-  Tooltip,
-  Typography,
-} from 'antd'
+import { Button, DatePicker, Input, Segmented, Select, Tooltip } from 'antd'
 import dayjs from 'dayjs'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -73,106 +65,155 @@ export function FinanceOverviewFilters({
   }
 
   return (
-    <section className="finance-filter-shell finance-overview-toolbar">
-      <div className="finance-filter-primary-row finance-overview-primary-row">
-        <Segmented
-          aria-label={t('financeDetail.direction')}
-          value={state.direction}
-          options={directionOptions}
-          onChange={(value) => {
-            dispatch({
-              type: 'update',
-              values: {
-                direction: value,
-                counterpartyType: undefined,
-                page: 1,
-              },
-            })
-          }}
-        />
-        <div className="finance-overview-filter">
-          <Typography.Text type="secondary">
-            {t('financeDetail.settlementCompany')}
-          </Typography.Text>
-          <Select
-            aria-label={t('financeDetail.settlementCompany')}
-            aria-required="true"
-            value={settlementCompanyId}
-            options={companySmartSelect.options}
-            loading={optionsLoading}
-            showSearch={companySmartSelect.showSearch}
-            onSelect={companySmartSelect.onSelect}
-            onOpenChange={companySmartSelect.onOpenChange}
-            placeholder={t('financeDetail.selectSettlementCompany')}
-            onChange={(value) => {
-              dispatch({
-                type: 'update',
-                values: {
-                  settlementCompanyId: value ? String(value) : undefined,
-                  page: 1,
-                },
-              })
-            }}
-          />
+    <section className="module-grid-filter-region finance-overview-toolbar">
+      <div className="module-filter-top">
+        <div className="module-filter-fields">
+          <div className="module-filter-row">
+            <div className="module-filter-field">
+              <span className="module-filter-field-label">
+                {t('financeDetail.direction')}
+              </span>
+              <Segmented
+                aria-label={t('financeDetail.direction')}
+                value={state.direction}
+                options={directionOptions}
+                onChange={(value) => {
+                  dispatch({
+                    type: 'update',
+                    values: {
+                      direction: value,
+                      counterpartyType: undefined,
+                      page: 1,
+                    },
+                  })
+                }}
+              />
+            </div>
+            <div className="module-filter-field">
+              <span className="module-filter-field-label">
+                {t('financeDetail.settlementCompany')}
+              </span>
+              <Select
+                aria-label={t('financeDetail.settlementCompany')}
+                aria-required="true"
+                value={settlementCompanyId}
+                options={companySmartSelect.options}
+                loading={optionsLoading}
+                showSearch={companySmartSelect.showSearch}
+                onSelect={companySmartSelect.onSelect}
+                onOpenChange={companySmartSelect.onOpenChange}
+                placeholder={t('financeDetail.selectSettlementCompany')}
+                onChange={(value) => {
+                  dispatch({
+                    type: 'update',
+                    values: {
+                      settlementCompanyId: value ? String(value) : undefined,
+                      page: 1,
+                    },
+                  })
+                }}
+              />
+            </div>
+            <div className="module-filter-field">
+              <span className="module-filter-field-label">
+                {t('financeDetail.counterparty')}
+              </span>
+              <Input
+                aria-label={t('financeDetail.counterparty')}
+                value={state.keywordInput}
+                allowClear
+                placeholder={t('financeDetail.counterpartyPlaceholder')}
+                onChange={(event) => {
+                  const value = event.target.value
+                  if (!value) {
+                    commitKeyword('')
+                    return
+                  }
+                  dispatch({ type: 'update', values: { keywordInput: value } })
+                }}
+                onBlur={(event) => commitKeyword(event.target.value)}
+                onPressEnter={(event) =>
+                  commitKeyword(event.currentTarget.value)
+                }
+              />
+            </div>
+            <div className="module-filter-field">
+              <span className="module-filter-field-label">
+                {t('financeDetail.dueDate')}
+              </span>
+              <DatePicker
+                aria-label={t('financeDetail.dueDate')}
+                value={dayjs(state.asOfDate)}
+                allowClear={false}
+                format={DATE_PICKER_FORMATS}
+                onChange={(value) => {
+                  if (value) {
+                    dispatch({
+                      type: 'update',
+                      values: {
+                        asOfDate: value.format('YYYY-MM-DD'),
+                        page: 1,
+                      },
+                    })
+                  }
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="module-filter-row">
+            <div className="module-filter-field">
+              <span className="module-filter-field-label">
+                {t('financeDetail.balanceRange')}
+              </span>
+              <Segmented
+                aria-label={t('financeDetail.balanceRange')}
+                value={state.onlyOpen ? 'open' : 'all'}
+                options={[
+                  { label: t('financeDetail.all'), value: 'all' },
+                  { label: t('financeDetail.hasBalance'), value: 'open' },
+                ]}
+                onChange={(value) => {
+                  dispatch({
+                    type: 'update',
+                    values: { onlyOpen: value === 'open', page: 1 },
+                  })
+                }}
+              />
+            </div>
+          </div>
+
+          {advancedFiltersOpen ? (
+            <div
+              className="module-filter-row"
+              id="finance-overview-advanced-filters"
+            >
+              {state.direction === 'PAYABLE' ? (
+                <div className="module-filter-field">
+                  <span className="module-filter-field-label">
+                    {t('financeDetail.counterpartyTypeShort')}
+                  </span>
+                  <Select
+                    aria-label={t('financeDetail.counterpartyTypeShort')}
+                    value={state.counterpartyType || ''}
+                    options={payableCounterpartyOptions}
+                    onChange={(value) => {
+                      dispatch({
+                        type: 'update',
+                        values: {
+                          counterpartyType: value || undefined,
+                          page: 1,
+                        },
+                      })
+                    }}
+                  />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
-        <div className="finance-overview-filter finance-overview-filter--keyword">
-          <Typography.Text type="secondary">
-            {t('financeDetail.counterparty')}
-          </Typography.Text>
-          <Input
-            aria-label={t('financeDetail.counterparty')}
-            value={state.keywordInput}
-            allowClear
-            placeholder={t('financeDetail.counterpartyPlaceholder')}
-            onChange={(event) => {
-              const value = event.target.value
-              if (!value) {
-                commitKeyword('')
-                return
-              }
-              dispatch({ type: 'update', values: { keywordInput: value } })
-            }}
-            onBlur={(event) => commitKeyword(event.target.value)}
-            onPressEnter={(event) => commitKeyword(event.currentTarget.value)}
-          />
-        </div>
-        <div className="finance-overview-filter finance-overview-filter--date">
-          <Typography.Text type="secondary">
-            {t('financeDetail.dueDate')}
-          </Typography.Text>
-          <DatePicker
-            aria-label={t('financeDetail.dueDate')}
-            value={dayjs(state.asOfDate)}
-            allowClear={false}
-            format={DATE_PICKER_FORMATS}
-            onChange={(value) => {
-              if (value) {
-                dispatch({
-                  type: 'update',
-                  values: {
-                    asOfDate: value.format('YYYY-MM-DD'),
-                    page: 1,
-                  },
-                })
-              }
-            }}
-          />
-        </div>
-        <Segmented
-          aria-label={t('financeDetail.balanceRange')}
-          value={state.onlyOpen ? 'open' : 'all'}
-          options={[
-            { label: t('financeDetail.all'), value: 'all' },
-            { label: t('financeDetail.hasBalance'), value: 'open' },
-          ]}
-          onChange={(value) => {
-            dispatch({
-              type: 'update',
-              values: { onlyOpen: value === 'open', page: 1 },
-            })
-          }}
-        />
-        <div className="finance-filter-actions">
+
+        <div className="module-filter-top-actions module-filter-top-actions--inline finance-filter-actions">
           <Button
             icon={<ClearOutlined />}
             onClick={() => dispatch({ type: 'reset-filters' })}
@@ -202,35 +243,6 @@ export function FinanceOverviewFilters({
           </Tooltip>
         </div>
       </div>
-
-      {advancedFiltersOpen ? (
-        <div
-          className="finance-filter-advanced-row"
-          id="finance-overview-advanced-filters"
-        >
-          {state.direction === 'PAYABLE' ? (
-            <div className="finance-overview-filter">
-              <Typography.Text type="secondary">
-                {t('financeDetail.counterpartyTypeShort')}
-              </Typography.Text>
-              <Select
-                aria-label={t('financeDetail.counterpartyTypeShort')}
-                value={state.counterpartyType || ''}
-                options={payableCounterpartyOptions}
-                onChange={(value) => {
-                  dispatch({
-                    type: 'update',
-                    values: {
-                      counterpartyType: value || undefined,
-                      page: 1,
-                    },
-                  })
-                }}
-              />
-            </div>
-          ) : null}
-        </div>
-      ) : null}
     </section>
   )
 }

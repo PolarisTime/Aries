@@ -1,5 +1,5 @@
 import { ReloadOutlined } from '@ant-design/icons'
-import { Button, DatePicker, Input, Select, Tooltip, Typography } from 'antd'
+import { Button, DatePicker, Input, Select, Tooltip } from 'antd'
 import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
 import { useTranslation } from 'react-i18next'
@@ -43,40 +43,46 @@ export function InventoryBalancesFilters({
   })
 
   return (
-    <section className="finance-filter-shell">
-      <div className="finance-filter-primary-row inventory-filter-row">
-        <div className="finance-overview-filter">
-          <Typography.Text type="secondary">
-            {t('inventory.filters.keyword')}
-          </Typography.Text>
-          <Input
-            aria-label={t('inventory.filters.keyword')}
-            value={keywordInput}
-            allowClear
-            placeholder={t('inventory.filters.balanceKeywordPlaceholder')}
-            onChange={(event) => onKeywordInputChange(event.target.value)}
-            onBlur={(event) => onKeywordCommit(event.target.value)}
-            onPressEnter={(event) => onKeywordCommit(event.currentTarget.value)}
-          />
-        </div>
-        <div className="finance-overview-filter">
-          <Typography.Text type="secondary">
-            {t('inventory.filters.warehouse')}
-          </Typography.Text>
-          <Select
-            aria-label={t('inventory.filters.warehouse')}
-            value={warehouseId}
-            options={warehouseSelect.options}
-            loading={warehousesLoading}
-            showSearch={warehouseSelect.showSearch}
-            onSelect={warehouseSelect.onSelect}
-            onOpenChange={warehouseSelect.onOpenChange}
-            allowClear
-            placeholder={t('inventory.filters.warehousePlaceholder')}
-            onChange={(value) =>
-              onWarehouseChange(value ? String(value) : undefined)
-            }
-          />
+    <section className="module-grid-filter-region">
+      <div className="module-filter-top">
+        <div className="module-filter-fields">
+          <div className="module-filter-row">
+            <div className="module-filter-field">
+              <span className="module-filter-field-label">
+                {t('inventory.filters.keyword')}
+              </span>
+              <Input
+                aria-label={t('inventory.filters.keyword')}
+                value={keywordInput}
+                allowClear
+                placeholder={t('inventory.filters.balanceKeywordPlaceholder')}
+                onChange={(event) => onKeywordInputChange(event.target.value)}
+                onBlur={(event) => onKeywordCommit(event.target.value)}
+                onPressEnter={(event) =>
+                  onKeywordCommit(event.currentTarget.value)
+                }
+              />
+            </div>
+            <div className="module-filter-field">
+              <span className="module-filter-field-label">
+                {t('inventory.filters.warehouse')}
+              </span>
+              <Select
+                aria-label={t('inventory.filters.warehouse')}
+                value={warehouseId}
+                options={warehouseSelect.options}
+                loading={warehousesLoading}
+                showSearch={warehouseSelect.showSearch}
+                onSelect={warehouseSelect.onSelect}
+                onOpenChange={warehouseSelect.onOpenChange}
+                allowClear
+                placeholder={t('inventory.filters.warehousePlaceholder')}
+                onChange={(value) =>
+                  onWarehouseChange(value ? String(value) : undefined)
+                }
+              />
+            </div>
+          </div>
         </div>
         <FilterActions
           onReset={onReset}
@@ -134,69 +140,82 @@ export function InventoryTransactionsFilters({
     startDate && endDate ? [dayjs(startDate), dayjs(endDate)] : null
 
   return (
-    <section className="finance-filter-shell">
-      <div className="finance-filter-primary-row inventory-filter-row">
-        <div className="finance-overview-filter">
-          <Typography.Text type="secondary">
-            {t('inventory.filters.keyword')}
-          </Typography.Text>
-          <Input
-            aria-label={t('inventory.filters.keyword')}
-            value={keywordInput}
-            allowClear
-            placeholder={t('inventory.filters.transactionKeywordPlaceholder')}
-            onChange={(event) => onKeywordInputChange(event.target.value)}
-            onBlur={(event) => onKeywordCommit(event.target.value)}
-            onPressEnter={(event) => onKeywordCommit(event.currentTarget.value)}
-          />
-        </div>
-        <div className="finance-overview-filter">
-          <Typography.Text type="secondary">
-            {t('inventory.filters.warehouse')}
-          </Typography.Text>
-          <Select
-            aria-label={t('inventory.filters.warehouse')}
-            value={warehouseId}
-            options={warehouseSelect.options}
-            loading={warehousesLoading}
-            showSearch={warehouseSelect.showSearch}
-            onSelect={warehouseSelect.onSelect}
-            onOpenChange={warehouseSelect.onOpenChange}
-            allowClear
-            placeholder={t('inventory.filters.warehousePlaceholder')}
-            onChange={(value) =>
-              onWarehouseChange(value ? String(value) : undefined)
-            }
-          />
-        </div>
-        <div className="finance-overview-filter">
-          <Typography.Text type="secondary">
-            {t('inventory.filters.transactionType')}
-          </Typography.Text>
-          <Select
-            aria-label={t('inventory.filters.transactionType')}
-            value={transactionType}
-            options={transactionTypeOptions}
-            allowClear
-            placeholder={t('inventory.filters.transactionTypePlaceholder')}
-            onChange={(value) => onTransactionTypeChange(value)}
-          />
-        </div>
-        <div className="finance-overview-filter">
-          <Typography.Text type="secondary">
-            {t('inventory.filters.occurredAt')}
-          </Typography.Text>
-          <DatePicker.RangePicker
-            aria-label={t('inventory.filters.occurredAt')}
-            value={dateRangeValue}
-            format={DATE_PICKER_FORMATS}
-            onChange={(dates) =>
-              onDateRangeChange(
-                dates?.[0]?.format('YYYY-MM-DD'),
-                dates?.[1]?.format('YYYY-MM-DD'),
-              )
-            }
-          />
+    <section className="module-grid-filter-region">
+      <div className="module-filter-top">
+        <div className="module-filter-fields">
+          <div className="module-filter-row">
+            <div className="module-filter-field">
+              <span className="module-filter-field-label">
+                {t('inventory.filters.keyword')}
+              </span>
+              <Input
+                aria-label={t('inventory.filters.keyword')}
+                value={keywordInput}
+                allowClear
+                placeholder={t(
+                  'inventory.filters.transactionKeywordPlaceholder',
+                )}
+                onChange={(event) => onKeywordInputChange(event.target.value)}
+                onBlur={(event) => onKeywordCommit(event.target.value)}
+                onPressEnter={(event) =>
+                  onKeywordCommit(event.currentTarget.value)
+                }
+              />
+            </div>
+            <div className="module-filter-field">
+              <span className="module-filter-field-label">
+                {t('inventory.filters.warehouse')}
+              </span>
+              <Select
+                aria-label={t('inventory.filters.warehouse')}
+                value={warehouseId}
+                options={warehouseSelect.options}
+                loading={warehousesLoading}
+                showSearch={warehouseSelect.showSearch}
+                onSelect={warehouseSelect.onSelect}
+                onOpenChange={warehouseSelect.onOpenChange}
+                allowClear
+                placeholder={t('inventory.filters.warehousePlaceholder')}
+                onChange={(value) =>
+                  onWarehouseChange(value ? String(value) : undefined)
+                }
+              />
+            </div>
+            <div className="module-filter-field">
+              <span className="module-filter-field-label">
+                {t('inventory.filters.transactionType')}
+              </span>
+              <Select
+                aria-label={t('inventory.filters.transactionType')}
+                value={transactionType}
+                options={transactionTypeOptions}
+                allowClear
+                placeholder={t('inventory.filters.transactionTypePlaceholder')}
+                onChange={(value) => onTransactionTypeChange(value)}
+              />
+            </div>
+          </div>
+          <div className="module-filter-row">
+            <div
+              className="module-filter-field module-filter-field-range"
+              style={{ gridColumn: 'span 2' }}
+            >
+              <span className="module-filter-field-label">
+                {t('inventory.filters.occurredAt')}
+              </span>
+              <DatePicker.RangePicker
+                aria-label={t('inventory.filters.occurredAt')}
+                value={dateRangeValue}
+                format={DATE_PICKER_FORMATS}
+                onChange={(dates) =>
+                  onDateRangeChange(
+                    dates?.[0]?.format('YYYY-MM-DD'),
+                    dates?.[1]?.format('YYYY-MM-DD'),
+                  )
+                }
+              />
+            </div>
+          </div>
         </div>
         <FilterActions
           onReset={onReset}
@@ -219,7 +238,7 @@ function FilterActions({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="finance-filter-actions">
+    <div className="module-filter-top-actions module-filter-top-actions--inline finance-filter-actions">
       <Button onClick={onReset}>{t('common.reset')}</Button>
       <Tooltip title={t('common.refresh')}>
         <span>

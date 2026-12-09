@@ -185,32 +185,48 @@ export function LengthPremiumPage() {
       <div className="page-stack module-page-stack">
         <section className="module-grid-workspace">
           <div className="module-grid-filter-region">
-            <Space wrap>
-              <Input
-                aria-label={t('lengthPremium.keywordLabel')}
-                allowClear
-                placeholder={t('lengthPremium.keywordPlaceholder')}
-                style={{ width: 260 }}
-                value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
-                onPressEnter={handleSearch}
-              />
-              <Select
-                aria-label={t('lengthPremium.status')}
-                allowClear
-                placeholder={t('lengthPremium.statusFilter')}
-                style={{ width: 160 }}
-                value={status}
-                onChange={(value) =>
-                  setStatus(parseLengthPremiumStatus(value) ?? undefined)
-                }
-                options={statusOptions}
-              />
-              <Button type="primary" onClick={handleSearch}>
-                {t('common.search')}
-              </Button>
-              <Button onClick={handleResetFilters}>{t('common.reset')}</Button>
-            </Space>
+            <div className="module-filter-top">
+              <div className="module-filter-fields">
+                <div className="module-filter-row">
+                  <div className="module-filter-field">
+                    <span className="module-filter-field-label">
+                      {t('modules.filter.keyword')}
+                    </span>
+                    <Input
+                      aria-label={t('lengthPremium.keywordLabel')}
+                      allowClear
+                      placeholder={t('lengthPremium.keywordPlaceholder')}
+                      value={keyword}
+                      onChange={(event) => setKeyword(event.target.value)}
+                      onPressEnter={handleSearch}
+                    />
+                  </div>
+                  <div className="module-filter-field">
+                    <span className="module-filter-field-label">
+                      {t('lengthPremium.status')}
+                    </span>
+                    <Select
+                      aria-label={t('lengthPremium.status')}
+                      allowClear
+                      placeholder={t('lengthPremium.statusFilter')}
+                      value={status}
+                      onChange={(value) =>
+                        setStatus(parseLengthPremiumStatus(value) ?? undefined)
+                      }
+                      options={statusOptions}
+                    />
+                  </div>
+                </div>
+              </div>
+              <div className="module-filter-top-actions module-filter-top-actions--inline">
+                <Button type="primary" onClick={handleSearch}>
+                  {t('common.search')}
+                </Button>
+                <Button onClick={handleResetFilters}>
+                  {t('common.reset')}
+                </Button>
+              </div>
+            </div>
           </div>
 
           {/* 命令区与资料页共用同一排版：新增在左，刷新等工具在右。 */}

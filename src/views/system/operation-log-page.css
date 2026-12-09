@@ -266,17 +266,6 @@
   margin: 0;
 }
 
-/* 详情卡片：label 定宽 + 值可换行，避免「Request MethodPOST」这种粘连/溢出 */
-.oplog-detail-descriptions .ant-descriptions-item-label {
-  width: 110px;
-  white-space: nowrap;
-}
-
-.oplog-detail-descriptions .ant-descriptions-item-content {
-  min-width: 0;
-  word-break: break-all;
-}
-
 /* 同单据记录：竖向时间线，除当前这条外都可点，点一下直接把抽屉切过去。 */
 .oplog-related-timeline {
   max-height: 240px;

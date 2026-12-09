@@ -61,8 +61,8 @@ interface Props {
  * 因此四个动作（搜索 / 重置 / 刷新 / 新建）统一收进筛选行最右的动作组，
  * 主操作「新建」摆在整行最右端。</p>
  *
- * <p>筛选控件统一套 `.finance-overview-filter`：该原子类负责 `min-width: 0` 与「子控件宽度铺满
- * 栅格列」，避免各控件历史上各写一份 `style={{ width: 220 }}` 硬宽度在窄屏上互相顶出滚动条。</p>
+ * <p>筛选控件统一按全站 `.module-filter-top` / `.module-filter-row` / `.module-filter-field`
+ * 4 列 104px 右对齐标签网格排版，避免各控件历史上各写一份硬宽度在窄屏上互相顶出滚动条。</p>
  */
 export function ProjectOpeningBalanceToolbar({
   canCreate,
@@ -109,109 +109,141 @@ export function ProjectOpeningBalanceToolbar({
 
   return (
     <>
-      <section className="finance-filter-shell">
-        <div className="opening-balance-filter-row">
-          <div className="finance-overview-filter">
-            <Select
-              allowClear
-              showSearch={projectSmartSelect.showSearch}
-              placeholder={t('openingBalance.filterProject')}
-              aria-label={t('openingBalance.filterProject')}
-              value={filterProjectId}
-              loading={projectsLoading}
-              options={projectSmartSelect.options}
-              onSelect={projectSmartSelect.onSelect}
-              onOpenChange={projectSmartSelect.onOpenChange}
-              onChange={(value) => onProjectChange(value || undefined)}
-            />
+      <section className="module-grid-filter-region">
+        <div className="module-filter-top">
+          <div className="module-filter-fields">
+            <div className="module-filter-row">
+              <div className="module-filter-field">
+                <span className="module-filter-field-label">
+                  {t('openingBalance.project')}
+                </span>
+                <Select
+                  allowClear
+                  showSearch={projectSmartSelect.showSearch}
+                  placeholder={t('openingBalance.filterProject')}
+                  aria-label={t('openingBalance.filterProject')}
+                  value={filterProjectId}
+                  loading={projectsLoading}
+                  options={projectSmartSelect.options}
+                  onSelect={projectSmartSelect.onSelect}
+                  onOpenChange={projectSmartSelect.onOpenChange}
+                  onChange={(value) => onProjectChange(value || undefined)}
+                />
+              </div>
+              <div className="module-filter-field">
+                <span className="module-filter-field-label">
+                  {t('openingBalance.customer')}
+                </span>
+                <Select
+                  allowClear
+                  showSearch={customerSmartSelect.showSearch}
+                  placeholder={t('openingBalance.filterCustomer')}
+                  aria-label={t('openingBalance.filterCustomer')}
+                  value={filterCustomerId}
+                  loading={customersLoading}
+                  options={customerSmartSelect.options}
+                  onSelect={customerSmartSelect.onSelect}
+                  onOpenChange={customerSmartSelect.onOpenChange}
+                  onChange={(value) => onCustomerChange(value || undefined)}
+                />
+              </div>
+              <div className="module-filter-field">
+                <span className="module-filter-field-label">
+                  {t('openingBalance.settlementCompany')}
+                </span>
+                <Select
+                  allowClear
+                  showSearch={companySmartSelect.showSearch}
+                  placeholder={t('openingBalance.settlementCompany')}
+                  aria-label={t('openingBalance.settlementCompany')}
+                  value={filterCompanyId}
+                  loading={companiesLoading}
+                  options={companySmartSelect.options}
+                  onSelect={companySmartSelect.onSelect}
+                  onOpenChange={companySmartSelect.onOpenChange}
+                  onChange={(value) =>
+                    onCompanyChange(value ? String(value) : undefined)
+                  }
+                />
+              </div>
+              <div className="module-filter-field">
+                <span className="module-filter-field-label">
+                  {t('openingBalance.balanceType')}
+                </span>
+                <Select
+                  allowClear
+                  placeholder={t('openingBalance.balanceType')}
+                  aria-label={t('openingBalance.balanceType')}
+                  value={filterBalanceType}
+                  options={[
+                    {
+                      label: t('openingBalance.typeReceivable'),
+                      value: 'RECEIVABLE',
+                    },
+                    {
+                      label: t('openingBalance.typeAdvance'),
+                      value: 'ADVANCE',
+                    },
+                  ]}
+                  onChange={(value) => onBalanceTypeChange(value)}
+                />
+              </div>
+            </div>
+
+            <div className="module-filter-row">
+              <div className="module-filter-field">
+                <span className="module-filter-field-label">
+                  {t('modules.columns.status')}
+                </span>
+                <Select
+                  allowClear
+                  placeholder={t('modules.columns.status')}
+                  aria-label={t('modules.columns.status')}
+                  value={filterStatus}
+                  options={[
+                    {
+                      label: t('openingBalance.statusDraft'),
+                      value: 'DRAFT',
+                    },
+                    {
+                      label: t('openingBalance.statusConfirmed'),
+                      value: 'CONFIRMED',
+                    },
+                  ]}
+                  onChange={(value) => onStatusChange(value)}
+                />
+              </div>
+              <div
+                className="module-filter-field module-filter-field-range"
+                style={{ gridColumn: 'span 2' }}
+              >
+                <span className="module-filter-field-label">
+                  {t('openingBalance.cutoffDate')}
+                </span>
+                <DatePicker.RangePicker
+                  aria-label={t('openingBalance.cutoffDate')}
+                  format={DATE_PICKER_FORMATS}
+                  value={cutoffRange}
+                  onChange={(dates) => onCutoffRangeChange(dates)}
+                />
+              </div>
+              <div className="module-filter-field">
+                <span className="module-filter-field-label">
+                  {t('modules.filter.keyword')}
+                </span>
+                <Input
+                  allowClear
+                  placeholder={t('openingBalance.keywordPlaceholder')}
+                  aria-label={t('openingBalance.keywordPlaceholder')}
+                  value={keyword}
+                  onChange={(event) => onKeywordChange(event.target.value)}
+                  onPressEnter={onSearch}
+                />
+              </div>
+            </div>
           </div>
-          <div className="finance-overview-filter">
-            <Select
-              allowClear
-              showSearch={customerSmartSelect.showSearch}
-              placeholder={t('openingBalance.filterCustomer')}
-              aria-label={t('openingBalance.filterCustomer')}
-              value={filterCustomerId}
-              loading={customersLoading}
-              options={customerSmartSelect.options}
-              onSelect={customerSmartSelect.onSelect}
-              onOpenChange={customerSmartSelect.onOpenChange}
-              onChange={(value) => onCustomerChange(value || undefined)}
-            />
-          </div>
-          <div className="finance-overview-filter">
-            <Select
-              allowClear
-              showSearch={companySmartSelect.showSearch}
-              placeholder={t('openingBalance.settlementCompany')}
-              aria-label={t('openingBalance.settlementCompany')}
-              value={filterCompanyId}
-              loading={companiesLoading}
-              options={companySmartSelect.options}
-              onSelect={companySmartSelect.onSelect}
-              onOpenChange={companySmartSelect.onOpenChange}
-              onChange={(value) =>
-                onCompanyChange(value ? String(value) : undefined)
-              }
-            />
-          </div>
-          <div className="finance-overview-filter">
-            <Select
-              allowClear
-              placeholder={t('openingBalance.balanceType')}
-              aria-label={t('openingBalance.balanceType')}
-              value={filterBalanceType}
-              options={[
-                {
-                  label: t('openingBalance.typeReceivable'),
-                  value: 'RECEIVABLE',
-                },
-                {
-                  label: t('openingBalance.typeAdvance'),
-                  value: 'ADVANCE',
-                },
-              ]}
-              onChange={(value) => onBalanceTypeChange(value)}
-            />
-          </div>
-          <div className="finance-overview-filter">
-            <Select
-              allowClear
-              placeholder={t('modules.columns.status')}
-              aria-label={t('modules.columns.status')}
-              value={filterStatus}
-              options={[
-                {
-                  label: t('openingBalance.statusDraft'),
-                  value: 'DRAFT',
-                },
-                {
-                  label: t('openingBalance.statusConfirmed'),
-                  value: 'CONFIRMED',
-                },
-              ]}
-              onChange={(value) => onStatusChange(value)}
-            />
-          </div>
-          <div className="finance-overview-filter finance-overview-filter--range">
-            <DatePicker.RangePicker
-              aria-label={t('openingBalance.cutoffDate')}
-              format={DATE_PICKER_FORMATS}
-              value={cutoffRange}
-              onChange={(dates) => onCutoffRangeChange(dates)}
-            />
-          </div>
-          <div className="finance-overview-filter">
-            <Input
-              allowClear
-              placeholder={t('openingBalance.keywordPlaceholder')}
-              aria-label={t('openingBalance.keywordPlaceholder')}
-              value={keyword}
-              onChange={(event) => onKeywordChange(event.target.value)}
-              onPressEnter={onSearch}
-            />
-          </div>
-          <div className="finance-filter-actions">
+
+          <div className="module-filter-top-actions module-filter-top-actions--inline finance-filter-actions">
             <Button icon={<SearchOutlined />} onClick={onSearch}>
               {t('common.search')}
             </Button>

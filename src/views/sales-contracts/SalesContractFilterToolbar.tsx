@@ -110,60 +110,84 @@ export function SalesContractFilterToolbar({
   return (
     <>
       <div className="module-grid-filter-region">
-        <Space wrap>
-          <Input
-            aria-label={t('modules.filter.keyword')}
-            allowClear
-            placeholder={t('modules.pages.salesContract.placeholderKeyword')}
-            style={{ width: 220 }}
-            value={keyword}
-            onChange={(event) => onKeywordChange(event.target.value)}
-            onPressEnter={onSearch}
-          />
-          <Select
-            aria-label={t('modules.salesContract.customer')}
-            allowClear
-            showSearch={customerSmartSelect.showSearch}
-            placeholder={t('modules.salesContract.customer')}
-            style={{ width: 200 }}
-            value={filterCustomerId}
-            onSelect={customerSmartSelect.onSelect}
-            onOpenChange={customerSmartSelect.onOpenChange}
-            onChange={onFilterCustomerIdChange}
-            options={customerSmartSelect.options}
-          />
-          <Select
-            aria-label={t('modules.salesContract.project')}
-            allowClear
-            showSearch={projectSmartSelect.showSearch}
-            loading={filterProjectsLoading}
-            placeholder={t('modules.salesContract.project')}
-            style={{ width: 200 }}
-            value={filterProjectId}
-            onSelect={projectSmartSelect.onSelect}
-            onOpenChange={projectSmartSelect.onOpenChange}
-            onChange={onFilterProjectIdChange}
-            options={projectSmartSelect.options}
-          />
-          <Select
-            aria-label={t('modules.filter.status')}
-            allowClear
-            placeholder={t('modules.filter.status')}
-            style={{ width: 140 }}
-            value={filterStatus}
-            onChange={onFilterStatusChange}
-            options={SALES_CONTRACT_STATUS_OPTIONS.map((option) => ({
-              label:
-                t(getSalesContractStatusLabelKey(option.value) ?? '') ||
-                option.value,
-              value: option.value,
-            }))}
-          />
-          <Button type="primary" onClick={onSearch}>
-            {t('common.search')}
-          </Button>
-          <Button onClick={onResetFilters}>{t('common.reset')}</Button>
-        </Space>
+        <div className="module-filter-top">
+          <div className="module-filter-fields">
+            <div className="module-filter-row">
+              <div className="module-filter-field">
+                <span className="module-filter-field-label">
+                  {t('modules.filter.keyword')}
+                </span>
+                <Input
+                  aria-label={t('modules.filter.keyword')}
+                  allowClear
+                  placeholder={t(
+                    'modules.pages.salesContract.placeholderKeyword',
+                  )}
+                  value={keyword}
+                  onChange={(event) => onKeywordChange(event.target.value)}
+                  onPressEnter={onSearch}
+                />
+              </div>
+              <div className="module-filter-field">
+                <span className="module-filter-field-label">
+                  {t('modules.salesContract.customer')}
+                </span>
+                <Select
+                  aria-label={t('modules.salesContract.customer')}
+                  allowClear
+                  showSearch={customerSmartSelect.showSearch}
+                  placeholder={t('modules.salesContract.customer')}
+                  value={filterCustomerId}
+                  onSelect={customerSmartSelect.onSelect}
+                  onOpenChange={customerSmartSelect.onOpenChange}
+                  onChange={onFilterCustomerIdChange}
+                  options={customerSmartSelect.options}
+                />
+              </div>
+              <div className="module-filter-field">
+                <span className="module-filter-field-label">
+                  {t('modules.salesContract.project')}
+                </span>
+                <Select
+                  aria-label={t('modules.salesContract.project')}
+                  allowClear
+                  showSearch={projectSmartSelect.showSearch}
+                  loading={filterProjectsLoading}
+                  placeholder={t('modules.salesContract.project')}
+                  value={filterProjectId}
+                  onSelect={projectSmartSelect.onSelect}
+                  onOpenChange={projectSmartSelect.onOpenChange}
+                  onChange={onFilterProjectIdChange}
+                  options={projectSmartSelect.options}
+                />
+              </div>
+              <div className="module-filter-field">
+                <span className="module-filter-field-label">
+                  {t('modules.filter.status')}
+                </span>
+                <Select
+                  aria-label={t('modules.filter.status')}
+                  allowClear
+                  placeholder={t('modules.filter.status')}
+                  value={filterStatus}
+                  onChange={onFilterStatusChange}
+                  options={SALES_CONTRACT_STATUS_OPTIONS.map((option) => ({
+                    label:
+                      t(getSalesContractStatusLabelKey(option.value) ?? '') ||
+                      option.value,
+                    value: option.value,
+                  }))}
+                />
+              </div>
+            </div>
+          </div>
+          <div className="module-filter-top-actions module-filter-top-actions--inline">
+            <Button type="primary" onClick={onSearch}>
+              {t('common.search')}
+            </Button>
+            <Button onClick={onResetFilters}>{t('common.reset')}</Button>
+          </div>
+        </div>
       </div>
 
       <div className="module-grid-command-region">

@@ -173,32 +173,50 @@ export function ValueAliasPage() {
       <div className="page-stack module-page-stack">
         <section className="module-grid-workspace">
           <div className="module-grid-filter-region">
-            <Space wrap>
-              <Input
-                aria-label={t('valueAlias.keywordLabel')}
-                allowClear
-                placeholder={t('valueAlias.keywordPlaceholder')}
-                style={{ width: 260 }}
-                value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
-                onPressEnter={handleSearch}
-              />
-              <Select
-                aria-label={t('valueAlias.dimension')}
-                allowClear
-                placeholder={t('valueAlias.dimensionFilter')}
-                style={{ width: 160 }}
-                value={dimension}
-                onChange={(value) =>
-                  setDimension(parseValueAliasDimension(value) ?? undefined)
-                }
-                options={dimensionOptions}
-              />
-              <Button type="primary" onClick={handleSearch}>
-                {t('common.search')}
-              </Button>
-              <Button onClick={handleResetFilters}>{t('common.reset')}</Button>
-            </Space>
+            <div className="module-filter-top">
+              <div className="module-filter-fields">
+                <div className="module-filter-row">
+                  <div className="module-filter-field">
+                    <span className="module-filter-field-label">
+                      {t('modules.filter.keyword')}
+                    </span>
+                    <Input
+                      aria-label={t('valueAlias.keywordLabel')}
+                      allowClear
+                      placeholder={t('valueAlias.keywordPlaceholder')}
+                      value={keyword}
+                      onChange={(event) => setKeyword(event.target.value)}
+                      onPressEnter={handleSearch}
+                    />
+                  </div>
+                  <div className="module-filter-field">
+                    <span className="module-filter-field-label">
+                      {t('valueAlias.dimension')}
+                    </span>
+                    <Select
+                      aria-label={t('valueAlias.dimension')}
+                      allowClear
+                      placeholder={t('valueAlias.dimensionFilter')}
+                      value={dimension}
+                      onChange={(value) =>
+                        setDimension(
+                          parseValueAliasDimension(value) ?? undefined,
+                        )
+                      }
+                      options={dimensionOptions}
+                    />
+                  </div>
+                </div>
+              </div>
+              <div className="module-filter-top-actions module-filter-top-actions--inline">
+                <Button type="primary" onClick={handleSearch}>
+                  {t('common.search')}
+                </Button>
+                <Button onClick={handleResetFilters}>
+                  {t('common.reset')}
+                </Button>
+              </div>
+            </div>
           </div>
 
           {/* 命令区与资料页共用同一排版：新增在左，刷新等工具在右。 */}
