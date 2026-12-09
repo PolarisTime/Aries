@@ -25,11 +25,11 @@ interface Props {
   open: boolean
   user: UserAccountResponse | null
   saving: boolean
-  onSave: (submit: UserWizardSubmit) => void
+  onSave: (submit: UserAccountEditorSubmit) => void
   onClose: () => void
 }
 
-export interface UserWizardSubmit {
+export interface UserAccountEditorSubmit {
   id?: string
   payload: UserUpdatePayload
   roleIds?: string[]
@@ -46,19 +46,12 @@ function buildUserPayload(
 }
 
 /**
- * 用户账号的新建 / 编辑弹层。
+ * 用户账号的新建 / 编辑弹层（一屏分段式：基本信息 + 角色分配）。
  *
- * <p><b>为什么不再是两步向导</b>：整个表单只有 5 个字段 + 1 个角色选择器，
- * 改造前却要求先点「下一步」才能看到角色，改个手机号也得先翻页；`WizardFooterActions`
- * 还把主按钮放在了「取消」左边。现在是一屏分段弹层：上半「基本信息」2 列紧凑表单，
- * 下半「角色分配 + 折叠式有效权限预览」，任何时刻右下角都能直接点「保存」。</p>
- *
- * <p><b>文件名为什么还叫 WizardModal</b>：组件名与路径被路由/视图引用，改名会在并行
- * 开发期间制造无谓的冲突面；交互已完全不是向导，历史命名保留，注释即真相。</p>
- *
- * <p>调用方通过 `key` 在每次打开时重挂载本组件，保证表单初值重置。</p>
+ * <p>上半为「基本信息」2 列紧凑表单，下半为「角色分配 + 折叠式有效权限预览」，
+ * 任何时刻右下角都能直接点击保存。调用方通过 `key` 在每次打开时重挂载本组件，保证表单初值重置。</p>
  */
-export function UserAccountWizardModal({
+export function UserAccountEditorModal({
   open,
   user,
   saving,

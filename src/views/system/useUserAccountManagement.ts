@@ -22,7 +22,7 @@ import { useRequestError } from '@/hooks/useRequestError'
 import type { UserAccountResponse, UserCreatePayload } from '@/shared/schemas'
 import { useAuthStore } from '@/stores/authStore'
 import { message, modal } from '@/utils/antd-app'
-import type { UserWizardSubmit } from '@/views/system/UserAccountWizardModal'
+import type { UserAccountEditorSubmit } from '@/views/system/UserAccountEditorModal'
 import { nextUserStatus } from '@/views/system/user-account-form-utils'
 
 export function useUserAccountManagement() {
@@ -58,7 +58,7 @@ export function useUserAccountManagement() {
   }
 
   const saveMutation = useMutation({
-    mutationFn: async ({ id, payload, roleIds }: UserWizardSubmit) => {
+    mutationFn: async ({ id, payload, roleIds }: UserAccountEditorSubmit) => {
       const saved = id
         ? await updateUser(id, payload)
         : await createUser(payload as UserCreatePayload)
@@ -168,7 +168,7 @@ export function useUserAccountManagement() {
     })
   }
 
-  const saveUser = (submit: UserWizardSubmit) => {
+  const saveUser = (submit: UserAccountEditorSubmit) => {
     saveMutation.mutate(submit)
   }
 

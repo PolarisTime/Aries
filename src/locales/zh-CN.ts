@@ -2461,6 +2461,7 @@ export const zhCN = {
       newRole: '新建角色',
       wizardStepBasic: '基本信息',
       templateSection: '角色模板',
+      templateAppliedTitle: '已套用「{{name}}」模板',
       templateApplied:
         '已套用模板：新增 {{added}} 项，保留 {{retained}} 项自定义权限',
       templateNoticeTitle: '套用「{{name}}」模板',

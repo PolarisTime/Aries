@@ -12,17 +12,17 @@ import {
 } from '@/utils/form-control-a11y'
 import { ModalFooterActions } from '@/views/system/modal-footer-actions'
 import { RolePermissionMatrixEditor } from '@/views/system/RolePermissionMatrixEditor'
+import {
+  buildRoleEditorInitialValues,
+  buildRoleEditorSubmit,
+  type RoleEditorSubmit,
+  resolveRoleEditorSourceId,
+  resolveRoleEditorTitleKey,
+} from '@/views/system/role-editor-model'
 import { hasWildcardPermission } from '@/views/system/role-permission-utils'
 import { RoleTemplateBar } from '@/views/system/role-template-bar'
-import {
-  buildRoleWizardInitialValues,
-  buildRoleWizardSubmit,
-  type RoleWizardSubmit,
-  resolveRoleWizardSourceId,
-  resolveRoleWizardTitleKey,
-} from '@/views/system/role-wizard-model'
 
-export type { RoleWizardSubmit }
+export type { RoleEditorSubmit }
 
 interface Props {
   open: boolean
@@ -31,7 +31,7 @@ interface Props {
   /** 克隆源：存在时以该角色的信息与权限作为初值，保存为新建角色。 */
   cloneFrom?: RoleResponse | null
   saving: boolean
-  onSave: (submit: RoleWizardSubmit) => void
+  onSave: (submit: RoleEditorSubmit) => void
   onClose: () => void
 }
 
@@ -41,9 +41,8 @@ type RoleEditorTab = 'basic' | 'permissions'
 /**
  * 角色的新建 / 编辑 / 克隆弹层：**双 Tab（基本信息 | 权限配置）**。
  *
- * <p><b>为什么不再走线性向导</b>：改造前必须点完第二步才能保存，而第一步只有一个宽
- * 1280px 的弹层里放 3 个输入框 —— 一整屏空白，第二步的长矩阵又把第一步的输入顶掉。
- * 换成一个弹层两个页签后：</p>
+ * <p><b>为什么使用双 Tab 而不是线性向导</b>：线性流程必须点完第二步才能保存，
+ * 第一步长弹层内仅放 3 个输入框会产生大块空白。拆为两个页签后：</p>
  * <ul>
  *   <li>「基本信息」内容区 `max-width: 560px`，不再被弹层的 1280px 拉成超长输入框；</li>
  *   <li>**任意页签右下角都能直接点「保存」**，改个描述不必先翻到权限页；</li>
@@ -52,7 +51,7 @@ type RoleEditorTab = 'basic' | 'permissions'
  *
  * <p>调用方通过 `key` 在每次打开时重挂载本组件，保证页签与表单初值重置。</p>
  */
-export function RoleWizardModal({
+export function RoleEditorModal({
   open,
   role,
   cloneFrom = null,
@@ -70,8 +69,8 @@ export function RoleWizardModal({
 
   const cloning = Boolean(cloneFrom)
   const builtin = !cloning && Boolean(role?.builtin)
-  const sourceId = resolveRoleWizardSourceId(role, cloneFrom)
-  const initialValues = buildRoleWizardInitialValues({
+  const sourceId = resolveRoleEditorSourceId(role, cloneFrom)
+  const initialValues = buildRoleEditorInitialValues({
     cloning,
     role,
     cloneFrom,
@@ -102,7 +101,7 @@ export function RoleWizardModal({
     try {
       const values = await form.validateFields()
       onSave(
-        buildRoleWizardSubmit({
+        buildRoleEditorSubmit({
           cloning,
           roleId: role?.id,
           builtin,
@@ -129,7 +128,7 @@ export function RoleWizardModal({
     <Modal
       key={String(open)}
       open={open}
-      title={t(resolveRoleWizardTitleKey(cloning, Boolean(role)))}
+      title={t(resolveRoleEditorTitleKey(cloning, Boolean(role)))}
       width="min(1280px, calc(100vw - 32px))"
       footer={
         <ModalFooterActions

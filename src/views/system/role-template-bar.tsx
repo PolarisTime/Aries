@@ -35,9 +35,19 @@ export function RoleTemplateBar({
   onApply,
   disabled = false,
 }: RoleTemplateBarProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   /** 已点选但还没确认的模板：只有确认后才会真正改动权限。 */
   const [pendingCode, setPendingCode] = useState<string | null>(null)
+  /** 最近一次已套用模板的差异摘要（可关闭；再次选模板时自动清除）。 */
+  const [lastApplied, setLastApplied] = useState<{
+    nameZh: string
+    nameEn: string
+    added: number
+    retained: number
+  } | null>(null)
+  const isEnglish = (i18n.resolvedLanguage ?? i18n.language ?? 'zh-CN')
+    .toLowerCase()
+    .startsWith('en')
 
   const matchedCode = useMemo(
     () => matchTemplate(selected).template?.code ?? null,
@@ -52,6 +62,12 @@ export function RoleTemplateBar({
     // 先算差异再套用：差异决定「新增多少、保留多少」的提示文案。
     const diff = diffTemplate(template, selected)
     setPendingCode(null)
+    setLastApplied({
+      nameZh: template.nameZh,
+      nameEn: template.nameEn,
+      added: diff.added.length,
+      retained: diff.retained.length,
+    })
     onApply(applyTemplate(template, selected))
     // 套用是并集语义：只会增加，不会移除任何已选权限。
     void message.success(
@@ -75,9 +91,10 @@ export function RoleTemplateBar({
             active={pendingCode === template.code}
             matched={matchedCode === template.code}
             disabled={disabled}
-            onPick={(code) =>
+            onPick={(code) => {
+              setLastApplied(null)
               setPendingCode((current) => (current === code ? null : code))
-            }
+            }}
           />
         ))}
       </div>
@@ -87,6 +104,20 @@ export function RoleTemplateBar({
           selected={selected}
           onCancel={() => setPendingCode(null)}
           onConfirm={() => handleConfirm(pendingTemplate)}
+        />
+      ) : lastApplied ? (
+        <Alert
+          type="success"
+          showIcon
+          closable={{ onClose: () => setLastApplied(null) }}
+          className="role-template-notice"
+          title={t('system.role.templateAppliedTitle', {
+            name: isEnglish ? lastApplied.nameEn : lastApplied.nameZh,
+          })}
+          description={t('system.role.templateApplied', {
+            added: lastApplied.added,
+            retained: lastApplied.retained,
+          })}
         />
       ) : null}
     </section>

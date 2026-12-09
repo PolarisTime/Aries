@@ -2480,6 +2480,7 @@ export const enUS = {
       newRole: 'New Role',
       wizardStepBasic: 'Basic Info',
       templateSection: 'Role templates',
+      templateAppliedTitle: 'Applied "{{name}}" template',
       templateApplied:
         'Template applied: {{added}} added, {{retained}} custom permissions kept',
       templateNoticeTitle: 'Apply "{{name}}" template',

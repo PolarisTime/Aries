@@ -20,7 +20,7 @@ import { useDefaultPageSize } from '@/hooks/useDefaultPageSize'
 import { useRequestError } from '@/hooks/useRequestError'
 import type { RoleCreatePayload, RoleResponse } from '@/shared/schemas'
 import { message, modal } from '@/utils/antd-app'
-import type { RoleWizardSubmit } from '@/views/system/RoleWizardModal'
+import type { RoleEditorSubmit } from '@/views/system/RoleEditorModal'
 
 export function useRoleManagement() {
   const { t } = useTranslation()
@@ -56,7 +56,7 @@ export function useRoleManagement() {
   }
 
   const saveMutation = useMutation({
-    mutationFn: async ({ id, payload, permissions }: RoleWizardSubmit) => {
+    mutationFn: async ({ id, payload, permissions }: RoleEditorSubmit) => {
       const saved = id
         ? await updateRole(id, payload)
         : await createRole(payload as RoleCreatePayload)
@@ -161,7 +161,7 @@ export function useRoleManagement() {
     })
   }
 
-  const saveRole = (submit: RoleWizardSubmit) => {
+  const saveRole = (submit: RoleEditorSubmit) => {
     saveMutation.mutate(submit)
   }
 

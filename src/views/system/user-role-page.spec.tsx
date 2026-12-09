@@ -63,11 +63,11 @@ vi.mock('@/utils/antd-app', () => ({
 }))
 
 import { ModalFooterActions } from './modal-footer-actions'
+import { RoleEditorModal } from './RoleEditorModal'
 import { RolePermissionMatrixModal } from './RolePermissionMatrixModal'
 import { RoleTableCard } from './RoleTableCard'
-import { RoleWizardModal } from './RoleWizardModal'
+import { UserAccountEditorModal } from './UserAccountEditorModal'
 import { UserAccountTableCard } from './UserAccountTableCard'
-import { UserAccountWizardModal } from './UserAccountWizardModal'
 
 /** 取 zh-CN 文案：断言一律走 i18n 取值，不硬编码中文串。 */
 const t = (key: string, options?: Record<string, unknown>) =>
@@ -394,7 +394,7 @@ describe('用户账号 / 角色管理 两页 UI 与交互契约', () => {
 
   it('用户账号弹层：一屏两段（基本信息 / 角色分配）+ 折叠有效权限预览，底栏取消在左', async () => {
     await render(
-      createElement(UserAccountWizardModal, {
+      createElement(UserAccountEditorModal, {
         open: true,
         user: null,
         saving: false,
@@ -426,7 +426,7 @@ describe('用户账号 / 角色管理 两页 UI 与交互契约', () => {
 
   it('角色弹层：双 Tab（基本信息 | 权限配置），基本信息内容区收窄成窄栏', async () => {
     await render(
-      createElement(RoleWizardModal, {
+      createElement(RoleEditorModal, {
         open: true,
         role: null,
         saving: false,
@@ -451,7 +451,7 @@ describe('用户账号 / 角色管理 两页 UI 与交互契约', () => {
   it('角色弹层：停在「权限配置」页签时点保存，仍会校验「基本信息」并成功提交', async () => {
     const onSave = vi.fn()
     await render(
-      createElement(RoleWizardModal, {
+      createElement(RoleEditorModal, {
         open: true,
         role: null,
         saving: false,
@@ -514,10 +514,36 @@ describe('用户账号 / 角色管理 两页 UI 与交互契约', () => {
     ])
   })
 
+  it('独立「配置权限」弹窗：套用模板后保留可关闭的结果摘要提示', async () => {
+    await render(
+      createElement(RolePermissionMatrixModal, {
+        role: ROLE,
+        saving: false,
+        onSave: () => {},
+        onClose: () => {},
+      }),
+    )
+
+    const firstChip = document.querySelector<HTMLButtonElement>(
+      'button[aria-pressed]',
+    )
+    expect(firstChip).toBeTruthy()
+    await click(firstChip)
+    await flush()
+
+    await click(buttonByText(t('system.role.templateApply')))
+    await flush()
+
+    const notice = document.querySelector('.role-template-notice')
+    expect(notice).toBeTruthy()
+    expect(notice?.textContent).toContain('已套用')
+    expect(notice?.textContent).toContain('保留')
+  })
+
   it('角色弹层：来源权限加载失败时禁止保存（否则会把该角色授权清空）', async () => {
     api.getRole.mockRejectedValue(new Error('boom'))
     await render(
-      createElement(RoleWizardModal, {
+      createElement(RoleEditorModal, {
         open: true,
         role: ROLE,
         saving: false,
