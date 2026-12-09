@@ -1,3 +1,10 @@
+# [16.11.0](https://github.com/PolarisTime/Aries/compare/v16.10.1...v16.11.0) (2026-12-09)
+
+
+### Features
+
+* **system:** 重构用户账号与角色管理列表页、角色沉浸式权限矩阵及用户二级弹层 ([c082f25](https://github.com/PolarisTime/Aries/commit/c082f25f1272a402b800637df437bfa84c25f3ff))
+
 ## [16.10.1](https://github.com/PolarisTime/Aries/compare/v16.10.0...v16.10.1) (2026-12-09)
 
 
