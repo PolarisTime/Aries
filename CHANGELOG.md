@@ -1,3 +1,11 @@
+## [16.10.1](https://github.com/PolarisTime/Aries/compare/v16.10.0...v16.10.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **price-compare:** 修复规格数量锁定时的协同回灌与表头行保存顺序冲突 ([e026176](https://github.com/PolarisTime/Aries/commit/e0261764ac9402cbe0c0521c3d73884037394009))
+* **ui:** 修复表格行拖动落位线在 Chromium 下的偏移变形并补齐样式契约测试 ([9e1111a](https://github.com/PolarisTime/Aries/commit/9e1111a07477cd0036db903d0caaa1be05b40041))
+
 # [16.10.0](https://github.com/PolarisTime/Aries/compare/v16.9.0...v16.10.0) (2026-12-09)
 
 
