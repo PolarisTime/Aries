@@ -1443,6 +1443,7 @@ export function SheetPanel(props: Props) {
     rows,
     setRows,
     sheetId: sheet.serverId,
+    specQuantityLocked: Boolean(sheet.specQuantityLocked),
   })
   const collabActive = quoteSheetCollab.mode === 'collab'
   /**
@@ -1496,19 +1497,35 @@ export function SheetPanel(props: Props) {
    * 把值应用回 rows，因此本地与远端是同一条数据通路。</p>
    */
   const patchRow = (rowId: string, patch: Partial<PriceRow>) => {
-    const keys = Object.keys(patch)
+    let effectivePatch = patch
+    if (sheet.specQuantityLocked) {
+      const {
+        rowType: _rt,
+        category: _cat,
+        material: _mat,
+        spec: _spec,
+        length: _len,
+        ton: _ton,
+        ...allowed
+      } = patch
+      if (!Object.keys(allowed).length) return
+      effectivePatch = allowed
+    }
+    const keys = Object.keys(effectivePatch)
     const collaborative =
       collabActive &&
       keys.length > 0 &&
       keys.every((key) => key === 'ton' || key === 'remark')
     if (collaborative) {
       quoteSheetCollab.patchItem(rowId, {
-        ...('ton' in patch ? { ton: patch.ton ?? null } : {}),
-        ...('remark' in patch ? { remark: patch.remark ?? null } : {}),
+        ...('ton' in effectivePatch ? { ton: effectivePatch.ton ?? null } : {}),
+        ...('remark' in effectivePatch
+          ? { remark: effectivePatch.remark ?? null }
+          : {}),
       })
       return
     }
-    patchRowRest(rowId, patch)
+    patchRowRest(rowId, effectivePatch)
   }
 
   const toggleSelect = (rowId: string, checked: boolean) =>

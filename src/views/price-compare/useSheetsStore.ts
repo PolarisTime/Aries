@@ -1063,8 +1063,16 @@ export function useSheetsStore(options?: {
         let version = sheet.version
         const baseline =
           baselineRef.current.get(sheet.id) ?? buildBaseline(sheet)
+        const nextHeaderSignature = headerSignature(sheet)
+        const headerChanged = nextHeaderSignature !== baseline.header
+        // 同一次防抖保存中若正在上锁（false → true），必须先把待保存的行删/改/增/重排落库，
+        // 最后再发 header 上锁；若正在解锁（true → false），则先发 header 解锁再落行改动。
+        const deferHeaderUntilAfterItems =
+          headerChanged &&
+          !baseline.specQuantityLocked &&
+          Boolean(sheet.specQuantityLocked)
 
-        if (headerSignature(sheet) !== baseline.header) {
+        const saveHeader = async (): Promise<boolean> => {
           try {
             const saved = await updateQuoteSheetHeader(
               serverId,
@@ -1073,21 +1081,27 @@ export function useSheetsStore(options?: {
             )
             version = saved.version ?? version
             applySheetSaveMeta(sheet.id, version, saved.updatedAt)
-            baseline.header = headerSignature(sheet)
+            baseline.header = nextHeaderSignature
+            baseline.specQuantityLocked = Boolean(sheet.specQuantityLocked)
+            return true
           } catch (error) {
             if (isVersionConflict(error)) {
               setSheetSaveOutcome(sheetId, 'conflict')
               handleConflict('sheet', sheetId)
-              return
+              return false
             }
             if (isLockConflict(error)) {
               setSheetSaveOutcome(sheetId, 'conflict')
               handleLockConflictRef.current(sheetId)
-              return
+              return false
             }
             fail(error, i18next.t('priceCompareStore.saveSheetHeaderFailed'))
-            return
+            return false
           }
+        }
+
+        if (headerChanged && !deferHeaderUntilAfterItems) {
+          if (!(await saveHeader())) return
         }
 
         const currentRowIds = new Set(sheet.rows.map((row) => row.id))
@@ -1215,6 +1229,10 @@ export function useSheetsStore(options?: {
             fail(error, i18next.t('priceCompareStore.reorderItemsFailed'))
             return
           }
+        }
+
+        if (deferHeaderUntilAfterItems) {
+          if (!(await saveHeader())) return
         }
 
         broadcastSaved()

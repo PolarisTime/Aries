@@ -354,4 +354,57 @@ describe('useQuoteSheetCollab', () => {
     act(() => rootB.unmount())
     containerB.remove()
   })
+
+  it('specQuantityLocked=true 时忽略协同回灌与本地 ton 写入，仍放行 remark 并禁用协同撤销', async () => {
+    const network = createFakeCollabNetwork()
+    const probeA: Probe = { collab: null, rows: [] }
+    const probeB: Probe = { collab: null, rows: [] }
+    const containerB = document.createElement('div')
+    document.body.appendChild(containerB)
+    const rootB = createRoot(containerB)
+
+    const options = {
+      transportFactory: network.createTransport,
+      enableOfflinePersistence: false,
+    }
+
+    act(() => {
+      root.render(
+        createElement(ProbeComponent, {
+          initialRows: rowsOf(),
+          options: baseOptions({ ...options, specQuantityLocked: true }),
+          probe: probeA,
+        }),
+      )
+    })
+    act(() => {
+      rootB.render(
+        createElement(ProbeComponent, {
+          initialRows: rowsOf(),
+          options: baseOptions({
+            ...options,
+            localUser: { id: 'u2', name: '李四' },
+          }),
+          probe: probeB,
+        }),
+      )
+    })
+    await flush()
+
+    // 远端 B 推送 ton + remark：锁定侧 A 绝不覆盖 ton（防止触发 REST PUT 422），但同步 remark
+    act(() => probeB.collab?.patchItem('r1', { ton: 99, remark: '锁后备注' }))
+    await flush()
+    expect(probeA.rows[0]?.ton).toBe(12.5)
+    expect(probeA.rows[0]?.remark).toBe('锁后备注')
+
+    // 锁定侧 A 尝试通过 patchItem 改 ton 被忽略，仅 remark 生效，且撤销按钮保持禁用
+    act(() => probeA.collab?.patchItem('r1', { ton: 77, remark: '二次备注' }))
+    await flush()
+    expect(probeA.rows[0]?.ton).toBe(12.5)
+    expect(probeA.rows[0]?.remark).toBe('二次备注')
+    expect(probeA.collab?.canUndo).toBe(false)
+
+    act(() => rootB.unmount())
+    containerB.remove()
+  })
 })

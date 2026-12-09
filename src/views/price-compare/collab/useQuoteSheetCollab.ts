@@ -76,6 +76,8 @@ export type UseQuoteSheetCollabOptions = {
   requestSession?: CollabSessionRequest
   /** 是否启用浏览器 IndexedDB 离线持久化（默认 true；无 indexedDB 环境自动降级 no-op）。 */
   enableOfflinePersistence?: boolean
+  /** 单据是否已锁定规格和数量：锁定时忽略协同通道的 ton 回灌与撤销/重做，仅放行 remark。 */
+  specQuantityLocked?: boolean
 }
 
 export type QuoteSheetCollab = {
@@ -152,6 +154,7 @@ export function useQuoteSheetCollab(
   const fallbackRef = useRef<CollabConnectionState>('disabled')
   const rowsRef = useRef(options.rows)
   const setRowsRef = useRef(setRows)
+  const specQuantityLockedRef = useRef(Boolean(options.specQuantityLocked))
   const transportFactoryRef = useRef(options.transportFactory)
   const requestSessionRef = useRef<CollabSessionRequest>(
     options.requestSession ?? requestQuoteSheetCollabSession,
@@ -167,6 +170,7 @@ export function useQuoteSheetCollab(
   useEffect(() => {
     rowsRef.current = options.rows
     setRowsRef.current = options.setRows
+    specQuantityLockedRef.current = Boolean(options.specQuantityLocked)
     transportFactoryRef.current = options.transportFactory
     requestSessionRef.current =
       options.requestSession ?? requestQuoteSheetCollabSession
@@ -174,6 +178,7 @@ export function useQuoteSheetCollab(
     options.requestSession,
     options.rows,
     options.setRows,
+    options.specQuantityLocked,
     options.transportFactory,
   ])
 
@@ -198,12 +203,14 @@ export function useQuoteSheetCollab(
       if (!values.size) return
       setRowsRef.current((list) => {
         let touched = false
+        const tonLocked = specQuantityLockedRef.current
         const next = list.map((row) => {
           const value = values.get(row.id)
           if (!value) return row
-          if (row.ton === value.ton && row.remark === value.remark) return row
+          const nextTon = tonLocked ? row.ton : value.ton
+          if (row.ton === nextTon && row.remark === value.remark) return row
           touched = true
-          return { ...row, ton: value.ton, remark: value.remark }
+          return { ...row, ton: nextTon, remark: value.remark }
         })
         return touched ? next : list
       })
@@ -370,6 +377,12 @@ export function useQuoteSheetCollab(
   const patchItem = (itemId: string, patch: QuoteSheetItemPatch) => {
     const current = roomRef.current
     if (!current || current.state !== 'connected' || !current.writable) return
+    if (specQuantityLockedRef.current && 'ton' in patch) {
+      const { ton: _ignored, ...rest } = patch
+      if (!Object.keys(rest).length) return
+      writeQuoteSheetItem(current.doc, itemId, rest)
+      return
+    }
     writeQuoteSheetItem(current.doc, itemId, patch)
   }
 
@@ -388,16 +401,29 @@ export function useQuoteSheetCollab(
 
   const undo = () => {
     const current = roomRef.current
-    if (!current || current.state !== 'connected' || !current.writable) return
+    if (
+      !current ||
+      current.state !== 'connected' ||
+      !current.writable ||
+      specQuantityLockedRef.current
+    )
+      return
     current.undoManager.undo()
   }
 
   const redo = () => {
     const current = roomRef.current
-    if (!current || current.state !== 'connected' || !current.writable) return
+    if (
+      !current ||
+      current.state !== 'connected' ||
+      !current.writable ||
+      specQuantityLockedRef.current
+    )
+      return
     current.undoManager.redo()
   }
 
+  const locked = Boolean(options.specQuantityLocked)
   return {
     mode: connected ? 'collab' : 'rest',
     state: summarizeCollabState(room ? [room.state] : [], fallbackRef.current),
@@ -412,8 +438,12 @@ export function useQuoteSheetCollab(
     setCursor,
     undo,
     redo,
-    canUndo: Boolean(connected && room?.writable && room.undoManager.canUndo()),
-    canRedo: Boolean(connected && room?.writable && room.undoManager.canRedo()),
+    canUndo: Boolean(
+      connected && room?.writable && !locked && room.undoManager.canUndo(),
+    ),
+    canRedo: Boolean(
+      connected && room?.writable && !locked && room.undoManager.canRedo(),
+    ),
   }
 }
 

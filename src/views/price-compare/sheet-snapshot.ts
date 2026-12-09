@@ -191,6 +191,14 @@ export function itemSignature(row: PriceRow, _inputs?: SheetInputs): string {
 
 export type SheetBaseline = {
   header: string
+  /**
+   * 服务端已知的「锁定规格和数量」状态。
+   *
+   * <p>用于区分同一次防抖保存里的锁方向：
+   * 解锁（true → false）必须先写表头再写行；加锁（false → true）必须先落完待保存的行变更与重排，
+   * 全部成功后再写表头上锁，否则后端会以 422 拒绝紧随其后的行写入并卡死重试。</p>
+   */
+  specQuantityLocked: boolean
   items: Map<string, string>
   /**
    * 服务端已知的行顺序(可落库行的 id 顺序)。
@@ -253,6 +261,7 @@ export function buildBaseline(sheet: PriceSheet): SheetBaseline {
   }
   return {
     header: headerSignature(sheet),
+    specQuantityLocked: Boolean(sheet.specQuantityLocked),
     items,
     order: orderSignature(sheet),
   }

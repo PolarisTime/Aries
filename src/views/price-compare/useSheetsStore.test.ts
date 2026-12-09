@@ -1840,6 +1840,126 @@ describe('useSheetsStore 服务端数据源', () => {
     expect(payload.items).toBeUndefined()
   })
 
+  it('防抖窗口内先改行吨位再点击锁定规格和数量：必须先提交行修改，再发 header 上锁', async () => {
+    const store = renderStore()
+    await hydrate(store)
+    api.updateQuoteSheetHeader.mockClear()
+    api.updateQuoteSheetItem.mockClear()
+
+    const callOrder: string[] = []
+    let serverLocked = false
+    api.updateQuoteSheetHeader.mockImplementation(
+      (_id: string, payload: { specQuantityLocked?: boolean }) => {
+        callOrder.push('header')
+        serverLocked = Boolean(payload.specQuantityLocked)
+        return Promise.resolve({
+          version: '2',
+          updatedAt: '2026-12-07T10:51:29Z',
+        })
+      },
+    )
+    api.updateQuoteSheetItem.mockImplementation(() => {
+      callOrder.push('item')
+      if (serverLocked) {
+        return Promise.reject(new Error('报单规格和数量已锁定，请先解锁再修改'))
+      }
+      return Promise.resolve({
+        item: {
+          id: 'item-1',
+          rowType: 'PRODUCT',
+          category: '螺纹钢',
+          material: 'HRB400E',
+          spec: 12,
+          length: '9米',
+          ton: 25,
+          locked: false,
+          prices: [],
+        },
+        version: '2',
+      })
+    })
+
+    // 模拟在 TonCell 改完吨位后直接点击「锁定规格和数量」（同一防抖窗口内先后触发）
+    act(() => {
+      store.current.setRows((rows) =>
+        rows.map((r, i) => (i === 0 ? { ...r, ton: 25 } : r)),
+      )
+      store.current.patchSheet(store.current.activeId, {
+        specQuantityLocked: true,
+      })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+
+    expect(callOrder).toEqual(['item', 'header'])
+    expect(store.current.saveStatus).toBe('saved')
+  })
+
+  it('防抖窗口内先解锁再改行吨位：必须先发 header 解锁，再提交行修改', async () => {
+    const store = renderStore()
+    await hydrate(store)
+    // 先把服务端基线切到锁定态
+    act(() => {
+      store.current.patchSheet(store.current.activeId, {
+        specQuantityLocked: true,
+      })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+    api.updateQuoteSheetHeader.mockClear()
+    api.updateQuoteSheetItem.mockClear()
+
+    const callOrder: string[] = []
+    let serverLocked = true
+    api.updateQuoteSheetHeader.mockImplementation(
+      (_id: string, payload: { specQuantityLocked?: boolean }) => {
+        callOrder.push('header')
+        serverLocked = Boolean(payload.specQuantityLocked)
+        return Promise.resolve({
+          version: '3',
+          updatedAt: '2026-12-07T10:52:00Z',
+        })
+      },
+    )
+    api.updateQuoteSheetItem.mockImplementation(() => {
+      callOrder.push('item')
+      if (serverLocked) {
+        return Promise.reject(new Error('报单规格和数量已锁定，请先解锁再修改'))
+      }
+      return Promise.resolve({
+        item: {
+          id: 'item-1',
+          rowType: 'PRODUCT',
+          category: '螺纹钢',
+          material: 'HRB400E',
+          spec: 12,
+          length: '9米',
+          ton: 30,
+          locked: false,
+          prices: [],
+        },
+        version: '4',
+      })
+    })
+
+    act(() => {
+      store.current.patchSheet(store.current.activeId, {
+        specQuantityLocked: false,
+      })
+      store.current.setRows((rows) =>
+        rows.map((r, i) => (i === 0 ? { ...r, ton: 30 } : r)),
+      )
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+
+    expect(callOrder).toEqual(['header', 'item'])
+    expect(store.current.saveStatus).toBe('saved')
+  })
+
   it('签出请求飞行中卸载不再续约且归还刚拿到的锁', async () => {
     const store = renderStore()
     await hydrate(store)
