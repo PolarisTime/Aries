@@ -10,6 +10,13 @@ import '@/styles/module-detail.css'
 export interface ModuleDetailMetricBarProps {
   /** 指标卡。数值由调用方算好传入，本组件不做字段识别与单位换算。 */
   metrics: ModuleDetailMetric[]
+  /**
+   * 宽屏下的卡片列数（缺省 4，与参考稿一致）。
+   *
+   * <p>调用方指标张数少于 4 时显式声明，避免固定 4 列把 2 张卡挤成四分之一宽、右侧留空轨道。
+   * 窄屏回落仍由 CSS 媒体查询统一接管（≤900px 2 列、≤560px 1 列）。</p>
+   */
+  columns?: 2 | 3 | 4
 }
 
 /**
@@ -159,13 +166,20 @@ function renderStats(stats: ModuleDetailMetricStats | undefined): ReactNode {
  *
  * <p>空数组返回 `null`：指标是增强信息，没有数据时不留空容器占位。</p>
  */
-export function ModuleDetailMetricBar({ metrics }: ModuleDetailMetricBarProps) {
+export function ModuleDetailMetricBar({
+  metrics,
+  columns,
+}: ModuleDetailMetricBarProps) {
   const { token } = theme.useToken()
 
   if (metrics.length === 0) return null
 
   return (
-    <div className="module-detail-metrics">
+    <div
+      className={`module-detail-metrics${
+        columns ? ` module-detail-metrics--cols-${columns}` : ''
+      }`}
+    >
       {metrics.map((metric) => {
         const tone = resolveToneStyle(metric.tone, token)
         const capsuleStyle = metric.capsule

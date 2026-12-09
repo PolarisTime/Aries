@@ -122,8 +122,44 @@ interface GridProps {
   meta?: ReactNode
 }
 
+/** 方案 B 信息区的一行：调用方已经把值和展示口径算好，本层只负责排版。 */
+export interface ModuleDetailFieldRow {
+  /** 稳定 key（React 列表键）。 */
+  key: string
+  /** 标签文案（不含冒号，组件补「：」）。 */
+  label: string
+  /** 值节点。 */
+  value: ReactNode
+  /** 整行铺满（长文本或显式 `fullRow`）。 */
+  wide?: boolean
+  /** 值放进浅灰圆角底框并前置小图标（见 {@link isBoxedDetailField}）。 */
+  boxed?: boolean
+  /** 值用强调色（金额 / 关键口径）。 */
+  emphasis?: boolean
+}
+
+export interface ModuleDetailFieldRowsProps {
+  rows: ModuleDetailFieldRow[]
+  /** 行展开的窄容器：固定 2 列，不再跟视口断点走（视口宽但容器窄）。 */
+  compact?: boolean
+  /** 信息卡标题栏文案（方案 B）；不传时不渲染标题栏。 */
+  title?: string
+  /**
+   * 标题栏右侧的补充说明（如「最后更新于 …」）。
+   *
+   * <p>**只接受真实存在的数据**：记录上没有更新时间字段时调用方就不传，
+   * 这里不会自行编造或回退成"当前时间"。</p>
+   */
+  meta?: ReactNode
+}
+
 /**
- * 方案 B 的信息区：白卡内「标题栏 + 紧凑『标签：值』网格」。
+ * 方案 B 的信息区：白卡内「标题栏 + 紧凑『标签：值』网格」——**纯展示层**。
+ *
+ * <p>抽出来的原因：这套网格不只服务 `ModulePageConfig` 驱动的模块详情，销售合同详情
+ * 这类「独立实现、没有 config」的页面同样要用同一套视觉语言。把排版留在这里、把
+ * 「字段怎么取值」留给 {@link ModuleDetailFieldGrid}（config 驱动）或调用方（手工列），
+ * 就不会出现第二份 `.module-detail-field*` 的 DOM。</p>
  *
  * <p>与 antd `Descriptions` 表格的区别是**没有表头、没有单元格边框、没有固定标签列**：
  * 2 列（md 起 4 列）的纯文本网格，行间距 16px、列间距 16px，label 次要色、值主色，
@@ -132,21 +168,15 @@ interface GridProps {
  * <p>标签用**固定宽度轨道**（`--module-detail-field-label-width`）左对齐：不同列的同排
  * 值因此起点一致，扫读时是四列整齐的"标签 → 值"，而不是每格各自按标签长度缩进。</p>
  *
- * <p>长文本字段（项目名称、备注这类）整行铺满；显式声明 `boxed` 的字段（项目名称）
- * 再把值放进浅灰圆角底框并前置一个小图标，视觉上是"这一段是地址/说明"而不是又一个短值。</p>
- *
  * <p>标签后的冒号写在中式标点里（与 `ModuleTablePagination`、`PrintJobModalSummaryBar`
  * 的既有写法一致），不新造 i18n key。</p>
  */
-export function ModuleDetailFieldGrid({
-  config,
-  fields,
-  formatCellValue,
-  record,
+export function ModuleDetailFieldRows({
+  rows,
   compact = false,
   title,
   meta,
-}: GridProps) {
+}: ModuleDetailFieldRowsProps) {
   const hasMeta = meta !== undefined && meta !== null
   const hasHeader = Boolean(title) || hasMeta
 
@@ -165,50 +195,81 @@ export function ModuleDetailFieldGrid({
       <div
         className={`module-detail-field-grid${compact ? ' module-detail-field-grid--compact' : ''}`}
       >
-        {fields.map((field) => {
-          const value = (
-            <ModuleRecordDetailFieldValue
-              key={field.key}
-              config={config}
-              field={field}
-              formatCellValue={formatCellValue}
-              record={record}
-            />
-          )
+        {rows.map((row) => {
           const valueClassName = `module-detail-field__value${
-            field.emphasis ? ' module-detail-field__value--emphasis' : ''
+            row.emphasis ? ' module-detail-field__value--emphasis' : ''
           }`
-          if (!isWideDetailField(record, field)) {
+          if (!row.wide) {
             return (
-              <div key={field.key} className="module-detail-field">
+              <div key={row.key} className="module-detail-field">
                 <span className="module-detail-field__label">
-                  {field.label}：
+                  {row.label}：
                 </span>
-                <span className={valueClassName}>{value}</span>
+                <span className={valueClassName}>{row.value}</span>
               </div>
             )
           }
-          const boxed = isBoxedDetailField(field)
           return (
             <div
-              key={field.key}
-              className={`module-detail-field module-detail-field--wide${boxed ? ' module-detail-field--boxed' : ''}`}
+              key={row.key}
+              className={`module-detail-field module-detail-field--wide${row.boxed ? ' module-detail-field--boxed' : ''}`}
             >
-              <span className="module-detail-field__label">
-                {field.label}：
-              </span>
-              {boxed ? (
+              <span className="module-detail-field__label">{row.label}：</span>
+              {row.boxed ? (
                 <span className="module-detail-field__box">
-                  {resolveWideFieldIcon(field.key)}
-                  <span className={valueClassName}>{value}</span>
+                  {resolveWideFieldIcon(row.key)}
+                  <span className={valueClassName}>{row.value}</span>
                 </span>
               ) : (
-                <span className={valueClassName}>{value}</span>
+                <span className={valueClassName}>{row.value}</span>
               )}
             </div>
           )
         })}
       </div>
     </section>
+  )
+}
+
+/**
+ * 方案 B 的信息区 —— **config 驱动**的适配层：把 `config.detailFields` + 记录取值
+ * 映射成 {@link ModuleDetailFieldRows} 的 `rows`。
+ *
+ * <p>取值口径（单重占位 / 单据引用 / 状态 / 列自定义渲染 / 通用格式化）仍然只有
+ * {@link ModuleRecordDetailFieldValue} 一个出口，两种信息区布局共用它。</p>
+ */
+export function ModuleDetailFieldGrid({
+  config,
+  fields,
+  formatCellValue,
+  record,
+  compact = false,
+  title,
+  meta,
+}: GridProps) {
+  const rows: ModuleDetailFieldRow[] = fields.map((field) => ({
+    key: field.key,
+    label: field.label,
+    value: (
+      <ModuleRecordDetailFieldValue
+        key={field.key}
+        config={config}
+        field={field}
+        formatCellValue={formatCellValue}
+        record={record}
+      />
+    ),
+    wide: isWideDetailField(record, field),
+    boxed: isBoxedDetailField(field),
+    emphasis: field.emphasis,
+  }))
+
+  return (
+    <ModuleDetailFieldRows
+      compact={compact}
+      meta={meta}
+      rows={rows}
+      title={title}
+    />
   )
 }

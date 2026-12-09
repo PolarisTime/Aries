@@ -183,3 +183,90 @@ describe('详情弹窗字段网格（antd Descriptions）', () => {
     expect(text).toContain('10月17日报单参照10月19日中午价')
   })
 })
+
+/**
+ * 方案 B（`detailLayout: 'inline'`）详情面的**关闭入口落点**。
+ *
+ * <p>回归背景：`styles/module-detail.css` 里有
+ * `.workspace-overlay-panel:has(.module-detail-surface--plan-b) > .workspace-overlay-header { display: none }`
+ * —— 方案 B 的覆盖层会隐藏外壳标题栏，**连同外层那颗 × 一起隐藏**（设计上标题、状态与关闭
+ * 都由卡片顶栏承担）。于是：</p>
+ *
+ * <ul>
+ *   <li>有明细列的 11 个交易单据：关闭在明细面板标题行的「关闭」按钮上，顶栏不出 ×
+ *       （否则同一动作两个入口）；</li>
+ *   <li>没有明细列的 7 个主数据模块：明细面板根本不渲染，关闭**必须**落在卡片顶栏的 × 上。
+ *       这条断言就是防止「切到方案 B 后页面上一个关闭按钮都没有、只能按 Esc」静默复发 ——
+ *       纯渲染层的问题，配置类断言（`master-detail-layout.spec.ts`）抓不到。</li>
+ * </ul>
+ */
+describe('方案 B：无明细列时关闭入口落在卡片顶栏', () => {
+  let host: HTMLDivElement
+  let tree: Root
+
+  beforeEach(() => {
+    ;(
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    tree = createRoot(host)
+  })
+
+  afterEach(() => {
+    act(() => tree.unmount())
+    host.remove()
+  })
+
+  const renderPlanB = (overrides: Partial<ModulePageConfig>) => {
+    const config: ModulePageConfig = {
+      ...buildConfig(),
+      detailLayout: 'inline',
+      detailInfoTitle: '基本信息',
+      ...overrides,
+    }
+    act(() => {
+      tree.render(
+        createElement(ModuleRecordDetailContent, {
+          config,
+          record,
+          loading: false,
+          error: null,
+          onClose: () => {},
+          onRetry: () => {},
+        }),
+      )
+    })
+  }
+
+  it('没有明细列：卡片顶栏渲染关闭 ×，且底部不再多出一个「关闭」按钮', () => {
+    renderPlanB({})
+    expect(host.querySelector('.module-detail-surface--plan-b')).not.toBeNull()
+    expect(host.querySelector('.module-detail-header')).not.toBeNull()
+    const close = host.querySelector('.module-detail-header__close')
+    expect(close).not.toBeNull()
+    expect(close?.getAttribute('aria-label')).toBeTruthy()
+    expect(
+      host.querySelector(
+        '.module-detail-header__actions .module-detail-header__divider',
+      ),
+    ).toBeNull()
+    expect(host.querySelector('.module-detail-actions')).toBeNull()
+  })
+
+  it('有明细列：关闭留在明细面板标题行，顶栏不出 ×（避免两个关闭入口）', () => {
+    /*
+     * 必须覆盖 `detailItemColumns` 而不是 `itemColumns`：`buildModuleDetailBodyModel` 的
+     * 取值是 `config.detailItemColumns || config.itemColumns || []`，而空数组是 truthy ——
+     * `buildConfig()` 里的 `detailItemColumns: []` 会先胜出，只覆盖 `itemColumns` 会得到「零列」，
+     * 于是 still 走「无明细列」分支，用例失去意义。
+     */
+    renderPlanB({
+      detailItemColumns: [
+        { title: '物料', dataIndex: 'material', width: 120 },
+      ] as ModulePageConfig['detailItemColumns'],
+    })
+    expect(host.querySelector('.module-detail-header')).not.toBeNull()
+    expect(host.querySelector('.module-detail-header__close')).toBeNull()
+  })
+})

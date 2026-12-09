@@ -43,12 +43,15 @@ function renderHeader(
   config: ModulePageConfig,
   record: ModuleRecord,
   compact = false,
+  onClose?: () => void,
 ): { container: HTMLDivElement; unmount: () => void } {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root: Root = createRoot(container)
   act(() => {
-    root.render(createElement(ModuleDetailHeader, { compact, config, record }))
+    root.render(
+      createElement(ModuleDetailHeader, { compact, config, onClose, record }),
+    )
   })
   return {
     container,
@@ -200,6 +203,62 @@ describe('ModuleDetailHeader 来源单据与单据链', () => {
     })
     const modal = container.querySelector('[data-testid="document-flow-modal"]')
     expect(modal?.getAttribute('data-document-no')).toBe('1')
+    unmount()
+  })
+
+  it('仅传 onClose 且无左侧业务动作时，不渲染孤立分隔竖线', () => {
+    const onClose = vi.fn()
+    const { container, unmount } = renderHeader(
+      baseConfig,
+      {
+        id: '1',
+        orderNo: 'SO-20261110-001',
+      },
+      false,
+      onClose,
+    )
+
+    const closeBtn = container.querySelector<HTMLButtonElement>(
+      '.module-detail-header__close',
+    )
+    expect(closeBtn).not.toBeNull()
+    expect(
+      container.querySelector(
+        '.module-detail-header__actions .module-detail-header__divider',
+      ),
+    ).toBeNull()
+
+    act(() => {
+      closeBtn?.click()
+    })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    unmount()
+  })
+
+  it('同时有业务动作与 onClose 时，动作区与关闭按钮间渲染分隔竖线', () => {
+    const onClose = vi.fn()
+    const config = {
+      ...baseConfig,
+      detailHeaderDocumentFlow: true,
+    } as ModulePageConfig
+    const { container, unmount } = renderHeader(
+      config,
+      {
+        id: '1',
+        orderNo: 'SO-20261110-001',
+      },
+      false,
+      onClose,
+    )
+
+    expect(
+      container.querySelector('.module-detail-header__close'),
+    ).not.toBeNull()
+    expect(
+      container.querySelector(
+        '.module-detail-header__actions .module-detail-header__divider',
+      ),
+    ).not.toBeNull()
     unmount()
   })
 })

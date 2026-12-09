@@ -8,8 +8,9 @@
  *   这里的 var() 是给「只挂 class、没有 React 样式」的容器兜底。
  * - 间距只用 `--space-*` 阶梯值（4 / 8 / 12 / 16 / 20 / 24 / 32 / 48）。
  * - 数字等宽只用系统字体栈，不引入 webfont（首屏不能被字体下载阻塞）。
- * - **只有 `detailLayout: 'inline'` 的模块（当前仅销售订单）会用到顶栏 / 指标卡 /
- *   信息卡标题栏**；其余 18 个模块的详情面 DOM 与改造前逐字一致。
+ * - **只有声明了 `detailLayout: 'inline'` 的模块会用到顶栏 / 指标卡 / 信息卡标题栏**
+ *   （当前 18 个：11 个交易单据 + 7 个主数据）；未声明的模块详情面 DOM 与改造前逐字一致。
+ *   销售合同详情是独立实现（不走 `ModulePageConfig`），复用同一批类名但不读这里的布局开关。
  */
 
 /*
@@ -129,6 +130,11 @@
 .module-detail-header__back:hover {
   color: var(--ant-color-text, rgb(0 0 0 / 88%));
   background: var(--ant-color-fill-tertiary, rgb(0 0 0 / 6%));
+}
+
+.module-detail-header__back:focus-visible {
+  outline: 2px solid var(--theme-primary, #1677ff);
+  outline-offset: 2px;
 }
 
 /* 标题与状态标签不参与收缩：被压缩的只能是单号与关联项目（它们带省略号） */
@@ -330,6 +336,11 @@
   background: var(--ant-color-fill-tertiary, rgb(0 0 0 / 6%));
 }
 
+.module-detail-header__close:focus-visible {
+  outline: 2px solid var(--theme-primary, #1677ff);
+  outline-offset: 2px;
+}
+
 /*
  * 指标卡区：四张并排的圆角卡（参考稿第二段）。
  *
@@ -340,6 +351,24 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-sm, 12px);
+}
+
+/*
+ * 指标卡列数由调用方声明（缺省仍按参考稿的 4 列）。
+ *
+ * <p>为什么需要：不同页面的指标张数不一样 —— 销售订单是 4 张，销售合同只有「合同总金额 /
+ * 合同总吨位」2 张。固定 4 列会让 2 张卡各占四分之一、右侧空出两条空轨道，看起来像少了两块。
+ * 修饰类只改轨道数，不动卡片本身的底色/描边口径（那些仍由 tone 内联）。</p>
+ *
+ * <p>窄屏回落仍在下面的媒体查询里：≤900px 一律 2 列、≤560px 一律 1 列，
+ * 与列数修饰类冲突时以媒体查询为准（它写在后面，同权重后来者胜）。</p>
+ */
+.module-detail-metrics--cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.module-detail-metrics--cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 /*

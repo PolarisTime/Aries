@@ -281,7 +281,7 @@ export function ModuleRecordDetailInline({
   const itemsContent = hasItemColumns ? renderItems() : null
 
   /*
-   * 行展开的方案 B 形态（`detailLayout: 'inline'`，当前仅销售订单）：**只渲染明细卡**。
+   * 行展开的方案 B 形态（`detailLayout: 'inline'`）：**只渲染明细卡**。
    *
    * <p>行展开是「点开看一眼这张单有什么货」的轻量视图：主单号、状态、客户、日期这些字段
    * 列表行本身就有，再在展开区复述一遍顶栏 + 四张指标卡 + 业务信息网格，等于把详情弹层
@@ -308,7 +308,7 @@ export function ModuleRecordDetailInline({
   }
 
   /*
-   * 缺省布局（未配置 `detailLayout: 'inline'` 的 18 个模块）：DOM 与改造前逐字一致。
+   * 缺省布局（未声明 `detailLayout: 'inline'` 的模块）：DOM 与改造前逐字一致。
    *
    * `module-record-detail-inline` 留在外层（它携带行展开条带的底色与上边框，并让
    * `.module-record-detail-inline .module-items-table-shell { border: 0 }` 等既有选择器

@@ -131,6 +131,17 @@ export const suppliersPageConfig: ModulePageConfig = {
   ],
   detailColumnCount: 4,
   /*
+   * 主数据详情切「卡片式版式」（方案 B）：顶栏身份卡 + 无边框字段网格。
+   * 顶栏已承担「编码 + 状态 + 名称」，字段网格里不再重复这三项。
+   */
+  detailLayout: 'inline',
+  detailInfoTitle: i18next.t('modules.detailCards.masterInfoTitle'),
+  detailHeaderMeta: {
+    label: `${i18next.t('modules.pages.supplier.colSupplierName')}：`,
+    key: 'supplierName',
+  },
+  detailInfoHiddenKeys: ['supplierCode', 'supplierName'],
+  /*
    * 字段长度上限逐字段来自后端 `SupplierRequest` 的 @Size
    * （leo: src/main/java/com/leo/erp/master/supplier/web/dto/SupplierRequest.java）：
    * supplier_code 64 / supplier_name 128 / short_name 64（V143 迁移新增列）/ contact_name 32 /

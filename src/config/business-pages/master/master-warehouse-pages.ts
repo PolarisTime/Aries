@@ -134,6 +134,17 @@ export const masterWarehousePageConfigs: Record<string, ModulePageConfig> = {
     ],
     detailColumnCount: 4,
     /*
+     * 主数据详情切「卡片式版式」（方案 B）：顶栏身份卡 + 无边框字段网格。
+     * 顶栏已承担「编码 + 状态 + 名称」，字段网格里不再重复这三项。
+     */
+    detailLayout: 'inline',
+    detailInfoTitle: i18next.t('modules.detailCards.masterInfoTitle'),
+    detailHeaderMeta: {
+      label: `${i18next.t('modules.pages.masterWarehouse.warehouseName')}：`,
+      key: 'warehouseName',
+    },
+    detailInfoHiddenKeys: ['warehouseCode', 'warehouseName'],
+    /*
      * 字段长度上限逐字段来自后端 `WarehouseRequest` 的 @Size
      * （leo: src/main/java/com/leo/erp/master/warehouse/web/dto/WarehouseRequest.java）：
      * warehouse_code 64 / warehouse_name 128 / contact_name 32 / contact_phone 20 /

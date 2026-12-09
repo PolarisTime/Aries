@@ -1178,9 +1178,12 @@ export const zhCN = {
       summaryLineSimple: '合计 {{rows}} 行 · 数量 {{count}}',
     },
     /**
-     * 只读详情面「卡片式」版式（方案 B 的下一步：顶栏卡 + 4 张指标卡 + 业务信息卡）。
+     * 只读详情面「卡片式」版式（方案 B：顶栏卡 + 指标卡 + 业务信息卡）。
      *
-     * <p>只给销售订单详情面使用（`detailLayout: 'inline'`）；其余模块不配置，不会读到本段。</p>
+     * <p>分两类消费方：①交易单据（销售订单/采购/出入库/对账/收付款等）用指标卡与
+     * `businessInfoTitle` / `docInfoTitle`；②主数据（客户/供应商/物流商/项目/仓库/物料/
+     * 物料分类）只用 `masterInfoTitle` 作为信息卡标题栏，不配指标卡。销售合同详情是独立
+     * 实现，也复用 `docInfoTitle`。</p>
      */
     detailCards: {
       /** 业务信息卡的标题栏文案。 */
@@ -1191,6 +1194,8 @@ export const zhCN = {
       projectDeliveredTonnage: '项目累计送货',
       /** 采购入库 / 销售出库 / 收付款 / 物流对账单等单据信息卡的通用标题。 */
       docInfoTitle: '单据信息',
+      /** 主数据详情信息卡的标题栏文案（客户 / 供应商 / 物流商 / 项目 / 仓库 / 物料 / 物料分类）。 */
+      masterInfoTitle: '基本信息',
       /** 详情顶栏「单据链」按钮：打开单据流向弹层（图 / 列表 / 时间线）。 */
       documentChain: '单据链',
       /** 顶栏来源单据 chip 的复制按钮可访问名。 */

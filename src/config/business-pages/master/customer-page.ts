@@ -112,6 +112,20 @@ export const customersPageConfig: ModulePageConfig = {
   ],
   detailColumnCount: 4,
   /*
+   * 主数据详情切「卡片式版式」（方案 B）：顶栏身份卡 + 无边框字段网格。
+   *
+   * <p>顶栏已承担「编码 + 状态 + 名称」，字段网格里就不再重复这三项 —— 否则同一张卡上下
+   * 两处出现同一个 18 位编码与同一串名称，读者要在两处对照。隐藏口径集中在
+   * `detailInfoHiddenKeys`（主单号 + 名称），状态由 `hasDetailHeaderStatus` 自动去掉。</p>
+   */
+  detailLayout: 'inline',
+  detailInfoTitle: i18next.t('modules.detailCards.masterInfoTitle'),
+  detailHeaderMeta: {
+    label: `${i18next.t('modules.pages.customer.colCustomerName')}：`,
+    key: 'customerName',
+  },
+  detailInfoHiddenKeys: ['customerCode', 'customerName'],
+  /*
    * 字段长度上限逐字段来自后端 `CustomerRequest` 的 @Size
    * （leo: src/main/java/com/leo/erp/master/customer/web/dto/CustomerRequest.java），
    * 与 md_customer 的列宽一致。结算方式/状态是固定枚举(select)，没有自由文本，不声明 maxLength。

@@ -198,6 +198,16 @@ export const materialsPageConfig: ModulePageConfig = {
     },
     { label: i18next.t('modules.pages.material.remark'), key: 'remark' },
   ],
+  /*
+   * 主数据详情切「卡片式版式」（方案 B）：顶栏身份卡 + 无边框字段网格。
+   *
+   * <p>物料没有单一「名称」字段（身份由 材质 + 品牌 + 规格 组合表达），因此**不配**
+   * `detailHeaderMeta`：顶栏只放「模块名 + 物料编码 + 状态」，其余组合信息留在字段网格里，
+   * 不硬挑一个字段冒充名称。</p>
+   */
+  detailLayout: 'inline',
+  detailInfoTitle: i18next.t('modules.detailCards.masterInfoTitle'),
+  detailInfoHiddenKeys: ['materialCode'],
   formFields: [
     {
       key: 'materialType',

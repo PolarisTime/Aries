@@ -1,10 +1,4 @@
-import {
-  ArrowLeftOutlined,
-  CloseOutlined,
-  CopyOutlined,
-} from '@ant-design/icons'
-import { Button } from 'antd'
-import { createElement, type ReactNode, useState } from 'react'
+import { createElement, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DocumentFlowModal } from '@/components/DocumentFlowModal'
 import { renderModuleRecordStatus } from '@/components/ModuleRecordStatus'
@@ -14,6 +8,8 @@ import type { ModulePageConfig, ModuleRecord } from '@/types/module-page'
 import { message } from '@/utils/antd-app'
 import { asString } from '@/utils/type-narrowing'
 import '@/styles/module-detail.css'
+import { Button } from 'antd'
+import { ModuleDetailHeaderView } from './ModuleDetailHeaderView'
 
 interface Props {
   config: ModulePageConfig
@@ -79,11 +75,13 @@ function resolveHeaderSource(
 }
 
 /**
- * 只读详情面的顶栏（参考稿右上角那张卡的内容）。
+ * 只读详情面的顶栏（参考稿右上角那张卡的内容）——**适配层**。
  *
- * <p>左到右固定为「返回箭头（可选）→ 标题 → 单号 → 状态标签 → 竖线 + 关联对象（可选）」，
- * 右侧是「动作按钮（声明式配置）→ 竖线 → 关闭 ×（可选）」。尺寸、留白、分隔线都在
- * `styles/module-detail.css` 的 `.module-detail-header*` 上，组件不内联尺寸。</p>
+ * <p>本组件只做三件事：① 从 `ModulePageConfig` + `record` 算出顶栏要显示的各个值
+ * （标题、主单号、状态节点、关联对象、来源单据）；② 组装业务动作按钮组；③ 处理需要副作用的
+ * 交互（复制来源单号、单据链弹层）。**渲染全部委托给 {@link ModuleDetailHeaderView}**，
+ * 让「顶栏长什么样」只有一处实现 —— 销售合同详情（独立实现、没有 `ModulePageConfig`）
+ * 才能复用同一套顶栏而不复制 DOM。</p>
  *
  * <p>几个刻意的取舍：</p>
  * <ul>
@@ -130,8 +128,6 @@ export function ModuleDetailHeader({
   const flowEnabled = !compact && Boolean(config.detailHeaderDocumentFlow)
   const [flowOpen, setFlowOpen] = useState(false)
   const notConnected = t('modules.detailCards.notConnected')
-  const hasActions =
-    flowEnabled || buttons.length > 0 || HeaderActions !== undefined || onClose
 
   /**
    * 复制来源单号。
@@ -177,110 +173,47 @@ export function ModuleDetailHeader({
     )
   }
 
-  const renderActions = (): ReactNode => {
-    if (!hasActions) return null
-    return (
-      <div className="module-detail-header__actions">
-        {flowEnabled ? (
-          <Button onClick={() => setFlowOpen(true)}>
-            {t('modules.detailCards.documentChain')}
-          </Button>
-        ) : null}
-        {buttons.map(renderButton)}
-        {HeaderActions ? createElement(HeaderActions, { record }) : null}
-        {onClose ? (
-          <>
-            <span className="module-detail-header__divider" aria-hidden />
-            <button
-              type="button"
-              className="module-detail-header__close"
-              aria-label={t('modules.workspace.closeAria')}
-              aria-keyshortcuts="Escape"
-              title={t('modules.workspace.closeAria')}
-              onClick={onClose}
-            >
-              <CloseOutlined aria-hidden />
-            </button>
-          </>
-        ) : null}
-      </div>
-    )
-  }
+  const flowButton = flowEnabled ? (
+    <Button key="document-flow" onClick={() => setFlowOpen(true)}>
+      {t('modules.detailCards.documentChain')}
+    </Button>
+  ) : null
+  const headerActionNodes =
+    flowButton || buttons.length || HeaderActions
+      ? [
+          flowButton,
+          ...buttons.map(renderButton),
+          HeaderActions
+            ? createElement(HeaderActions, { key: 'custom', record })
+            : null,
+        ]
+      : undefined
 
   return (
     <>
-      <header
-        className={`module-detail-header${compact ? ' module-detail-header--compact' : ''}`}
-      >
-        <div className="module-detail-header__main">
-          {onBack ? (
-            <button
-              type="button"
-              className="module-detail-header__back"
-              aria-label={t('common.back')}
-              title={t('common.back')}
-              onClick={onBack}
-            >
-              <ArrowLeftOutlined aria-hidden />
-            </button>
-          ) : null}
-          <h2 className="module-detail-header__title">
-            {`${config.title}${t('modules.detail.titleSuffix')}`}
-          </h2>
-          {primaryNo ? (
-            <span className="module-detail-header__no" title={primaryNo}>
-              {primaryNo}
-            </span>
-          ) : null}
-          {showStatus ? (
-            <span className="module-detail-header__status">
-              {renderModuleRecordStatus({
+      <ModuleDetailHeaderView
+        actions={headerActionNodes}
+        compact={compact}
+        meta={meta}
+        onBack={onBack}
+        onClose={onClose}
+        primaryNo={primaryNo}
+        source={
+          source ? { ...source, onCopy: () => void copySourceNo() } : null
+        }
+        status={
+          showStatus
+            ? renderModuleRecordStatus({
                 record,
                 statusKey: 'status',
                 statusMap: config.statusMap,
                 // 没有 statusMap 的模块退回中文表（statusLabel），空值不渲染（上面已判空）
                 renderFallback: (value) => statusLabel(value) || '-',
-              })}
-            </span>
-          ) : null}
-          {source && !compact ? (
-            <>
-              <span className="module-detail-header__divider" aria-hidden />
-              <span className="module-detail-header__source">
-                <span
-                  className="module-detail-header__source-chip"
-                  title={`${source.typeLabel} ${source.sourceNo}`}
-                >
-                  <span className="module-detail-header__source-type">
-                    {source.typeLabel}
-                  </span>
-                  <span className="module-detail-header__source-no">
-                    {source.sourceNo}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  className="module-detail-header__source-copy"
-                  aria-label={t('modules.detailCards.copySourceNo')}
-                  title={t('modules.detailCards.copySourceNo')}
-                  onClick={() => void copySourceNo()}
-                >
-                  <CopyOutlined aria-hidden />
-                </button>
-              </span>
-            </>
-          ) : null}
-          {meta ? (
-            <>
-              <span className="module-detail-header__divider" aria-hidden />
-              <span className="module-detail-header__meta" title={meta}>
-                {meta}
-              </span>
-            </>
-          ) : null}
-        </div>
-        {renderActions()}
-      </header>
+              })
+            : null
+        }
+        title={`${config.title}${t('modules.detail.titleSuffix')}`}
+      />
       {/*
         只在打开时挂载弹层：DocumentFlowModal 内部用 useQuery，常驻挂载会让所有详情页
         （含没有 QueryClientProvider 的测试与行展开）平白多出一条禁用查询。

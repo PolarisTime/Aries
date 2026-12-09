@@ -613,7 +613,7 @@ export const salesOrdersPageConfig: ModulePageConfig = {
   /*
    * 信息区改用方案 B 的紧凑「标签：值」流式网格（2 列 / md 4 列，长文本整行）。
    *
-   * 缺省值是 `'descriptions'`：其余 18 个模块共用同一套详情组件，它们不配置本字段，
+   * 缺省值是 `'descriptions'`：未声明本字段的模块共用同一套详情组件、走缺省形态，
    * 信息区继续用 antd Descriptions，外观与改造前一致。顶栏（标题 + 单号 + 状态）
    * 同样只在 `'inline'` 下渲染 —— 换句话说，这一行就是「销售订单详情面走方案 B」的总开关。
    */

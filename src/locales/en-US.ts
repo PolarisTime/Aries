@@ -1191,6 +1191,7 @@ export const enUS = {
       orderWeight: 'Order weight',
       projectDeliveredTonnage: 'Project delivered',
       docInfoTitle: 'Document info',
+      masterInfoTitle: 'Basic info',
       documentChain: 'Document chain',
       copySourceNo: 'Copy source document number',
       sourceNoCopied: 'Copied',

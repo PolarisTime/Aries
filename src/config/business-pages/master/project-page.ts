@@ -297,6 +297,17 @@ const projectPageConfig: ModulePageConfig = {
     { label: i18next.t('modules.columns.remark'), key: 'remark' },
   ],
   detailColumnCount: 4,
+  /*
+   * 主数据详情切「卡片式版式」（方案 B）：顶栏身份卡 + 无边框字段网格。
+   * 顶栏已承担「编码 + 状态 + 名称」，字段网格里不再重复这三项；简称/负责人/地址等仍在网格里。
+   */
+  detailLayout: 'inline',
+  detailInfoTitle: i18next.t('modules.detailCards.masterInfoTitle'),
+  detailHeaderMeta: {
+    label: `${i18next.t('modules.pages.project.projectName')}：`,
+    key: 'projectName',
+  },
+  detailInfoHiddenKeys: ['projectCode', 'projectName'],
   renderDetailExtras: ({ record }) =>
     createElement(ProjectOpeningBalanceDetailSection, {
       projectId: record.id,

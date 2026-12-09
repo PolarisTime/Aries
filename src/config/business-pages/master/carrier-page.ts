@@ -146,6 +146,17 @@ export const carriersPageConfig: ModulePageConfig = {
   ],
   detailColumnCount: 4,
   /*
+   * 主数据详情切「卡片式版式」（方案 B）：顶栏身份卡 + 无边框字段网格。
+   * 顶栏已承担「编码 + 状态 + 名称」，字段网格里不再重复这三项。
+   */
+  detailLayout: 'inline',
+  detailInfoTitle: i18next.t('modules.detailCards.masterInfoTitle'),
+  detailHeaderMeta: {
+    label: `${i18next.t('modules.pages.carrier.colCarrierName')}：`,
+    key: 'carrierName',
+  },
+  detailInfoHiddenKeys: ['carrierCode', 'carrierName'],
+  /*
    * 字段长度上限：标量字段来自后端 `CarrierRequest` 的 @Size；三辆车的扁平字段
    * (vehiclePlate/Contact/Phone/Remark 各 1~3) 由 carrier-vehicle-adapter 组装成
    * `VehicleItem`，上限取其 @Size —— plate 16 / contact 32 / phone 20 / remark 64

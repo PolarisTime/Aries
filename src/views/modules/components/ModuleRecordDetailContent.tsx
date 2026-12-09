@@ -247,7 +247,7 @@ export function ModuleRecordDetailContent({
       title={
         /*
          * 方案 B 的明细卡标题带「N 项」计数胶囊（与参考稿一致）；
-         * 缺省布局保持原有纯标题，避免 18 个模块的 DOM 变化。
+         * 缺省布局保持原有纯标题，避免未声明 `detailLayout: 'inline'` 的模块 DOM 变化。
          */
         isPlanB ? (
           <span className="module-detail-items-title">
@@ -289,7 +289,7 @@ export function ModuleRecordDetailContent({
   ) : null
 
   /*
-   * 方案 B（`detailLayout: 'inline'`，当前仅销售订单）的两张卡：
+   * 方案 B（`detailLayout: 'inline'`）的两张卡：
    *
    * 1. 信息卡：顶栏（标题 / 单号 / 状态 / 关联项目 / 动作按钮）+ 指标卡 + 业务信息网格；
    * 2. 明细卡：只读明细 + 表尾合计（与缺省布局共用上面同一段 JSX）。
@@ -307,10 +307,19 @@ export function ModuleRecordDetailContent({
             {extras}
             {/*
               顶栏只承载「这是哪张单」：标题 / 单号 / 状态 / 关联项目 + 业务按钮组。
-              关闭入口统一放在明细列表标题行（与改造前同一个位置），顶栏不再放返回与 ×，
-              避免同一动作出现三个入口。
+
+              关闭入口的落点**取决于有没有明细卡**：
+              - 有明细列（11 个交易单据）：关闭放在明细列表标题行（与改造前同一个位置），
+                顶栏不传 `onClose`，避免同一动作出现三个入口；
+              - 没有明细列（7 个主数据模块）：明细面板根本不渲染，关闭只能落在卡片顶栏的 ×
+                上。这里必须传 `onClose` —— 否则用户只剩 Esc 一条退场路径，页面上看不到任何
+                关闭按钮（`module-detail.css` 会隐藏外层覆盖层标题栏，外层 × 也不可见）。
             */}
-            <ModuleDetailHeader config={config} record={record} />
+            <ModuleDetailHeader
+              config={config}
+              record={record}
+              onClose={hasItemColumns ? undefined : onClose}
+            />
             {/*
               指标卡：由页面通过 detailMetricsSlot 提供（销售订单是项目销售汇总的四张卡）。
               插槽未配置时整块不渲染，不留空 div。
@@ -331,6 +340,15 @@ export function ModuleRecordDetailContent({
                 title={config.detailInfoTitle}
               />
             ) : null}
+            {/*
+              「打印」是无明细列时唯一还需要落在底部的动作。方案 B 分支此前只把
+              `detailActions` 交给明细面板，于是这类模块切到方案 B 后按钮会**静默消失**。
+
+              `detailActions` 里同时含「关闭」，而关闭已经上移到顶栏 ×（见上面 `onClose`），
+              因此这里只在**真的能打印**时才渲染底部动作区 —— 否则会出现「顶栏 × + 底部关闭」
+              两个关闭入口。`canPrint` 目前全仓传 `false`，这段是给后续接入打印预留的。
+            */}
+            {hasItemColumns || !canPrint ? null : detailActions}
           </>
         }
         items={itemsContent}
@@ -347,7 +365,7 @@ export function ModuleRecordDetailContent({
             {/* 只读详情面的模块级附加节点(如销售订单网价核查): 无 UI, 只负责准备派生展示的数据。 */}
             {extras}
             {/*
-              这里是**缺省布局**（未配置 `detailLayout: 'inline'` 的 18 个模块）：卡片内没有顶栏，
+              这里是**缺省布局**（未声明 `detailLayout: 'inline'` 的模块）：卡片内没有顶栏，
               标题由弹层外壳承担，DOM 与改造前逐字一致（方案 B 的分支在前面已提前 return）。
 
               指标条仍按 `detailMetricsSlot` 渲染：插槽未配置时整块不渲染，不留空 div。
