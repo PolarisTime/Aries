@@ -4,14 +4,16 @@ import {
   KeyOutlined,
   PlusOutlined,
   ReloadOutlined,
+  SearchOutlined,
 } from '@ant-design/icons'
 import type { MenuProps, TableColumnsType } from 'antd'
-import { Button, Dropdown, Empty, Input, Select, Space, Table } from 'antd'
+import { Button, Dropdown, Empty, Input, Segmented, Space, Table } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { StatusTag } from '@/components/StatusTag'
 import { useHasPermission } from '@/hooks/usePermission'
 import type { UserAccountResponse } from '@/shared/schemas'
 import { formatDateTime } from '@/utils/formatters'
+import { resolveUserAvatar } from '@/views/system/user-avatar-utils'
 
 interface Props {
   users: UserAccountResponse[]
@@ -41,11 +43,26 @@ function formatLastLogin(value: string | null | undefined): string {
   return formatDateTime(value, '--')
 }
 
+/** `Segmented` 的「全部」档：不是后端枚举值，只在本组件内用来表达「不限状态」。 */
+const STATUS_SEGMENT_ALL = 'all'
+
 /**
  * 用户账号列表卡片：骨架 B 的统一圆角白底单面板。
  *
- * <p>结构固定为「单行工具栏（左搜索/状态筛选 → 右刷新 + 主按钮）→ 表格与分页」：
- * 改造前搜索、筛选、刷新、新建散在两行 flex 里且各自贴边，页面看起来像原生组件裸排。</p>
+ * <p>结构固定为「单行工具栏（左搜索 + 状态分段 → 右刷新 + 主按钮）→ 概览细带 →
+ * 表格与分页」。</p>
+ *
+ * <p>四个针对性修复：</p>
+ * <ol>
+ *   <li><b>分页悬空</b>：白卡加 `.user-role-table-panel`，把高度逐级传给 antd 表格，
+ *       分页器吃 `margin-top: auto` 锚定卡底（样式见 `user-role-page.css`）；</li>
+ *   <li><b>首屏无概览</b>：工具栏下加 `.user-role-summary-strip` 细带；</li>
+ *   <li><b>工具栏元件偏旧</b>：`<Input.Search>` 的方框分隔按钮换成带前缀搜索图标的普通
+ *       `Input`（回车/清空即搜），3 态状态筛选由下拉 `Select` 换成平铺 `Segmented`，
+ *       少一次点击；</li>
+ *   <li><b>身份列无主次</b>：`loginName` 与 `userName` 原本是两列等重的白字，现在合并成
+ *       一列「首字头像 + 姓名主行 + 登录名副行」，省下约 160px 横向空间。</li>
+ * </ol>
  *
  * <p>行内操作收敛为「编辑 · 分配角色 · 更多 ▾」三条：改造前是 5 个异形控件混拼
  * （2 个图标按钮 + 2 个图标按钮 + 1 个文字按钮），列宽 220px 仍然拥挤，
@@ -84,6 +101,17 @@ export function UserAccountTableCard({
       label: t('system.userAccount.statusDisabled'),
     },
   }
+
+  /*
+   * 概览细带的统计口径（**诚实优先**）：接口只回当前页 + 总数，不返回全局分类计数。
+   * 因此只有在「未按状态筛选 + 当前页已包含全部数据」时才给精确的正常/禁用拆分，
+   * 否则退化成「当前展示 N 条」—— 宁可少给信息，也不给一个会随翻页变化的假数。
+   */
+  const statusUnfiltered = !status
+  const allRowsVisible = users.length >= total
+  const showBreakdown = statusUnfiltered && allRowsVisible && total > 0
+  const normalCount = users.filter((user) => user.status === 'NORMAL').length
+  const disabledCount = users.length - normalCount
 
   /**
    * 「更多 ▾」菜单：重置密码 / 启用·停用 / 删除。
@@ -131,22 +159,65 @@ export function UserAccountTableCard({
 
   const columns: TableColumnsType<UserAccountResponse> = [
     {
-      title: t('system.userAccount.loginName'),
-      dataIndex: 'loginName',
-      key: 'loginName',
-      width: 160,
-    },
-    {
-      title: t('system.userAccount.userName'),
-      dataIndex: 'userName',
-      key: 'userName',
-      width: 160,
+      /*
+       * 身份列：头像 + 姓名（主行）+ 登录名（副行）。
+       *
+       * 列标题用 `system.userAccount.title`（「用户账号」）而不是「用户姓名」：
+       * 这一列现在同时承载姓名与登录账号，用任一单字段名当标题都会误导。
+       */
+      title: t('system.userAccount.title'),
+      key: 'identity',
+      /*
+       * 这一列**故意不给 width**：5 列若全部定宽，宽屏下浏览器会把多出来的空间
+       * 按比例摊给每一列，首列身份信息被拉得很稀、右侧却仍显空；留一列弹性后，
+       * 多余空间只落在身份列上，其余列的视觉宽度保持稳定。
+       */
+      render: (_value, record) => {
+        const { initial, tone } = resolveUserAvatar(
+          record.userName,
+          record.loginName,
+          record.loginName,
+        )
+        const disabled = record.status === 'DISABLED'
+        const primary = (record.userName ?? '').trim() || record.loginName
+        return (
+          <div
+            className={
+              disabled
+                ? 'user-role-identity user-role-identity--muted'
+                : 'user-role-identity'
+            }
+          >
+            <span
+              aria-hidden
+              className="user-role-identity__avatar"
+              style={{ background: tone.background, color: tone.color }}
+            >
+              {initial}
+            </span>
+            <span className="user-role-identity__text">
+              <span className="user-role-identity__primary" title={primary}>
+                {primary}
+              </span>
+              {primary === record.loginName ? null : (
+                <span
+                  className="user-role-identity__secondary"
+                  title={record.loginName}
+                >
+                  {record.loginName}
+                </span>
+              )}
+            </span>
+          </div>
+        )
+      },
     },
     {
       title: t('system.userAccount.mobile'),
       dataIndex: 'mobile',
       key: 'mobile',
       width: 140,
+      className: 'user-role-numeric',
       render: (value: string | null | undefined) => value || '--',
     },
     {
@@ -163,6 +234,7 @@ export function UserAccountTableCard({
       dataIndex: 'lastLoginDate',
       key: 'lastLoginDate',
       width: 170,
+      className: 'user-role-numeric',
       render: (value: string | null | undefined) => formatLastLogin(value),
     },
     {
@@ -220,39 +292,48 @@ export function UserAccountTableCard({
   ]
 
   return (
-    <div className="surface-panel">
+    <div className="surface-panel user-role-table-panel">
       <div className="surface-toolbar">
         <div className="surface-toolbar__main">
-          <Input.Search
+          <Input
             id="user-account-search"
             name="user-account-search"
             allowClear
             value={keywordInput}
-            className="w-240"
+            className="user-role-toolbar__search"
+            prefix={<SearchOutlined />}
             placeholder={t('system.userAccount.searchPlaceholder')}
             onChange={(event) => {
               const value = event.target.value
               onKeywordInputChange(value)
+              // 清空即视为一次「搜索空串」：否则列表会停留在上一次的关键字结果上。
               if (!value) {
                 onKeywordSearch('')
               }
             }}
-            onSearch={onKeywordSearch}
+            onPressEnter={() => onKeywordSearch(keywordInput)}
           />
-          <Select
+          <Segmented
             aria-label={t('system.userAccount.status')}
-            value={status}
-            allowClear
-            className="w-160"
-            placeholder={t('system.userAccount.statusFilter')}
+            value={status ?? STATUS_SEGMENT_ALL}
             options={[
-              { value: 'NORMAL', label: t('system.userAccount.statusNormal') },
+              {
+                value: STATUS_SEGMENT_ALL,
+                label: t('system.userAccount.filterAll'),
+              },
+              {
+                value: 'NORMAL',
+                label: t('system.userAccount.statusNormal'),
+              },
               {
                 value: 'DISABLED',
                 label: t('system.userAccount.statusDisabled'),
               },
             ]}
-            onChange={(value) => onStatusChange(value)}
+            onChange={(value) => {
+              const next = String(value)
+              onStatusChange(next === STATUS_SEGMENT_ALL ? undefined : next)
+            }}
           />
         </div>
         <div className="surface-toolbar__actions">
@@ -273,6 +354,35 @@ export function UserAccountTableCard({
           </Button>
         </div>
       </div>
+      <div className="user-role-summary-strip">
+        <span className="user-role-summary-strip__item">
+          {t('common.total', { count: total })}
+        </span>
+        {showBreakdown ? (
+          <>
+            <span className="user-role-summary-strip__item">
+              <span className="user-role-summary-strip__dot" />
+              {t('system.userAccount.statusNormal')}
+              <span className="user-role-summary-strip__value">
+                {normalCount}
+              </span>
+            </span>
+            <span className="user-role-summary-strip__item">
+              <span className="user-role-summary-strip__dot user-role-summary-strip__dot--muted" />
+              {t('system.userAccount.statusDisabled')}
+              <span className="user-role-summary-strip__value">
+                {disabledCount}
+              </span>
+            </span>
+          </>
+        ) : total > 0 ? (
+          <span className="user-role-summary-strip__hint">
+            {t('system.userAccount.summaryCurrentView', {
+              count: users.length,
+            })}
+          </span>
+        ) : null}
+      </div>
       <div className="surface-panel__body">
         <Table<UserAccountResponse>
           rowKey="id"
@@ -280,7 +390,7 @@ export function UserAccountTableCard({
           columns={columns}
           dataSource={users}
           loading={loading}
-          scroll={{ x: 980 }}
+          scroll={{ x: 890 }}
           locale={{
             emptyText: (
               <Empty

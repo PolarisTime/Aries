@@ -180,6 +180,59 @@ export function hasWildcardPermission(permissions: readonly string[]): boolean {
   return permissions.some(isWildcardPermission)
 }
 
+/**
+ * 超级管理员的角色编码（后端内置数据，其权限落库为通配 `*`）。
+ *
+ * <p>只用于**列表页**的展示口径，不要拿它做授权判断。</p>
+ */
+export const SUPER_ADMIN_ROLE_CODE = 'SUPER_ADMIN'
+
+/**
+ * 列表行是否是「拥有全局通配权限」的角色。
+ *
+ * <p><b>为什么需要这个函数而不是直接看 permissions</b>：角色列表接口返回的是
+ * `RoleResponse`，它只有 `permissionCount` 没有 `permissions`（只有
+ * `RoleDetailResponse` 才带权限数组）。因此列表侧拿不到 `['*']`，只能退一步按
+ * 「内置 + 编码等于 {@link SUPER_ADMIN_ROLE_CODE} + 权限数恰为 1」判定。</p>
+ *
+ * <p><b>为什么必须判</b>：通配角色的 `permissionCount` 是 **1**（后端只存了一条 `*`），
+ * 直接显示数字 1 会让管理员以为超级管理员只有一项权限 —— 这是明确的信息错误。</p>
+ *
+ * <p><b>为什么还要卡 `permissionCount === 1`</b>：只按编码判定的话，一旦有人把
+ * `SUPER_ADMIN` 的权限改成了若干具体项，列表会继续显示「全部 (*)」，与真实授权不符。
+ * 加上权限数这一条后，这种情况会自然退回数字显示 —— 两个条件同时成立才认定通配，
+ * 把误判窗口收到最小。要彻底消除仍需接口回传 `permissions` 或 `wildcard` 布尔位，
+ * 那属于后端契约改动，本轮交接文档明确「零后端接口改动」。</p>
+ */
+export function isWildcardRole(role: {
+  code: string
+  builtin: boolean
+  permissionCount: number
+}): boolean {
+  return (
+    role.builtin &&
+    role.code === SUPER_ADMIN_ROLE_CODE &&
+    role.permissionCount === 1
+  )
+}
+
+/**
+ * 角色列表「权限数」列要显示的内容。
+ *
+ * <p>返回结构化结果而不是直接返回字符串：调用方需要知道「这是通配」才能选不同的胶囊样式
+ * （`.user-role-count-capsule--wildcard`）与 tooltip。</p>
+ */
+export function resolveRolePermissionCount(role: {
+  code: string
+  builtin: boolean
+  permissionCount: number
+}): { wildcard: boolean; count: number } {
+  return {
+    wildcard: isWildcardRole(role),
+    count: role.permissionCount,
+  }
+}
+
 /** 内置角色不可删除。 */
 export function canDeleteRole(role: { builtin: boolean }): boolean {
   return !role.builtin

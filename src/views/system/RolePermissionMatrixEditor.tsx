@@ -2,9 +2,11 @@ import {
   CloseOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  SafetyCertificateOutlined,
   SearchOutlined,
 } from '@ant-design/icons'
 import {
+  Alert,
   Button,
   Checkbox,
   Empty,
@@ -41,21 +43,17 @@ const COMMON_ACTIONS = ['read', 'create', 'update', 'delete'] as const
 const COMMON_ACTION_SET: ReadonlySet<string> = new Set(COMMON_ACTIONS)
 
 /**
- * checkbox 命中区样式。
+ * 矩阵内所有 checkbox 的公共类名。
  *
  * <p>`src/styles/touch-targets.css` 的全局热区补丁只作用于 `button` / `[role=button]` /
  * `.ant-btn`，**不覆盖 checkbox**。antd 默认勾选框视觉尺寸仅 16×16，直接放进矩阵会让
- * 命中区低于 WCAG 2.2 SC 2.5.8 要求的 24×24。这里给 `label` 包裹层补到 24×24
- * （视觉尺寸不变，只是可点区域变大），因此不需要额外 CSS 文件。</p>
+ * 命中区低于 WCAG 2.2 SC 2.5.8 要求的 24×24。</p>
+ *
+ * <p>改造前这里是一段内联 `style={{ minWidth: 24, ... }}`；本轮把「零内联样式」定为红线，
+ * 热区改由 `user-role-page.css` 的 `.perm-matrix-checkbox.ant-checkbox-wrapper` 承担
+ * （视觉尺寸仍 16×16，只放大可点区域），因此组件里不再出现任何 `style={{ ... }}`。</p>
  */
-const CHECKBOX_TARGET_STYLE = {
-  minWidth: 24,
-  minHeight: 24,
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  margin: 0,
-} as const
+const CHECKBOX_CLASS = 'perm-matrix-checkbox'
 
 /** 资源级通配动作：权限码形如 `资源:*`，语义是「该资源全部动作」。 */
 const RESOURCE_WILDCARD_ACTION = '*'
@@ -63,17 +61,14 @@ const RESOURCE_WILDCARD_ACTION = '*'
 /**
  * 本组件专属的结构性文案（无法复用 `system.role.*` 现有 key 的那几条）。
  *
- * <p><b>为什么不直接写进 locales</b>：本次改动的写作用域仅限本文件与 spec，
- * `src/locales/` 由他人并发维护，擅自新增 key 会与其改动冲突。这里沿用
- * `permission-domains.ts` 已确立的「`labelZh` / `labelEn` + 按语言取用」写法，
- * 待 locales 收口后整体迁移即可（只需改本常量的取值来源，不动任何调用点）。</p>
+ * <p><b>为什么不直接写进 locales</b>：本次改动的写作用域不含 `src/locales/`（由他人并发维护），
+ * 擅自新增 key 会与其改动冲突。这里沿用 `permission-domains.ts` 已确立的
+ * 「`zh` / `en` + 按语言取用」写法，待 locales 收口后整体迁移即可
+ * （只需改本常量的取值来源，不动任何调用点）。</p>
  */
 const STRUCTURAL_TEXT = {
   domainNavAria: { zh: '业务域导航', en: 'Business domain navigation' },
-  domainNavShort: { zh: '业务域', en: 'Domains' },
-  resourceColumn: { zh: '资源', en: 'Resource' },
   onlySelected: { zh: '只看已选', en: 'Only selected' },
-  selectedSummary: { zh: '已选权限', en: 'Selected permissions' },
   /** 行首资源级全选可访问名的后缀：「销售订单 全部权限」。 */
   allPermissionsSuffix: { zh: '全部权限', en: 'all permissions' },
   /** 通配（`资源:*`）的可见标签。 */
@@ -151,6 +146,9 @@ function partitionRow(actions: readonly Permission[]): RowPartition {
  *
  * <p>独立成组件而不是留在编辑器里，是因为编辑器本体已经很长（三栏 + 矩阵表 + 明细行），
  * 一个大函数里同时读左中右三块，改任何一栏都要在几百行里定位。</p>
+ *
+ * <p>视觉上这一栏现在有独立底色（`--ant-color-fill-quaternary`）与右侧 1px 竖线
+ * （`.perm-matrix-nav`），不再是与中栏只隔 16px 空白的「裸列」。</p>
  */
 function DomainNavPanel({
   language,
@@ -175,22 +173,16 @@ function DomainNavPanel({
   return (
     <nav
       aria-label={structural('domainNavAria', language)}
-      style={{ flex: '0 0 176px', minWidth: 0 }}
+      className="perm-matrix-nav"
     >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-          marginBottom: 8,
-        }}
-      >
-        <Typography.Text strong ellipsis>
-          {structural('domainNavShort', language)}
-        </Typography.Text>
-        {/* 图标按钮 + aria-label：176px 的左栏放不下「Collapse」这样的文字按钮，
-          文字会被挤成多行、标题也被迫折行。可见文案收敛为图标，可访问名仍完整。 */}
+      <div className="perm-matrix-nav__head">
+        <span className="perm-matrix-nav__head-title">
+          {t('system.role.matrixNavTitle')}
+        </span>
+        {/*
+          图标按钮 + aria-label：折叠后左栏只剩 48px，放不下「Collapse」这样的文字按钮，
+          文字会被挤成多行、标题也被迫折行。可见文案收敛为图标，可访问名仍完整。
+        */}
         <Tooltip
           title={navCollapsed ? t('common.expand') : t('common.collapse')}
         >
@@ -208,10 +200,12 @@ function DomainNavPanel({
         </Tooltip>
       </div>
       {navCollapsed ? null : (
-        <ul
-          id="role-permission-domain-list"
-          style={{ listStyle: 'none', margin: 0, padding: 0 }}
-        >
+        /*
+          用 `div` 承载而不是 `ul/li`：原生列表的 `list-style` 与 40px 起始内边距
+          只能靠内联样式（或新增 CSS 类）清掉，而本轮红线是「组件零内联样式」。
+          导航语义由内部 8 个原生 `<button aria-pressed>` 提供，读屏仍是「一组可按下按钮」。
+        */
+        <div id="role-permission-domain-list" className="perm-matrix-nav__list">
           {PERMISSION_DOMAINS.map((domain) => {
             const definition = getDomainDefinition(domain)
             const label = isZh(language)
@@ -220,43 +214,21 @@ function DomainNavPanel({
             const stats = domainStats.get(domain) ?? { total: 0, selected: 0 }
             const active = domain === activeDomain
             return (
-              <li key={domain}>
-                <button
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onSelectDomain(domain)}
-                  style={{
-                    width: '100%',
-                    minHeight: 24,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 8,
-                    padding: '6px 8px',
-                    marginBottom: 2,
-                    border: 'none',
-                    borderRadius: 6,
-                    cursor: 'pointer',
-                    textAlign: 'start',
-                    fontWeight: active ? 600 : 400,
-                    background: active
-                      ? 'var(--ant-color-primary-bg)'
-                      : 'transparent',
-                    color: 'inherit',
-                  }}
-                >
-                  <span>{label}</span>
-                  <Tag
-                    color={stats.selected > 0 ? 'blue' : 'default'}
-                    style={{ marginInlineEnd: 0 }}
-                  >
-                    {stats.selected}/{stats.total}
-                  </Tag>
-                </button>
-              </li>
+              <button
+                key={domain}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onSelectDomain(domain)}
+                className={`perm-matrix-domain${active ? ' is-active' : ''}`}
+              >
+                <span className="perm-matrix-domain__label">{label}</span>
+                <span className="perm-matrix-domain__count">
+                  {stats.selected}/{stats.total}
+                </span>
+              </button>
             )
           })}
-        </ul>
+        </div>
       )}
     </nav>
   )
@@ -264,10 +236,16 @@ function DomainNavPanel({
 
 /**
  * 右栏：已选权限汇总（按业务域 → 资源分组，可逐项移除）。
+ *
+ * <p><b>通配角色（`wildcard: true`，即 `selected = ['*']`）走专属分支</b>，不再遍历
+ * `summaryByDomain`：`*` 不在权限目录里，旧实现于是出现「头部已选 1 项 + `Empty 暂无数据`」
+ * 的自相矛盾。现在头部计数改为「全部 (*)」，内容区直接渲染
+ * `.perm-matrix-wildcard-card` 状态卡（盾牌图标 + 标题 + 说明）。</p>
  */
 function SelectedSummaryPanel({
   language,
   locked,
+  wildcard,
   selectedCount,
   summaryByDomain,
   onRemove,
@@ -275,6 +253,7 @@ function SelectedSummaryPanel({
 }: {
   language: string
   locked: boolean
+  wildcard: boolean
   selectedCount: number
   summaryByDomain: ReadonlyArray<{
     domain: PermissionDomain
@@ -285,84 +264,93 @@ function SelectedSummaryPanel({
 }) {
   return (
     <aside
-      aria-label={structural('selectedSummary', language)}
-      style={{ flex: '0 0 240px', minWidth: 0 }}
+      aria-label={t('system.role.matrixSummaryTitle')}
+      className="perm-matrix-summary"
     >
-      <Typography.Text strong>
-        {structural('selectedSummary', language)}
-      </Typography.Text>
-      <Typography.Text type="secondary" style={{ marginInlineStart: 8 }}>
-        {selectedCount}
-      </Typography.Text>
-      {summaryByDomain.length === 0 ? (
-        <Empty
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description={t('common.noData')}
-          style={{ marginTop: 8 }}
-        />
-      ) : (
-        <div style={{ maxHeight: 420, overflow: 'auto', marginTop: 8 }}>
-          {summaryByDomain.map(({ domain, entries }) => {
+      <div className="perm-matrix-summary__head">
+        <span className="perm-matrix-summary__title">
+          {t('system.role.matrixSummaryTitle')}
+        </span>
+        <span className="perm-matrix-summary__count">
+          {wildcard ? (
+            <Tag color="blue">{t('system.role.permissionTotalAll')}</Tag>
+          ) : (
+            t('system.role.permissionSelectedCount', { count: selectedCount })
+          )}
+        </span>
+      </div>
+      <div className="perm-matrix-summary__body">
+        {wildcard ? (
+          <div className="perm-matrix-wildcard-card">
+            <div className="perm-matrix-wildcard-card__title">
+              <SafetyCertificateOutlined aria-hidden />
+              {t('system.role.wildcardCardTitle')}
+            </div>
+            <div className="perm-matrix-wildcard-card__desc">
+              {t('system.role.wildcardNotice')}
+            </div>
+          </div>
+        ) : summaryByDomain.length === 0 ? (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={t('common.noData')}
+          />
+        ) : (
+          summaryByDomain.map(({ domain, entries }) => {
             const definition = getDomainDefinition(domain)
-            const label = isZh(language)
+            const domainLabel = isZh(language)
               ? definition.labelZh
               : definition.labelEn
             return (
-              <div key={domain} style={{ marginBottom: 12 }}>
-                <Typography.Text strong>{label}</Typography.Text>
-                {entries.map((entry) => (
-                  <div
-                    key={entry.resource}
-                    style={{ marginTop: 4, paddingInlineStart: 8 }}
-                  >
-                    <Typography.Text type="secondary">
-                      {getResourceLabel(entry.resource, t)}
-                    </Typography.Text>
+              <Fragment key={domain}>
+                {entries.map((entry) => {
+                  const resourceLabel = getResourceLabel(entry.resource, t)
+                  return (
                     <div
-                      style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        gap: 4,
-                        marginTop: 4,
-                      }}
+                      key={entry.resource}
+                      className="perm-matrix-summary__domain"
                     >
-                      {entry.permissions.map((permission) => (
-                        <span
-                          key={permission.code}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 2,
-                            minHeight: 24,
-                          }}
-                        >
-                          <Tag style={{ marginInlineEnd: 0 }}>
-                            {getPermissionLabel(permission, t)}
-                          </Tag>
-                          <Button
-                            size="small"
-                            type="text"
-                            disabled={locked}
-                            icon={<CloseOutlined />}
-                            aria-label={`${structural('removeAriaPrefix', language)} ${getResourceLabel(entry.resource, t)} ${getPermissionLabel(permission, t)}`}
-                            onClick={() => onRemove(permission.code)}
-                          />
-                        </span>
-                      ))}
+                      <span className="perm-matrix-summary__domain-name">
+                        {`${domainLabel} · ${resourceLabel}`}
+                      </span>
+                      <div className="perm-matrix-summary__chips">
+                        {entry.permissions.map((permission) => {
+                          const permissionLabel = getPermissionLabel(
+                            permission,
+                            t,
+                          )
+                          return (
+                            <span
+                              key={permission.code}
+                              className="perm-matrix-summary__chip"
+                            >
+                              <Tag>{permissionLabel}</Tag>
+                              <Button
+                                size="small"
+                                type="text"
+                                disabled={locked}
+                                icon={<CloseOutlined />}
+                                aria-label={`${structural('removeAriaPrefix', language)} ${resourceLabel} ${permissionLabel}`}
+                                onClick={() => onRemove(permission.code)}
+                              />
+                            </span>
+                          )
+                        })}
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  )
+                })}
+              </Fragment>
             )
-          })}
-        </div>
-      )}
+          })
+        )}
+      </div>
     </aside>
   )
 }
 
 /**
- * 中栏：工具栏（搜索 / 只看已选 / 全选 / 清空）+ 矩阵表格外壳。
+ * 中栏：工具条（搜索 / 只看已选 / 全选 / 清空）+ 矩阵表格。
  *
  * <p>表格数据行另由 {@link PermissionMatrixRows} 渲染；这里只负责「谁来筛、怎么批量操作」。</p>
  */
@@ -413,38 +401,41 @@ function PermissionMatrixPanel({
   return (
     <section
       aria-label={t('system.role.permissions')}
-      style={{ flex: '1 1 auto', minWidth: 0 }}
+      className="perm-matrix-main"
     >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          flexWrap: 'wrap',
-          marginBottom: 8,
-        }}
-      >
+      <div className="perm-matrix-toolbar">
+        {/*
+          `aria-label` 与 `placeholder` 走同一个 key：读屏名称与可见提示必须一致，
+          且既有契约测试按 `aria-label` 定位该输入框。
+        */}
         <Input
           allowClear
           prefix={<SearchOutlined />}
+          className="perm-matrix-toolbar__search"
           aria-label={t('system.role.permissionSearchPlaceholder')}
           placeholder={t('system.role.permissionSearchPlaceholder')}
           value={keyword}
           onChange={(event) => onKeywordChange(event.target.value)}
-          style={{ maxWidth: 280, minWidth: 180 }}
         />
         <Checkbox
-          style={CHECKBOX_TARGET_STYLE}
+          className={CHECKBOX_CLASS}
           checked={onlySelected}
           onChange={(event) => onToggleOnlySelected(event.target.checked)}
         >
           {structural('onlySelected', language)}
         </Checkbox>
-        <Typography.Text type="secondary" style={{ marginInlineStart: 'auto' }}>
-          {t('system.role.permissionSelectedCount', {
-            count: selectedSet.size,
-          })}
-        </Typography.Text>
+        <span className="perm-matrix-toolbar__spacer" aria-hidden />
+        {/*
+          通配角色的已选计数必须与右栏内容一致：右栏显示「全部 (*)」状态卡时，
+          这里若还硬报 `已选 1 项权限`（`selected = ['*']` 的真实长度）就是自相矛盾。
+        */}
+        <span className="perm-matrix-toolbar__summary">
+          {wildcard
+            ? t('system.role.permissionTotalAll')
+            : t('system.role.permissionSelectedCount', {
+                count: selectedSet.size,
+              })}
+        </span>
         <Popconfirm
           title={t('system.role.selectAllConfirmTitle')}
           description={t('system.role.selectAllConfirmContent')}
@@ -469,68 +460,35 @@ function PermissionMatrixPanel({
         </Popconfirm>
       </div>
 
+      {/*
+        通配说明：改造前是一行裸露的橙色 `<Typography.Text type="warning">`，
+        现在用规范 `Alert` 承载，样式落在 `.perm-matrix-wildcard-alert`。
+      */}
       {wildcard ? (
-        <div style={{ marginBottom: 8 }}>
-          <Typography.Text type="warning">
-            {t('system.role.wildcardNotice')}
-          </Typography.Text>
-        </div>
+        <Alert
+          type="warning"
+          showIcon
+          className="perm-matrix-wildcard-alert"
+          title={t('system.role.wildcardNotice')}
+        />
       ) : null}
 
       {visibleGroups.length === 0 ? (
         <Empty description={t('common.noData')} />
       ) : (
-        <div style={{ maxHeight: 420, overflow: 'auto' }}>
-          <table
-            style={{
-              width: '100%',
-              borderCollapse: 'collapse',
-              tableLayout: 'auto',
-            }}
-          >
+        <div className="perm-matrix-scroll">
+          <table className="perm-matrix-table">
             <thead>
               <tr>
-                <th
-                  scope="col"
-                  style={{
-                    textAlign: 'start',
-                    padding: '6px 8px',
-                    position: 'sticky',
-                    top: 0,
-                    background: 'var(--ant-color-bg-container)',
-                  }}
-                >
-                  {structural('resourceColumn', language)}
+                <th scope="col" className="perm-matrix-table__resource-head">
+                  {t('system.role.matrixResourceHead')}
                 </th>
                 {actionColumnLabels.map(({ action, label }) => (
-                  <th
-                    key={action}
-                    scope="col"
-                    style={{
-                      width: 76,
-                      padding: '6px 4px',
-                      textAlign: 'center',
-                      position: 'sticky',
-                      top: 0,
-                      background: 'var(--ant-color-bg-container)',
-                    }}
-                  >
+                  <th key={action} scope="col">
                     {label}
                   </th>
                 ))}
-                <th
-                  scope="col"
-                  style={{
-                    width: 96,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    position: 'sticky',
-                    top: 0,
-                    background: 'var(--ant-color-bg-container)',
-                  }}
-                >
-                  {t('common.more')}
-                </th>
+                <th scope="col">{t('common.more')}</th>
               </tr>
             </thead>
             <tbody>
@@ -558,6 +516,10 @@ function PermissionMatrixPanel({
  *
  * <p>单独成组件是因为行内要处理「4 个常用动作列 + 更多展开」这套分支，约 200 行；
  * 留在编辑器主体里会让主函数同时承担状态编排和行渲染两件事。</p>
+ *
+ * <p>行首资源名用 `<th scope="row">`：无障碍上它确实是该行的行表头，读屏按
+ * 「行表头 + 列标题」播报时能念出「销售订单 查看」。视觉样式由
+ * `.perm-matrix-table tbody th` 承担（与 `td` 同一套内边距 / 1px 行分隔 / hover / 选中高亮）。</p>
  */
 function PermissionMatrixRows({
   visibleGroups,
@@ -600,25 +562,11 @@ function PermissionMatrixRows({
         const expanded = expandedResources.has(group.resource)
         return (
           <Fragment key={group.resource}>
-            <tr>
-              <th
-                scope="row"
-                style={{
-                  textAlign: 'start',
-                  padding: '6px 8px',
-                  fontWeight: 400,
-                }}
-              >
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    minHeight: 24,
-                  }}
-                >
+            <tr className={allSelected ? 'is-selected' : undefined}>
+              <th scope="row" className="perm-matrix-table__resource">
+                <span className="perm-matrix-resource">
                   <Checkbox
-                    style={CHECKBOX_TARGET_STYLE}
+                    className={CHECKBOX_CLASS}
                     checked={allSelected}
                     indeterminate={partial}
                     disabled={locked}
@@ -630,34 +578,26 @@ function PermissionMatrixRows({
                       {`${resourceLabel} ${structural('allPermissionsSuffix', language)}`}
                     </span>
                   </Checkbox>
-                  <Typography.Text strong={allSelected}>
+                  <span className="perm-matrix-resource__name">
                     {resourceLabel}
-                  </Typography.Text>
+                  </span>
                   {allSelected ? (
                     <Tooltip title={structural('wildcardAllActions', language)}>
-                      <Tag color="blue" style={{ marginInlineEnd: 0 }}>
-                        *
-                      </Tag>
+                      <Tag color="blue">*</Tag>
                     </Tooltip>
                   ) : null}
-                  <Typography.Text type="secondary">
+                  <span className="perm-matrix-resource__count">
                     {selectedCount}/{group.actions.length}
-                  </Typography.Text>
+                  </span>
                 </span>
               </th>
               {COMMON_ACTIONS.map((action) => {
                 const permission = common.get(action)
                 return (
-                  <td
-                    key={action}
-                    style={{
-                      padding: '6px 4px',
-                      textAlign: 'center',
-                    }}
-                  >
+                  <td key={action}>
                     {permission ? (
                       <Checkbox
-                        style={CHECKBOX_TARGET_STYLE}
+                        className={CHECKBOX_CLASS}
                         checked={selectedSet.has(permission.code)}
                         disabled={locked}
                         onChange={(event) =>
@@ -669,12 +609,13 @@ function PermissionMatrixRows({
                         </span>
                       </Checkbox>
                     ) : (
+                      // 「—」用 antd 自己的次要色，而不是内联 `color`
                       <Typography.Text type="secondary">—</Typography.Text>
                     )}
                   </td>
                 )
               })}
-              <td style={{ padding: '6px 4px', textAlign: 'center' }}>
+              <td>
                 {detailCount > 0 ? (
                   <Button
                     size="small"
@@ -689,20 +630,12 @@ function PermissionMatrixRows({
               </td>
             </tr>
             {expanded && detailCount > 0 ? (
-              <tr>
+              <tr className="perm-matrix-more-row">
                 <td colSpan={1 + COMMON_ACTIONS.length + 1}>
-                  <div
-                    id={detailId}
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      gap: 12,
-                      padding: '4px 8px 12px',
-                    }}
-                  >
+                  <div id={detailId} className="perm-matrix-more-grid">
                     {wildcards.map((permission) => (
                       <Checkbox
-                        style={CHECKBOX_TARGET_STYLE}
+                        className={CHECKBOX_CLASS}
                         key={permission.code}
                         checked={selectedSet.has(permission.code)}
                         disabled={locked}
@@ -720,7 +653,7 @@ function PermissionMatrixRows({
                     ))}
                     {extras.map((permission) => (
                       <Checkbox
-                        style={CHECKBOX_TARGET_STYLE}
+                        className={CHECKBOX_CLASS}
                         key={permission.code}
                         checked={selectedSet.has(permission.code)}
                         disabled={locked}
@@ -734,7 +667,7 @@ function PermissionMatrixRows({
                     ))}
                     {fields.map((permission) => (
                       <Checkbox
-                        style={CHECKBOX_TARGET_STYLE}
+                        className={CHECKBOX_CLASS}
                         key={permission.code}
                         checked={selectedSet.has(permission.code)}
                         disabled={locked}
@@ -762,7 +695,7 @@ function PermissionMatrixRows({
 export interface RolePermissionMatrixEditorProps {
   /**
    * 权限目录（`listPermissions()` 的结果）。由调用方加载后传入：
-   * 本组件保持纯展示/交互，不自行发起请求，便于在向导里复用同一份缓存。
+   * 本组件保持纯展示/交互，不自行发起请求，便于在沉浸页里复用同一份缓存。
    */
   readonly permissions: readonly Permission[]
   /** 受控的已选权限码。 */
@@ -792,6 +725,12 @@ export interface RolePermissionMatrixEditorProps {
  *   <li>右栏「我到底给了什么」——已选权限按业务域分组汇总，可逐项移除。</li>
  * </ul>
  *
+ * <p><b>视觉骨架（样式全部在 `user-role-page.css`，本文件零内联样式）</b>：
+ * `.perm-matrix-shell` 是一个 200px / minmax(0,1fr) / 280px 的三列 grid 框体，
+ * 左 nav 与右 aside 各有独立底色与 1px 竖线，中栏是
+ * `.perm-matrix-toolbar` + `.perm-matrix-scroll > table.perm-matrix-table`
+ * （浅灰吸顶表头 + 行 1px 分隔 + hover + 选中行高亮）。</p>
+ *
  * <p><b>自由组合全部保留</b>：单权限勾选、资源级全选/反选、全局全选（带确认）、
  * 清空（带确认）、搜索、只看已选、字段级权限独立成项、`资源:*` 通配的视觉表达。</p>
  *
@@ -799,8 +738,8 @@ export interface RolePermissionMatrixEditorProps {
  * 每个 checkbox 都带「资源 + 动作」的可访问名（如「销售订单 新增」），
  * 用 `aries-sr-only` 提供读屏文本而视觉上保持矩阵紧凑；业务域导航是一组可聚焦
  * `<button aria-pressed>`（不用裸 div，故不需要 tablist/tab 的 roving tabindex）；
- * 「更多」按钮带 `aria-expanded`/`aria-controls`；命中区沿用 antd 默认尺寸
- * （含内边距 ≥24×24），不做压缩。</p>
+ * 「更多」按钮带 `aria-expanded`/`aria-controls`；命中区由 `.perm-matrix-checkbox`
+ * 保证 ≥24×24。</p>
  */
 export function RolePermissionMatrixEditor({
   permissions,
@@ -976,8 +915,7 @@ export function RolePermissionMatrixEditor({
 
   return (
     <div
-      className="role-permission-matrix"
-      style={{ display: 'flex', gap: 16 }}
+      className={`perm-matrix-shell${navCollapsed ? ' perm-matrix-shell--nav-collapsed' : ''}`}
     >
       <DomainNavPanel
         language={language}
@@ -1006,10 +944,10 @@ export function RolePermissionMatrixEditor({
         locked={locked}
         t={t}
       />
-
       <SelectedSummaryPanel
         language={language}
         locked={locked}
+        wildcard={wildcard}
         selectedCount={selectedSet.size}
         summaryByDomain={summaryByDomain}
         onRemove={(code) => toggleOne(code, false)}

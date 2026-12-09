@@ -2458,9 +2458,25 @@ export const zhCN = {
       loadFailed: '角色加载失败',
       searchPlaceholder: '搜索角色编码或名称',
       emptyList: '暂无角色',
+      /** 状态筛选 `Segmented` 的「全部」项（下拉改成平铺分段后需要一个不走后端的档位）。 */
+      filterAll: '全部',
+      /** 概览细带在「有筛选或已跨页」时的退化文案：只承诺看得见的那部分。 */
+      summaryCurrentView: '当前展示 {{count}} 条',
+      /** 超级管理员的权限数：后台存的是通配 `*`，直接显示数字 1 会严重误导。 */
+      permissionTotalAll: '全部 (*)',
+      /** 沉浸页顶部身份卡的副标题：克隆时告知来源。 */
+      cloneFrom: '克隆自 {{code}}',
+      /** 通配角色右栏的专属状态卡（替代空态，修掉「已选 1 项 + 暂无数据」的自相矛盾）。 */
+      wildcardCardTitle: '全局通配权限（*）',
+      /** 权限矩阵三栏的栏标题。 */
+      matrixNavTitle: '业务域',
+      matrixSummaryTitle: '已选权限',
+      matrixResourceHead: '资源',
       newRole: '新建角色',
       wizardStepBasic: '基本信息',
       templateSection: '角色模板',
+      /** 模板承载带左侧的引导标签（文档 §4.3 A 要求给 chip 一个明确的容器语义）。 */
+      templateQuickLabel: '快捷模板：',
       templateAppliedTitle: '已套用「{{name}}」模板',
       templateApplied:
         '已套用模板：新增 {{added}} 项，保留 {{retained}} 项自定义权限',
@@ -2483,10 +2499,11 @@ export const zhCN = {
       descriptionLabel: '描述',
       descriptionPlaceholder: '请输入角色描述',
       status: '状态',
-      statusFilter: '按状态筛选',
       statusNormal: '正常',
       statusDisabled: '禁用',
       builtin: '内置',
+      /** 概览细带里「非内置」角色的分类名，与「内置」对称。 */
+      custom: '自定义',
       builtinHint: '内置角色不可删除',
       builtinCodeReadonly: '内置角色的编码不可修改',
       permissionCount: '权限数',
@@ -2604,9 +2621,25 @@ export const zhCN = {
       loadFailed: '用户账号加载失败',
       searchPlaceholder: '搜索登录账号、姓名或手机号',
       emptyList: '暂无用户账号',
+      /** 状态筛选 `Segmented` 的「全部」项。 */
+      filterAll: '全部',
+      /** 概览细带在「有筛选或已跨页」时的退化文案。 */
+      summaryCurrentView: '当前展示 {{count}} 条',
+      /** 新建/编辑用户「状态」整行右侧的语义提示（说明这个开关到底影响什么）。 */
+      statusHintEnabled: '该账号可正常登录系统',
+      statusHintDisabled: '该账号已停用，将无法登录系统',
+      /** 角色卡片网格：搜索与计数。 */
+      searchRoles: '搜索角色名称或编码',
+      roleGridCount: '已选 {{selected}} / 共 {{total}}',
+      roleGridEmpty: '没有匹配的角色',
+      /** 角色卡片第 3 行：角色没有描述时的浅字占位。 */
+      roleNoDescription: '暂无角色描述',
+      /** 目标用户身份条的可访问名（姓名 + 登录账号两个都念）。 */
+      identityBannerLabel: '用户身份：{{primary}}（{{secondary}}）',
+      /** 姓名与登录账号相同时只念一遍，避免「admin（admin）」式重复播报。 */
+      identityBannerLabelSingle: '用户身份：{{primary}}',
       newUser: '新建用户',
       wizardStepBasic: '基本信息',
-      wizardStepRoles: '角色分配',
       effectivePermissions: '有效权限预览',
       effectivePermissionsEmpty: '未选择角色，暂无有效权限',
       effectivePermissionsWildcard: '包含全部权限（*）',
@@ -2631,7 +2664,6 @@ export const zhCN = {
       mobile: '手机号',
       mobilePlaceholder: '请输入手机号',
       status: '状态',
-      statusFilter: '按状态筛选',
       statusNormal: '正常',
       statusDisabled: '禁用',
       lastLoginDate: '最近登录',
@@ -2650,7 +2682,6 @@ export const zhCN = {
       assignRoles: '分配角色',
       assignRolesTitle: '分配角色 - {{name}}',
       rolesLabel: '所属角色',
-      rolesPlaceholder: '请选择角色',
       rolesSaved: '角色已保存',
       rolesSaveFailed: '保存角色失败',
       rolesUnavailable: '无法加载角色列表或账号角色，可能缺少角色查看权限。',

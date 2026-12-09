@@ -15,7 +15,8 @@ import type { AppIconKey } from '@/config/navigation-registry-types'
  *       （后端校验未知码时通常忽略）。因此 {@link validateTemplate} 是必需件而非可选项，
  *       配套守卫测试见 `permission-templates.spec.ts`。</li>
  *   <li><b>本文件是纯数据 + 纯函数</b>：不 import React、不读 store、不碰 UI。
- *       UI 集成由 `RoleEditorModal` 负责。</li>
+ *       UI 集成由 `RoleEditorOverlay`（权限配置卡）与 `RolePermissionOverlay`
+ *       负责，两处共用 `role-template-bar.tsx` 这一份模板条实现。</li>
  * </ol>
  *
  * <p><b>权限码来源</b>：2026-10-19 实测 `lesys_permission` 表，共 166 个码 / 53 个资源。

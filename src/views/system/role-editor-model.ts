@@ -17,7 +17,7 @@ export interface RoleEditorSubmit {
   permissions: string[]
 }
 
-/** 角色弹层标题的 i18n key：克隆 > 编辑 > 新建。 */
+/** 角色沉浸页标题的 i18n key：克隆 > 编辑 > 新建。 */
 export function resolveRoleEditorTitleKey(
   cloning: boolean,
   editing: boolean,
@@ -36,7 +36,7 @@ export function resolveRoleEditorSourceId(
   return source?.id ?? ''
 }
 
-/** 「基本信息」页签的表单初值：克隆以源角色为初值，编辑回填，新建留空。 */
+/** 「基本信息」卡的表单初值：克隆以源角色为初值，编辑回填，新建留空。 */
 export function buildRoleEditorInitialValues(options: {
   cloning: boolean
   role: RoleResponse | null
@@ -55,7 +55,7 @@ export function buildRoleEditorInitialValues(options: {
 }
 
 /**
- * 组装角色弹层的提交结果。
+ * 组装角色沉浸页的提交结果。
  *
  * <p>权限以「用户是否动过权限选择」为准：动过就用本次选择，没动过则沿用角色已有权限
  * （权限列表还没加载完时用户直接保存，不能把已有权限清空）。通配 `*` 不下发。</p>

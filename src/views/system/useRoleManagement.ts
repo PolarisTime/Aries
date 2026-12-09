@@ -20,7 +20,7 @@ import { useDefaultPageSize } from '@/hooks/useDefaultPageSize'
 import { useRequestError } from '@/hooks/useRequestError'
 import type { RoleCreatePayload, RoleResponse } from '@/shared/schemas'
 import { message, modal } from '@/utils/antd-app'
-import type { RoleEditorSubmit } from '@/views/system/RoleEditorModal'
+import type { RoleEditorSubmit } from '@/views/system/RoleEditorOverlay'
 
 export function useRoleManagement() {
   const { t } = useTranslation()

@@ -1,17 +1,1034 @@
 /**
- * 系统设置 →「用户账号」与「角色管理」两页的页面级样式。
+ * 系统设置 →「用户账号」与「角色管理」两页（含全部二级页与弹层）的页面级样式。
  *
- * <p>只服务于 `UserAccountManagementView` / `RoleManagementView` 及其弹层，
- * 因此刻意不放进 `src/styles/pages.css`（全局样式表由公共阶段统一收口）：
- * 两页的骨架（`.settings-standard-page` / `.surface-panel` / `.surface-toolbar`）
- * 已经在 `layout-shell.css` 里，这里只补本页弹层内部的排版细节。</p>
+ * <p>本文件是这两个模块**唯一**的样式出口：一级列表页的概览带与表格拉伸、角色二级
+ * `WorkspaceOverlay` 沉浸页、三栏权限矩阵、角色模板引导条、用户弹层精修、角色卡片网格
+ * 全部收口在这里。`src/styles/pages.css` 里历史遗留的 `.role-template-*` 段已迁入本文件，
+ * 全局表不再保留重复定义（双份 CSS 必然互相覆盖、迟早漂移）。</p>
  *
- * <p>字号一律走 `--app-font-size*` 变量（`typography-consistency-css.spec.ts` 禁止
- * 硬编码绝对像素字号）。</p>
+ * <p>设计令牌铁律（`src/styles/typography-consistency-css.spec.ts` 会拦）：
+ * 字号只用 `--app-font-size*`，间距只用 `--space-*` 阶梯值，颜色只用
+ * `--ant-color-*` / `--theme-*` / `--color-*`，不写死色值。</p>
  */
 
-/* ── 弹层内的分段小标题（基本信息 / 角色分配 等） ───────────────── */
+/* ══════════════════════════════════════════════════════════════════
+   一、一级列表页：白卡整屏承载 + 分页锚底 + 概览细带
+   ══════════════════════════════════════════════════════════════════ */
 
+/*
+ * 白卡撑满内容区，并把高度逐级传给 antd 表格，最后让分页器吃 `margin-top: auto`。
+ *
+ * <p>解决的问题：数据只有 1~5 条时，`.surface-panel` 被撑满整屏、`<Table>` 只占行高，
+ * 分页器悬在首行下方十几像素处，下面留 700px 死白，看起来像没渲染完。</p>
+ */
+.user-role-table-panel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 460px;
+}
+
+.user-role-table-panel .surface-panel__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/*
+ * 高度要一路传到 antd 表格内部的这三层包装，否则 `margin-top: auto` 拿不到自由空间。
+ *
+ * <p>v6 的实际结构是 `.ant-table-wrapper > .ant-spin > .ant-spin-container > .ant-table`，
+ * 中间的加载态外壳类名是 **`.ant-spin`**（不是 v5 的 `.ant-spin-nested-loading`），
+ * 且它默认 `display: block` —— 少列这一层，整条 flex 链就断在这里，分页会继续贴着表格
+ * 底部、下面留一大片空白。两个类名都写上，兼容 v5/v6 两种结构。</p>
+ */
+.user-role-table-panel .surface-panel__body > .ant-table-wrapper,
+.user-role-table-panel .ant-table-wrapper > .ant-spin,
+.user-role-table-panel .ant-spin-nested-loading,
+.user-role-table-panel .ant-spin-container {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.user-role-table-panel .ant-table {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* 分页器锚定在白卡底部：无论只有 1 行还是满页，它都在同一个位置。 */
+.user-role-table-panel .ant-table-pagination.ant-pagination {
+  margin-top: auto !important;
+  margin-bottom: 0;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--ant-color-bg-container);
+  border-top: 1px solid var(--theme-border-subtle);
+}
+
+/*
+ * 工具栏下方、表格上方的轻量「数据概览细带」。
+ *
+ * <p>诚实统计口径（见组件注释）：只在「未筛选 + 未跨页」时才给精确的分类计数，
+ * 否则退化为「当前展示 N 条」。组件负责判断，这里只负责外观。</p>
+ */
+.user-role-summary-strip {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+  min-height: 36px;
+  padding: var(--space-xs) var(--space-md);
+  color: var(--ant-color-text-secondary);
+  font-size: var(--app-font-size-xs);
+  background: var(--ant-color-fill-quaternary);
+  border-bottom: 1px solid var(--theme-border-subtle);
+}
+
+.user-role-summary-strip__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+.user-role-summary-strip__value {
+  color: var(--ant-color-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 分类计数前的小圆点：正常/内置用成功色，禁用/自定义用惰性灰。 */
+.user-role-summary-strip__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-success);
+}
+
+/*
+ * 「内置」不是健康状态，用成功绿会让人误读成「正常/通过」；
+ * 蓝色与内置角色的权限徽标同源，语义更准。
+ */
+.user-role-summary-strip__dot--primary {
+  background: var(--theme-primary);
+}
+
+.user-role-summary-strip__dot--muted {
+  background: var(--ant-color-text-quaternary);
+}
+
+.user-role-summary-strip__hint {
+  /* 退化成「当前展示 N 条」时靠右，避免与左侧总数挤在一起。 */
+  margin-inline-start: auto;
+  color: var(--ant-color-text-tertiary);
+}
+
+/* 工具栏搜索框：固定一档宽度，两页一致（原来分别用 w-240 / w-160 工具类）。 */
+.user-role-toolbar__search {
+  width: 260px;
+  max-width: 100%;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   二、表格身份列与数值胶囊
+   ══════════════════════════════════════════════════════════════════ */
+
+/* 用户账号：首字圆头像 + 双行身份（主行姓名、副行登录名）。 */
+.user-role-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+/*
+ * 头像底色/字色由 `user-avatar-utils.ts` 按登录名稳定哈希后**内联**下发
+ * （同一账号每次渲染颜色一致、不会随机闪），这里只管几何与排版。
+ */
+.user-role-identity__avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: var(--app-font-size-sm);
+  font-weight: 600;
+  line-height: 1;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.user-role-identity__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.user-role-identity__primary {
+  overflow: hidden;
+  color: var(--ant-color-text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-role-identity__secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  overflow: hidden;
+  color: var(--ant-color-text-tertiary);
+  font-size: var(--app-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 副行里的「内置」小标记：不能沿用 Tag 默认的行高与内边距，否则把整行撑高。 */
+.user-role-identity__flag.ant-tag {
+  margin-inline-end: 0;
+  padding-inline: var(--space-xxs);
+  font-size: var(--app-font-size-xs);
+  line-height: 16px;
+}
+
+/* 停用账号整体降权，但保留可读性。 */
+.user-role-identity--muted .user-role-identity__primary,
+.user-role-identity--muted .user-role-identity__secondary {
+  color: var(--ant-color-text-tertiary);
+}
+
+.user-role-identity--muted .user-role-identity__avatar {
+  opacity: 0.55;
+}
+
+/* 角色管理：首列的角色类型徽标（内置 = 主色浅底，自定义 = 浅灰底）。 */
+.user-role-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+
+.user-role-badge--builtin {
+  color: var(--theme-primary);
+  background: var(--ant-color-primary-bg);
+}
+
+.user-role-badge--custom {
+  color: var(--ant-color-text-secondary);
+  background: var(--ant-color-fill-secondary);
+}
+
+/* 权限数 / 用户数的轻量数字胶囊。 */
+.user-role-count-capsule {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 24px;
+  padding: 0 var(--space-xs);
+  color: var(--ant-color-text-secondary);
+  font-size: var(--app-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  background: var(--ant-color-fill-secondary);
+  border-radius: 12px;
+}
+
+/* 超级管理员的「全部 (*)」：主色胶囊，纠正「权限数 1」的误解。 */
+.user-role-count-capsule--wildcard {
+  color: var(--theme-primary);
+  font-weight: 600;
+  background: var(--ant-color-primary-bg);
+}
+
+/* 数字列统一等宽：手机号、时间、计数按列对齐后纵向扫读才不跳。 */
+.user-role-numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   三、角色二级沉浸页（WorkspaceOverlay 方案 B）
+   ══════════════════════════════════════════════════════════════════ */
+
+/*
+ * 不滚动的定位壳。
+ *
+ * <p>`WorkspaceOverlay` 内部是 `.workspace-overlay { position: absolute; inset: 0 }`，
+ * 它的定位基准是最近的定位祖先。`.settings-standard-page` 自己 `overflow: auto`，
+ * 若把覆盖层放进它内部，用户滚动列表后再打开覆盖层会出现顶底偏移或被裁剪。
+ * 因此覆盖层必须与 `.settings-standard-page` **同级**挂在定位壳里。</p>
+ */
+.role-management-shell {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 沉浸页画布：与方案 B 详情面同源，卡片间距由 `.module-detail-surface` 的 gap 统一给。 */
+.role-overlay-surface {
+  min-height: 100%;
+}
+
+/*
+ * 沉浸页顶部身份卡：`ModuleDetailHeaderView` 是为**卡片内嵌在信息卡上方**设计的，
+ * 它自带 `padding-bottom: 12px; border-bottom: 1px` 作为「与下方字段网格的分隔线」。
+ * 单独放进一张 `.module-detail-card` 后，那条线就变成卡片底部悬着的一根孤立横线。
+ * 这里只在「顶栏独占一张卡」的场景把它抹平。
+ */
+.role-overlay-header-card .module-detail-header {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+/*
+ * 顶栏 `status` 插槽里若出现多枚标签：`module-detail.css` 给
+ * `.module-detail-header__status .ant-tag` 设了 `margin-inline-end: 0`，两枚会 0px 粘连。
+ * 用 gap 统一间距。非状态标记（内置 / 克隆自）已由组件移到 `actions` 槽，
+ * 因此这里的圆点只落在真正的状态标签上，不需要额外压制 `::before`。
+ */
+.role-overlay-header-card .module-detail-header__status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+/* 卡片头部的「基本信息 / 权限配置」分段标题行：标题在左、计数或提示在右。 */
+.role-overlay-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.role-overlay-section-head__meta {
+  margin-inline-start: auto;
+  color: var(--ant-color-text-tertiary);
+  font-size: var(--app-font-size-xs);
+}
+
+/* 基本信息三列栅格：编码 / 名称 / 描述横排，消除 1280px 弹层右侧的空白荒漠。 */
+.role-basic-form-grid {
+  display: grid;
+  grid-template-columns:
+    minmax(200px, 1fr)
+    minmax(200px, 1fr)
+    minmax(280px, 1.6fr);
+  gap: var(--space-md);
+  align-items: start;
+  min-width: 0;
+}
+
+.role-basic-form-grid .ant-form-item {
+  margin-bottom: 0;
+}
+
+.role-basic-form-grid__description {
+  min-width: 0;
+}
+
+@media (max-width: 960px) {
+  .role-basic-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .role-basic-form-grid__description {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .role-basic-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .role-basic-form-grid__description {
+    grid-column: auto;
+  }
+}
+
+/* 权限配置卡：模板条 + 矩阵纵向排布，撑满剩余高度。 */
+.role-permission-card {
+  min-width: 0;
+  min-height: 0;
+}
+
+.role-permission-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  min-height: 0;
+}
+
+/* 独立「配置权限」沉浸页里的矩阵：给一个稳定高度，避免切模板时高度跳动。 */
+.role-permission-overlay-body {
+  min-height: 420px;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   四、角色模板引导条（原 `pages.css` 的 `.role-template-*` 段迁入）
+   ══════════════════════════════════════════════════════════════════ */
+
+/*
+ * 浅灰承载带：给 4 枚模板 chip 一个明确的容器，不再让它们「浮」在权限矩阵上方。
+ *
+ * <p>原来 `pages.css` 的 `.role-template-picker` 自己带 `margin-bottom`，
+ * 迁入后统一由承载带的 padding 与父级 `gap` 给间距，避免「容器 + 子元素」各给一份。</p>
+ */
+.role-template-strip {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--ant-color-fill-quaternary);
+  border: 1px solid var(--theme-border-subtle);
+  border-radius: var(--app-border-radius);
+}
+
+.role-template-strip__label {
+  flex: none;
+  color: var(--ant-color-text-secondary);
+  font-size: var(--app-font-size-xs);
+  white-space: nowrap;
+}
+
+.role-template-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.role-template-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.role-template-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 32px;
+  padding: 0 var(--space-md);
+  color: var(--ant-color-text);
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border);
+  border-radius: var(--ant-border-radius);
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background 0.2s,
+    color 0.2s;
+}
+
+.role-template-chip:hover:not(:disabled) {
+  color: var(--ant-color-primary);
+  border-color: var(--ant-color-primary);
+}
+
+.role-template-chip:focus-visible {
+  outline: 2px solid var(--theme-primary);
+  outline-offset: 2px;
+}
+
+.role-template-chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.role-template-chip--active {
+  color: var(--ant-color-primary);
+  background: var(--ant-color-primary-bg);
+  border-color: var(--ant-color-primary);
+}
+
+.role-template-chip__name {
+  font-weight: 500;
+}
+
+.role-template-chip__count {
+  margin-inline-end: 0;
+}
+
+.role-template-notice {
+  margin-bottom: 0;
+}
+
+.role-template-notice__note {
+  margin-top: var(--space-xxs);
+  color: var(--ant-color-text-secondary);
+}
+
+.role-template-notice__actions {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   五、权限矩阵三栏
+   ══════════════════════════════════════════════════════════════════ */
+
+/*
+ * 三栏骨架：左业务域导航（固定宽）/ 中矩阵（弹性）/ 右已选汇总（固定宽）。
+ *
+ * <p>改造前左右两栏是「裸列」，与中栏之间只有 16px 空白、没有底色分层与竖线，
+ * 一眼看不出是三块功能；这里给左/右栏独立底色 + 1px 竖线，形成明确的框体。</p>
+ */
+.perm-matrix-shell {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 280px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+  min-width: 0;
+  /*
+   * **定高是硬要求，不是审美**：三栏各自独立滚动 + 中栏 `thead th { position: sticky }`
+   * 都建立在「shell 自己是一个有界滚动容器」之上。只给 min-height 时，一旦套用模板勾上
+   * 25~40 项权限，右栏会把 shell 一路撑到 1500px+，整块矩阵跟着页面滚 —— 吸顶表头失效、
+   * 左栏导航被拖出视口。
+   *
+   * `clamp(下限, 视口比例, 上限)`：矮屏保证还有 420px 可用高度，高屏封顶 640px 不让矩阵
+   * 抢走编辑区该有的留白。独立「配置权限」沉浸页没有第二张表单卡，下面单独放宽。
+   */
+  height: clamp(420px, calc(100vh - 420px), 640px);
+  overflow: hidden;
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--theme-border-subtle);
+  border-radius: var(--app-border-radius);
+}
+
+/* 独立「配置权限」沉浸页只有身份卡 + 权限卡，矩阵可以吃更多高度。 */
+.role-permission-overlay-body .perm-matrix-shell {
+  height: clamp(480px, calc(100vh - 290px), 760px);
+}
+
+/* 窄屏：三栏会叠成两行/一行，定高反而制造内嵌小滚动条 —— 交还给页面滚动。 */
+@media (max-width: 1100px) {
+  .perm-matrix-shell,
+  .role-permission-overlay-body .perm-matrix-shell {
+    height: auto;
+  }
+}
+
+.perm-matrix-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  min-width: 0;
+  padding: var(--space-xs);
+  background: var(--ant-color-fill-quaternary);
+  border-inline-end: 1px solid var(--theme-border-subtle);
+}
+
+.perm-matrix-nav__list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 业务域按钮：整行可点，右侧带「已选/总数」计数。 */
+.perm-matrix-domain {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 var(--space-xs);
+  color: var(--ant-color-text);
+  text-align: start;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--ant-border-radius);
+  cursor: pointer;
+}
+
+.perm-matrix-domain:hover {
+  background: var(--ant-color-bg-container);
+}
+
+.perm-matrix-domain:focus-visible {
+  outline: 2px solid var(--theme-primary);
+  outline-offset: -2px;
+}
+
+.perm-matrix-domain.is-active {
+  color: var(--theme-primary);
+  font-weight: 600;
+  background: var(--ant-color-bg-container);
+  border-color: var(--ant-color-primary-border);
+}
+
+.perm-matrix-domain__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.perm-matrix-domain__count {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--ant-color-text-tertiary);
+  font-size: var(--app-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 中栏：工具条在上（搜索 / 只看已选 / 全选 / 清空），矩阵在下并自己滚动。 */
+.perm-matrix-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.perm-matrix-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  border-bottom: 1px solid var(--theme-border-subtle);
+}
+
+.perm-matrix-toolbar__search {
+  flex: 1 1 240px;
+  min-width: 180px;
+}
+
+/* 工具栏里的弹性占位：把「已选 N 项」与「全选/清空」推到右侧，必须吃满剩余宽度。 */
+.perm-matrix-toolbar__spacer {
+  flex: 1 1 auto;
+}
+
+.perm-matrix-toolbar__summary {
+  color: var(--ant-color-text-secondary);
+  font-size: var(--app-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.perm-matrix-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/*
+ * 矩阵表：浅灰表头 + 1px 行分隔 + hover 反馈。
+ *
+ * <p>表头第一个单元格很窄（资源级「全选本行」勾选框），用 `position: sticky` 让表头
+ * 在纵向滚动时留在顶部；横向滚动不 sticky 首列（资源名允许滚出视野，避免与表头相交错）。</p>
+ */
+.perm-matrix-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.perm-matrix-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--ant-color-text-secondary);
+  font-weight: 600;
+  font-size: var(--app-font-size-xs);
+  text-align: center;
+  white-space: nowrap;
+  /* --ant-color-fill-quaternary 带透明度（rgba），吸顶滚动时会透穿下方数据行，
+     叠加容器不透明底色后在明暗主题下都能保持同色且完全遮挡。 */
+  background-color: var(--ant-color-bg-container);
+  background-image: linear-gradient(
+    var(--ant-color-fill-quaternary),
+    var(--ant-color-fill-quaternary)
+  );
+  border-bottom: 1px solid var(--ant-color-border);
+}
+
+.perm-matrix-table thead th.perm-matrix-table__resource-head {
+  text-align: start;
+}
+
+.perm-matrix-table tbody td {
+  padding: var(--space-xs) var(--space-sm);
+  text-align: center;
+  border-bottom: 1px solid var(--theme-border-subtle);
+}
+
+/*
+ * 资源列：DOM 里是 `<th scope="row">`（无障碍行表头），不是 `<td>` ——
+ * 写成 `td.perm-matrix-table__resource` 会一条都命中不到，min-width 形同注释。
+ */
+.perm-matrix-table tbody th.perm-matrix-table__resource {
+  min-width: 180px;
+  text-align: start;
+}
+
+.perm-matrix-table tbody tr:hover td {
+  background: var(--ant-color-fill-quaternary);
+}
+
+.perm-matrix-table tbody tr.is-selected td {
+  background: var(--ant-color-primary-bg);
+}
+
+/* 资源名 + 右侧「已选/总数」小字。 */
+.perm-matrix-resource {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.perm-matrix-resource__name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.perm-matrix-resource__count {
+  flex: none;
+  color: var(--ant-color-text-tertiary);
+  font-size: var(--app-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 「更多」展开行：把非常用动作与字段级权限排成可换行的勾选块，而不是塞进主表列。 */
+.perm-matrix-more-row td {
+  padding: var(--space-sm) var(--space-md) !important;
+  text-align: start !important;
+  background: var(--ant-color-fill-quaternary);
+}
+
+.perm-matrix-more-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+}
+
+.perm-matrix-more-grid .ant-checkbox-wrapper {
+  margin-inline-start: 0;
+}
+
+/*
+ * 勾选框命中区：默认 antd 的 `<input type="checkbox">` 只有 16×16，低于 WCAG 2.2
+ * SC 2.5.8 要求的 24×24 最小点击区（`src/styles/touch-targets.css` 的同一红线）。
+ * 视觉尺寸保持 16×16，只把**可点区域**撑到 24×24 —— 表格密集时格子不会变高。
+ * 同一套类也用于资源行全选、左栏工具栏的「只看已选」。
+ */
+.perm-matrix-checkbox.ant-checkbox-wrapper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  margin-inline-start: 0;
+}
+
+/*
+ * antd `<Checkbox>` 会把 `children` 包进一个 `padding-inline: 8px` 的 `<span>`。
+ * 矩阵里的勾选框为了给读屏留可访问名，`children` 是一段 `.aries-sr-only` 文本 ——
+ * 视觉不可见但**仍占 16px 宽**，把 16px 方框整体向左推偏 8px，与表头文字对不齐。
+ * 这里只清掉「装不可见文本的那个 span」的内边距，不动 `.ant-checkbox` 本体。
+ */
+.perm-matrix-table
+  .perm-matrix-checkbox.ant-checkbox-wrapper
+  > span:not(.ant-checkbox) {
+  padding: 0;
+}
+
+/* 通配角色（`*`）：中栏顶部一条说明，用 Alert 承载而不是裸橙色文字。 */
+.perm-matrix-wildcard-alert {
+  /* 下边距不能是 0：0 会让它紧贴灰色吸顶表头，看起来像表头的一部分。 */
+  margin: var(--space-xs) var(--space-sm);
+}
+
+/* 右栏：已选汇总。 */
+.perm-matrix-summary {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  /* shell 已定高，这里必须自己裁住，否则内容会把右栏顶出 shell 边界。 */
+  overflow: hidden;
+  padding: var(--space-xs);
+  background: var(--ant-color-fill-quaternary);
+  border-inline-start: 1px solid var(--theme-border-subtle);
+}
+
+.perm-matrix-summary__head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xxs) var(--space-xs) var(--space-xs);
+  border-bottom: 1px solid var(--theme-border-subtle);
+}
+
+.perm-matrix-summary__title {
+  margin: 0;
+  color: var(--ant-color-text);
+  font-weight: 600;
+  font-size: var(--app-font-size-sm);
+}
+
+.perm-matrix-summary__count {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--ant-color-text-secondary);
+  font-size: var(--app-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.perm-matrix-summary__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-height: 0;
+  padding: var(--space-xs) var(--space-xxs);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.perm-matrix-summary__domain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+.perm-matrix-summary__domain-name {
+  color: var(--ant-color-text-secondary);
+  font-size: var(--app-font-size-xs);
+  font-weight: 600;
+}
+
+.perm-matrix-summary__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xxs);
+}
+
+/*
+ * 通配角色的右栏专属状态卡。
+ *
+ * <p>修掉的 Bug：改造前 `SUPER_ADMIN`（`selected = ['*']`）右栏顶部显示「已选权限 1」，
+ * 下面却渲染 `Empty 暂无数据` —— 因为 `summaryByDomain` 遍历权限目录时把 `*` 过滤掉了。
+ * 现在通配时直接渲染这张卡，不再走「按业务域汇总」那条分支。</p>
+ */
+.perm-matrix-wildcard-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  padding: var(--space-sm);
+  background: var(--ant-color-primary-bg);
+  border: 1px solid var(--ant-color-primary-border);
+  border-radius: var(--app-border-radius);
+}
+
+.perm-matrix-wildcard-card__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  color: var(--theme-primary);
+  font-weight: 600;
+}
+
+.perm-matrix-wildcard-card__desc {
+  color: var(--ant-color-text-secondary);
+  font-size: var(--app-font-size-xs);
+  line-height: 1.5;
+}
+
+/* 窄屏：右栏下沉为横向条，左栏折叠成横向 chip 行，避免三栏被压成细缝。 */
+@media (max-width: 1100px) {
+  .perm-matrix-shell {
+    grid-template-columns: 168px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .perm-matrix-summary {
+    grid-column: 1 / -1;
+    max-height: 200px;
+    border-top: 1px solid var(--theme-border-subtle);
+    border-inline-start: 0;
+  }
+}
+
+@media (max-width: 720px) {
+  .perm-matrix-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .perm-matrix-nav {
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--theme-border-subtle);
+  }
+
+  .perm-matrix-nav__list {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .perm-matrix-domain {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
+/* ── 矩阵表格的补充口径（无障碍行表头 / 固定动作列 / 右栏芯片） ──── */
+
+/*
+ * 资源行首列是 `<th scope="row">`（无障碍上是行表头，读屏会念「销售订单，行 3」），
+ * 它不是 `<td>`，上面那组 `.perm-matrix-table tbody td` 规则打不到它 —— 不补这段，
+ * 首列会丢内边距、丢 1px 行分隔，hover / 选中高亮也只有右侧单元格变色，整行看起来是断的。
+ */
+.perm-matrix-table tbody th {
+  padding: var(--space-xs) var(--space-sm);
+  font-weight: 400;
+  text-align: start;
+  border-bottom: 1px solid var(--theme-border-subtle);
+}
+
+.perm-matrix-table tbody tr:hover th {
+  background: var(--ant-color-fill-quaternary);
+}
+
+.perm-matrix-table tbody tr.is-selected th {
+  background: var(--ant-color-primary-bg);
+}
+
+/*
+ * 动作列固定 76px：否则「查看 / 编辑 / 审核 / 反审核…」这些字数不等的列头会把列宽
+ * 撑成参差不齐的阶梯，横向扫读时找不到同一动作所在的纵向列。
+ */
+.perm-matrix-table thead th:not(.perm-matrix-table__resource-head) {
+  width: 76px;
+}
+
+/*
+ * 最后一列是「更多」，内容是「更多 (12)」这种带计数的文字链接，76px 会换行。
+ * 单独放宽到 96px（改造前的宽度），其余动作列维持 76px 的等宽纵向对齐。
+ */
+.perm-matrix-table thead th:last-child {
+  width: 96px;
+}
+
+/* 右栏单枚权限芯片：Tag 与移除按钮成组，并保证 24px 命中区。 */
+.perm-matrix-summary__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  min-height: 24px;
+}
+
+/* 左栏头部行：标题 + 折叠开关横排（不加就是标题与按钮上下堆叠）。 */
+.perm-matrix-nav__head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 0 var(--space-xxs) var(--space-xs);
+}
+
+.perm-matrix-nav__head-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  font-size: var(--app-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 左栏折叠态：只剩一条 48px 的竖条，把宽度让给矩阵。 */
+.perm-matrix-shell--nav-collapsed {
+  grid-template-columns: 48px minmax(0, 1fr) 280px;
+}
+
+/*
+ * 折叠后左列内宽只有 48px - 16px(padding) = 32px，装不下「业务域」三个字。
+ * 标题必须隐藏，头部行改成只居中放折叠按钮 —— 否则文字与按钮互相挤压、被裁掉半个字。
+ */
+.perm-matrix-shell--nav-collapsed .perm-matrix-nav__head {
+  justify-content: center;
+  padding: 0;
+}
+
+.perm-matrix-shell--nav-collapsed .perm-matrix-nav__head-title {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .perm-matrix-shell--nav-collapsed {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .perm-matrix-shell--nav-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   六、用户账号二级弹层（保留居中 Modal）精修
+   ══════════════════════════════════════════════════════════════════ */
+
+/*
+ * 弹窗壳层视觉线：标题与内容、内容与底栏之间各一条 1px 细线。
+ *
+ * <p>改造前标题几乎贴着第一段内容、底栏按钮上方也没有分隔，整块内容糊在一起。
+ * 分隔线只在 `.user-role-modal` 作用域内生效，不影响其他模块的 Modal。</p>
+ */
+.user-role-modal .ant-modal-header {
+  padding-bottom: var(--space-sm);
+  margin-bottom: var(--space-md);
+  border-bottom: 1px solid var(--theme-border-subtle);
+}
+
+.user-role-modal .ant-modal-footer {
+  padding-top: var(--space-sm);
+  margin-top: var(--space-md);
+  border-top: 1px solid var(--theme-border-subtle);
+}
+
+/* 弹层内的分段小标题（基本信息 / 角色分配）。 */
 .user-role-modal-section {
   display: flex;
   flex-direction: column;
@@ -20,12 +1037,14 @@
 }
 
 .user-role-modal-section + .user-role-modal-section {
-  margin-top: var(--space-lg);
   padding-top: var(--space-md);
+  margin-top: var(--space-lg);
   border-top: 1px solid var(--theme-border-subtle);
 }
 
 .user-role-modal-section__title {
+  display: flex;
+  align-items: center;
   margin: 0;
   color: var(--ant-color-text);
   font-weight: 600;
@@ -33,7 +1052,103 @@
   line-height: 1.5;
 }
 
-/* ── 用户账号：角色选择 + 折叠式有效权限预览 ────────────────────── */
+/* 与方案 B 详情面的 3px 蓝色竖条保持一致，让弹层与沉浸页读起来是同一套语言。 */
+.user-role-modal-section__title::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 3px;
+  height: 1em;
+  margin-inline-end: var(--space-xs);
+  background: var(--theme-primary);
+  border-radius: 2px;
+}
+
+/*
+ * 「状态」字段下方的语义提示由 `Form.Item` 的 `extra` 承载（见 UserAccountEditorModal），
+ * 这里只统一它的排版：更小一号、次要色、紧跟控件。
+ */
+.user-role-modal .ant-form-item-extra {
+  margin-top: var(--space-xxs);
+  color: var(--ant-color-text-tertiary);
+  font-size: var(--app-font-size-xs);
+}
+
+/* 目标用户身份条：分配角色 / 重置密码 / 编辑用户顶部，锁定操作对象。 */
+.user-identity-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  /* 与下方第一个内容块（基本信息标题 / 重置密码 Alert / 角色网格）拉开距离，否则紧贴。 */
+  margin-bottom: var(--space-md);
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--ant-color-fill-quaternary);
+  border: 1px solid var(--theme-border-subtle);
+  border-radius: var(--app-border-radius);
+}
+
+.user-identity-banner__avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: var(--app-font-size-md);
+  font-weight: 600;
+  line-height: 1;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.user-identity-banner__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.user-identity-banner__primary {
+  overflow: hidden;
+  color: var(--ant-color-text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-identity-banner__secondary {
+  overflow: hidden;
+  color: var(--ant-color-text-tertiary);
+  font-size: var(--app-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * 右侧附加区：手机号（extra）+ 状态标签**共用一个**右对齐容器。
+ * 改造前两者各自带 `margin-inline-start: auto`，同时存在时会平分剩余空间，
+ * 把手机号挤到条幅正中央、与右侧状态标签断开。
+ */
+.user-identity-banner__aside {
+  display: inline-flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-inline-start: auto;
+}
+
+/* 重置密码提示：`Typography.Paragraph` 升级为信息型 Alert。 */
+.user-password-reset-alert {
+  margin-bottom: var(--space-md);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   七、角色选择：可点选角色卡片网格 + 折叠式有效权限预览
+   ══════════════════════════════════════════════════════════════════ */
 
 .user-role-selection {
   display: flex;
@@ -42,17 +1157,7 @@
   min-width: 0;
 }
 
-.user-role-selection__label {
-  color: var(--ant-color-text);
-  font-weight: 500;
-}
-
-.user-role-selection__select {
-  width: 100%;
-}
-
 .user-role-selection__preview {
-  margin-top: var(--space-xxs);
   background: var(--ant-color-fill-quaternary);
   border-radius: var(--app-border-radius);
 }
@@ -65,34 +1170,202 @@
   padding: var(--space-xs) var(--space-sm) var(--space-sm);
 }
 
-/* ── 角色管理：基本信息 Tab 的窄栏 ─────────────────────────────────
- * 弹层为权限矩阵保留了约 1040px 宽；基本信息只有 3 个输入框，
- * 让它跟着铺满整宽会被拉成一条超长输入框，既难读也难扫。
- */
-
-.role-form-basic-section {
-  max-width: 560px;
-}
-
-/* 权限 Tab：模板条 + 矩阵编辑器纵向排布。 */
-.role-permission-tab {
+/* 卡片网格头部工具条：搜索框 + 「已选 X / 共 Y」。 */
+.user-role-card-grid__toolbar {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
   min-width: 0;
 }
 
-/* 独立「配置权限」弹窗里的矩阵：给一个稳定高度，避免切模板时弹层高度跳动。 */
-.role-permission-modal-body {
-  min-height: 360px;
+/* antd `Input` 默认 `width: 100%`，在 flex 行里会与右侧「已选 X / 共 Y」抢宽度。 */
+.user-role-card-grid__toolbar .ant-input-affix-wrapper {
+  flex: 1 1 200px;
+  min-width: 160px;
 }
 
-/* ── 行内操作列 ─────────────────────────────────────────────────
+.user-role-card-grid__count {
+  margin-inline-start: auto;
+  color: var(--ant-color-text-secondary);
+  font-size: var(--app-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/*
+ * 角色卡片网格。
+ *
+ * <p>每张卡用 `<label>` 包住原生 `<Checkbox>`：整卡可点，且键盘 Tab/Space 完全可达
+ * —— 不用 `onClick` 挂在 div 上，读屏与键盘用户才不会丢失入口。</p>
+ */
+.user-role-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs);
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/*
+ * 卡片根节点就是 antd `<Checkbox>` 渲染出来的 `<label class="ant-checkbox-wrapper">`。
+ *
+ * <p>改造前这里是「外层 `<label htmlFor>` + 内层 antd Checkbox 的 label」两层嵌套，
+ * 违反 HTML 的 label 内容模型（禁止 label 套 label），点击/读屏激活有双触发风险。
+ * 现在只剩一层：`ant-checkbox-wrapper` 自身就是整卡的可点区域，原生 input 在其内部。</p>
+ */
+.user-role-card.ant-checkbox-wrapper {
+  display: flex;
+  /* 勾选框与首行文字顶端对齐（文字有 line-height，纯 center 会偏低） */
+  align-items: flex-start;
+  gap: var(--space-xs);
+  min-width: 0;
+  margin-inline-start: 0;
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--theme-border-subtle);
+  border-radius: var(--app-border-radius);
+  cursor: pointer;
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease;
+}
+
+/* 勾选框本体不参与收缩，并与首行角色名顶端对齐。 */
+.user-role-card.ant-checkbox-wrapper > .ant-checkbox {
+  flex: none;
+  /*
+   * antd 给 `.ant-checkbox` 设了 `align-self: center`，会把它吊到卡片的垂直中线
+   * （实测比角色名低 27px，看起来像「勾选框飘在第二行」）。卡片是纵向三段文本，
+   * 中线对齐毫无意义，必须显式顶到首行。
+   */
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+/* antd Checkbox 会把 children 包进一层无名 span（默认 shrink-to-fit 且带 8px padding-inline），
+   不放开弹性会把右侧标签锁在卡片中间、截断长文本也会失效，同时与外层 gap 叠加成双倍间距。 */
+.user-role-card.ant-checkbox-wrapper > span:not(.ant-checkbox) {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 0;
+}
+
+/* 卡片正文：名称行 / 编码+权限数 / 描述纵向三段。 */
+.user-role-card__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  min-width: 0;
+  padding-inline-end: 0;
+}
+
+.user-role-card:hover {
+  background: var(--ant-color-fill-quaternary);
+  border-color: var(--ant-color-primary-border);
+}
+
+.user-role-card:focus-within {
+  outline: 2px solid var(--theme-primary);
+  outline-offset: 1px;
+}
+
+.user-role-card.is-selected {
+  background: var(--ant-color-primary-bg);
+  border-color: var(--theme-primary);
+}
+
+.user-role-card.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.user-role-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.user-role-card__name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-role-card__tags {
+  display: flex;
+  flex: none;
+  gap: var(--space-xxs);
+  margin-inline-start: auto;
+}
+
+.user-role-card__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+  color: var(--ant-color-text-tertiary);
+  font-size: var(--app-font-size-xs);
+}
+
+.user-role-card__code {
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-role-card__permission {
+  flex: none;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.user-role-card__desc {
+  overflow: hidden;
+  color: var(--ant-color-text-secondary);
+  font-size: var(--app-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .user-role-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 有效权限预览：展开后自己在面板内滚动，不再把弹层越撑越高。 */
+.effective-permissions-preview {
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.effective-permissions-preview__group + .effective-permissions-preview__group {
+  margin-top: var(--space-xs);
+}
+
+.effective-permissions-preview__chips {
+  margin-top: var(--space-xxs);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   八、行内操作列
+   ══════════════════════════════════════════════════════════════════ */
+
+/*
  * 「文字链接 + 更多 ▾」三枚按钮由 `<Space size={4}>` 排布，间距已经够紧；
  * 这里**不覆盖按钮的内边距** —— antd 的 padding 是 24×24 命中区的一部分
  * （`src/styles/touch-targets.css` 的 WCAG 2.2 SC 2.5.8 补丁依赖它）。
  */
-
 .user-role-row-actions {
   align-items: center;
 }

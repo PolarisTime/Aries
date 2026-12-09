@@ -646,4 +646,44 @@ describe('RolePermissionMatrixEditor', () => {
     expect(container.querySelector('table')).toBeNull()
     expect(container.textContent).toContain('暂无数据')
   })
+
+  // ─────────────────────────── 通配角色右栏（Bug 回归） ───────────────────────────
+
+  /**
+   * 回归用例：修掉「已选权限 1 + 暂无数据」的自相矛盾。
+   *
+   * <p>缺陷成因：`SUPER_ADMIN` 的 `selected` 是 `['*']`，头部计数取 `selectedSet.size`
+   * 得到 1，而右栏 `summaryByDomain` 遍历权限目录时把 `*` 过滤掉了 → 下面渲染 `Empty`。
+   * 现在通配时直接渲染 `.perm-matrix-wildcard-card`，并且工具栏与右栏的计数口径
+   * 统一为「全部 (*)」，不再把 `*` 当成一项权限来数。</p>
+   */
+  it('通配角色（selected=["*"]）右栏渲染通配状态卡，不再出现空态与「已选 1 项」', async () => {
+    await render({ wildcard: true, initialSelected: ['*'] })
+
+    const aside = container.querySelector('aside')
+    expect(aside, '右栏 aside 必须存在').toBeTruthy()
+
+    const card = aside?.querySelector('.perm-matrix-wildcard-card')
+    expect(card, '通配角色右栏必须渲染 .perm-matrix-wildcard-card').toBeTruthy()
+    expect(
+      card?.querySelector('.perm-matrix-wildcard-card__title'),
+    ).toBeTruthy()
+    expect(card?.textContent).toContain(i18n.t('system.role.wildcardCardTitle'))
+    expect(card?.textContent).toContain(i18n.t('system.role.wildcardNotice'))
+
+    // 右栏与整块组件都不得再出现空态
+    expect(aside?.querySelector('.ant-empty')).toBeNull()
+    expect(container.querySelector('.ant-empty')).toBeNull()
+
+    // 计数口径一致：右栏与工具栏都显示「全部 (*)」，而不是「已选 1 项权限」
+    expect(aside?.textContent).toContain(
+      i18n.t('system.role.permissionTotalAll'),
+    )
+    expect(container.textContent).toContain(
+      i18n.t('system.role.permissionTotalAll'),
+    )
+    expect(container.textContent).not.toContain(
+      i18n.t('system.role.permissionSelectedCount', { count: 1 }),
+    )
+  })
 })

@@ -63,8 +63,8 @@ vi.mock('@/utils/antd-app', () => ({
 }))
 
 import { ModalFooterActions } from './modal-footer-actions'
-import { RoleEditorModal } from './RoleEditorModal'
-import { RolePermissionMatrixModal } from './RolePermissionMatrixModal'
+import { RoleEditorOverlay } from './RoleEditorOverlay'
+import { RolePermissionOverlay } from './RolePermissionOverlay'
 import { RoleTableCard } from './RoleTableCard'
 import { UserAccountEditorModal } from './UserAccountEditorModal'
 import { UserAccountTableCard } from './UserAccountTableCard'
@@ -390,9 +390,146 @@ describe('用户账号 / 角色管理 两页 UI 与交互契约', () => {
     expect(deleteItem?.getAttribute('aria-disabled')).toBe('true')
   })
 
+  // ───────────────────── 一级列表页：2026-12-09 重构契约 ─────────────────────
+
+  it('用户账号页：表格白卡整屏承载 + 概览细带 + 状态平铺筛选 + 首列身份双行', async () => {
+    await renderUserTable({ users: [makeUser()] })
+
+    /*
+     * `.user-role-table-panel` 不只是个样式钩子：它把高度逐级传给
+     * `.ant-table-wrapper > .ant-spin > .ant-spin-container`，最后让分页器吃
+     * `margin-top: auto` 锚定在白卡底部。少了它，数据只有 1~2 条时分页器会悬在
+     * 首行下方十几像素处、下面留一大片空白（改造前的原始 bug）。
+     */
+    expect(container.querySelector('.user-role-table-panel')).toBeTruthy()
+
+    // 搜索：不再是带右侧方框分隔按钮的 `Input.Search`
+    expect(container.querySelector('.ant-input-search')).toBeNull()
+    // 状态筛选：3 态平铺 `Segmented`（比下拉少一次点击），且首项是「全部」
+    const segmented = container.querySelector('.ant-segmented')
+    expect(segmented).toBeTruthy()
+    expect(normalize(segmented?.textContent)).toContain(
+      normalize(t('system.userAccount.filterAll')),
+    )
+
+    // 概览细带：未筛选 + 当前页含全部数据 → 给精确的正常/禁用拆分
+    const strip = container.querySelector('.user-role-summary-strip')
+    expect(strip).toBeTruthy()
+    expect(normalize(strip?.textContent)).toBe(
+      normalize(
+        [
+          t('common.total', { count: 1 }),
+          t('system.userAccount.statusNormal'),
+          '1',
+          t('system.userAccount.statusDisabled'),
+          '0',
+        ].join(''),
+      ),
+    )
+
+    // 首列：首字头像 + 姓名主行 + 登录名副行（不再是两列等重的白字）
+    expect(
+      container.querySelector('.user-role-identity__avatar')?.textContent,
+    ).toBe('管')
+    expect(
+      normalize(
+        container.querySelector('.user-role-identity__primary')?.textContent,
+      ),
+    ).toBe(normalize(makeUser().userName))
+    expect(
+      normalize(
+        container.querySelector('.user-role-identity__secondary')?.textContent,
+      ),
+    ).toBe('admin')
+  })
+
+  it('用户账号页：数据跨页或已筛选时，概览细带退化为「当前展示 N 条」而不编造分类数', async () => {
+    // total(50) > 当前页行数(1)：接口不返回全局分类计数，只能诚实降级
+    await render(
+      createElement(UserAccountTableCard, {
+        users: [makeUser()],
+        loading: false,
+        refreshing: false,
+        keywordInput: '',
+        status: 'NORMAL',
+        page: 1,
+        pageSize: 20,
+        total: 50,
+        mutatingId: null,
+        onKeywordInputChange: () => {},
+        onKeywordSearch: () => {},
+        onStatusChange: () => {},
+        onPageChange: () => {},
+        onRefresh: () => {},
+        onCreate: () => {},
+        onEdit: () => {},
+        onReset: () => {},
+        onRoles: () => {},
+        onToggleStatus: () => {},
+        onDelete: () => {},
+      }),
+    )
+    const strip = container.querySelector('.user-role-summary-strip')
+    expect(normalize(strip?.textContent)).toContain(
+      normalize(t('system.userAccount.summaryCurrentView', { count: 1 })),
+    )
+  })
+
+  it('角色管理页：超级管理员的权限数显示「全部 (*)」，普通角色仍显示数字', async () => {
+    const superAdmin = {
+      ...ROLE,
+      id: 'r0',
+      code: 'SUPER_ADMIN',
+      name: '超级管理员',
+      builtin: true,
+      permissionCount: 1,
+    } as RoleResponse
+    await renderRoleTable([superAdmin, ROLE])
+
+    /*
+     * 通配角色后端只存了一条 `*`，`permissionCount` 因此是 1 —— 直接渲染数字 1
+     * 会让管理员以为超级管理员只有一项权限。这是信息错误，不是样式问题，
+     * 所以必须有这条断言兜住。
+     */
+    const wildcard = container.querySelector(
+      '.user-role-count-capsule--wildcard',
+    )
+    expect(wildcard?.textContent).toBe(t('system.role.permissionTotalAll'))
+    // 普通角色（SALES，3 项）不受影响
+    const caps = Array.from(
+      container.querySelectorAll('.user-role-count-capsule'),
+    ).map((node) => normalize(node.textContent))
+    expect(caps).toContain('3')
+  })
+
+  it('角色管理页：首列合并为「徽标 + 名称主行 + 编码/内置副行」', async () => {
+    await renderRoleTable([ROLE])
+    expect(container.querySelector('.user-role-badge--builtin')).toBeTruthy()
+    // 主行是角色名称（人认得的那个），编码退到副行
+    expect(
+      normalize(
+        container.querySelector('.user-role-identity__primary')?.textContent,
+      ),
+    ).toBe(normalize(ROLE.name))
+    const secondary = normalize(
+      container.querySelector('.user-role-identity__secondary')?.textContent,
+    )
+    expect(secondary).toContain('SALES')
+    expect(secondary).toContain(normalize(t('system.role.builtin')))
+    /*
+     * 编码与名称并成一列后是 6 列（身份 / 描述 / 状态 / 权限数 / 用户数 / 操作），
+     * 改造前是 7 列、总宽 1220 —— 1280px 屏幕（含侧边栏）会被顶出横向滚动条。
+     * 这条断言就是防止有人把「编码」重新拆回独立列。
+     */
+    expect(
+      container.querySelectorAll('.ant-table-thead th').length,
+      '编码不应再拆回独立列',
+    ).toBe(6)
+  })
+
   // ─────────────────────── 弹层：结构与底栏顺序 ───────────────────────
 
-  it('用户账号弹层：一屏两段（基本信息 / 角色分配）+ 折叠有效权限预览，底栏取消在左', async () => {
+  it('用户账号弹层：基本信息 + 角色卡片网格 + 折叠有效权限预览，底栏取消在左', async () => {
     await render(
       createElement(UserAccountEditorModal, {
         open: true,
@@ -403,30 +540,50 @@ describe('用户账号 / 角色管理 两页 UI 与交互契约', () => {
       }),
     )
 
-    // 两段小标题都在同一屏里（不再分步）
+    /*
+     * 两段各有一个二级标题，且文案**不重复**：改造前 `UserAccountEditorModal` 渲染
+     * 「角色分配」、`UserRoleSelectionSection` 又渲染 `<label>所属角色</label>`，两层同义
+     * 标题叠着。现在第二段只保留「所属角色」（兼作卡片区的可访问名），第一段仍是
+     * 「基本信息」—— 标题大纲连续、不再断层，也不会出现两个同义标题。
+     */
     const headings = Array.from(document.querySelectorAll('h2')).map((node) =>
       normalize(node.textContent),
     )
-    expect(headings).toEqual(
-      expect.arrayContaining([
-        t('system.userAccount.wizardStepBasic'),
-        t('system.userAccount.wizardStepRoles'),
-      ]),
-    )
+    expect(headings).toEqual([
+      t('system.userAccount.wizardStepBasic'),
+      t('system.userAccount.rolesLabel'),
+    ])
+
     // 有效权限预览默认折叠（点开才拉角色详情）
     expect(normalize(document.body.textContent)).toContain(
       t('system.userAccount.effectivePermissions'),
     )
-    // 角色下拉已就绪
-    expect(fieldByLabel(t('system.userAccount.rolesLabel'))).toBeTruthy()
+
+    /*
+     * 角色选择已从「干瘪的多选下拉」升级为可点选的卡片网格：
+     * 根节点是 `role="group"` + 所属角色文案，每张卡是 `<label>` 包原生 checkbox
+     * —— 整卡可点且键盘完全可达，不用 `onClick` 挂在 div 上。
+     */
+    const roleGroup = document.querySelector<HTMLElement>(
+      `[role="group"][aria-label="${t('system.userAccount.rolesLabel')}"]`,
+    )
+    expect(roleGroup, '角色选择区需提供 role=group 可访问名').toBeTruthy()
+    const cards = roleGroup?.querySelectorAll('.user-role-card')
+    expect(cards?.length).toBe(1)
+    expect(normalize(cards?.[0]?.textContent)).toContain(normalize(ROLE.name))
+    expect(normalize(cards?.[0]?.textContent)).toContain(ROLE.code)
+    expect(
+      cards?.[0]?.querySelector('input[type="checkbox"]'),
+      '每张角色卡必须内置原生 checkbox（键盘可达）',
+    ).toBeTruthy()
 
     const footer = buttonNames()
     expect(footer.slice(-2)).toEqual([t('common.cancel'), t('common.save')])
   })
 
-  it('角色弹层：双 Tab（基本信息 | 权限配置），基本信息内容区收窄成窄栏', async () => {
+  it('角色沉浸页：单屏双白卡（基本信息 + 权限配置），三列栅格不再留右半屏空白', async () => {
     await render(
-      createElement(RoleEditorModal, {
+      createElement(RoleEditorOverlay, {
         open: true,
         role: null,
         saving: false,
@@ -435,23 +592,50 @@ describe('用户账号 / 角色管理 两页 UI 与交互契约', () => {
       }),
     )
 
-    const tabs = byRole('tab').map((node) => normalize(node.textContent))
-    expect(tabs).toEqual([
+    /*
+     * 改造前是「居中 Modal + 双 Tab」：切到基本信息时左边只放 3 个输入框、
+     * 右侧 ~680px 全是空白，而且改编码/名称与配权限被页签割裂、无法同屏对照。
+     * 现在改为 WorkspaceOverlay 沉浸页 + 单屏双白卡。
+     */
+    expect(byRole('tab').length, '双 Tab 结构已取消').toBe(0)
+    expect(document.querySelector('.workspace-overlay')).toBeTruthy()
+    const surface = document.querySelector('.module-detail-surface--plan-b')
+    expect(surface, '沉浸页必须复用方案 B 画布').toBeTruthy()
+    // 身份卡 + 基本信息卡 + 权限配置卡
+    expect(surface?.querySelectorAll('.module-detail-card').length).toBe(3)
+
+    /*
+     * 方案 B 会隐藏外层 `.workspace-overlay-header`（连同它的 ×），
+     * 因此卡片顶栏的 × 是页面上**唯一**可见的关闭入口，必须有。
+     */
+    expect(
+      document.querySelector('.module-detail-header__close'),
+      '方案 B 下顶栏 × 是唯一可见关闭入口',
+    ).toBeTruthy()
+
+    // 基本信息改成三列横排栅格，窄栏类不再出现
+    expect(document.querySelector('.role-basic-form-grid')).toBeTruthy()
+    expect(document.querySelector('.role-form-basic-section')).toBeNull()
+    // 两段内容同屏：模板条 + 三栏矩阵就在基本信息下方
+    expect(document.querySelector('.role-template-strip')).toBeTruthy()
+    expect(document.querySelector('.perm-matrix-shell')).toBeTruthy()
+    expect(normalize(document.body.textContent)).toContain(
       t('system.role.wizardStepBasic'),
+    )
+    expect(normalize(document.body.textContent)).toContain(
       t('system.role.wizardStepPermissions'),
-    ])
-    // max-width: 560px 只加在「基本信息」内容区，不是把整个弹层压窄
-    expect(document.querySelector('.role-form-basic-section')).toBeTruthy()
+    )
+
     expect(buttonNames().slice(-2)).toEqual([
       t('common.cancel'),
       t('common.save'),
     ])
   })
 
-  it('角色弹层：停在「权限配置」页签时点保存，仍会校验「基本信息」并成功提交', async () => {
+  it('角色沉浸页：单屏下点保存会校验基本信息，补齐后一次提交成功', async () => {
     const onSave = vi.fn()
     await render(
-      createElement(RoleEditorModal, {
+      createElement(RoleEditorOverlay, {
         open: true,
         role: null,
         saving: false,
@@ -460,20 +644,9 @@ describe('用户账号 / 角色管理 两页 UI 与交互契约', () => {
       }),
     )
 
-    // 切到权限页签（此时基本信息页签不可见）
-    const permissionTab =
-      byRole('tab').find(
-        (node) =>
-          normalize(node.textContent) ===
-          t('system.role.wizardStepPermissions'),
-      ) ?? null
-    await click(permissionTab)
-    await flush()
-
-    // 基本信息页签虽然不可见，但表单必须仍然挂载 —— 否则保存会静默失败
     const codeField = fieldByLabel(t('system.role.code'))
     const nameField = fieldByLabel(t('system.role.name'))
-    expect(codeField, '基本信息表单在权限页签下也必须挂载').toBeTruthy()
+    expect(codeField, '基本信息表单必须与权限矩阵同屏挂载').toBeTruthy()
     expect(nameField).toBeTruthy()
 
     // 必填未填：点保存不得提交
@@ -481,7 +654,6 @@ describe('用户账号 / 角色管理 两页 UI 与交互契约', () => {
     await flush()
     expect(onSave).not.toHaveBeenCalled()
 
-    // 补齐后从权限页签直接保存即可成功（不必回到基本信息页签）
     await typeInto(codeField as HTMLInputElement, 'TEST_ROLE')
     await typeInto(nameField as HTMLInputElement, '测试角色')
     await click(buttonByText(t('common.save')))
@@ -492,7 +664,7 @@ describe('用户账号 / 角色管理 两页 UI 与交互契约', () => {
 
   it('独立「配置权限」弹窗：顶部有共享模板条，底栏取消在左', async () => {
     await render(
-      createElement(RolePermissionMatrixModal, {
+      createElement(RolePermissionOverlay, {
         role: ROLE,
         saving: false,
         onSave: () => {},
@@ -516,7 +688,7 @@ describe('用户账号 / 角色管理 两页 UI 与交互契约', () => {
 
   it('独立「配置权限」弹窗：套用模板后保留可关闭的结果摘要提示', async () => {
     await render(
-      createElement(RolePermissionMatrixModal, {
+      createElement(RolePermissionOverlay, {
         role: ROLE,
         saving: false,
         onSave: () => {},
@@ -540,10 +712,10 @@ describe('用户账号 / 角色管理 两页 UI 与交互契约', () => {
     expect(notice?.textContent).toContain('保留')
   })
 
-  it('角色弹层：来源权限加载失败时禁止保存（否则会把该角色授权清空）', async () => {
+  it('角色沉浸页：来源权限加载失败时禁止保存（否则会把该角色授权清空）', async () => {
     api.getRole.mockRejectedValue(new Error('boom'))
     await render(
-      createElement(RoleEditorModal, {
+      createElement(RoleEditorOverlay, {
         open: true,
         role: ROLE,
         saving: false,
@@ -552,19 +724,16 @@ describe('用户账号 / 角色管理 两页 UI 与交互契约', () => {
       }),
     )
 
+    /*
+     * 权限来源没加载出来时 `saveRole` 仍会调 `updateRolePermissions`，
+     * 把「没加载出来」当成「用户清空了」就会把角色已有授权覆盖成空 ——
+     * 因此这里宁可禁用保存。
+     */
     const saveButton = buttonByText(t('common.save'))
     expect(saveButton).toBeTruthy()
     expect(saveButton?.disabled).toBe(true)
 
-    // 权限页签明确报错，而不是永远转骨架屏
-    const permissionTab =
-      byRole('tab').find(
-        (node) =>
-          normalize(node.textContent) ===
-          t('system.role.wizardStepPermissions'),
-      ) ?? null
-    await click(permissionTab)
-    await flush()
+    // 权限卡直接给出错误提示，而不是永远转骨架屏
     expect(normalize(document.body.textContent)).toContain(
       t('system.role.loadFailed'),
     )

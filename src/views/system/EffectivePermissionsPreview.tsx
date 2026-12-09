@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query'
-import { Alert, Flex, Space, Tag, Typography } from 'antd'
+import { Alert, Space, Tag, Typography } from 'antd'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getRole } from '@/api/system/roles'
@@ -96,24 +96,30 @@ export function EffectivePermissionsPreview({
           {t('system.userAccount.effectivePermissionsEmpty')}
         </Typography.Text>
       ) : (
-        <Flex vertical gap={8}>
-          {groups.map((group) => (
-            <div key={group.resource}>
-              <Typography.Text strong>
-                {getResourceLabel(group.resource, t)}
-              </Typography.Text>
-              <div style={{ marginTop: 4 }}>
-                <Space wrap size={4}>
-                  {group.items.map((item) => (
-                    <Tag key={item.code} title={item.code}>
-                      {item.label}
-                    </Tag>
-                  ))}
-                </Space>
-              </div>
+        /*
+         * 分组间距与芯片排版全部交给 `.effective-permissions-preview*`：
+         * 原先的 `<Flex gap={8}>` 与 `style={{ marginTop: 4 }}` 是本文件最后两处内联取值，
+         * 与 `user-role-page.css` 的 token 体系脱节（写死 4/8px 不吃 `--space-*` 阶梯）。
+         */
+        groups.map((group) => (
+          <div
+            key={group.resource}
+            className="effective-permissions-preview__group"
+          >
+            <Typography.Text strong>
+              {getResourceLabel(group.resource, t)}
+            </Typography.Text>
+            <div className="effective-permissions-preview__chips">
+              <Space wrap size={4}>
+                {group.items.map((item) => (
+                  <Tag key={item.code} title={item.code}>
+                    {item.label}
+                  </Tag>
+                ))}
+              </Space>
             </div>
-          ))}
-        </Flex>
+          </div>
+        ))
       )}
     </div>
   )

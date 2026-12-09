@@ -13,13 +13,18 @@ import {
 /**
  * 「角色模板选择条 + 套用差异提示」。
  *
- * <p><b>为什么抽成共享子组件</b>：角色模板此前只长在新建/编辑弹层的第二步里，
- * 独立的「配置权限」弹窗（`RolePermissionMatrixModal`）打开后是一条光秃秃的权限矩阵 ——
- * 管理员在那里想「先套个业务员模板再微调」时无处可点，只能回到编辑弹层绕一圈。
- * 现在两处消费同一个组件，模板条、匹配高亮、套用影响面提示只有一份实现。</p>
+ * <p><b>为什么抽成共享子组件</b>：角色模板此前只长在新建/编辑页里，独立的
+ * 「配置权限」页（`RolePermissionOverlay`）打开后是一条光秃秃的权限矩阵 ——
+ * 管理员在那里想「先套个业务员模板再微调」时无处可点，只能回到编辑页绕一圈。
+ * 现在两处（`RoleEditorOverlay` 的权限配置卡、`RolePermissionOverlay` 的权限卡）
+ * 消费同一个组件，模板条、匹配高亮、套用影响面提示只有一份实现。</p>
  *
  * <p><b>模板只是起点</b>：套用是**并集**语义（见 {@link applyTemplate}），
  * 因此这里先算差异再让用户确认，明确告知「只增不减」。</p>
+ *
+ * <p><b>视觉承载</b>：4 枚模板 chip 收进浅灰微圆角的 `.role-template-strip` 承载带，
+ * 并带 `.role-template-strip__label` 引导标签 —— 改造前它们直接「浮」在矩阵上方，
+ * 用户看不出这是一组可点的快捷入口。</p>
  */
 export interface RoleTemplateBarProps {
   /** 当前已选权限（用于模板匹配高亮与差异计算）。 */
@@ -83,20 +88,26 @@ export function RoleTemplateBar({
       aria-label={t('system.role.templateSection')}
       className="role-template-bar"
     >
-      <div className="role-template-picker">
-        {PERMISSION_TEMPLATES.map((template) => (
-          <TemplateChip
-            key={template.code}
-            template={template}
-            active={pendingCode === template.code}
-            matched={matchedCode === template.code}
-            disabled={disabled}
-            onPick={(code) => {
-              setLastApplied(null)
-              setPendingCode((current) => (current === code ? null : code))
-            }}
-          />
-        ))}
+      {/* 浅灰承载带：引导标签 + 横向流式排布的模板 chip */}
+      <div className="role-template-strip">
+        <span className="role-template-strip__label">
+          {t('system.role.templateQuickLabel')}
+        </span>
+        <div className="role-template-picker">
+          {PERMISSION_TEMPLATES.map((template) => (
+            <TemplateChip
+              key={template.code}
+              template={template}
+              active={pendingCode === template.code}
+              matched={matchedCode === template.code}
+              disabled={disabled}
+              onPick={(code) => {
+                setLastApplied(null)
+                setPendingCode((current) => (current === code ? null : code))
+              }}
+            />
+          ))}
+        </div>
       </div>
       {pendingTemplate ? (
         <TemplateDiffNotice
