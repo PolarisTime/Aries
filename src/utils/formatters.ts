@@ -14,6 +14,8 @@ export const DISPLAY_DATE_TIME_FORMAT = 'YYYY年MM月DD日 HH:mm:ss'
  * 只给中文格式会让沿用 ISO 习惯直接键入的用户「输了但没生效」。</p>
  */
 export const DATE_PICKER_FORMATS = [DISPLAY_DATE_FORMAT, 'YYYY-MM-DD']
+/** 列表筛选区专用紧凑日期格式：展示 ISO 短格式便于单列等宽排版，同时兼容中文日期手输。 */
+export const FILTER_DATE_PICKER_FORMATS = ['YYYY-MM-DD', DISPLAY_DATE_FORMAT]
 export const DATE_TIME_PICKER_FORMATS = [
   DISPLAY_DATE_TIME_FORMAT,
   'YYYY-MM-DD HH:mm:ss',

@@ -1,5 +1,6 @@
-import { SearchOutlined } from '@ant-design/icons'
+import { DownOutlined, SearchOutlined, UpOutlined } from '@ant-design/icons'
 import { Button, Form, Input } from 'antd'
+import { isEqual } from 'es-toolkit'
 import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ModuleResetButton } from '@/components/ModuleResetButton'
@@ -16,6 +17,7 @@ import {
   resolveFilterRow,
   sortFilterFieldsByRow,
 } from '@/views/modules/components/module-filter-rows'
+import { hasFilterValue } from '@/views/modules/components/module-filter-summary-items'
 import {
   buildNextFilters,
   normalizeFilters,
@@ -29,9 +31,6 @@ import { ModuleFilterChip, ModuleQuickFilterChip } from './ModuleFilterChip'
  * 整个不挂载，因此不会因为 `display:none` 留下空网格单元把第三行撑出来。</p>
  */
 const FILTER_VISIBLE_LIMIT = 8
-
-/** 每行显示的字段数（与 CSS 的 grid 列数一致）。 */
-const FILTER_COLUMNS = 4
 
 interface Props {
   config: ModulePageConfig
@@ -136,6 +135,7 @@ export function ModuleFilterToolbar({
     optionRequirements,
     true,
     customerId,
+    { loadAllProjectsWithoutCustomer: true },
   )
   const [openChipKey, setOpenChipKey] = useState<string | null>(null)
   const toggleChip = (key: string, open: boolean) =>
@@ -243,10 +243,10 @@ export function ModuleFilterToolbar({
     ? Math.max(0, renderedFieldCount - FILTER_VISIBLE_LIMIT)
     : 0
   /*
-   * 展开按钮的显示条件：有被折叠的条件，或者字段本身就铺满两行（此时按钮不额外增高）。
-   * 单行字段（≤4 个条件）不显示，否则卡片会为一个用不上的按钮多出一行。
+   * 折叠开关仅在存在被隐藏字段（> 8 个）时显示；
+   * 5~8 个条件的页面直接落入 4 列网格末行尾格，不再显示灰色禁用按钮。
    */
-  const showToggle = collapsible || renderedFieldCount > FILTER_COLUMNS
+  const showToggle = collapsible
 
   /*
    * **真正的换行**：`row` 只做排序不会换行 —— 网格会自动把后面 row 的字段填进
@@ -285,9 +285,14 @@ export function ModuleFilterToolbar({
     filterRowGroups.findIndex((group) => group.row >= keywordRow),
   )
 
+  const isFieldActive = (key: string): boolean => {
+    const value = filters[key]
+    if (!hasFilterValue(value)) return false
+    return !(key in defaultFilters) || !isEqual(value, defaultFilters[key])
+  }
+
   /*
-   * 文本筛选：字段名在控件左侧（表单式），控件是 32px 直角控件而不是药丸。
-   * 控件自带 aria-label，可见标签与它同一份文案，读屏不会重复念。
+   * 文本筛选：前缀搜索图标（不再塞 Enter 键帽遮挡提示），非默认值时边框微亮。
    */
   const renderTextField = (
     key: string,
@@ -302,8 +307,12 @@ export function ModuleFilterToolbar({
         allowClear
         aria-label={label}
         aria-keyshortcuts="Enter"
-        className="module-filter-control module-filter-control-input"
-        suffix={<kbd className="keyboard-shortcut-hint">Enter</kbd>}
+        className={
+          isFieldActive(key)
+            ? 'module-filter-control module-filter-control-input module-filter-control-active'
+            : 'module-filter-control module-filter-control-input'
+        }
+        prefix={<SearchOutlined className="module-filter-input-search-icon" />}
         placeholder={placeholder}
         value={asString(filters[key])}
         onChange={(event) => onUpdateFilter(key, event.target.value)}
@@ -320,7 +329,6 @@ export function ModuleFilterToolbar({
 
   /*
    * 单个筛选项的渲染：按 `type` 分派到输入框 / 日期区间 / 下拉按钮。
-   * 与行分组解耦 —— 分组只决定它落在哪个 `.module-filter-row` 里。
    */
   const renderFilterField = (field: (typeof orderedFields)[number]) => {
     if (field.type === 'input') {
@@ -348,6 +356,7 @@ export function ModuleFilterToolbar({
             filters={filters}
             submittedFilters={submittedFilters}
             datePresets={datePresets}
+            active={isFieldActive(field.key)}
             onUpdateFilter={onUpdateFilter}
             onCommitFilter={(key, value) =>
               commitFilter(key, value, field.resetKeysOnChange)
@@ -379,6 +388,30 @@ export function ModuleFilterToolbar({
     )
   }
 
+  const visibleFields = filterRowGroups.flatMap((group, groupIndex) => {
+    const items: ReactNode[] = []
+    if (keywordVisible && groupIndex === keywordGroupIndex) {
+      items.push(
+        renderTextField(
+          'keyword',
+          t('common.keyword'),
+          t('common.pleaseInput'),
+          asString(submittedFilters.keyword),
+        ),
+      )
+    }
+    for (const field of group.fields) {
+      items.push(renderFilterField(field))
+    }
+    return items
+  })
+  const hasMultiSpanField = filterRowGroups.some((group) =>
+    group.fields.some((field) => (field.span ?? 1) > 1),
+  )
+  const fourInlineGrid =
+    !showToggle && visibleFields.length === 4 && !hasMultiSpanField
+  const hasTailActions = showResetButton || showSubmitButton || showToggle
+
   return (
     <Form
       colon={false}
@@ -386,60 +419,56 @@ export function ModuleFilterToolbar({
       aria-label={t('modules.filter.conditions')}
     >
       {/*
-        卡片分两段：上面是字段网格（每行 4 个等宽、默认 2 行、超出折叠），
-        下面是动作行（快捷筛选 / 查询 / 重置），右对齐。
-        动作行独立成行而不是挤在第 4 列：挤在一起会让「每行 4 个」在某一行变成 3 个，
-        列宽也随之跳动。
+        方案 A（QueryFilter 网格尾格收口）：字段统一落入 4 列等宽网格，
+        动作条横排收口在末行最右格，零左缘缩进、无右侧独立竖列。
       */}
-      {/*
-        第一行：字段网格 + 行末「重置」。
-        重置跟着第一行走：它是「把这一整块条件清空」的动作，贴着条件区比落在
-        下面的按钮行更容易被发现；按钮行只留查询类动作。
-      */}
-      <div className="module-filter-top">
-        <div className="module-filter-fields">
-          {filterRowGroups.map((group, groupIndex) => (
-            <div className="module-filter-row" key={group.row}>
-              {keywordVisible && groupIndex === keywordGroupIndex
-                ? renderTextField(
-                    'keyword',
-                    t('common.keyword'),
-                    t('common.pleaseInput'),
-                    asString(submittedFilters.keyword),
-                  )
-                : null}
-              {group.fields.map((field) => renderFilterField(field))}
-            </div>
-          ))}
-        </div>
-        <div className="module-filter-top-actions">
-          {showResetButton ? <ModuleResetButton onClick={onReset} /> : null}
-          {showToggle ? (
-            <Button
-              className="module-filter-toggle-button"
-              disabled={!collapsible}
-              aria-expanded={collapsible ? filtersExpanded : false}
-              title={
-                collapsible ? undefined : t('modules.filter.noMoreFilters')
-              }
-              onClick={() => setFiltersExpanded((expanded) => !expanded)}
-            >
-              {filtersExpanded && collapsible
-                ? t('common.collapse')
-                : collapsible
-                  ? t('modules.filter.expandMore', { count: hiddenCount })
-                  : t('common.expand')}
-            </Button>
-          ) : null}
-        </div>
+      <div
+        className={
+          fourInlineGrid
+            ? 'module-filter-grid module-filter-grid--four-inline'
+            : 'module-filter-grid'
+        }
+      >
+        {visibleFields}
+        {hasTailActions ? (
+          <div className="module-filter-tail-actions">
+            {showResetButton ? <ModuleResetButton onClick={onReset} /> : null}
+            {showSubmitButton ? (
+              <Button
+                className="module-filter-submit-button"
+                type="primary"
+                icon={<SearchOutlined />}
+                onClick={() => onApplyFilters(filters)}
+              >
+                {t('common.search')}
+              </Button>
+            ) : showResetButton ? (
+              <Button
+                className="module-filter-submit-button"
+                color="primary"
+                variant="filled"
+                icon={<SearchOutlined />}
+                onClick={() => onApplyFilters(filters)}
+              >
+                {t('common.search')}
+              </Button>
+            ) : null}
+            {showToggle ? (
+              <Button
+                className="module-filter-toggle-button"
+                aria-expanded={filtersExpanded}
+                icon={filtersExpanded ? <UpOutlined /> : <DownOutlined />}
+                onClick={() => setFiltersExpanded((expanded) => !expanded)}
+              >
+                {filtersExpanded
+                  ? t('common.collapse')
+                  : t('modules.filter.expandMore', { count: hiddenCount })}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
-      {/*
-        第二行：折叠开关 + 快捷筛选 + 查询。
-        展开按钮单独放这里，与「重置（第一行）」「查询（第二行右侧）」各归其位。
-        这一行没有任何内容时不渲染 —— 否则条件少（不折叠、无快捷筛选、无查询按钮）的
-        模块会在卡片底部多出一条空白带。
-      */}
-      {quickFilters.length > 0 || showSubmitButton ? (
+      {quickFilters.length > 0 ? (
         <div className="module-filter-form-row">
           <ModuleQuickFilterChip
             quickFilters={quickFilters}
@@ -449,16 +478,6 @@ export function ModuleFilterToolbar({
             onToggle={(open) => toggleChip('quick-filters', open)}
             onApplyFilters={onApplyFilters}
           />
-          {showSubmitButton ? (
-            <Button
-              className="module-filter-submit-button"
-              type="primary"
-              icon={<SearchOutlined />}
-              onClick={() => onApplyFilters(filters)}
-            >
-              {t('common.search')}
-            </Button>
-          ) : null}
         </div>
       ) : null}
     </Form>

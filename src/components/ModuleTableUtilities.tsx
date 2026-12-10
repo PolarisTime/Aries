@@ -82,7 +82,6 @@ export function ModuleTableUtilities({
         </>
       ) : null}
       <Button
-        type="text"
         className="module-table-refresh-button"
         aria-label={t('common.refresh')}
         icon={<ReloadOutlined />}

@@ -15,8 +15,9 @@ import type {
   ProjectOpeningBalanceSummary,
   ProjectOpeningBalanceType,
 } from '@/api/finance/project-opening-balances'
+import { ModuleResetButton } from '@/components/ModuleResetButton'
 import { useSmartSelect } from '@/hooks/useSmartSelect'
-import { DATE_PICKER_FORMATS } from '@/utils/formatters'
+import { FILTER_DATE_PICKER_FORMATS } from '@/utils/formatters'
 
 interface SelectOptionItem {
   label: string
@@ -213,16 +214,14 @@ export function ProjectOpeningBalanceToolbar({
                   onChange={(value) => onStatusChange(value)}
                 />
               </div>
-              <div
-                className="module-filter-field module-filter-field-range"
-                style={{ gridColumn: 'span 2' }}
-              >
+              <div className="module-filter-field module-filter-field-range">
                 <span className="module-filter-field-label">
                   {t('openingBalance.cutoffDate')}
                 </span>
                 <DatePicker.RangePicker
                   aria-label={t('openingBalance.cutoffDate')}
-                  format={DATE_PICKER_FORMATS}
+                  format={FILTER_DATE_PICKER_FORMATS}
+                  separator="–"
                   value={cutoffRange}
                   onChange={(dates) => onCutoffRangeChange(dates)}
                 />
@@ -233,6 +232,9 @@ export function ProjectOpeningBalanceToolbar({
                 </span>
                 <Input
                   allowClear
+                  prefix={
+                    <SearchOutlined className="module-filter-input-search-icon" />
+                  }
                   placeholder={t('openingBalance.keywordPlaceholder')}
                   aria-label={t('openingBalance.keywordPlaceholder')}
                   value={keyword}
@@ -244,10 +246,15 @@ export function ProjectOpeningBalanceToolbar({
           </div>
 
           <div className="module-filter-top-actions module-filter-top-actions--inline finance-filter-actions">
-            <Button icon={<SearchOutlined />} onClick={onSearch}>
+            <ModuleResetButton onClick={onReset} />
+            <Button
+              color="primary"
+              variant="filled"
+              icon={<SearchOutlined />}
+              onClick={onSearch}
+            >
               {t('common.search')}
             </Button>
-            <Button onClick={onReset}>{t('common.reset')}</Button>
             {/* 禁用态的 antd 按钮不派发 mouse 事件，tooltip 需要 span 承接指针事件 */}
             <Tooltip title={t('common.refresh')}>
               <span>

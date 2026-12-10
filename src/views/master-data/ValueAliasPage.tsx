@@ -1,4 +1,4 @@
-import { PlusOutlined } from '@ant-design/icons'
+import { PlusOutlined, SearchOutlined } from '@ant-design/icons'
 import {
   keepPreviousData,
   useMutation,
@@ -19,6 +19,7 @@ import {
   type ValueAliasRecord,
 } from '@/api/master/value-aliases'
 import { AppProPage } from '@/components/AppProPage'
+import { ModuleResetButton } from '@/components/ModuleResetButton'
 import { ModuleTableUtilities } from '@/components/ModuleTableUtilities'
 import { QUERY_KEYS } from '@/constants/query-keys'
 import { STALE_REALTIME } from '@/constants/query-policies'
@@ -183,6 +184,9 @@ export function ValueAliasPage() {
                     <Input
                       aria-label={t('valueAlias.keywordLabel')}
                       allowClear
+                      prefix={
+                        <SearchOutlined className="module-filter-input-search-icon" />
+                      }
                       placeholder={t('valueAlias.keywordPlaceholder')}
                       value={keyword}
                       onChange={(event) => setKeyword(event.target.value)}
@@ -209,11 +213,14 @@ export function ValueAliasPage() {
                 </div>
               </div>
               <div className="module-filter-top-actions module-filter-top-actions--inline">
-                <Button type="primary" onClick={handleSearch}>
+                <ModuleResetButton onClick={handleResetFilters} />
+                <Button
+                  color="primary"
+                  variant="filled"
+                  icon={<SearchOutlined />}
+                  onClick={handleSearch}
+                >
                   {t('common.search')}
-                </Button>
-                <Button onClick={handleResetFilters}>
-                  {t('common.reset')}
                 </Button>
               </div>
             </div>

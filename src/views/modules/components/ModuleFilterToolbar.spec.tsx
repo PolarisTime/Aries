@@ -4,6 +4,8 @@ import { act, createElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+const useMasterOptionsSpy = vi.hoisted(() => vi.fn(() => ({ projects: [] })))
+
 vi.mock('antd', () => {
   const Form = Object.assign(
     ({ children }: { children?: ReactNode }) =>
@@ -62,11 +64,13 @@ vi.mock('antd', () => {
 
 vi.mock('@ant-design/icons', () => ({
   DownOutlined: () => createElement('span'),
+  SearchOutlined: () => createElement('span'),
+  UpOutlined: () => createElement('span'),
 }))
 
 vi.mock('@/hooks/useMasterOptions', () => ({
   resolveMasterOptionRequirements: () => ({}),
-  useMasterOptions: () => ({ projects: [] }),
+  useMasterOptions: useMasterOptionsSpy,
 }))
 
 vi.mock('@/module-system/presentation/module-action-icons', () => ({
@@ -263,8 +267,8 @@ describe('ModuleFilterToolbar', () => {
     expect(toggle?.textContent).toBe('common.collapse')
   })
 
-  /* 条件数不超过 8 个时不渲染折叠按钮，外观与改造前一致 */
-  it('条件数未超限时展开按钮置灰且不带计数', () => {
+  /* 条件数不超过 8 个（如 6 项、8 项）时不渲染展开按钮，消除禁用灰按钮与尾格空洞 */
+  it('条件数未超限（≤ 8 个）时不渲染展开按钮', () => {
     const config = {
       filters: Array.from({ length: 8 }, (_, index) => ({
         key: `field${index}`,
@@ -288,17 +292,14 @@ describe('ModuleFilterToolbar', () => {
       )
     })
 
-    /*
-     * 8 个条件铺满两行：展开按钮默认显示（置灰，因为没有被折叠的条件），
-     * 但它不会额外撑高卡片 —— 字段本身就占两行。
-     */
-    const toggle = container.querySelector<HTMLButtonElement>(
-      '.module-filter-toggle-button',
-    )
-    expect(toggle).not.toBeNull()
-    expect(toggle?.disabled).toBe(true)
-    expect(toggle?.textContent).toBe('common.expand')
+    expect(container.querySelector('.module-filter-toggle-button')).toBeNull()
     expect(container.querySelectorAll('.module-filter-field').length).toBe(8)
+    expect(useMasterOptionsSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      true,
+      undefined,
+      { loadAllProjectsWithoutCustomer: true },
+    )
   })
 
   /* 单行字段（≤4 个条件）不渲染展开按钮：否则会为它额外撑出一行空白 */

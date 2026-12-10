@@ -7,7 +7,10 @@ import { Form } from 'antd'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchCustomerOptions } from '@/api/master/customer-options'
-import { fetchProjectOptions } from '@/api/master/project-options'
+import {
+  fetchAllEnabledProjectOptions,
+  fetchProjectOptions,
+} from '@/api/master/project-options'
 import type {
   SalesContractResponse,
   SalesContractStatus,
@@ -93,12 +96,13 @@ export function useSalesContractPage() {
   )
 
   const filterProjectsQuery = useQuery({
-    queryKey: QUERY_KEYS.masterOptions.project(filterCustomerId || 'none'),
-    queryFn: () =>
+    queryKey: filterCustomerId
+      ? QUERY_KEYS.masterOptions.project(filterCustomerId)
+      : QUERY_KEYS.masterOptions.projectBase,
+    queryFn: ({ signal }) =>
       filterCustomerId
         ? fetchProjectOptions(filterCustomerId)
-        : Promise.resolve([]),
-    enabled: Boolean(filterCustomerId),
+        : fetchAllEnabledProjectOptions(signal),
     staleTime: STALE_MASTER_OPTIONS,
   })
 

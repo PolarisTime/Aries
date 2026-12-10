@@ -3,6 +3,7 @@ import {
   DownOutlined,
   FilterOutlined,
   ReloadOutlined,
+  SearchOutlined,
   UpOutlined,
 } from '@ant-design/icons'
 import { Button, DatePicker, Input, Segmented, Select, Tooltip } from 'antd'
@@ -10,7 +11,7 @@ import dayjs from 'dayjs'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSmartSelect } from '@/hooks/useSmartSelect'
-import { DATE_PICKER_FORMATS } from '@/utils/formatters'
+import { FILTER_DATE_PICKER_FORMATS } from '@/utils/formatters'
 import {
   buildDirectionOptions,
   buildPayableCounterpartyOptions,
@@ -122,6 +123,9 @@ export function FinanceOverviewFilters({
                 aria-label={t('financeDetail.counterparty')}
                 value={state.keywordInput}
                 allowClear
+                prefix={
+                  <SearchOutlined className="module-filter-input-search-icon" />
+                }
                 placeholder={t('financeDetail.counterpartyPlaceholder')}
                 onChange={(event) => {
                   const value = event.target.value
@@ -145,7 +149,7 @@ export function FinanceOverviewFilters({
                 aria-label={t('financeDetail.dueDate')}
                 value={dayjs(state.asOfDate)}
                 allowClear={false}
-                format={DATE_PICKER_FORMATS}
+                format={FILTER_DATE_PICKER_FORMATS}
                 onChange={(value) => {
                   if (value) {
                     dispatch({

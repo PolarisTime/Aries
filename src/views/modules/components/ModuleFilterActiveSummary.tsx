@@ -1,9 +1,13 @@
-import { CloseOutlined } from '@ant-design/icons'
-import { Button } from 'antd'
+import { CloseOutlined, DownOutlined } from '@ant-design/icons'
+import { Button, Popover } from 'antd'
 import { isEqual } from 'es-toolkit'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { SearchParams } from '@/types/api-raw'
+import {
+  type ActiveFilterSummaryItem,
+  hasFilterValue,
+} from '@/views/modules/components/module-filter-summary-items'
 
 /** 数出口: 已生效筛选条件的项数(与 isEqual 口径一致, 供可见汇总与读屏共用)。 */
 export function countActiveFilters(
@@ -11,46 +15,84 @@ export function countActiveFilters(
   defaultFilters: SearchParams,
 ): number {
   return Object.entries(submittedFilters).filter(([key, value]) => {
-    if (!hasMeaningfulValue(value)) return false
+    if (!hasFilterValue(value)) return false
     return !(key in defaultFilters) || !isEqual(value, defaultFilters[key])
   }).length
-}
-
-function hasMeaningfulValue(value: unknown): boolean {
-  if (value === undefined || value === null || value === '') return false
-  if (Array.isArray(value))
-    return value.some((item) => hasMeaningfulValue(item))
-  return true
 }
 
 interface Props {
   submittedFilters: SearchParams
   defaultFilters: SearchParams
+  items?: readonly ActiveFilterSummaryItem[]
+  onRemoveItem?: (key: string) => void
   onClear: () => void
 }
 
 /**
- * 筛选生效提示: 「已筛选 N 项 · 清空」。
+ * 筛选生效提示（命令区轻徽章 + 点击展开明细浮层）。
  *
- * <p>为什么要有它: 筛选条件散落在 4~6 个 chip 与输入框里, 用户看不出"现在到底有几项
- * 在生效"。更关键的是 `docNo` 一类参数会由引用跳转写进 URL 并**自动填回筛选框** ——
- * 用户看到一串单号却不知道它是深链带来的, 只当是自己填过的(实测刷新后"只剩 1 条"的
- * 困惑正来自这里)。给出计数 + 一键清空, 状态来源才可见、可撤销。</p>
- *
- * <p>计数口径与「重置」按钮判定同源: 只算**与默认值不同**的条件, 默认日期范围不计入。
- * 因此 N = 0 时本提示不渲染, 不会把"默认筛选"误报成"用户筛选"。</p>
+ * <p>计数口径与「重置」按钮判定同源：只算与默认值不同的条件（N = 0 时不渲染）。
+ * 传入 `items` 时，点击轻徽章弹出明细浮层支持逐项清除；不传时退化为仅展示计数 + 清空按钮。</p>
  */
 export function ModuleFilterActiveSummary({
   submittedFilters,
   defaultFilters,
+  items,
+  onRemoveItem,
   onClear,
 }: Props) {
   const { t } = useTranslation()
+  const [popoverOpen, setPopoverOpen] = useState(false)
   const activeCount = useMemo(
     () => countActiveFilters(submittedFilters, defaultFilters),
     [submittedFilters, defaultFilters],
   )
   if (!activeCount) return null
+
+  const hasDetailItems = Boolean(items && items.length > 0)
+
+  const popoverContent = hasDetailItems ? (
+    <div className="module-filter-active-popover">
+      <div className="module-filter-active-popover-head">
+        <span>
+          {t('modules.filter.activeFilterCount', { count: activeCount })}
+        </span>
+        <Button
+          className="module-filter-active-clear"
+          type="link"
+          size="small"
+          onClick={() => {
+            setPopoverOpen(false)
+            onClear()
+          }}
+        >
+          {t('modules.filter.clearActiveFilters')}
+        </Button>
+      </div>
+      {items?.map((item) => (
+        <div className="module-filter-active-popover-row" key={item.key}>
+          <span className="module-filter-active-popover-text">
+            <span className="module-filter-active-popover-label">
+              {item.label}:
+            </span>
+            <span className="module-filter-active-popover-value">
+              {item.value}
+            </span>
+          </span>
+          {onRemoveItem ? (
+            <Button
+              type="text"
+              size="small"
+              className="module-filter-active-popover-remove"
+              aria-label={item.label}
+              icon={<CloseOutlined />}
+              onClick={() => onRemoveItem(item.key)}
+            />
+          ) : null}
+        </div>
+      ))}
+    </div>
+  ) : null
 
   return (
     <div
@@ -59,15 +101,43 @@ export function ModuleFilterActiveSummary({
       role="status"
       aria-live="polite"
     >
-      <span className="module-filter-active-summary-text">
-        {t('modules.filter.activeFilterCount', { count: activeCount })}
-      </span>
+      {hasDetailItems ? (
+        <Popover
+          trigger="click"
+          placement="bottomRight"
+          open={popoverOpen}
+          onOpenChange={setPopoverOpen}
+          content={popoverContent}
+        >
+          <button
+            type="button"
+            className="module-filter-active-summary-text module-filter-active-summary-trigger"
+            aria-expanded={popoverOpen}
+          >
+            <span className="module-filter-active-dot" aria-hidden="true" />
+            <span>
+              {t('modules.filter.activeFilterCount', { count: activeCount })}
+            </span>
+            <DownOutlined className="module-filter-active-caret" />
+          </button>
+        </Popover>
+      ) : (
+        <span className="module-filter-active-summary-text">
+          <span className="module-filter-active-dot" aria-hidden="true" />
+          <span>
+            {t('modules.filter.activeFilterCount', { count: activeCount })}
+          </span>
+        </span>
+      )}
       <Button
         className="module-filter-active-clear"
         type="link"
         size="small"
-        icon={<CloseOutlined />}
-        onClick={onClear}
+        icon={hasDetailItems ? undefined : <CloseOutlined />}
+        onClick={() => {
+          setPopoverOpen(false)
+          onClear()
+        }}
       >
         {t('modules.filter.clearActiveFilters')}
       </Button>

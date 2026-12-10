@@ -7,7 +7,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/i18n'
 import { fetchCustomerOptions } from '@/api/master/customer-options'
-import { fetchProjectOptions } from '@/api/master/project-options'
+import {
+  fetchAllEnabledProjectOptions,
+  fetchProjectOptions,
+} from '@/api/master/project-options'
 import {
   deleteSalesContract,
   listSalesContracts,
@@ -49,6 +52,7 @@ vi.mock('@/api/master/customer-options', () => ({
 }))
 vi.mock('@/api/master/project-options', () => ({
   fetchProjectOptions: vi.fn(),
+  fetchAllEnabledProjectOptions: vi.fn(),
 }))
 vi.mock('@/api/system/runtime-config', () => ({
   getRuntimeConfig: vi.fn(() =>
@@ -199,6 +203,7 @@ describe('SalesContractPage 销售合同页', () => {
     })
     vi.mocked(fetchCustomerOptions).mockResolvedValue([])
     vi.mocked(fetchProjectOptions).mockResolvedValue([])
+    vi.mocked(fetchAllEnabledProjectOptions).mockResolvedValue([])
     vi.mocked(updateSalesContractStatus).mockResolvedValue(
       contractRows[0] as never,
     )
@@ -389,5 +394,26 @@ describe('SalesContractPage 销售合同页', () => {
       open: false,
       recordId: '',
     })
+  })
+
+  it('未选客户时销售合同筛选区默认加载全部启用工程名称', async () => {
+    vi.mocked(fetchAllEnabledProjectOptions).mockResolvedValue([
+      {
+        id: '3001',
+        value: '3001',
+        label: '云潮筝鸣府',
+        customerId: '1001',
+        projectCode: 'XM001',
+        projectName: '云潮筝鸣府',
+        allowedBrands: [],
+        allowedMaterials: [],
+      },
+    ])
+
+    renderPage()
+    await flushAsync()
+
+    expect(fetchAllEnabledProjectOptions).toHaveBeenCalled()
+    expect(fetchProjectOptions).not.toHaveBeenCalled()
   })
 })

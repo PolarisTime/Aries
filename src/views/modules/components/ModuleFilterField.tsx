@@ -1,3 +1,4 @@
+import { SearchOutlined } from '@ant-design/icons'
 import { DatePicker, Input, Select } from 'antd'
 import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
@@ -12,7 +13,7 @@ import type {
   ModuleFilterOption,
 } from '@/types/module-page'
 import { buildFormControlId } from '@/utils/form-control-id'
-import { DATE_PICKER_FORMATS } from '@/utils/formatters'
+import { FILTER_DATE_PICKER_FORMATS } from '@/utils/formatters'
 import { asString } from '@/utils/type-narrowing'
 import type { ModuleDateRangePreset } from '@/views/modules/components/module-date-range'
 import { resolveFilterOptions } from '@/views/modules/components/module-filter-options'
@@ -26,6 +27,7 @@ interface Props {
   filters: SearchParams
   submittedFilters: SearchParams
   datePresets: readonly ModuleDateRangePreset[]
+  active?: boolean
   onUpdateFilter: (key: string, value: unknown) => void
   onCommitFilter: (key: string, value: unknown) => void
   onCommitTextFilter: (key: string, value: string) => void
@@ -38,12 +40,14 @@ function ModuleFilterSelectField({
   field,
   fieldId,
   filters,
+  active,
   projectOptions,
   onCommitFilter,
 }: {
   field: ModuleFilterDefinition
   fieldId: string
   filters: SearchParams
+  active?: boolean
   projectOptions: readonly ProjectOption[]
   onCommitFilter: (key: string, value: unknown) => void
 }) {
@@ -81,13 +85,17 @@ function ModuleFilterSelectField({
     pinnedTopOptions,
   })
 
+  const selectClassName = active
+    ? 'module-filter-control module-filter-control-active'
+    : 'module-filter-control'
+
   if (!smartDomain) {
     return (
       <Select
         id={fieldId}
         aria-label={field.label}
         allowClear
-        className="module-filter-control"
+        className={selectClassName}
         style={{ width: '100%' }}
         placeholder={allOptionLabel}
         value={value}
@@ -104,7 +112,7 @@ function ModuleFilterSelectField({
       id={fieldId}
       aria-label={field.label}
       allowClear
-      className="module-filter-control"
+      className={selectClassName}
       style={{ width: '100%' }}
       placeholder={allOptionLabel}
       value={value}
@@ -124,6 +132,7 @@ export function ModuleFilterField({
   filters,
   submittedFilters,
   datePresets,
+  active,
   onUpdateFilter,
   onCommitFilter,
   onCommitTextFilter,
@@ -138,6 +147,7 @@ export function ModuleFilterField({
         field={field}
         fieldId={fieldId}
         filters={filters}
+        active={active}
         projectOptions={projectOptions}
         onCommitFilter={onCommitFilter}
       />
@@ -150,6 +160,9 @@ export function ModuleFilterField({
       Array.isArray(value) && value.length === 2
         ? ([dayjs(String(value[0])), dayjs(String(value[1]))] as [Dayjs, Dayjs])
         : undefined
+    const rangeClassName = active
+      ? 'module-filter-control module-filter-control-range module-filter-control-active'
+      : 'module-filter-control module-filter-control-range'
 
     return (
       <DatePicker.RangePicker
@@ -158,9 +171,10 @@ export function ModuleFilterField({
           end: `${fieldId}-end`,
         }}
         aria-label={field.label}
-        className="module-filter-control module-filter-control-range"
+        className={rangeClassName}
         value={rangeValue}
-        format={DATE_PICKER_FORMATS}
+        format={FILTER_DATE_PICKER_FORMATS}
+        separator="–"
         presets={datePresets.map(({ label, value }) => ({ label, value }))}
         onChange={(dates) => {
           const nextValue =
@@ -174,15 +188,18 @@ export function ModuleFilterField({
   }
 
   const committedValue = asString(submittedFilters[field.key])
+  const inputClassName = active
+    ? 'module-filter-control module-filter-control-input module-filter-control-active'
+    : 'module-filter-control module-filter-control-input'
 
   return (
     <Input
       id={fieldId}
       name={field.key}
       allowClear
+      className={inputClassName}
       style={{ width: '100%' }}
-      aria-keyshortcuts="Enter"
-      suffix={<kbd className="keyboard-shortcut-hint">Enter</kbd>}
+      prefix={<SearchOutlined className="module-filter-input-search-icon" />}
       placeholder={
         field.placeholder ||
         t('modules.filter.inputPlaceholder', { label: field.label })

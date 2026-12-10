@@ -64,6 +64,14 @@ describe('ModuleFilterField —— 下拉筛选只有一层', () => {
         dispatchEvent: () => false,
       })
     }
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
     ;(
       globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = true
@@ -78,6 +86,7 @@ describe('ModuleFilterField —— 下拉筛选只有一层', () => {
     container?.remove()
     container = null
     root = null
+    vi.unstubAllGlobals()
   })
 
   it('控件本身就是 Select：不再套 chip 按钮与弹层', async () => {
@@ -108,5 +117,48 @@ describe('ModuleFilterField —— 下拉筛选只有一层', () => {
     // 点击选项在 jsdom 里受 rc-virtual-list 尺寸限制，这里直接锁转换口 + 上面的渲染断言
     expect(normalizeAllOptionValue(SEGMENTED_ALL_VALUE)).toBeUndefined()
     expect(normalizeAllOptionValue('c2')).toBe('c2')
+  })
+
+  it('日期区间使用紧凑 ISO 格式与短连接符，输入框使用前缀搜索图标替代 Enter 键帽', async () => {
+    await renderField({
+      field: {
+        key: 'deliveryDate',
+        label: '送货日期',
+        type: 'dateRange',
+      },
+      filters: { deliveryDate: ['2026-09-08', '2027-01-08'] },
+    })
+
+    const dateInputs = Array.from(
+      container?.querySelectorAll<HTMLInputElement>(
+        '.ant-picker-input input',
+      ) ?? [],
+    ).map((input) => input.value)
+    expect(dateInputs).toEqual(['2026-09-08', '2027-01-08'])
+    expect(
+      container?.querySelector('.ant-picker-range-separator')?.textContent,
+    ).toBe('–')
+
+    act(() => {
+      root?.unmount()
+    })
+    container?.remove()
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    await renderField({
+      field: {
+        key: 'orderNo',
+        label: '单据编号',
+        type: 'input',
+      },
+      active: true,
+    })
+    expect(container?.querySelector('.keyboard-shortcut-hint')).toBeNull()
+    expect(
+      container?.querySelector('.module-filter-input-search-icon'),
+    ).not.toBeNull()
+    expect(
+      container?.querySelector('.module-filter-control-active'),
+    ).not.toBeNull()
   })
 })

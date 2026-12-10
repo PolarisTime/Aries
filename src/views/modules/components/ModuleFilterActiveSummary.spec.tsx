@@ -86,6 +86,14 @@ describe('ModuleFilterActiveSummary —— 可见提示', () => {
 
   beforeEach(async () => {
     await i18n.changeLanguage('zh-CN')
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
     ;(
       globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = true
@@ -97,6 +105,7 @@ describe('ModuleFilterActiveSummary —— 可见提示', () => {
   afterEach(() => {
     act(() => root.unmount())
     container.remove()
+    vi.unstubAllGlobals()
   })
 
   function render(props: {
@@ -151,6 +160,43 @@ describe('ModuleFilterActiveSummary —— 可见提示', () => {
       button?.click()
     })
     expect(onClear).toHaveBeenCalledTimes(1)
+  })
+
+  it('传入 items 时点击轻徽章展开条件清单并支持单项清除', async () => {
+    const onRemoveItem = vi.fn()
+    act(() => {
+      root.render(
+        createElement(ModuleFilterActiveSummary, {
+          submittedFilters: { ...DEFAULT_FILTERS, status: 'AUDITED' },
+          defaultFilters: DEFAULT_FILTERS,
+          items: [{ key: 'status', label: '单据状态', value: '已审核' }],
+          onRemoveItem,
+          onClear: vi.fn(),
+        }),
+      )
+    })
+
+    const trigger = container.querySelector<HTMLButtonElement>(
+      '.module-filter-active-summary-trigger',
+    )
+    expect(trigger).not.toBeNull()
+
+    await act(async () => {
+      trigger?.click()
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+
+    const popover = document.body.querySelector('.module-filter-active-popover')
+    expect(popover?.textContent).toContain('单据状态:')
+    expect(popover?.textContent).toContain('已审核')
+
+    const removeBtn = popover?.querySelector<HTMLButtonElement>(
+      'button[aria-label="单据状态"]',
+    )
+    act(() => {
+      removeBtn?.click()
+    })
+    expect(onRemoveItem).toHaveBeenCalledWith('status')
   })
 
   it('英文界面使用英文文案', async () => {

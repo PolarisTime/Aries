@@ -1614,12 +1614,11 @@ button,
 }
 
 /*
- * 命令区（新增 / 列设置 / 刷新）：上 12px、下 16px。
- * 原来下边距只有 4px，按钮底边几乎贴着表格表头，看起来像按钮压在表头上。
+ * 命令区（新增 / 列设置 / 刷新）：上 8px、下 12px，与上方方案 A 紧凑筛选区节奏一致。
  */
 .module-grid-command-region {
   flex: 0 0 auto;
-  padding: var(--space-sm) var(--space-md) var(--space-md);
+  padding: var(--space-xs) var(--space-md) var(--space-sm);
   background: var(--theme-surface);
   border-bottom: 1px solid var(--theme-border-subtle);
 }
@@ -2536,9 +2535,59 @@ button,
 .module-filter-top {
   display: flex;
   align-items: flex-start;
-  /* 字段区与右侧按钮列之间 24px：两者是靠右的一列，留 16px 会显得贴在一起 */
-  gap: var(--space-xl);
-  padding: var(--space-md) var(--space-md) var(--space-md);
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+}
+
+/* 方案 A · QueryFilter 网格尾格收口 */
+.module-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-sm) var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  align-items: center;
+  min-width: 0;
+}
+
+.module-filter-grid--four-inline {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+}
+
+.module-filter-tail-actions {
+  grid-column: -2 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+  white-space: nowrap;
+}
+
+.module-filter-grid--four-inline > .module-filter-tail-actions {
+  grid-column: auto;
+}
+
+@media (max-width: 1100px) {
+  .module-filter-grid,
+  .module-filter-grid--four-inline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .module-filter-grid--four-inline > .module-filter-tail-actions {
+    grid-column: -2 / -1;
+  }
+}
+
+@media (max-width: 768px) {
+  .module-filter-grid,
+  .module-filter-grid--four-inline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .module-filter-tail-actions,
+  .module-filter-grid--four-inline > .module-filter-tail-actions {
+    grid-column: auto;
+    justify-content: flex-end;
+  }
 }
 
 /*
@@ -2594,7 +2643,7 @@ button,
   width: auto;
 }
 
-@media (max-width: 1440px) {
+@media (max-width: 1024px) {
   .module-filter-top:has(> .module-filter-top-actions--inline) {
     flex-direction: column;
     align-items: stretch;
@@ -2611,19 +2660,21 @@ button,
  * 展开/收起与「重置」同款：两者是同一层的次级动作，视觉上应该是一对。
  * 与 `.module-filter-reset-button` 用同一组声明（边框色 + 次要文字色）。
  */
-.module-filter-top-actions > .module-filter-toggle-button {
+/* 展开按钮与重置保持同一层级的次级描边风格 */
+.module-filter-top-actions > .module-filter-toggle-button,
+.module-filter-tail-actions > .module-filter-toggle-button {
   border-color: var(--ant-color-border);
   color: var(--ant-color-text-secondary);
 }
 
-/* 动作行（快捷筛选 / 查询 / 重置）：字段区之下单独一行，右对齐 */
+/* 快捷筛选行（仅在配置了 quickFilters 时渲染） */
 .module-filter-form-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-sm) var(--space-md);
-  padding: var(--space-sm) var(--space-md);
+  padding: var(--space-xxs) var(--space-md);
 }
 
 /* 窄屏退成 2 列：4 列在 768px 以下每格不足 160px，日期区间会被截断 */
@@ -2634,31 +2685,18 @@ button,
 }
 
 /*
- * 单个筛选项：填满所在网格列。`display:flex`（不是 inline-flex）才能吃满格子宽度，
- * 否则控件仍按内容宽度收缩，四列的控件左右边缘又对不齐。
+ * 单个筛选项：左置自适应标签 + 控件吃满剩余列宽，对齐 16px 左轴线。
  */
 .module-filter-field {
   display: flex;
   align-items: center;
-  /* 字段名 ↔ 控件 12px：8px 时标签与控件贴得太近，长标签像控件的一部分 */
-  gap: var(--space-sm);
+  gap: var(--space-xs);
   min-width: 0;
 }
 
-/*
- * 字段名固定轨道 + **右对齐**。
- *
- * 依据（表单标签对齐方式的通行结论）：一行放多个条件时，左对齐会让控件起点随标签
- * 字数跳动，眼睛要在标签与控件之间来回找；右对齐后同一列的控件左边缘是一条直线，
- * 标签的右边缘也连成一条线，扫视路径最短。顶对齐虽然更快，但会把筛选区高度翻倍。
- *
- * 轨道宽度取 104px（中文 5 字 + 冒号留白），超出的标签用省略号收，不换行。
- */
 .module-filter-field > .module-filter-field-label {
-  flex: 0 0 var(--module-filter-label-width, 104px);
-  overflow: hidden;
-  text-align: right;
-  text-overflow: ellipsis;
+  flex: 0 0 auto;
+  text-align: left;
 }
 
 /* 控件自己吃满剩余的列宽 */
@@ -2692,48 +2730,45 @@ button,
 }
 
 .module-filter-control-input.ant-input-affix-wrapper {
-  width: 180px;
-  padding-inline: var(--space-sm);
+  width: 100%;
+  padding-inline: var(--space-xs);
 }
 
-/*
- * 日期区间要放得下「2026年07月26日 → 2026年11月26日」两端完整日期：
- * 宽度定在字段上、区间控件填充 100%，否则它按 antd 默认宽度收缩，每个输入框只有 ~85px，
- * 日期会从中间被截断（实测 "2026年07月27[" 这种断字）。
- * 364 = 标签「交货日期」48 + 间隙 8 + 区间控件 308（两侧日期各 ~117 + 图标与内边距）——
- * 106px 时日期还差几像素被截，取 117 才完整显示。
- */
-/*
- * 日期区间：宽度改由网格列宽决定（不再写死 364px）。
- * 四列等宽下每列约 300-380px，标签固定 104px + 区间控件吃满剩余，日期仍能完整显示；
- * 2 列时更宽。1420px 以下列宽不足时由下方媒体查询降到 2 列。
- */
+.module-filter-input-search-icon {
+  color: var(--theme-text-muted);
+}
+
+/* 单列紧凑 ISO 日期区间，内部居中双槽消除空白洞 */
 .module-filter-field-range {
   width: auto;
 }
 
-/*
- * 日期区间占两列，但控件限宽 520px：两列全宽（~600px）会把起止日期拉到相隔半屏，
- * 看起来像两个独立输入框。限宽后多出来的宽度落在行尾，不会夹在字段之间。
- */
-.module-filter-field-range > .ant-picker,
-.module-filter-field-range > .module-filter-control {
-  max-width: 520px;
-}
-
-/*
- * 日期区间也走同一条 104px 标签轨道：单独按字数自然宽会让它所在列的控件起点
- * 比相邻列偏左 50px，一眼就能看出没对齐。占 2 列后控件仍剩 ~560px，两个完整日期放得下。
- */
 .module-filter-field-range > .module-filter-field-label {
-  flex: 0 0 var(--module-filter-label-width, 104px);
-  overflow: hidden;
-  text-align: right;
-  text-overflow: ellipsis;
+  flex: 0 0 auto;
+  text-align: left;
 }
 
 .module-filter-field .ant-picker {
   width: 100%;
+}
+
+.module-filter-field .ant-picker input {
+  font-variant-numeric: tabular-nums;
+}
+
+.module-filter-field .ant-picker-range {
+  width: 100%;
+  padding-inline: var(--space-xs);
+}
+
+.module-filter-field .ant-picker-range .ant-picker-input > input {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.module-filter-field .ant-picker-range .ant-picker-range-separator {
+  padding: 0 2px;
+  color: var(--theme-text-muted);
 }
 
 .module-filter-field .ant-select .ant-select-selector {
@@ -2777,7 +2812,15 @@ button,
 .module-filter-chip.module-filter-control-active,
 .module-filter-control-active {
   color: var(--theme-primary-text);
-  border-color: var(--theme-primary);
+  border-color: var(--ant-color-primary-border, var(--theme-primary));
+  background: var(--theme-primary-soft);
+}
+
+.module-filter-control-active.ant-input-affix-wrapper,
+.module-filter-control-active.ant-picker,
+.module-filter-control-active.ant-select .ant-select-selector {
+  border-color: var(--ant-color-primary-border, var(--theme-primary));
+  background: var(--theme-primary-soft);
 }
 
 .module-filter-chip-value {
@@ -2910,13 +2953,14 @@ button,
 
 .module-table-refresh-button.ant-btn {
   display: inline-flex;
-  flex: 0 0 var(--app-control-height);
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: var(--app-control-height);
+  width: auto;
   min-width: var(--app-control-height);
   height: var(--app-control-height);
-  padding: 0;
+  padding: 0 var(--space-sm);
+  white-space: nowrap;
 }
 
 .module-table-shell {

@@ -174,13 +174,20 @@ export function resolveMasterOptionRequirements(
   return requirements
 }
 
+export interface UseMasterOptionsConfig {
+  /** 允许在未选择客户时也拉取全部启用项目（如列表筛选区）。 */
+  loadAllProjectsWithoutCustomer?: boolean
+}
+
 export function useMasterOptions(
   requirements: MasterOptionRequirements = {},
   enabled = true,
   customerId?: EntityId,
+  options?: UseMasterOptionsConfig,
 ) {
   const token = useAuthStore((s) => s.token)
   const normalizedRequirements = normalizeMasterOptionRequirements(requirements)
+  const loadAllProjects = Boolean(options?.loadAllProjectsWithoutCustomer)
 
   const queryEnabled = enabled && Boolean(token)
   // 「总开关 && 该主数据被需要」收敛成一次调用: 否则 10 个 useQuery 会摊开
@@ -250,10 +257,23 @@ export function useMasterOptions(
     staleTime: STALE_MASTER_OPTIONS,
   })
 
+  const projectQueryKey = customerId
+    ? QUERY_KEYS.masterOptions.project(customerId)
+    : loadAllProjects
+      ? QUERY_KEYS.masterOptions.projectBase
+      : QUERY_KEYS.masterOptions.project('none')
+
   const { data: projects = [], isLoading: projectsLoading } = useQuery({
-    queryKey: QUERY_KEYS.masterOptions.project(customerId || 'none'),
-    queryFn: () => fetchProjectOptionsFor(customerId),
-    enabled: supports(normalizedRequirements.projects && Boolean(customerId)),
+    queryKey: projectQueryKey,
+    queryFn: ({ signal }) =>
+      fetchProjectOptionsFor(customerId, {
+        loadAllWithoutCustomer: loadAllProjects,
+        signal,
+      }),
+    enabled: supports(
+      normalizedRequirements.projects &&
+        (Boolean(customerId) || loadAllProjects),
+    ),
     staleTime: STALE_MASTER_OPTIONS,
   })
 

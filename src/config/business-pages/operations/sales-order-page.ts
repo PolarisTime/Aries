@@ -235,11 +235,6 @@ export const salesOrdersPageConfig: ModulePageConfig = {
       row: 1,
     },
     {
-      /*
-       * 日期区间占 2 列，且**排在行尾**：它比其它字段宽（需要放下两个完整日期），
-       * 放在行中会让右侧剩下的空白夹在字段之间、看起来像少了一个控件；
-       * 放在行尾时多出来的宽度就落在行的右边界上。
-       */
       key: 'deliveryDate',
       label: i18next.t('modules.pages.salesOrder.filterDeliveryDate'),
       type: 'dateRange',
@@ -248,7 +243,6 @@ export const salesOrdersPageConfig: ModulePageConfig = {
         monthsAfter: 1,
       },
       row: 1,
-      span: 2,
     },
     {
       key: 'customerId',

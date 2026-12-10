@@ -1,10 +1,11 @@
-import { ReloadOutlined } from '@ant-design/icons'
+import { ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { Button, DatePicker, Input, Select, Tooltip } from 'antd'
 import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
 import { useTranslation } from 'react-i18next'
+import { ModuleResetButton } from '@/components/ModuleResetButton'
 import { useSmartSelect } from '@/hooks/useSmartSelect'
-import { DATE_PICKER_FORMATS } from '@/utils/formatters'
+import { FILTER_DATE_PICKER_FORMATS } from '@/utils/formatters'
 
 export interface SelectOption {
   value: string
@@ -55,6 +56,9 @@ export function InventoryBalancesFilters({
                 aria-label={t('inventory.filters.keyword')}
                 value={keywordInput}
                 allowClear
+                prefix={
+                  <SearchOutlined className="module-filter-input-search-icon" />
+                }
                 placeholder={t('inventory.filters.balanceKeywordPlaceholder')}
                 onChange={(event) => onKeywordInputChange(event.target.value)}
                 onBlur={(event) => onKeywordCommit(event.target.value)}
@@ -152,6 +156,9 @@ export function InventoryTransactionsFilters({
                 aria-label={t('inventory.filters.keyword')}
                 value={keywordInput}
                 allowClear
+                prefix={
+                  <SearchOutlined className="module-filter-input-search-icon" />
+                }
                 placeholder={t(
                   'inventory.filters.transactionKeywordPlaceholder',
                 )}
@@ -194,19 +201,15 @@ export function InventoryTransactionsFilters({
                 onChange={(value) => onTransactionTypeChange(value)}
               />
             </div>
-          </div>
-          <div className="module-filter-row">
-            <div
-              className="module-filter-field module-filter-field-range"
-              style={{ gridColumn: 'span 2' }}
-            >
+            <div className="module-filter-field module-filter-field-range">
               <span className="module-filter-field-label">
                 {t('inventory.filters.occurredAt')}
               </span>
               <DatePicker.RangePicker
                 aria-label={t('inventory.filters.occurredAt')}
                 value={dateRangeValue}
-                format={DATE_PICKER_FORMATS}
+                format={FILTER_DATE_PICKER_FORMATS}
+                separator="–"
                 onChange={(dates) =>
                   onDateRangeChange(
                     dates?.[0]?.format('YYYY-MM-DD'),
@@ -239,7 +242,7 @@ function FilterActions({
   const { t } = useTranslation()
   return (
     <div className="module-filter-top-actions module-filter-top-actions--inline finance-filter-actions">
-      <Button onClick={onReset}>{t('common.reset')}</Button>
+      <ModuleResetButton onClick={onReset} />
       <Tooltip title={t('common.refresh')}>
         <span>
           <Button

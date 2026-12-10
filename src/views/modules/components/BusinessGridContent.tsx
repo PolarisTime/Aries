@@ -16,10 +16,15 @@ import type {
 } from '@/types/module-page'
 import { BusinessGridTable } from '@/views/modules/components/BusinessGridTable'
 import { ColumnSettingsPopover } from '@/views/modules/components/ColumnSettingsPopover'
-import { ModuleFilterActiveSummary } from '@/views/modules/components/ModuleFilterActiveSummary'
+import {
+  countActiveFilters,
+  ModuleFilterActiveSummary,
+} from '@/views/modules/components/ModuleFilterActiveSummary'
 import { ModuleFilterToolbar } from '@/views/modules/components/ModuleFilterToolbar'
 import { ModuleTablePagination } from '@/views/modules/components/ModuleTablePagination'
 import { ModuleTableToolbar } from '@/views/modules/components/ModuleTableToolbar'
+import { buildActiveFilterSummaryItems } from '@/views/modules/components/module-filter-summary-items'
+import { buildNextFilters } from '@/views/modules/components/module-filter-utils'
 
 interface Props {
   moduleKey: string
@@ -149,6 +154,53 @@ export function BusinessGridContent({
     onClearRouteFilters?.()
     onReset()
   }
+  const activeFilterItems = useMemo(
+    () =>
+      buildActiveFilterSummaryItems({
+        config,
+        submittedFilters,
+        defaultFilters,
+        t,
+      }),
+    [config, submittedFilters, defaultFilters, t],
+  )
+  const handleRemoveActiveFilter = useCallback(
+    (key: string) => {
+      const field = config.filters.find((candidate) => candidate.key === key)
+      const resetKeys = field?.resetKeysOnChange ?? []
+      const defaultValue = defaultFilters[key]
+      const nextFilters = buildNextFilters(
+        submittedFilters,
+        key,
+        defaultValue,
+        resetKeys,
+      )
+      for (const resetKey of resetKeys) {
+        if (resetKey in defaultFilters) {
+          nextFilters[resetKey] = defaultFilters[resetKey]
+          onUpdateFilter(resetKey, defaultFilters[resetKey])
+        } else {
+          onUpdateFilter(resetKey, undefined)
+        }
+      }
+      onUpdateFilter(key, defaultValue)
+      if (countActiveFilters(nextFilters, defaultFilters) === 0) {
+        onClearRouteFilters?.()
+        onReset()
+        return
+      }
+      onApplyFilters(nextFilters)
+    },
+    [
+      config.filters,
+      defaultFilters,
+      onApplyFilters,
+      onClearRouteFilters,
+      onReset,
+      onUpdateFilter,
+      submittedFilters,
+    ],
+  )
   /*
    * 汇总口径必须显式带标签: 勾选行后数据源会从"本页"换成"仅选中",
    * 静默换数会让「单据数量」在同一屏读出两个数(见 buildScopedOverview)。
@@ -260,6 +312,8 @@ export function BusinessGridContent({
             <ModuleFilterActiveSummary
               submittedFilters={submittedFilters}
               defaultFilters={defaultFilters}
+              items={activeFilterItems}
+              onRemoveItem={handleRemoveActiveFilter}
               onClear={handleResetFilters}
             />
           }

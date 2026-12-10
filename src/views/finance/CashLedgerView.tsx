@@ -4,6 +4,7 @@ import {
   DownOutlined,
   FilterOutlined,
   ReloadOutlined,
+  SearchOutlined,
   UpOutlined,
 } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
@@ -46,7 +47,7 @@ import { useModuleDisplaySupport } from '@/hooks/useModuleDisplaySupport'
 import { useSmartSelect } from '@/hooks/useSmartSelect'
 import type { SmartSelectDomain } from '@/module-system/core/smart-select-domain-tag'
 import { message } from '@/utils/antd-app'
-import { DATE_PICKER_FORMATS } from '@/utils/formatters'
+import { FILTER_DATE_PICKER_FORMATS } from '@/utils/formatters'
 import {
   type CashLedgerAction,
   type CashLedgerState,
@@ -322,17 +323,15 @@ function CashLedgerWorkspace({ model }: { model: CashLedgerWorkspaceModel }) {
                       }}
                     />
                   </div>
-                  <div
-                    className="module-filter-field module-filter-field-range"
-                    style={{ gridColumn: 'span 2' }}
-                  >
+                  <div className="module-filter-field module-filter-field-range">
                     <span className="module-filter-field-label">
                       {t('financeDetail.colBusinessDate')}
                     </span>
                     <DatePicker.RangePicker
                       aria-label={t('financeDetail.colBusinessDate')}
                       value={dateRangeValue}
-                      format={DATE_PICKER_FORMATS}
+                      format={FILTER_DATE_PICKER_FORMATS}
+                      separator="–"
                       onChange={(dates) => {
                         model.dispatch({
                           type: 'date-range-changed',
@@ -350,6 +349,9 @@ function CashLedgerWorkspace({ model }: { model: CashLedgerWorkspaceModel }) {
                       aria-label={t('financeDetail.keyword')}
                       value={model.state.keywordInput}
                       allowClear
+                      prefix={
+                        <SearchOutlined className="module-filter-input-search-icon" />
+                      }
                       placeholder={t('financeDetail.keywordPlaceholder')}
                       onChange={(event) => {
                         model.dispatch({

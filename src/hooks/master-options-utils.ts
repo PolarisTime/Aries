@@ -1,4 +1,5 @@
 import {
+  fetchAllEnabledProjectOptions,
   fetchProjectOptions,
   type ProjectOption,
 } from '@/api/master/project-options'
@@ -33,9 +34,18 @@ export function normalizeMasterOptionRequirements(
   }
 }
 
-/** 未选择客户时不发请求(返回空数组), 选客户后才按客户拉项目下拉。 */
+/** 选客户后按客户拉项目下拉；仅当调用方显式允许未选客户时才加载全部启用项目。 */
 export function fetchProjectOptionsFor(
   customerId?: EntityId,
+  options?: {
+    loadAllWithoutCustomer?: boolean
+    signal?: AbortSignal
+  },
 ): Promise<ProjectOption[]> {
-  return customerId ? fetchProjectOptions(customerId) : Promise.resolve([])
+  if (customerId) {
+    return fetchProjectOptions(customerId)
+  }
+  return options?.loadAllWithoutCustomer
+    ? fetchAllEnabledProjectOptions(options.signal)
+    : Promise.resolve([])
 }

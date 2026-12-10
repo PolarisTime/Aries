@@ -1,4 +1,4 @@
-import { EyeOutlined, PlusOutlined } from '@ant-design/icons'
+import { EyeOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons'
 import { Button, Input, Select, Space } from 'antd'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -8,6 +8,7 @@ import type {
   SalesContractResponse,
   SalesContractStatus,
 } from '@/api/sales/sales-contracts'
+import { ModuleResetButton } from '@/components/ModuleResetButton'
 import { ModuleTableUtilities } from '@/components/ModuleTableUtilities'
 import { useSmartSelect } from '@/hooks/useSmartSelect'
 import {
@@ -120,6 +121,9 @@ export function SalesContractFilterToolbar({
                 <Input
                   aria-label={t('modules.filter.keyword')}
                   allowClear
+                  prefix={
+                    <SearchOutlined className="module-filter-input-search-icon" />
+                  }
                   placeholder={t(
                     'modules.pages.salesContract.placeholderKeyword',
                   )}
@@ -182,10 +186,15 @@ export function SalesContractFilterToolbar({
             </div>
           </div>
           <div className="module-filter-top-actions module-filter-top-actions--inline">
-            <Button type="primary" onClick={onSearch}>
+            <ModuleResetButton onClick={onResetFilters} />
+            <Button
+              color="primary"
+              variant="filled"
+              icon={<SearchOutlined />}
+              onClick={onSearch}
+            >
               {t('common.search')}
             </Button>
-            <Button onClick={onResetFilters}>{t('common.reset')}</Button>
           </div>
         </div>
       </div>
