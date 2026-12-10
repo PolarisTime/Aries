@@ -1,3 +1,11 @@
+# [16.12.0](https://github.com/PolarisTime/Aries/compare/v16.11.0...v16.12.0) (2026-12-10)
+
+
+### Features
+
+* **project:** 取消项目资料多分页向导改为单页分区表单 ([67844f4](https://github.com/PolarisTime/Aries/commit/67844f40cd9be55b5c09654078edc37b0cf34865))
+* **ui:** 按方案A重构列表筛选区与命令区并支持未选客户直选工程 ([f5e1c67](https://github.com/PolarisTime/Aries/commit/f5e1c67b3895665cd90f0e06f45a5c28ca677c8b))
+
 # [16.11.0](https://github.com/PolarisTime/Aries/compare/v16.10.1...v16.11.0) (2026-12-09)
 
 
