@@ -319,21 +319,12 @@ const projectPageConfig: ModulePageConfig = {
    * project_address 255 / remark 255。客户、结算主体、状态、取价策略等都是受控取值，不声明 maxLength。
    */
   /*
-   * 三步录入向导：26 个字段拆成均衡的三段，每步 5 行左右、标题与步内区块一一对应：
-   * 1. 基本信息（9 字段：必填与档案主信息）；
-   * 2. 取价与价格规定（取价规则 8 字段 + 价格规定独立清单）；
-   * 3. 范围与比价配置（允许范围 4 字段 + 比价配置 4 字段）。
+   * 单页分区表单：基本信息（9 字段）→ 取价规则（8 字段）→ 价格规定 → 允许范围 → 比价配置；
+   * 常规短字段按 4 列等宽排布，长清单整行，范围/开关按 12+12 成对。
    */
-  formSteps: [
-    { title: i18next.t('modules.formSections.basic') },
-    { title: i18next.t('modules.pages.project.stepPricingAndRules') },
-    { title: i18next.t('modules.pages.project.stepScopeAndQuote') },
-  ],
   formFields: [
     {
       key: 'projectCode',
-      colSpan: 12,
-      formStep: 1,
       section: i18next.t('modules.formSections.basic'),
       label: i18next.t('modules.pages.project.projectCode'),
       type: 'input',
@@ -347,8 +338,6 @@ const projectPageConfig: ModulePageConfig = {
     },
     {
       key: 'projectName',
-      colSpan: 12,
-      formStep: 1,
       section: i18next.t('modules.formSections.basic'),
       label: i18next.t('modules.pages.project.projectName'),
       type: 'input',
@@ -358,8 +347,6 @@ const projectPageConfig: ModulePageConfig = {
     },
     {
       key: 'projectNameAbbr',
-      colSpan: 12,
-      formStep: 1,
       section: i18next.t('modules.formSections.basic'),
       label: i18next.t('modules.pages.project.projectNameAbbr'),
       type: 'input',
@@ -368,8 +355,6 @@ const projectPageConfig: ModulePageConfig = {
     },
     {
       key: 'customerId',
-      colSpan: 12,
-      formStep: 1,
       section: i18next.t('modules.formSections.basic'),
       label: i18next.t('modules.pages.project.customer'),
       type: 'select',
@@ -380,8 +365,6 @@ const projectPageConfig: ModulePageConfig = {
     },
     {
       key: 'settlementCompanyId',
-      colSpan: 12,
-      formStep: 1,
       section: i18next.t('modules.formSections.basic'),
       label: i18next.t('modules.pages.project.settlementCompany'),
       type: 'select',
@@ -392,8 +375,6 @@ const projectPageConfig: ModulePageConfig = {
     },
     {
       key: 'projectManager',
-      colSpan: 12,
-      formStep: 1,
       section: i18next.t('modules.formSections.basic'),
       label: i18next.t('modules.pages.project.projectManager'),
       type: 'input',
@@ -402,8 +383,6 @@ const projectPageConfig: ModulePageConfig = {
     },
     {
       key: 'projectAddress',
-      colSpan: 12,
-      formStep: 1,
       section: i18next.t('modules.formSections.basic'),
       label: i18next.t('modules.pages.project.projectAddress'),
       type: 'input',
@@ -412,8 +391,6 @@ const projectPageConfig: ModulePageConfig = {
     },
     {
       key: 'status',
-      colSpan: 12,
-      formStep: 1,
       section: i18next.t('modules.formSections.basic'),
       label: i18next.t('modules.columns.status'),
       type: 'select',
@@ -423,7 +400,6 @@ const projectPageConfig: ModulePageConfig = {
     },
     {
       key: 'remark',
-      formStep: 1,
       section: i18next.t('modules.formSections.basic'),
       label: i18next.t('modules.columns.remark'),
       type: 'textarea',
@@ -439,8 +415,6 @@ const projectPageConfig: ModulePageConfig = {
      */
     {
       key: 'quoteSource',
-      colSpan: 12,
-      formStep: 2,
       label: i18next.t('modules.pages.project.quoteSource'),
       type: 'select',
       defaultValue: 'MYSTEEL',
@@ -450,8 +424,6 @@ const projectPageConfig: ModulePageConfig = {
     },
     {
       key: 'quoteRegion',
-      colSpan: 12,
-      formStep: 2,
       label: i18next.t('modules.pages.project.quoteRegion'),
       type: 'select',
       // 选项来自 runtime-config 的 business.quoteRegions（resolveQuoteRegions 负责 trim/去重/兜底）；
@@ -463,8 +435,6 @@ const projectPageConfig: ModulePageConfig = {
     },
     {
       key: 'priceDateBasis',
-      colSpan: 12,
-      formStep: 2,
       label: i18next.t('modules.pages.project.priceDateBasis'),
       type: 'select',
       defaultValue: DEFAULT_PRICE_DATE_BASIS,
@@ -476,8 +446,6 @@ const projectPageConfig: ModulePageConfig = {
     },
     {
       key: 'priceDateOffsetDays',
-      colSpan: 12,
-      formStep: 2,
       label: i18next.t('modules.pages.project.priceDateOffsetDays'),
       type: 'number',
       defaultValue: 0,
@@ -495,8 +463,6 @@ const projectPageConfig: ModulePageConfig = {
     },
     {
       key: 'priceClosedSettleDirection',
-      colSpan: 12,
-      formStep: 2,
       label: i18next.t('modules.pages.project.priceClosedSettleDirection'),
       type: 'select',
       defaultValue: DEFAULT_PRICE_CLOSED_SETTLE_DIRECTION,
@@ -513,8 +479,6 @@ const projectPageConfig: ModulePageConfig = {
     },
     {
       key: 'priceClosedSettleDays',
-      colSpan: 12,
-      formStep: 2,
       label: i18next.t('modules.pages.project.priceClosedSettleDays'),
       type: 'number',
       defaultValue: DEFAULT_PRICE_CLOSED_SETTLE_DAYS,
@@ -531,8 +495,6 @@ const projectPageConfig: ModulePageConfig = {
     },
     {
       key: 'pricePeriodPolicy',
-      colSpan: 12,
-      formStep: 2,
       label: i18next.t('modules.pages.project.pricePeriodPolicy'),
       type: 'select',
       defaultValue: DEFAULT_PRICE_PERIOD_POLICY,
@@ -544,8 +506,6 @@ const projectPageConfig: ModulePageConfig = {
     },
     {
       key: 'pricePeriodFixed',
-      colSpan: 12,
-      formStep: 2,
       label: i18next.t('modules.pages.project.pricePeriodFixed'),
       type: 'select',
       allowClear: true,
@@ -575,7 +535,6 @@ const projectPageConfig: ModulePageConfig = {
     {
       key: 'priceRules',
       colSpan: 24,
-      formStep: 2,
       label: i18next.t('priceRule.title'),
       // 只为表单项样式/占位口径；实际控件由 render 接管（同「每品牌启用品种」的做法）
       type: 'multiSelect',
@@ -603,7 +562,6 @@ const projectPageConfig: ModulePageConfig = {
     {
       key: 'allowedBrands',
       colSpan: 12,
-      formStep: 3,
       label: i18next.t('modules.pages.project.allowedBrands'),
       type: 'multiSelect',
       options: getBrandOptions,
@@ -616,7 +574,6 @@ const projectPageConfig: ModulePageConfig = {
     {
       key: 'allowedBrandSeverity',
       colSpan: 12,
-      formStep: 3,
       label: i18next.t('modules.pages.project.scopeEnforcementBrand'),
       // 标签已含「品牌」，占位再用默认模板会变成「请选择品牌处理方式」
       placeholder: i18next.t(
@@ -633,7 +590,6 @@ const projectPageConfig: ModulePageConfig = {
     {
       key: 'allowedMaterials',
       colSpan: 12,
-      formStep: 3,
       label: i18next.t('modules.pages.project.allowedMaterials'),
       type: 'multiSelect',
       options: materialGradeOptions,
@@ -646,7 +602,6 @@ const projectPageConfig: ModulePageConfig = {
     {
       key: 'allowedMaterialSeverity',
       colSpan: 12,
-      formStep: 3,
       label: i18next.t('modules.pages.project.scopeEnforcementMaterial'),
       placeholder: i18next.t(
         'modules.pages.project.scopeEnforcementPlaceholder',
@@ -669,7 +624,6 @@ const projectPageConfig: ModulePageConfig = {
     {
       key: 'quoteBrandCategories',
       colSpan: 24,
-      formStep: 3,
       label: i18next.t('modules.pages.project.quoteBrandCategories'),
       // 实际控件由 render 接管（品牌 × 品类矩阵）；type 只决定表单项样式与占位口径
       type: 'multiSelect',
@@ -687,7 +641,6 @@ const projectPageConfig: ModulePageConfig = {
     {
       key: 'quoteProducts',
       colSpan: 24,
-      formStep: 3,
       label: i18next.t('modules.pages.project.quoteProducts'),
       // 实际控件由 render 接管（类别 → 材质 → 规格 → 长度的树形多选）
       type: 'multiSelect',
@@ -705,7 +658,6 @@ const projectPageConfig: ModulePageConfig = {
     {
       key: 'quoteLengthPremium',
       colSpan: 12,
-      formStep: 3,
       label: i18next.t('modules.pages.project.quoteLengthPremium'),
       type: 'number',
       min: 0,
@@ -719,7 +671,6 @@ const projectPageConfig: ModulePageConfig = {
     {
       key: 'quoteHrb400eFallback',
       colSpan: 12,
-      formStep: 3,
       label: i18next.t('modules.pages.project.quoteHrb400eFallback'),
       type: 'segmented',
       defaultValue: false,

@@ -97,10 +97,12 @@ function groupFieldsBySection(
 
 function EditorFormSectionHeader({
   isWizard,
+  title,
   actions,
   auditLabel,
 }: {
   isWizard: boolean
+  title?: string
   actions: FormSectionActions
   auditLabel?: string
 }) {
@@ -117,7 +119,7 @@ function EditorFormSectionHeader({
       {isWizard ? null : (
         <div className="editor-form-title-block">
           <Typography.Title level={5} className="m-0">
-            {t('modules.editorForm.documentInfo')}
+            {title || t('modules.editorForm.documentInfo')}
           </Typography.Title>
         </div>
       )}
@@ -257,6 +259,10 @@ export function ModuleEditorFormSection({
   const formFieldGroups = groupFieldsBySection(
     moveDocumentNoFieldsToSectionEnd(stepFields, documentNoKeys),
   )
+  const firstSectionTitle =
+    !isWizard && !config.itemColumns?.length
+      ? formFieldGroups[0]?.section
+      : undefined
 
   return (
     <div ref={rootAnchorRef}>
@@ -270,6 +276,7 @@ export function ModuleEditorFormSection({
       ) : null}
       <EditorFormSectionHeader
         isWizard={isWizard}
+        title={firstSectionTitle}
         actions={actions}
         auditLabel={auditLabel}
       />
@@ -287,7 +294,7 @@ export function ModuleEditorFormSection({
           type="navigation"
         />
       ) : null}
-      {formFieldGroups.map((group) => (
+      {formFieldGroups.map((group, groupIndex) => (
         <section
           /* 未分区时不能用数组下标做 key：字段增删会让 React 错配 DOM 状态 */
           key={
@@ -295,7 +302,8 @@ export function ModuleEditorFormSection({
           }
           className="editor-form-section"
         >
-          {shouldRenderWizardSectionDivider({
+          {!(groupIndex === 0 && firstSectionTitle) &&
+          shouldRenderWizardSectionDivider({
             isWizard,
             steps,
             currentStep,

@@ -3,10 +3,7 @@ import {
   groupFieldsByRow,
   moveDocumentNoFieldsToSectionEnd,
 } from '@/module-system/presentation/module-field-layout'
-import {
-  getModuleFormFieldSpan,
-  packWizardFieldRows,
-} from '@/views/modules/editor-wizard'
+import { getModuleFormFieldSpan } from '@/views/modules/editor-wizard'
 import { masterProjectPageConfigs } from './project-page'
 
 describe('projectPageConfig', () => {
@@ -40,46 +37,38 @@ describe('projectPageConfig', () => {
     ])
   })
 
-  it('三步向导内每步均无半行空洞，且第 1 步主编码停在备注之前', () => {
+  it('单页各分区均无半行空洞，且基础区主编码位于第 1 行末尾', () => {
     const config = masterProjectPageConfigs.project
-    const fields = config.formFields ?? []
-    const step1Ordered = moveDocumentNoFieldsToSectionEnd(
-      fields.filter((field) => field.formStep === 1),
-      [config.primaryNoKey ?? ''],
+    const ordered = moveDocumentNoFieldsToSectionEnd(config.formFields ?? [], [
+      config.primaryNoKey ?? '',
+    ])
+    const sections = new Map<string, typeof ordered>()
+    for (const field of ordered) {
+      const key = field.section ?? ''
+      const list = sections.get(key) ?? []
+      list.push(field)
+      sections.set(key, list)
+    }
+
+    const firstSectionRows = groupFieldsByRow(
+      sections.values().next().value ?? [],
     )
-    expect(step1Ordered.map((field) => field.key)).toEqual([
-      'projectName',
-      'projectNameAbbr',
-      'customerId',
-      'settlementCompanyId',
-      'projectManager',
-      'projectAddress',
-      'status',
-      'projectCode',
-      'remark',
+    expect(
+      firstSectionRows.map((row) => row.map((field) => field.key)),
+    ).toEqual([
+      ['projectName', 'projectNameAbbr', 'customerId', 'projectCode'],
+      ['settlementCompanyId', 'projectManager', 'projectAddress', 'status'],
+      ['remark'],
     ])
 
-    // 校验每一步按 24 栅格打包后，所有行均铺满 24（零半行空洞）
-    for (const stepNo of [1, 2, 3]) {
-      const stepFields = moveDocumentNoFieldsToSectionEnd(
-        fields.filter((field) => field.formStep === stepNo),
-        [config.primaryNoKey ?? ''],
-      )
-      const sections = new Map<string, typeof stepFields>()
-      for (const field of stepFields) {
-        const key = field.section ?? ''
-        const list = sections.get(key) ?? []
-        list.push(field)
-        sections.set(key, list)
-      }
-      for (const [section, sectionFields] of sections.entries()) {
-        for (const row of packWizardFieldRows(sectionFields)) {
-          const rowSpan = row.reduce(
-            (sum, field) => sum + getModuleFormFieldSpan(field, 'default'),
-            0,
-          )
-          expect(rowSpan, `step ${stepNo} / ${section} 出现半行空洞`).toBe(24)
-        }
+    // 校验所有分区按单页 groupFieldsByRow 成行后，每行栅格宽之和均铺满 24（零半行空洞）
+    for (const [section, sectionFields] of sections.entries()) {
+      for (const row of groupFieldsByRow(sectionFields)) {
+        const rowSpan = row.reduce(
+          (sum, field) => sum + getModuleFormFieldSpan(field, 'default'),
+          0,
+        )
+        expect(rowSpan, `${section} 出现半行空洞`).toBe(24)
       }
     }
   })

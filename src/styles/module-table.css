@@ -449,6 +449,8 @@
  */
 .editor-form-section + .editor-form-section {
   margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--theme-border-subtle);
 }
 
 .editor-form-section:first-child .master-section-divider.ant-divider {
@@ -561,7 +563,8 @@
   min-width: 0;
 }
 
-.editor-form-item--textarea .ant-form-item-row {
+.editor-form-item--textarea .ant-form-item-row,
+.editor-form-item--multiSelect .ant-form-item-row {
   align-items: flex-start;
 }
 

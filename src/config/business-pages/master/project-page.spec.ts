@@ -23,18 +23,16 @@ const QUOTE_FIELD_KEYS = [
   'quoteHrb400eFallback',
 ] as const
 
-describe('项目资料：比价配置字段与三步向导', () => {
-  it('项目资料拆分为 3 步且比价配置与允许范围归属第 3 步', () => {
-    expect(config?.formSteps?.map((step) => step.title)).toEqual([
-      zhCN.modules.formSections.basic,
-      zhCN.modules.pages.project.stepPricingAndRules,
-      zhCN.modules.pages.project.stepScopeAndQuote,
-    ])
+describe('项目资料：比价配置字段与单页分区', () => {
+  it('项目资料不再分步，全部比价配置与允许范围保留对应 section 分区', () => {
+    expect(config?.formSteps).toBeUndefined()
     const fields = config?.formFields ?? []
+    expect(fields.every((field) => field.formStep === undefined)).toBe(true)
+
     for (const key of QUOTE_FIELD_KEYS) {
       const field = fields.find((item) => item.key === key)
       expect(field, `缺少字段 ${key}`).toBeDefined()
-      expect(field?.formStep).toBe(3)
+      expect(field?.section).toBe(zhCN.modules.pages.project.sectionQuote)
     }
     for (const key of [
       'allowedBrands',
@@ -42,9 +40,13 @@ describe('项目资料：比价配置字段与三步向导', () => {
       'allowedMaterials',
       'allowedMaterialSeverity',
     ]) {
-      expect(fields.find((item) => item.key === key)?.formStep).toBe(3)
+      expect(fields.find((item) => item.key === key)?.section).toBe(
+        zhCN.modules.pages.project.sectionScope,
+      )
     }
-    expect(fields.find((item) => item.key === 'priceRules')?.formStep).toBe(2)
+    expect(fields.find((item) => item.key === 'priceRules')?.section).toBe(
+      zhCN.priceRule.title,
+    )
   })
 
   it('每品牌启用品种由模块专属控件渲染（品牌 × 品类矩阵）', () => {
@@ -124,8 +126,6 @@ describe('i18n：新增文案两侧齐全', () => {
     }, dictionary)
 
   const KEYS = [
-    'modules.pages.project.stepPricingAndRules',
-    'modules.pages.project.stepScopeAndQuote',
     'modules.pages.project.sectionQuote',
     'modules.pages.project.quoteBrandCategories',
     'modules.pages.project.quoteBrandCategoriesHint',
