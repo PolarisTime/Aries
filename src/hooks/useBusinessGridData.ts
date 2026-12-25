@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { fetchAttachmentCounts } from '@/api/business/business-attachments'
+import { getModuleConfig } from '@/api/contracts/module-contracts'
 import type { AppPageDefinition } from '@/config/page-registry'
 import { QUERY_KEYS } from '@/constants/query-keys'
 import { useDefaultPageSize } from '@/hooks/useDefaultPageSize'
@@ -13,12 +14,14 @@ import {
 import { useModulePageConfig } from '@/hooks/useModulePageConfig'
 import { useModuleQueryRefresh } from '@/hooks/useModuleQueryRefresh'
 import { useModuleRecordHelpers } from '@/hooks/useModuleRecordHelpers'
+import { usePermissions } from '@/hooks/usePermission'
 import type { ModuleKey } from '@/module-system/core/module-key'
 import type {
   ModuleActionDefinition,
   ModulePageConfig,
   ModuleRecord,
 } from '@/types/module-page'
+import { hasPermission } from '@/utils/permission'
 
 interface Props {
   moduleKey: ModuleKey
@@ -56,6 +59,40 @@ function withoutListExportActions(config: ModulePageConfig) {
     : { ...config, actions }
 }
 
+/** 唯一映射：由模块契约路径推导 RBAC 资源前缀（如 sales-order → sales-orders）。 */
+function resolveModulePermissionResource(moduleKey: ModuleKey): string {
+  return getModuleConfig(moduleKey).path.replace(/^\/+/, '')
+}
+
+function canAuditModuleRecords(
+  permissions: readonly string[],
+  moduleKey: ModuleKey,
+  resource: string,
+  menuParent: AppPageDefinition['menuParent'],
+): boolean {
+  if (menuParent === 'master') {
+    return hasPermission(permissions, `${resource}:update`)
+  }
+  if (moduleKey === 'customer-statement') {
+    return (
+      hasPermission(permissions, `${resource}:confirm`) ||
+      hasPermission(permissions, `${resource}:audit`)
+    )
+  }
+  if (moduleKey === 'sales-order') {
+    return (
+      hasPermission(permissions, `${resource}:audit`) ||
+      hasPermission(permissions, `${resource}:unaudit`) ||
+      hasPermission(permissions, `${resource}:confirm`) ||
+      hasPermission(permissions, `${resource}:complete`)
+    )
+  }
+  return (
+    hasPermission(permissions, `${resource}:audit`) ||
+    hasPermission(permissions, `${resource}:unaudit`)
+  )
+}
+
 export function useBusinessGridData({
   moduleKey,
   pageDef,
@@ -64,10 +101,23 @@ export function useBusinessGridData({
   const { config } = useModulePageConfig({ moduleKey, initialConfig })
   const emptyConfig = useMemo(() => createEmptyConfig(moduleKey), [moduleKey])
   const resolvedConfig = config || emptyConfig
-  const canCreateRecord = !resolvedConfig.readOnly
-  const canUpdateRecord = !resolvedConfig.readOnly
-  const canDeleteRecord = !resolvedConfig.readOnly
-  const canAuditRecord = !resolvedConfig.readOnly
+  const permissions = usePermissions()
+  const permissionResource = resolveModulePermissionResource(moduleKey)
+  const writable = !resolvedConfig.readOnly
+  const canCreateRecord =
+    writable && hasPermission(permissions, `${permissionResource}:create`)
+  const canUpdateRecord =
+    writable && hasPermission(permissions, `${permissionResource}:update`)
+  const canDeleteRecord =
+    writable && hasPermission(permissions, `${permissionResource}:delete`)
+  const canAuditRecord =
+    writable &&
+    canAuditModuleRecords(
+      permissions,
+      moduleKey,
+      permissionResource,
+      pageDef.menuParent,
+    )
   const canPrintRecord = true
   const canUseListExport = pageDef.menuParent === 'master'
   const toolbarConfig = canUseListExport

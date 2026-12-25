@@ -100,6 +100,10 @@ export function EditorSessionScopeProvider({ tabId, children }: ScopeProps) {
   )
 }
 
+export function useOptionalEditorSession(): EditorSessionController | null {
+  return use(EditorSessionContext)
+}
+
 export function useEditorSession(): EditorSessionController {
   const controller = use(EditorSessionContext)
   if (!controller) {

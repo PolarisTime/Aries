@@ -190,4 +190,61 @@ describe('库存流水查询', () => {
     expect(options.params).not.toHaveProperty('startDate')
     expect(options.params).not.toHaveProperty('endDate')
   })
+
+  it('无成本权限时 amount/avgUnitCost/unitCost 返回 null 仍通过契约并保留 null（B6）', async () => {
+    const {
+      inventoryBalancesResponseSchema,
+      inventoryTransactionsResponseSchema,
+    } = await import('./inventory')
+
+    const parsedBalances = inventoryBalancesResponseSchema.parse({
+      content: [
+        {
+          materialId: '700500000000000130',
+          warehouseId: '800500000000000001',
+          quantity: '12.5',
+          amount: null,
+          avgUnitCost: null,
+        },
+      ],
+      totalElements: 1,
+      totalPages: 1,
+      currentPage: 0,
+      pageSize: 30,
+      hasMore: false,
+    })
+    expect(parsedBalances.content[0].amount).toBeNull()
+    expect(parsedBalances.content[0].avgUnitCost).toBeNull()
+
+    apiGetMock.mockResolvedValueOnce(parsedBalances)
+    const balancePage = await getInventoryBalances({ page: 0, size: 30 })
+    expect(balancePage.content[0].amount).toBeNull()
+    expect(balancePage.content[0].avgUnitCost).toBeNull()
+
+    const parsedTx = inventoryTransactionsResponseSchema.parse({
+      content: [
+        {
+          id: '900500000000000001',
+          materialId: '700500000000000130',
+          warehouseId: '800500000000000001',
+          direction: -1,
+          quantity: '3.5',
+          unitCost: null,
+          amount: null,
+        },
+      ],
+      totalElements: 1,
+      totalPages: 1,
+      currentPage: 0,
+      pageSize: 30,
+      hasMore: false,
+    })
+    expect(parsedTx.content[0].unitCost).toBeNull()
+    expect(parsedTx.content[0].amount).toBeNull()
+
+    apiGetMock.mockResolvedValueOnce(parsedTx)
+    const txPage = await getInventoryTransactions({ page: 0, size: 30 })
+    expect(txPage.content[0].unitCost).toBeNull()
+    expect(txPage.content[0].amount).toBeNull()
+  })
 })

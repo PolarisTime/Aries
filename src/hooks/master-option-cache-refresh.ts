@@ -1,5 +1,6 @@
-import { fetchAllMaterialOptions } from '@/api/master/materials'
+import type { QueryClient } from '@tanstack/react-query'
 import { QUERY_KEYS } from '@/constants/query-keys'
+import { queryClient as defaultQueryClient } from '@/lib/query-client'
 import { reloadCarrierOptions } from '@/queries/master/carrier-options'
 import { reloadCustomerOptions } from '@/queries/master/customer-options'
 import { reloadMaterialCategories } from '@/queries/master/material-categories'
@@ -22,20 +23,59 @@ export function getMasterOptionQueryKey(moduleKey: string) {
   return MASTER_OPTION_QUERY_BY_MODULE[moduleKey]
 }
 
-export async function reloadMasterOptionsForModule(moduleKey: string) {
+export async function reloadMasterOptionsForModule(
+  moduleKey: string,
+  client: QueryClient = defaultQueryClient,
+) {
   switch (moduleKey) {
     case 'carrier':
       return reloadCarrierOptions()
     case 'customer':
       return reloadCustomerOptions()
     case 'material':
-      return fetchAllMaterialOptions()
+      await Promise.all([
+        client.invalidateQueries({
+          queryKey: QUERY_KEYS.masterOptions.material,
+        }),
+        client.invalidateQueries({
+          queryKey: QUERY_KEYS.masterOptions.materialGrades,
+        }),
+        client.invalidateQueries({
+          queryKey: QUERY_KEYS.priceCompare.varieties,
+        }),
+        client.invalidateQueries({
+          queryKey: QUERY_KEYS.priceCompare.materialBrands,
+        }),
+      ])
+      return
     case 'material-categories':
-      return reloadMaterialCategories()
+      await Promise.all([
+        reloadMaterialCategories(),
+        client.invalidateQueries({
+          queryKey: QUERY_KEYS.masterOptions.materialCategories,
+        }),
+        client.invalidateQueries({
+          queryKey: QUERY_KEYS.priceCompare.varieties,
+        }),
+      ])
+      return
     case 'settlement-company':
-      return reloadSettlementCompanyOptions()
+      await Promise.all([
+        reloadSettlementCompanyOptions(),
+        client.invalidateQueries({ queryKey: QUERY_KEYS.companySettings }),
+      ])
+      return
     case 'supplier':
-      return reloadSupplierOptions()
+      await Promise.all([
+        reloadSupplierOptions(),
+        client.invalidateQueries({
+          queryKey: QUERY_KEYS.masterOptions.supplierBrandSpecsBase,
+        }),
+        client.invalidateQueries({
+          queryKey: QUERY_KEYS.priceCompare.quotedSuppliers,
+        }),
+      ])
+      return
     case 'warehouse':
       return reloadWarehouseOptions()
   }

@@ -110,4 +110,24 @@ describe('user-preferences（/account/settings v2）', () => {
       headers: { 'X-Idempotency-Key': 'test-idempotency-key' },
     })
   })
+
+  it('分片时间戳为 null 时不触发 .catch({}) 清空整份用户设置（C9）', () => {
+    const parsed = userAccountSettingsSchema.parse({
+      version: 2,
+      sections: {
+        ui: {
+          value: { fontSize: 15, themeMode: 'dark' },
+          clientUpdatedAt: null,
+          serverUpdatedAt: null,
+        },
+      },
+      pages: {},
+    })
+
+    expect(parsed.sections.ui).toEqual({
+      value: { fontSize: 15, themeMode: 'dark' },
+      clientUpdatedAt: undefined,
+      serverUpdatedAt: undefined,
+    })
+  })
 })

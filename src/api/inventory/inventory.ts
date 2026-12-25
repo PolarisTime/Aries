@@ -41,8 +41,8 @@ export interface InventoryBalance {
   warehouseName: string
   batchNo: string
   quantity: number
-  amount: number
-  avgUnitCost: number
+  amount: number | null
+  avgUnitCost: number | null
 }
 
 export interface InventoryTransactionQuery {
@@ -76,8 +76,8 @@ export interface InventoryTransaction {
   direction: number
   quantity: number
   quantityUnit: string
-  unitCost: number
-  amount: number
+  unitCost: number | null
+  amount: number | null
   sourceDocumentType: string
   sourceDocumentId?: EntityId
   sourceDocumentNo: string
@@ -87,6 +87,14 @@ export interface InventoryTransaction {
 }
 
 const decimalSchema = z.union([z.number(), z.string()])
+const nullableDecimalSchema = decimalSchema.nullish()
+
+function asNullableNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') {
+    return null
+  }
+  return asNumber(value)
+}
 
 export const inventoryBalanceRowSchema = z.looseObject({
   materialId: responseEntityIdSchema,
@@ -100,8 +108,9 @@ export const inventoryBalanceRowSchema = z.looseObject({
   warehouseName: z.string().nullish(),
   batchNo: z.string().nullish(),
   quantity: decimalSchema,
-  amount: decimalSchema,
-  avgUnitCost: decimalSchema,
+  /** 字段级权限 inventory:read:cost 脱敏时后端序列化为 null。 */
+  amount: nullableDecimalSchema,
+  avgUnitCost: nullableDecimalSchema,
 })
 
 export const inventoryTransactionRowSchema = z.looseObject({
@@ -120,8 +129,9 @@ export const inventoryTransactionRowSchema = z.looseObject({
   direction: decimalSchema.nullish(),
   quantity: decimalSchema,
   quantityUnit: z.string().nullish(),
-  unitCost: decimalSchema,
-  amount: decimalSchema,
+  /** 字段级权限 inventory:read:cost 脱敏时后端序列化为 null。 */
+  unitCost: nullableDecimalSchema,
+  amount: nullableDecimalSchema,
   sourceDocumentType: z.string().nullish(),
   sourceDocumentId: responseEntityIdSchema.nullish(),
   sourceDocumentNo: z.string().nullish(),
@@ -197,8 +207,8 @@ function normalizeBalance(raw: RawRecord, index: number): InventoryBalance {
     warehouseName: asString(raw.warehouseName),
     batchNo,
     quantity: asNumber(raw.quantity),
-    amount: asNumber(raw.amount),
-    avgUnitCost: asNumber(raw.avgUnitCost),
+    amount: asNullableNumber(raw.amount),
+    avgUnitCost: asNullableNumber(raw.avgUnitCost),
   }
 }
 
@@ -230,8 +240,8 @@ function normalizeTransaction(
     direction: asNumber(raw.direction),
     quantity: asNumber(raw.quantity),
     quantityUnit: asString(raw.quantityUnit),
-    unitCost: asNumber(raw.unitCost),
-    amount: asNumber(raw.amount),
+    unitCost: asNullableNumber(raw.unitCost),
+    amount: asNullableNumber(raw.amount),
     sourceDocumentType: asString(raw.sourceDocumentType),
     sourceDocumentId: parseOptionalEntityId(
       raw.sourceDocumentId,

@@ -20,12 +20,24 @@ import { buildSharedRouterOptions } from '@/router/router-options'
 import { viewLoaders } from '@/router/view-loaders'
 import { useAuthStore } from '@/stores/authStore'
 import { useSetupStore } from '@/stores/setupStore'
+import { hasPermission } from '@/utils/permission'
 import {
   getServerErrorReturnPath,
   SERVER_ERROR_ROUTE,
 } from '@/utils/server-error-navigation'
 
 const SETUP_ROUTE_PATH = '/setup'
+
+/** 路由级权限校验失败错误：附带 status/code=403，由共享 ErrorView 渲染 403 拒绝访问页。 */
+export function createForbiddenRouteError(requiredPermission: string): Error {
+  const err = new Error(`403 Forbidden: ${requiredPermission}`) as Error & {
+    status: number
+    code: number
+  }
+  err.status = 403
+  err.code = 403
+  return err
+}
 
 function toServerErrorRedirect(
   location: Parameters<typeof getServerErrorReturnPath>[0],
@@ -157,16 +169,26 @@ const authenticatedLayoutRoute = createRoute({
 
 /**
  * 业务页面路由工厂：主 Router 与多标签页子 Router 共用。
- * 以传入的父路由为挂载点生成全部页面路由（含 loader 预取），避免两份定义漂移。
+ * 以传入的父路由为挂载点生成全部页面路由（含权限守卫与 loader 预取），避免两份定义漂移。
  */
 export function buildModuleRoutes(parent: AnyRoute) {
   // routeless 页面只有页面定义、没有独立路由（被并页的入口是宿主页 `?tab=`）。
   return routablePageDefinitions.map((def) => {
     const path = `/${getPageRoutePath(def)}`
+    const requiredPermission = def.requiredPermission
     return createRoute({
       getParentRoute: () => parent,
       path,
       component: lazy(viewLoaders[def.view]),
+      beforeLoad: requiredPermission
+        ? () => {
+            const { isAuthenticated, user } = useAuthStore.getState()
+            if (!isAuthenticated || !user) return
+            if (!hasPermission(user.permissions, requiredPermission)) {
+              throw createForbiddenRouteError(requiredPermission)
+            }
+          }
+        : undefined,
       /*
        * 页面级查询串校验（目前只有宿主页的 `?tab=`）。定义在注册表里、由路由层统一透传，
        * 避免宿主页再各自从 `window.location` 读一遍参数（两份口径会漂移）。

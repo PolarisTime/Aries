@@ -22,6 +22,37 @@ import {
   setStoredUser,
 } from '@/utils/storage'
 
+type BeforeLogoutHook = () => Promise<void> | void
+
+const beforeLogoutHooks = new Set<BeforeLogoutHook>()
+
+/**
+ * 注册登出前钩子（在 token 清除与服务端注销之前执行，供编辑锁释放等场景使用）。
+ * 返回清理函数，供 useEffect 卸载时反注册。
+ */
+export function registerBeforeLogout(fn: BeforeLogoutHook): () => void {
+  beforeLogoutHooks.add(fn)
+  return () => {
+    beforeLogoutHooks.delete(fn)
+  }
+}
+
+async function runBeforeLogoutHooks(): Promise<void> {
+  if (beforeLogoutHooks.size === 0) {
+    return
+  }
+  const hooks = Array.from(beforeLogoutHooks)
+  await Promise.allSettled(
+    hooks.map(async (hook) => {
+      try {
+        await hook()
+      } catch {
+        /* non-critical */
+      }
+    }),
+  )
+}
+
 async function loadAuthApi() {
   return import('@/api/auth/auth-api')
 }
@@ -85,6 +116,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   signOut: async () => {
+    await runBeforeLogoutHooks()
     await clearUserQueryCache()
     try {
       const { logout } = await loadAuthApi()

@@ -88,9 +88,9 @@ describe('用户设置同步引擎', () => {
 
     patchUserSection('ui', { fontSize: 15 })
     patchUserSection('ui', { themeMode: 'dark' })
-    patchUserSection('layoutTabs', {
-      tabs: [{ pathname: '/dashboard' }],
-      activeTabPath: '/dashboard',
+    patchUserSection('supplierQuote', {
+      openSupplierIds: ['s1'],
+      activeSupplierId: 's1',
     })
 
     // 防抖窗口内不发送
@@ -103,7 +103,7 @@ describe('用户设置同步引擎', () => {
       string,
       { value: unknown }
     >
-    expect(Object.keys(payload).sort()).toEqual(['layoutTabs', 'ui'])
+    expect(Object.keys(payload).sort()).toEqual(['supplierQuote', 'ui'])
     // 同一分片内的多次 patch 合并成一个值
     expect(payload.ui?.value).toMatchObject({ fontSize: 15, themeMode: 'dark' })
     expect(getUserSettingsSyncSnapshot().dirty).toEqual([])
@@ -303,27 +303,102 @@ describe('用户设置同步引擎', () => {
    * `new Error(detail)`，只把 status / code / details 挂在新错误上 —— `response` 已经没了。
    * 只读 `error.response.status` 的旧实现会把这个 409 当成"通用失败"，进入指数退避重试：
    * 每 1/2/4… 秒发一次、每次弹一条提示，而设置永远同步不上去（实测就是这样）。
-   * 这里用**拦截器包装后的形状**钉住：要能识别 409、读到 serverValue、采用服务端值、只提示一次、不重试。
+   *
+   * `supplierQuote` 是隐式视图偏好：遇到 409 时按服务端顶层状态恢复并保留本地独有的
+   * `materialTabs`、采纳服务端时间戳（下次编辑自动单调追平）、**不弹干扰性 warning**、不重试。
    */
-  it('识别拦截器包装后的 409（status/details 挂在 Error 上）：采用服务端值且不重试', async () => {
+  it('识别拦截器包装后的 supplierQuote 409：静默合并 materialTabs、采纳服务端时间戳且不重试', async () => {
     activateUserSettingsSync('u1')
     await bootstrapUserSettings()
     await settle()
     saveUserAccountSettingsMock.mockClear()
 
     const wrapped = Object.assign(
-      new Error(
-        '设置已在其他设备更新，请采用服务端值：layoutTabs、supplierQuote',
-      ),
+      new Error('设置已在其他设备更新，请采用服务端值：supplierQuote'),
       {
         status: 409,
         code: 4090,
         details: {
           status: 409,
-          sections: ['layoutTabs', 'supplierQuote'],
+          sections: ['supplierQuote'],
           serverValue: {
             supplierQuote: {
-              value: { openSupplierIds: ['srv-1'], activeSupplierId: 'srv-1' },
+              value: {
+                openSupplierIds: ['srv-1'],
+                activeSupplierId: 'srv-1',
+                materialTabs: {
+                  'srv-1': { 直条: 'HRB400' },
+                  shared: { 直条: 'HRB400E' },
+                },
+              },
+              clientUpdatedAt: '2030-01-01T00:00:00.000Z',
+            },
+          },
+        },
+      },
+    )
+    saveUserAccountSettingsMock.mockRejectedValueOnce(wrapped)
+
+    patchUserSection('supplierQuote', {
+      openSupplierIds: ['local-1'],
+      activeSupplierId: 'local-1',
+      materialTabs: {
+        'local-only': { 盘螺: 'HRB400E' },
+        shared: { 直条: 'HRB400', 盘螺: 'HRB400' },
+      },
+    })
+    await vi.advanceTimersByTimeAsync(1000)
+    await settle()
+
+    expect(readSection('supplierQuote')).toEqual({
+      openSupplierIds: ['srv-1'],
+      activeSupplierId: 'srv-1',
+      materialTabs: {
+        'local-only': { 盘螺: 'HRB400E' },
+        'srv-1': { 直条: 'HRB400' },
+        shared: { 直条: 'HRB400E', 盘螺: 'HRB400' },
+      },
+    })
+    // supplierQuote 409 静默自愈，不弹打扰用户的 warning
+    expect(messageWarningMock).not.toHaveBeenCalled()
+    expect(getUserSettingsSyncSnapshot().dirty).toEqual([])
+
+    // 不再重试（旧行为会 1s/2s/4s 反复发）
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(saveUserAccountSettingsMock).toHaveBeenCalledTimes(1)
+
+    // 下一次本地修改自动单调追过服务端时间戳，不再 409
+    saveUserAccountSettingsMock.mockResolvedValueOnce(emptySettings())
+    patchUserSection('supplierQuote', { activeSupplierId: 'local-only' })
+    await vi.advanceTimersByTimeAsync(1000)
+    await settle()
+
+    const sent = saveUserAccountSettingsMock.mock.calls.at(-1)?.[0] as Record<
+      string,
+      { clientUpdatedAt: string }
+    >
+    expect(Date.parse(sent.supplierQuote.clientUpdatedAt)).toBeGreaterThan(
+      Date.parse('2030-01-01T00:00:00.000Z'),
+    )
+  })
+
+  it('识别拦截器包装后的 ui 409：采用服务端值、提示一次且不重试', async () => {
+    activateUserSettingsSync('u1')
+    await bootstrapUserSettings()
+    await settle()
+    saveUserAccountSettingsMock.mockClear()
+
+    const wrapped = Object.assign(
+      new Error('设置已在其他设备更新，请采用服务端值：ui'),
+      {
+        status: 409,
+        code: 4090,
+        details: {
+          status: 409,
+          sections: ['ui'],
+          serverValue: {
+            ui: {
+              value: { fontSize: 18, themeMode: 'dark' },
               clientUpdatedAt: '2026-11-16T08:25:27.977Z',
             },
           },
@@ -332,19 +407,105 @@ describe('用户设置同步引擎', () => {
     )
     saveUserAccountSettingsMock.mockRejectedValueOnce(wrapped)
 
-    patchUserSection('supplierQuote', { activeSupplierId: 'local-1' })
+    patchUserSection('ui', { fontSize: 14 })
     await vi.advanceTimersByTimeAsync(1000)
     await settle()
 
-    expect(readSection('supplierQuote')).toMatchObject({
-      activeSupplierId: 'srv-1',
-    })
+    expect(readSection('ui')).toEqual({ fontSize: 18, themeMode: 'dark' })
     expect(messageWarningMock).toHaveBeenCalledTimes(1)
     expect(getUserSettingsSyncSnapshot().dirty).toEqual([])
-
-    // 不再重试（旧行为会 1s/2s/4s 反复发）
     await vi.advanceTimersByTimeAsync(4000)
     expect(saveUserAccountSettingsMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('layoutTabs 仅本地持久化：忽略本地 patch、旧镜像残留与远端历史分片，绝不发 PUT', async () => {
+    window.localStorage.setItem(
+      MIRROR_KEY('u1'),
+      JSON.stringify({
+        sections: {
+          layoutTabs: {
+            value: { tabs: [{ pathname: '/sales-order' }] },
+            clientUpdatedAt: '2026-12-20T00:00:00Z',
+          },
+        },
+      }),
+    )
+    getUserAccountSettingsMock.mockResolvedValue({
+      version: 2,
+      sections: {
+        layoutTabs: {
+          value: { tabs: [{ pathname: '/purchase-order' }] },
+          clientUpdatedAt: '2026-12-19T00:00:00Z',
+        },
+      },
+      pages: {},
+    })
+    const listener = vi.fn()
+    activateUserSettingsSync('u1')
+    subscribeUserSection('layoutTabs', listener)
+
+    await bootstrapUserSettings()
+    await settle()
+
+    patchUserSection('layoutTabs', {
+      tabs: [{ pathname: '/dashboard' }],
+      activeTabPath: '/dashboard',
+    })
+    await vi.advanceTimersByTimeAsync(2000)
+
+    expect(readSection('layoutTabs')).toBeNull()
+    expect(listener).not.toHaveBeenCalled()
+    expect(saveUserAccountSettingsMock).not.toHaveBeenCalled()
+    expect(getUserSettingsSyncSnapshot().dirty).toEqual([])
+  })
+
+  it('同浏览器另一标签页已写入更新的 supplierQuote 镜像时，写前自动追平基线与时间戳', async () => {
+    activateUserSettingsSync('u1')
+    await bootstrapUserSettings()
+    await settle()
+    saveUserAccountSettingsMock.mockClear()
+
+    // 模拟另一标签页写入 localStorage（尚未投递 storage 事件）
+    window.localStorage.setItem(
+      MIRROR_KEY('u1'),
+      JSON.stringify({
+        sections: {
+          supplierQuote: {
+            value: {
+              openSupplierIds: ['s1'],
+              activeSupplierId: 's1',
+              materialTabs: { s1: { 直条: 'HRB400' } },
+            },
+            clientUpdatedAt: '2030-06-01T00:00:00.000Z',
+          },
+        },
+      }),
+    )
+
+    patchUserSection('supplierQuote', {
+      materialTabs: { s2: { 直条: 'HRB400E' } },
+    })
+    await vi.advanceTimersByTimeAsync(1000)
+    await settle()
+
+    const payload = saveUserAccountSettingsMock.mock.calls[0]?.[0] as Record<
+      string,
+      {
+        value: {
+          openSupplierIds?: string[]
+          materialTabs?: Record<string, unknown>
+        }
+        clientUpdatedAt: string
+      }
+    >
+    expect(payload.supplierQuote?.value.openSupplierIds).toEqual(['s1'])
+    expect(payload.supplierQuote?.value.materialTabs).toEqual({
+      s1: { 直条: 'HRB400' },
+      s2: { 直条: 'HRB400E' },
+    })
+    expect(
+      Date.parse(payload.supplierQuote?.clientUpdatedAt ?? ''),
+    ).toBeGreaterThan(Date.parse('2030-06-01T00:00:00.000Z'))
   })
 
   it('413 超限：停用该分片、本地仍可用、不再重试', async () => {
@@ -404,11 +565,14 @@ describe('用户设置同步引擎', () => {
     activateUserSettingsSync('u2')
     expect(readSection('ui')).toBeNull()
 
-    patchUserSection('layoutTabs', { tabs: [], activeTabPath: '/dashboard' })
+    patchUserSection('supplierQuote', {
+      openSupplierIds: ['s2'],
+      activeSupplierId: 's2',
+    })
     await vi.advanceTimersByTimeAsync(1000)
-    expect(mirrorOf('u2').sections.layoutTabs?.value).toEqual({
-      tabs: [],
-      activeTabPath: '/dashboard',
+    expect(mirrorOf('u2').sections.supplierQuote?.value).toEqual({
+      openSupplierIds: ['s2'],
+      activeSupplierId: 's2',
     })
     // u1 的镜像不受影响
     expect(mirrorOf('u1').sections.ui?.value).toEqual({ fontSize: 15 })
@@ -539,5 +703,135 @@ describe('用户设置同步引擎', () => {
     await flushUserSettings()
     expect(saveUserAccountSettingsMock).toHaveBeenCalledTimes(1)
     expect(getUserSettingsSyncSnapshot().dirty).toEqual([])
+  })
+
+  it('多分片合并提交遇 supplierQuote 静默 409 时，仅清冲突分片并立即重试未冲突的 ui（A4）', async () => {
+    activateUserSettingsSync('u1')
+    await bootstrapUserSettings()
+    await settle()
+    saveUserAccountSettingsMock.mockClear()
+
+    saveUserAccountSettingsMock
+      .mockRejectedValueOnce({
+        response: {
+          status: 409,
+          data: {
+            status: 409,
+            sections: ['supplierQuote'],
+            serverValue: {
+              supplierQuote: {
+                value: {
+                  openSupplierIds: ['srv-1'],
+                  activeSupplierId: 'srv-1',
+                  materialTabs: { 'srv-1': { 直条: 'HRB400' } },
+                },
+                clientUpdatedAt: '2026-12-20T00:00:00.000Z',
+              },
+            },
+          },
+        },
+      })
+      .mockResolvedValueOnce(emptySettings())
+
+    patchUserSection('ui', { fontSize: 19, themeMode: 'dark' })
+    patchUserSection('supplierQuote', { activeSupplierId: 'local-1' })
+
+    // 首次提交合并了 ui + supplierQuote，收到 supplierQuote 409
+    await vi.advanceTimersByTimeAsync(1000)
+    // scheduleFlush(0) 立即触发重试（Node 定时器最小 1ms 粒度），仅重发未冲突的 ui
+    await vi.advanceTimersByTimeAsync(1)
+    await settle()
+
+    expect(messageWarningMock).not.toHaveBeenCalled()
+    expect(saveUserAccountSettingsMock).toHaveBeenCalledTimes(2)
+    const retryPayload = saveUserAccountSettingsMock.mock
+      .calls[1]?.[0] as Record<string, { value: unknown }>
+    expect(Object.keys(retryPayload)).toEqual(['ui'])
+    expect(retryPayload.ui?.value).toMatchObject({
+      fontSize: 19,
+      themeMode: 'dark',
+    })
+    expect(readSection('ui')).toMatchObject({ fontSize: 19, themeMode: 'dark' })
+    expect(readSection('supplierQuote')).toMatchObject({
+      activeSupplierId: 'srv-1',
+    })
+    expect(getUserSettingsSyncSnapshot().dirty).toEqual([])
+  })
+
+  it('跨标签页 storage 事件按时间戳守卫：旧镜像不回滚本标签页更新的 ui，同时采纳更新的其它分片', async () => {
+    activateUserSettingsSync('u1')
+    await bootstrapUserSettings()
+    await settle()
+
+    patchUserSection('ui', { fontSize: 20 })
+    await flushUserSettings()
+    const currentMirror = JSON.parse(
+      window.localStorage.getItem(MIRROR_KEY('u1')) ?? '{}',
+    ) as { sections?: Record<string, { clientUpdatedAt?: string }> }
+    const currentUiTs = currentMirror.sections?.ui?.clientUpdatedAt ?? ''
+    expect(currentUiTs).toBeTruthy()
+
+    const uiListener = vi.fn()
+    const quoteListener = vi.fn()
+    subscribeUserSection('ui', uiListener)
+    subscribeUserSection('supplierQuote', quoteListener)
+
+    // 模拟滞后标签页写出旧 ui + 新 supplierQuote
+    const staleRaw = JSON.stringify({
+      sections: {
+        ui: {
+          value: { fontSize: 12 },
+          clientUpdatedAt: '2020-01-01T00:00:00.000Z',
+        },
+        supplierQuote: {
+          value: { activeSupplierId: 's9' },
+          clientUpdatedAt: '2030-01-01T00:00:00.000Z',
+        },
+      },
+    })
+    window.localStorage.setItem(MIRROR_KEY('u1'), staleRaw)
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: MIRROR_KEY('u1'),
+        newValue: staleRaw,
+      }),
+    )
+
+    // 较旧的 ui 被拦截，较新的 supplierQuote 被采纳
+    expect(readSection('ui')).toEqual({ fontSize: 20 })
+    expect(uiListener).not.toHaveBeenCalled()
+    expect(readSection('supplierQuote')).toEqual({ activeSupplierId: 's9' })
+    expect(quoteListener).toHaveBeenCalledWith(
+      { activeSupplierId: 's9' },
+      'storage',
+    )
+  })
+
+  it('另一标签页先写新 ui 后本标签页改 supplierQuote，writeMirror 不把新 ui 写回旧值', async () => {
+    activateUserSettingsSync('u1')
+    await bootstrapUserSettings()
+    await settle()
+
+    patchUserSection('ui', { fontSize: 14 })
+    await flushUserSettings()
+
+    // 另一标签页直接写入了更新的 ui（storage 事件尚未投递）
+    window.localStorage.setItem(
+      MIRROR_KEY('u1'),
+      JSON.stringify({
+        sections: {
+          ui: {
+            value: { fontSize: 22 },
+            clientUpdatedAt: '2030-05-01T00:00:00.000Z',
+          },
+        },
+      }),
+    )
+
+    patchUserSection('supplierQuote', { activeSupplierId: 's3' })
+    expect(mirrorOf('u1').sections.ui?.value).toEqual({ fontSize: 22 })
+    expect(mirrorOf('u1').sections.supplierQuote?.value).toEqual({
+      activeSupplierId: 's3',
+    })
   })
 })

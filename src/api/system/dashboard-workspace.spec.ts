@@ -190,15 +190,15 @@ describe('工作台真实业务数据聚合', () => {
     expect(DASHBOARD_METRIC_TARGETS).toEqual({
       'purchase-audit': {
         pathname: '/purchase-order',
-        search: 'status=草稿',
+        search: 'status=DRAFT',
       },
       'outbound-task': {
         pathname: '/sales-order',
-        search: 'status=已审核',
+        search: 'status=AUDITED',
       },
       'statement-confirm': {
         pathname: '/customer-statement',
-        search: 'status=待确认',
+        search: 'status=PENDING_CONFIRM',
       },
     })
   })

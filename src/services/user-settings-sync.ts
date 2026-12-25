@@ -2,7 +2,7 @@
  * 个人设置跨端同步引擎（docs/client-state-sync.md §5）。
  *
  * <p>职责边界：本模块只做「本地镜像 ↔ 服务端分片」的搬运，不认识任何具体业务字段。
- * 各分片（ui / layoutTabs / supplierQuote）由 `user-settings-bindings.ts` 负责接线：
+ * 各分片（ui / supplierQuote / selectUsage）由 `user-settings-bindings.ts` 负责接线：
  * 本地状态变化 → {@link patchUserSection}；远端到达 → {@link subscribeUserSection} 回调。</p>
  *
  * <p>数据流（唯一顺序，别在调用方另写一套）：</p>
@@ -12,7 +12,8 @@
  *   <li>任意变更：{@link patchUserSection} 先写本地镜像（UI 立即生效）→ 标记 dirty →
  *       1s 防抖合并 dirty 分片 → 单次 PUT；</li>
  *   <li>失败：指数退避重试（1s/2s/4s…30s）；离线时保留 dirty，`online` 事件立即补发；
- *       409 以服务端为准并提示；413 停用该分片（本地仍可用）。</li>
+ *       409 以服务端为准（`supplierQuote` / `selectUsage` 静默合并，`ui` 提示）；
+ *       413 停用该分片（本地仍可用）。</li>
  * </ol>
  *
  * <p>本地键按账号隔离（`aries-user-settings:<userKey>`）并做一次性旧键迁移
@@ -49,6 +50,26 @@ const MAX_SECTION_BYTES = 32 * 1024
 
 /** `supplierQuote` 分片的 materialTabs 需要按 supplierId 深度合并（§7）。 */
 const SUPPLIER_QUOTE_SECTION = 'supplierQuote'
+
+/**
+ * 退役/仅本地分片：绝不参与云端读写或本地同步镜像。
+ *
+ * <p>`layoutTabs` 曾参与跨端同步，但它是单浏览器窗口的导航态——同一账号双开窗口会持续
+ * 触发 `PUT /account/settings` 409 冲突风暴。改为 `layoutTabsStore` 本地按账号持久化后，
+ * 引擎层仍显式忽略该分片，防止旧镜像残留或滚动发布期间旧页签写入再次触发上传。</p>
+ */
+const LOCAL_ONLY_SECTIONS = new Set(['layoutTabs'])
+
+/**
+ * 发生 409 LWW 冲突时静默合并、不弹全局 warning 提示的分片。
+ *
+ * <p>`supplierQuote`（打开的供应商页签与材质 tab）与 `selectUsage`（下拉常用记录）属于
+ * 隐式视图/操作偏好，多窗口并发点击时合并服务端最新值即可自愈，弹窗反而打断正常报价操作。</p>
+ */
+const SILENT_CONFLICT_SECTIONS = new Set([
+  SUPPLIER_QUOTE_SECTION,
+  SELECT_USAGE_SECTION,
+])
 
 /** 登录用户的账号键：雪花 ID 优先，其次登录名；都没有时按匿名处理。 */
 export function getSettingsUserKey(): string {
@@ -204,7 +225,9 @@ function parseSections(raw: string | null): Record<string, SyncedSection> {
     if (!isPlainObject(parsed) || !isPlainObject(parsed.sections)) return {}
     const sections: Record<string, SyncedSection> = {}
     for (const [key, entry] of Object.entries(parsed.sections)) {
-      if (!key || !isPlainObject(entry)) continue
+      if (!key || LOCAL_ONLY_SECTIONS.has(key) || !isPlainObject(entry)) {
+        continue
+      }
       sections[key] = {
         value: entry.value,
         ...(typeof entry.clientUpdatedAt === 'string'
@@ -262,14 +285,62 @@ function writeMirror(): void {
   }
 }
 
-/** 本地镜像可能被其它标签页改过：读路径按需同步一次，避免读到过期内存。 */
+/** 本地镜像可能被其它标签页改过：读路径按需逐分片追平，避免读到过期内存或被旧镜像回滚。 */
 function syncMirrorFromStorage(): void {
   if (!hasWindow()) return
   try {
     const raw = window.localStorage.getItem(currentMirrorKey())
     if (raw === state.lastRawMirror) return
+    const fromStorage = parseSections(raw)
+    if (Object.keys(fromStorage).length === 0 && raw === null) {
+      state.lastRawMirror = raw
+      state.sections = {}
+      return
+    }
+    for (const [section, entry] of Object.entries(fromStorage)) {
+      if (
+        LOCAL_ONLY_SECTIONS.has(section) ||
+        state.dirty.has(section) ||
+        state.provisional.has(section) ||
+        state.disabled.has(section)
+      ) {
+        continue
+      }
+      if (isRemoteNewer(state.sections[section], entry)) {
+        state.sections[section] = entry
+      }
+    }
     state.lastRawMirror = raw
-    state.sections = parseSections(raw)
+  } catch {
+    // 忽略读取失败
+  }
+}
+
+/**
+ * 写路径追平：若同浏览器另一标签页刚写入了更新的本地镜像（而 `storage` 事件尚未
+ * 投递或被跳过），在组装本次 patch 与整份 `writeMirror()` 前先按分片时间戳采纳所有
+ * 干净分片的最新基线，避免同机多标签页用过期时间戳互撞 409、覆盖彼此的 `materialTabs`
+ * 或把另一标签页新改的 `ui` 写回旧值。
+ */
+function syncCleanSectionsFromStorage(): void {
+  if (!hasWindow()) return
+  try {
+    const raw = window.localStorage.getItem(currentMirrorKey())
+    if (raw === state.lastRawMirror) return
+    const fromStorage = parseSections(raw)
+    for (const [section, entry] of Object.entries(fromStorage)) {
+      if (
+        LOCAL_ONLY_SECTIONS.has(section) ||
+        state.dirty.has(section) ||
+        state.provisional.has(section) ||
+        state.disabled.has(section)
+      ) {
+        continue
+      }
+      if (isRemoteNewer(state.sections[section], entry)) {
+        state.sections[section] = entry
+      }
+    }
   } catch {
     // 忽略读取失败
   }
@@ -309,6 +380,57 @@ export function mergeUserSectionValues(
     }
   }
   return merged
+}
+
+/**
+ * `supplierQuote` 409 冲突合并：顶层字段（`openSupplierIds` / `activeSupplierId`）与
+ * 重叠的「供应商 × 品类」以服务端为准；本地独有的其它供应商或品类的 `materialTabs` 予以保留，
+ * 与服务端 {@code UserAccountSettingsService.deepMerge} 同口径。
+ */
+function mergeSupplierQuoteConflict(
+  localValue: unknown,
+  remoteValue: unknown,
+): unknown {
+  if (!isPlainObject(remoteValue) || !isPlainObject(localValue)) {
+    return remoteValue
+  }
+  const localTabs = isPlainObject(localValue.materialTabs)
+    ? localValue.materialTabs
+    : null
+  if (!localTabs) return remoteValue
+  const remoteTabs = isPlainObject(remoteValue.materialTabs)
+    ? remoteValue.materialTabs
+    : {}
+  const mergedTabs: Record<string, unknown> = { ...localTabs }
+  for (const [supplierId, remoteSupplierTabs] of Object.entries(remoteTabs)) {
+    const localSupplierTabs = mergedTabs[supplierId]
+    if (isPlainObject(localSupplierTabs) && isPlainObject(remoteSupplierTabs)) {
+      mergedTabs[supplierId] = {
+        ...localSupplierTabs,
+        ...remoteSupplierTabs,
+      }
+    } else {
+      mergedTabs[supplierId] = remoteSupplierTabs
+    }
+  }
+  return {
+    ...remoteValue,
+    materialTabs: mergedTabs,
+  }
+}
+
+function resolveConflictSectionValue(
+  section: string,
+  localValue: unknown,
+  remoteValue: unknown,
+): unknown {
+  if (section === SUPPLIER_QUOTE_SECTION) {
+    return mergeSupplierQuoteConflict(localValue, remoteValue)
+  }
+  if (section === SELECT_USAGE_SECTION) {
+    return mergeSelectUsageSections(remoteValue, localValue)
+  }
+  return remoteValue
 }
 
 function notifySection(
@@ -379,8 +501,9 @@ function nextClientUpdatedAt(section: string): string {
 
 /** 本地变更入口：先写本地，再排队提交（防抖合并）。 */
 export function patchUserSection(section: string, patch: SectionPatch): void {
-  if (!section) return
+  if (!section || LOCAL_ONLY_SECTIONS.has(section)) return
   ensureActivatedState()
+  syncCleanSectionsFromStorage()
   const current = state.sections[section]?.value
   const next =
     typeof patch === 'function'
@@ -432,21 +555,26 @@ function sectionByteSize(value: unknown): number {
 
 function applyServerSections(
   sections: Record<string, UserAccountSettingsSectionInput>,
+  options?: { mergeConflict?: boolean },
 ): void {
   let changed = false
   for (const [section, entry] of Object.entries(sections)) {
+    if (LOCAL_ONLY_SECTIONS.has(section)) continue
     // 本标签页还有未提交的更新时，不能被响应里的旧值覆盖（它马上会被 PUT 覆盖回去）。
     if (state.dirty.has(section)) continue
     const previous = state.sections[section]?.value
+    const resolved = options?.mergeConflict
+      ? resolveConflictSectionValue(section, previous, entry.value)
+      : entry.value
     state.sections[section] = {
-      value: entry.value,
+      value: resolved,
       ...(entry.clientUpdatedAt
         ? { clientUpdatedAt: entry.clientUpdatedAt }
         : {}),
     }
     changed = true
-    if (JSON.stringify(previous) !== JSON.stringify(entry.value)) {
-      notifySection(section, entry.value, 'remote')
+    if (JSON.stringify(previous) !== JSON.stringify(resolved)) {
+      notifySection(section, resolved, 'remote')
     }
   }
   if (changed) writeMirror()
@@ -480,9 +608,10 @@ function errorPayload(error: unknown): unknown {
 }
 
 /** 从错误响应里取出服务端回传的分片（409 冲突时以它为准），形状不可信需逐层校验。 */
-function errorResponseSections(
-  error: unknown,
-): { sections?: Record<string, UserAccountSettingsSectionInput> } | null {
+function errorResponseSections(error: unknown): {
+  sections?: Record<string, UserAccountSettingsSectionInput>
+  conflictSections: string[]
+} | null {
   const data = errorPayload(error)
   if (!isPlainObject(data)) return null
   /*
@@ -492,15 +621,29 @@ function errorResponseSections(
    * `serverValue` 里。这里优先读 `serverValue`，同时兼容 `sections` 为对象映射的旧形状；
    * 两者都不匹配才放弃（放弃只清 dirty、不覆盖本地，不会误伤）。
    */
+  const listedConflicts = Array.isArray(data.sections)
+    ? data.sections.filter(
+        (entry): entry is string =>
+          typeof entry === 'string' &&
+          entry.length > 0 &&
+          !LOCAL_ONLY_SECTIONS.has(entry),
+      )
+    : []
   const source = isPlainObject(data.serverValue)
     ? data.serverValue
     : isPlainObject(data.sections)
       ? data.sections
       : null
-  if (!source) return null
+  if (!source) {
+    return listedConflicts.length > 0
+      ? { conflictSections: listedConflicts }
+      : null
+  }
   const sections: Record<string, UserAccountSettingsSectionInput> = {}
   for (const [section, entry] of Object.entries(source)) {
-    if (!section || !isPlainObject(entry)) continue
+    if (!section || LOCAL_ONLY_SECTIONS.has(section) || !isPlainObject(entry)) {
+      continue
+    }
     sections[section] = {
       value: entry.value,
       ...(typeof entry.clientUpdatedAt === 'string'
@@ -508,19 +651,39 @@ function errorResponseSections(
         : {}),
     }
   }
-  return { sections }
+  const conflictSections =
+    listedConflicts.length > 0 ? listedConflicts : Object.keys(sections)
+  return { sections, conflictSections }
 }
 
 function handleFlushError(error: unknown, batch: string[]): void {
   const status = requestStatus(error)
 
   if (status === 409) {
-    // 冲突：以服务端为准，并用服务端返回的分片覆盖本地（不重试本次批量）。
+    // 冲突：后端在批次内任一分片冲突时会中止整批落库，因此只清理冲突分片的 dirty；
+    // 同批未冲突分片（如 ui）保留 dirty 并立即重试，避免因静默分片冲突而丢弃云端同步。
     const remote = errorResponseSections(error)
-    for (const section of batch) state.dirty.delete(section)
-    if (remote?.sections) applyServerSections(remote.sections)
+    const conflicts = remote?.conflictSections.length
+      ? remote.conflictSections
+      : batch
+    const conflictSet = new Set(conflicts)
+    for (const section of conflicts) state.dirty.delete(section)
+    if (remote?.sections) {
+      applyServerSections(remote.sections, { mergeConflict: true })
+    }
     state.retryAttempt = 0
-    message.warning(i18next.t('settingsSync.conflict'))
+    const hasUserVisibleConflict = conflicts.some(
+      (section) => !SILENT_CONFLICT_SECTIONS.has(section),
+    )
+    if (hasUserVisibleConflict) {
+      message.warning(i18next.t('settingsSync.conflict'))
+    }
+    const hasRemainingDirty = batch.some(
+      (section) => !conflictSet.has(section) && state.dirty.has(section),
+    )
+    if (hasRemainingDirty) {
+      scheduleFlush(0)
+    }
     return
   }
 
@@ -563,7 +726,8 @@ export async function flushUserSettings(): Promise<void> {
   if (!state.userKey) return
 
   const batch = [...state.dirty].filter(
-    (section) => !state.disabled.has(section),
+    (section) =>
+      !state.disabled.has(section) && !LOCAL_ONLY_SECTIONS.has(section),
   )
   if (batch.length === 0) {
     state.dirty.clear()
@@ -676,6 +840,7 @@ function reconcileRemoteSections(settings: UserAccountSettings | null): void {
   const remoteKeys = new Set(Object.keys(remoteSections))
 
   for (const [section, remote] of Object.entries(remoteSections)) {
+    if (LOCAL_ONLY_SECTIONS.has(section)) continue
     const local = state.sections[section]
     const provisional = state.provisional.has(section)
     if (section === SELECT_USAGE_SECTION && local) {
@@ -731,7 +896,11 @@ function reconcileRemoteSections(settings: UserAccountSettings | null): void {
   // 本地有、远端没有的分片：bootstrap 上传，避免换电脑全丢。
   for (const section of [...state.provisional]) {
     state.provisional.delete(section)
-    if (!remoteKeys.has(section) && !state.disabled.has(section)) {
+    if (
+      !LOCAL_ONLY_SECTIONS.has(section) &&
+      !remoteKeys.has(section) &&
+      !state.disabled.has(section)
+    ) {
       state.dirty.add(section)
     }
   }
@@ -743,7 +912,13 @@ function reconcileRemoteSections(settings: UserAccountSettings | null): void {
    */
   if (settings) {
     for (const section of Object.keys(state.sections)) {
-      if (remoteKeys.has(section) || state.disabled.has(section)) continue
+      if (
+        LOCAL_ONLY_SECTIONS.has(section) ||
+        remoteKeys.has(section) ||
+        state.disabled.has(section)
+      ) {
+        continue
+      }
       state.dirty.add(section)
     }
   }
@@ -787,8 +962,20 @@ function installGlobalListeners(): void {
     const next = parseSections(event.newValue)
     for (const [section, entry] of Object.entries(next)) {
       // 本标签页有未提交改动时，不能被其它标签页的旧值覆盖。
-      if (state.dirty.has(section) || state.disabled.has(section)) continue
-      const previous = state.sections[section]?.value
+      if (
+        LOCAL_ONLY_SECTIONS.has(section) ||
+        state.dirty.has(section) ||
+        state.disabled.has(section)
+      ) {
+        continue
+      }
+      const current = state.sections[section]
+      // 按分片时间戳比较：另一标签页可能用未及时同步的旧镜像重写了整份 localStorage，
+      // 严禁把本标签页较新的 ui 等分片回滚为旧值。
+      if (!isRemoteNewer(current, entry)) {
+        continue
+      }
+      const previous = current?.value
       state.sections[section] = entry
       if (JSON.stringify(previous) !== JSON.stringify(entry.value)) {
         notifySection(section, entry.value, 'storage')
@@ -833,7 +1020,9 @@ export function bootstrapUserSettings(): Promise<UserAccountSettings | null> {
       // 启动阶段没能上送的分片：等远端到达后再判断（远端没有才上传）。
       for (const section of [...state.provisional]) {
         state.provisional.delete(section)
-        if (!state.disabled.has(section)) state.dirty.add(section)
+        if (!LOCAL_ONLY_SECTIONS.has(section) && !state.disabled.has(section)) {
+          state.dirty.add(section)
+        }
       }
       if (state.dirty.size > 0) scheduleFlush()
     })

@@ -108,5 +108,51 @@ describe('useModuleQueryRefresh 的模块连带刷新', () => {
     const keys = await invalidatedKeys('operation-log')
 
     expect(businessGridModules(keys)).toEqual(['operation-log'])
+    expect(keys).toContainEqual(
+      QUERY_KEYS.printRecordItemsBase('operation-log'),
+    )
+  })
+
+  it('商品主数据变更失效物料选项、材质、比价品种与品牌缓存（C15）', async () => {
+    const keys = await invalidatedKeys('material')
+
+    expect(keys).toContainEqual(QUERY_KEYS.masterOptions.material)
+    expect(keys).toContainEqual(QUERY_KEYS.masterOptions.materialGrades)
+    expect(keys).toContainEqual(QUERY_KEYS.priceCompare.varieties)
+    expect(keys).toContainEqual(QUERY_KEYS.priceCompare.materialBrands)
+  })
+
+  it('项目资料变更失效项目选项、简称、客户项目及比价项目配置缓存（C15）', async () => {
+    const keys = await invalidatedKeys('project')
+
+    expect(keys).toContainEqual(QUERY_KEYS.masterOptions.projectBase)
+    expect(keys).toContainEqual(QUERY_KEYS.masterOptions.projectAbbreviations)
+    expect(keys).toContainEqual(QUERY_KEYS.masterOptions.customerProjectsBase)
+    expect(keys).toContainEqual(QUERY_KEYS.priceCompare.projects)
+    expect(keys).toContainEqual(QUERY_KEYS.priceCompare.projectQuoteConfigBase)
+    expect(keys).toContainEqual(
+      QUERY_KEYS.priceCompare.projectEffectiveBrandsBase,
+    )
+  })
+
+  it('销售订单与采购入库变更连带失效打印明细、库存、财务与工作台缓存（C15/C16）', async () => {
+    const salesKeys = await invalidatedKeys('sales-order')
+    expect(salesKeys).toContainEqual(
+      QUERY_KEYS.printRecordItemsBase('sales-order'),
+    )
+    expect(salesKeys).toContainEqual(QUERY_KEYS.dashboardWorkspace)
+    expect(salesKeys).toContainEqual(QUERY_KEYS.financeOverviewBase)
+
+    const inboundKeys = await invalidatedKeys('purchase-inbound')
+    expect(inboundKeys).toContainEqual(QUERY_KEYS.inventoryBase)
+    expect(inboundKeys).toContainEqual(
+      QUERY_KEYS.printRecordItemsBase('purchase-inbound'),
+    )
+    expect(inboundKeys).toContainEqual(
+      QUERY_KEYS.printRecordItemsBase('purchase-order'),
+    )
+
+    const poKeys = await invalidatedKeys('purchase-order')
+    expect(poKeys).toContainEqual(QUERY_KEYS.priceCompare.purchaseOrderTonnages)
   })
 })

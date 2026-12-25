@@ -13,9 +13,11 @@ export const QUERY_KEYS = {
   dashboardWorkspace: ['dashboard-workspace'] as const,
   dashboardMonthCounts: ['dashboard-month-counts'] as const,
   dashboardAwaitingInbound: ['dashboard-awaiting-inbound'] as const,
+  dashboardRecentBase: ['dashboard-recent'] as const,
   dashboardRecentTab: (tab: string) => ['dashboard-recent', tab] as const,
 
   // Finance
+  cashLedgerBase: ['cash-ledger'] as const,
   cashLedger: (query: {
     settlementCompanyId: string
     startDate?: string
@@ -27,6 +29,7 @@ export const QUERY_KEYS = {
     page: number
     size: number
   }) => ['cash-ledger', query] as const,
+  financeOverviewBase: ['finance-overview'] as const,
   financeOverview: (query: {
     settlementCompanyId: string
     asOfDate: string
@@ -77,7 +80,18 @@ export const QUERY_KEYS = {
     filters: Record<string, unknown>,
     page: number,
     pageSize: number,
-  ) => ['business-grid', moduleKey, filters, page, pageSize] as const,
+    sortBy = '',
+    sortDirection = '',
+  ) =>
+    [
+      'business-grid',
+      moduleKey,
+      filters,
+      page,
+      pageSize,
+      sortBy,
+      sortDirection,
+    ] as const,
   businessPageConfig: (moduleKey: string) =>
     ['business-page-config', moduleKey] as const,
   purchaseOrderPickupList: (orderIds: string[]) =>
@@ -138,6 +152,7 @@ export const QUERY_KEYS = {
     project: (customerId: string) =>
       ['master-options', 'project', customerId] as const,
     projectAbbreviations: ['master-options', 'project-abbreviations'] as const,
+    customerProjectsBase: ['customer-projects'] as const,
     customerProjects: (customerId: string) =>
       ['customer-projects', customerId] as const,
     material: ['master-options', 'material'] as const,
@@ -157,6 +172,7 @@ export const QUERY_KEYS = {
      */
     lengthPremiums: ['master-options', 'length-premiums'] as const,
     supplier: ['master-options', 'supplier'] as const,
+    supplierBrandSpecsBase: ['master-options', 'supplier-brand-specs'] as const,
     supplierBrandSpecs: (supplierId: string) =>
       ['master-options', 'supplier-brand-specs', supplierId] as const,
     warehouse: ['master-options', 'warehouse'] as const,
@@ -175,6 +191,10 @@ export const QUERY_KEYS = {
       'price-compare',
       'purchase-order-tonnages',
     ] as const,
+    steelQuoteCalendarsBase: [
+      'price-compare',
+      'steel-quote-calendars',
+    ] as const,
     steelQuoteCalendars: (
       from: string,
       to: string,
@@ -189,11 +209,20 @@ export const QUERY_KEYS = {
         source ?? 'MYSTEEL',
         region ?? '',
       ] as const,
+    projectQuoteConfigBase: ['price-compare', 'project-quote-config'] as const,
     projectQuoteConfig: (projectId: string) =>
       ['price-compare', 'project-quote-config', projectId] as const,
+    projectEffectiveBrandsBase: [
+      'price-compare',
+      'project-effective-brands',
+    ] as const,
     /** 有效品牌集合(项目资料优先 / 回退比价配置); 与 projectQuoteConfig 分开缓存, 避免回退标记被配置缓存覆盖。 */
     projectEffectiveBrands: (projectId: string) =>
       ['price-compare', 'project-effective-brands', projectId] as const,
+    materialPriceMatchesBase: [
+      'price-compare',
+      'material-price-matches',
+    ] as const,
     materialPriceMatches: (
       quoteDate: string,
       period: string,
@@ -217,6 +246,7 @@ export const QUERY_KEYS = {
 
   // Market (steel quotes)
   marketCalendarsBase: ['market', 'calendar'] as const,
+  marketQuotesBase: ['market', 'quotes'] as const,
   marketCalendar: (
     from: string,
     to: string,
@@ -249,10 +279,12 @@ export const QUERY_KEYS = {
   marketBackfillStatus: ['market', 'backfill-status'] as const,
 
   // Finance ledger
+  counterpartyLedgerBase: ['finance', 'counterparty-ledger'] as const,
   counterpartyLedger: (key: string) =>
     ['finance', 'counterparty-ledger', key] as const,
 
   // Inventory (read models)
+  inventoryBase: ['inventory'] as const,
   inventoryBalances: (query: {
     keyword?: string
     materialId?: string
@@ -332,6 +364,8 @@ export const QUERY_KEYS = {
   printableTemplatesBase: ['print-templates'] as const,
   printableTemplates: (moduleKey: string) =>
     ['print-templates', moduleKey] as const,
+  printRecordItemsBase: (moduleKey: string) =>
+    ['print-record-items', moduleKey] as const,
   printRecordItems: (moduleKey: string, recordIds: string[]) =>
     ['print-record-items', moduleKey, recordIds.join(',')] as const,
   printTemplatePreference: (projectId: string, billType: string) =>

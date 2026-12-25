@@ -1,5 +1,6 @@
 import {
   keepPreviousData,
+  type QueryClient,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
@@ -35,6 +36,23 @@ import {
   type QuoteSort,
   today,
 } from './market-sync-model'
+
+function invalidateMarketQuoteCaches(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: QUERY_KEYS.marketCalendarsBase,
+    }),
+    queryClient.invalidateQueries({
+      queryKey: QUERY_KEYS.marketQuotesBase,
+    }),
+    queryClient.invalidateQueries({
+      queryKey: QUERY_KEYS.priceCompare.steelQuoteCalendarsBase,
+    }),
+    queryClient.invalidateQueries({
+      queryKey: QUERY_KEYS.priceCompare.materialPriceMatchesBase,
+    }),
+  ])
+}
 
 export function useMarketSync() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
@@ -217,9 +235,7 @@ export function useMarketSync() {
   useEffect(() => {
     const running = backfillStatus?.running ?? false
     if (wasBackfillRunning.current && !running) {
-      void queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.marketCalendarsBase,
-      })
+      void invalidateMarketQuoteCaches(queryClient)
     }
     wasBackfillRunning.current = running
   }, [backfillStatus?.running, queryClient])
@@ -301,7 +317,10 @@ export function useMarketSync() {
           }),
         )
       }
-      await calendarQuery.refetch()
+      await Promise.all([
+        calendarQuery.refetch(),
+        invalidateMarketQuoteCaches(queryClient),
+      ])
       selectQuote(result.articleDate, result.period)
     } catch (error) {
       logger.error(i18next.t('marketSync.syncFailed'), error)
@@ -365,7 +384,10 @@ export function useMarketSync() {
           rows: result.rowCount,
         }),
       )
-      await calendarQuery.refetch()
+      await Promise.all([
+        calendarQuery.refetch(),
+        invalidateMarketQuoteCaches(queryClient),
+      ])
       selectQuote(result.articleDate, result.period)
     } catch (error) {
       logger.error(i18next.t('marketSync.syncFailed'), error)

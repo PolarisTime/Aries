@@ -72,7 +72,8 @@ const purchaseOrderForceCloseSchema = z
     id: entityIdSchema.optional(),
     lineNo: integerSchema.nullish(),
     chargeName: requiredTextSchema,
-    materialId: entityIdSchema.optional(),
+    /** 自定义附加费用无关联商品，后端显式序列化 materialId: null。 */
+    materialId: entityIdSchema.nullish(),
     amount: z.number().min(0),
     unit: optionalTextSchema,
     remark: optionalTextSchema,
@@ -428,8 +429,9 @@ const salesOrderItemSchema = z.strictObject({
   pieceWeightTon: nonNegativeDecimalSchema,
   piecesPerBundle: nonNegativeIntegerSchema,
   weightTon: nonNegativeDecimalSchema,
-  unitPrice: nonNegativeDecimalSchema,
-  amount: decimalSchema,
+  /** 字段级权限 sales-orders:read:amount 脱敏时后端序列化为 null。 */
+  unitPrice: nonNegativeDecimalSchema.nullable(),
+  amount: nullableDecimalSchema,
   originalWeightTon: nullableDecimalSchema,
   /**
    * 出库剩余可出数量：max(订单数量 − 未删除销售出库已占用数量, 0)。
@@ -468,7 +470,8 @@ const salesOrderRecordShape = {
   deliveryDate: responseDateTimeSchema,
   salesName: requiredTextSchema,
   totalWeight: nonNegativeDecimalSchema,
-  totalAmount: decimalSchema,
+  /** 字段级权限 sales-orders:read:amount 脱敏时后端序列化为 null。 */
+  totalAmount: nullableDecimalSchema,
   status: salesOrderStatusSchema,
   /** 乐观锁版本号：更新时以 X-Resource-Version 头原样带回；旧后端可缺省。 */
   version: resourceVersionSchema,

@@ -1,6 +1,7 @@
 import i18next from 'i18next'
 import { createElement } from 'react'
 import { RECEIPT_PURCHASE_RETURN_REFUND } from '@/config/business-pages/operations/purchase-return-rules'
+import { isPurchaseReturnModuleEnabled } from '@/config/page-registry-operations'
 import { withDeletedDocumentStatus } from '@/constants/module-options'
 import { DOCUMENT_STATUS } from '@/constants/status-constants'
 import {
@@ -48,9 +49,13 @@ const RECEIPT_PURPOSE_CUSTOMER_STATEMENT_SETTLEMENT =
  * 收款用途下拉选项：**从 {@link RECEIPT_PURPOSE_LABEL_KEYS} 派生**，
  * 保证下拉文案与列表/详情展示文案是同一份映射。
  */
-const RECEIPT_PURPOSE_OPTIONS = Object.entries(RECEIPT_PURPOSE_LABEL_KEYS).map(
-  ([value, labelKey]) => ({ label: i18next.t(labelKey), value }),
-)
+const RECEIPT_PURPOSE_OPTIONS = Object.entries(RECEIPT_PURPOSE_LABEL_KEYS)
+  .filter(
+    ([value]) =>
+      value !== RECEIPT_PURCHASE_RETURN_REFUND ||
+      isPurchaseReturnModuleEnabled(),
+  )
+  .map(([value, labelKey]) => ({ label: i18next.t(labelKey), value }))
 
 function renderReceiptPurpose(value: unknown) {
   const purpose = asString(value)
@@ -394,15 +399,19 @@ export const receiptsPageConfig: ModulePageConfig = {
       row: 3,
       /* 只有「采购退货退款」用途才需要来源退货单：其它用途整块不渲染，不留空字段。 */
       visibleWhen: (form) =>
+        isPurchaseReturnModuleEnabled() &&
         asString(form?.receiptPurpose).trim() ===
-        RECEIPT_PURCHASE_RETURN_REFUND,
+          RECEIPT_PURCHASE_RETURN_REFUND,
       render: (context) =>
         createElement(PurchaseReturnRefundSourceField, {
           disabled: context.disabled,
         }),
       validate: (value, form) => {
         const purpose = asString(form?.receiptPurpose).trim()
-        if (purpose !== RECEIPT_PURCHASE_RETURN_REFUND) {
+        if (
+          !isPurchaseReturnModuleEnabled() ||
+          purpose !== RECEIPT_PURCHASE_RETURN_REFUND
+        ) {
           return null
         }
         return asString(value).trim()

@@ -675,3 +675,33 @@ describe('采购/销售订单版本号契约(X-Resource-Version 前置条件)', 
     expect(list.content[0].version).toBe('7')
   })
 })
+
+describe('字段级脱敏与附加费用空字段契约（B6/C9）', () => {
+  it('销售订单无金额权限时 totalAmount/unitPrice/amount 为 null 正常解析', () => {
+    const list = getMainFlowListResponseSchema('sales-order').parse(
+      page({ ...salesOrder, totalAmount: null }),
+    )
+    expect(list.content[0].totalAmount).toBeNull()
+
+    const detail = getMainFlowDetailResponseSchema('sales-order').parse({
+      ...salesOrder,
+      totalAmount: null,
+      items: [{ ...salesOrderItem, unitPrice: null, amount: null }],
+      chargeItems: [
+        {
+          id: '5001',
+          lineNo: 1,
+          chargeName: '吊装费',
+          materialId: null,
+          amount: 120,
+          unit: '次',
+          remark: null,
+        },
+      ],
+    })
+    expect(detail.totalAmount).toBeNull()
+    expect(detail.items[0].unitPrice).toBeNull()
+    expect(detail.items[0].amount).toBeNull()
+    expect(detail.chargeItems[0].materialId).toBeNull()
+  })
+})

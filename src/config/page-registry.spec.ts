@@ -8,8 +8,10 @@ import {
   appPageDefinitions,
   getPageDefinition,
   getPageRoutePath,
+  getSearchableModuleKeys,
   routablePageDefinitions,
 } from '@/config/page-registry'
+import { isPurchaseReturnModuleEnabled } from '@/config/page-registry-operations'
 import { buildVisibleLayoutMenuEntries } from '@/layouts/layout-menu'
 import { enUS } from '@/locales/en-US'
 import { zhCN } from '@/locales/zh-CN'
@@ -102,7 +104,7 @@ describe('比价模块注册', () => {
  * 要么模块契约查不到（moduleKey 不是合法 ModuleKey），而 `tsc` 都不会报错。</p>
  */
 describe('采购退货模块注册', () => {
-  it('页面定义挂在采购分组 /purchase-return，走通用业务网格', () => {
+  it('后端未上线前保留页面定义但下线菜单、路由与搜索入口（B5）', () => {
     const page = appPageDefinitions.find(
       (entry) => entry.key === 'purchase-return',
     )
@@ -112,14 +114,21 @@ describe('采购退货模块注册', () => {
     expect(page?.moduleKey).toBe('purchase-return')
     expect(page?.icon).toBe('RollbackOutlined')
     expect(page?.menuParent).toBe('purchase')
-    expect(getPageRoutePath('purchase-return')).toBe('purchase-return')
+    expect(page?.hiddenInMenu).toBe(true)
+    expect(page?.routeless).toBe(true)
+    expect(page?.searchable).toBe(false)
+    expect(isPurchaseReturnModuleEnabled()).toBe(false)
+    expect(
+      routablePageDefinitions.some((entry) => entry.key === 'purchase-return'),
+    ).toBe(false)
+    expect(getSearchableModuleKeys()).not.toContain('purchase-return')
   })
 
-  it('采购分组菜单项包含采购退货单', () => {
+  it('采购分组菜单项不包含未上线的采购退货单', () => {
     const purchaseMenuKeys = (
       buildMenuEntriesByGroup(appPageDefinitions).get('purchase') ?? []
     ).map((entry) => entry.menuKey)
-    expect(purchaseMenuKeys).toContain('/purchase-return')
+    expect(purchaseMenuKeys).not.toContain('/purchase-return')
   })
 })
 

@@ -17,13 +17,13 @@ function extractBackendTraceId(error: unknown): string | undefined {
   return undefined
 }
 
-export function ErrorView() {
+export function ErrorView(props?: { error?: unknown }) {
   const router = useRouter()
   const navigate = useNavigate()
   const { t } = useTranslation()
-  // TanStack Router 的公开 state 类型未声明 error 字段（仅在错误边界下运行期存在），
-  // 用 Reflect.get 反射读取，避免把整个 state 强转成 Record<string, unknown>。
-  const error: unknown = Reflect.get(router.state, 'error')
+  // TanStack Router 的 defaultErrorComponent 通过 props.error 传入路由匹配错误（含 beforeLoad 抛出的 403），
+  // 同时兼容 router.state.error 兜底读取。
+  const error: unknown = props?.error ?? Reflect.get(router.state, 'error')
 
   // 与 AppErrorBoundary 共用同一套分类规则（403/网络/500/运行时）与恢复建议文案。
   const presentation = resolveErrorPresentation(error)

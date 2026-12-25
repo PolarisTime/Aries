@@ -61,11 +61,17 @@ export const DASHBOARD_METRIC_TARGETS: Record<
   DashboardPendingMetric['key'],
   { pathname: string; search: string }
 > = {
-  'purchase-audit': { pathname: '/purchase-order', search: 'status=草稿' },
-  'outbound-task': { pathname: '/sales-order', search: 'status=已审核' },
+  'purchase-audit': {
+    pathname: '/purchase-order',
+    search: `status=${DOCUMENT_STATUS.DRAFT}`,
+  },
+  'outbound-task': {
+    pathname: '/sales-order',
+    search: `status=${DOCUMENT_STATUS.AUDITED}`,
+  },
   'statement-confirm': {
     pathname: '/customer-statement',
-    search: 'status=待确认',
+    search: `status=${DOCUMENT_STATUS.PENDING_CONFIRM}`,
   },
 }
 

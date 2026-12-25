@@ -1,9 +1,13 @@
 /**
  * 用户设置同步的业务接线（docs/client-state-sync.md §6）。
  *
- * <p>引擎（`user-settings-sync.ts`）只认 section 名与 JSON，不认识 ui / 页签 / 供应商报价。
+ * <p>引擎（`user-settings-sync.ts`）只认 section 名与 JSON，不认识 ui / 供应商报价 / 常用下拉。
  * 「哪个 store 对应哪个分片、远端值怎么落到本地」全部收在这里，避免同一件事在引擎与
  * 各 store 之间各写一遍。</p>
+ *
+ * <p><b>页签（`layoutTabs`）不接入云端同步</b>：标签/当前页是单浏览器窗口的导航态，
+ * 同一账号开两个标签页或两台设备并行操作时同步 `layoutTabs` 会持续触发 LWW 409 冲突；
+ * 它仅由 `layoutTabsStore.ts` 按账号隔离持久化在本地 `localStorage`。</p>
  *
  * <p>防回环：远端值落地的过程中会触发 store 订阅，如果不加标记就会立刻再
  * `patchUserSection` 一次，把「接收」变成「回写」。所有 apply 都用 {@link applyingRemote}
@@ -18,11 +22,6 @@ import {
   subscribeUserSection,
 } from '@/services/user-settings-sync'
 import {
-  type PersistedTab,
-  setSyncedTabsProvider,
-  useLayoutTabsStore,
-} from '@/stores/layoutTabsStore'
-import {
   normalizePersonalSettings,
   type PersonalSettings,
   useUiSettingsStore,
@@ -35,19 +34,12 @@ const LOCALE_STORAGE_KEY = 'leo-locale'
 
 /** 同步分片名（与后端 / 文档 §4.3 对齐，不要改名）。 */
 const UI_SECTION = 'ui'
-const LAYOUT_TABS_SECTION = 'layoutTabs'
 const SUPPLIER_QUOTE_SECTION = 'supplierQuote'
 
 /** `ui` 分片：个人设置 + 语言 + 引导已看。 */
 export interface UiSettingsSectionValue extends PersonalSettings {
   locale?: string
   toursSeen?: string[]
-}
-
-/** `layoutTabs` 分片：页签清单 + 当前激活页路径。 */
-export interface LayoutTabsSectionValue {
-  tabs?: PersistedTab[]
-  activeTabPath?: string
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -108,37 +100,6 @@ export function applyUiSettingsSection(value: unknown): void {
   }
 }
 
-/** 由页签 store 组装 `layoutTabs` 分片值（只带可持久化字段，与本地持久化口径一致）。 */
-export function buildLayoutTabsSectionValue(): LayoutTabsSectionValue {
-  const { tabs, activeTabId } = useLayoutTabsStore.getState()
-  const activeTab = tabs.find((tab) => tab.id === activeTabId)
-  return {
-    tabs: tabs.map(
-      ({
-        id,
-        pathname,
-        search,
-        pinned,
-        userPinned,
-        protectedFromEviction,
-      }) => ({
-        id,
-        pathname,
-        search,
-        pinned,
-        userPinned,
-        protectedFromEviction,
-      }),
-    ),
-    ...(activeTab ? { activeTabPath: activeTab.pathname } : {}),
-  }
-}
-
-/** 远端 `layoutTabs` 分片落地：交给 store 按既有 sanitize 规则清洗后恢复。 */
-export function applyLayoutTabsSection(value: unknown): void {
-  useLayoutTabsStore.getState().applySyncedTabs(value)
-}
-
 let installed = false
 let applyingRemote = false
 const teardowns: Array<() => void> = []
@@ -155,7 +116,7 @@ const handleLanguageChanged = () => {
   )
 }
 
-/** 把三个分片接到同步引擎上（幂等，应用启动时装一次）。 */
+/** 把云端同步分片（ui / supplierQuote / selectUsage）接到同步引擎上（幂等，应用启动时装一次）。 */
 export function installUserSettingsBindings(): void {
   if (installed) return
   installed = true
@@ -179,38 +140,6 @@ export function installUserSettingsBindings(): void {
   )
   i18next.on('languageChanged', handleLanguageChanged)
   trackTeardown(() => i18next.off('languageChanged', handleLanguageChanged))
-
-  // ── layoutTabs：本地页签变更 → 分片；远端分片 → sanitize 后恢复 ──
-  /*
-   * 把引擎镜像注册给页签 store：登录后的 hydrateForUser 优先读它，避免新设备
-   * 「localStorage 还空 → 恢复成默认工作台 → 反向上传覆盖远端」的竞态。
-   */
-  setSyncedTabsProvider(() =>
-    readSection<LayoutTabsSectionValue>(LAYOUT_TABS_SECTION),
-  )
-  trackTeardown(() => setSyncedTabsProvider(null))
-  trackTeardown(
-    useLayoutTabsStore.subscribe((state, previous) => {
-      if (
-        (state.tabs === previous.tabs &&
-          state.activeTabId === previous.activeTabId) ||
-        applyingRemote
-      ) {
-        return
-      }
-      patchUserSection(LAYOUT_TABS_SECTION, buildLayoutTabsSectionValue())
-    }),
-  )
-  trackTeardown(
-    subscribeUserSection(LAYOUT_TABS_SECTION, (value) => {
-      applyingRemote = true
-      try {
-        applyLayoutTabsSection(value)
-      } finally {
-        applyingRemote = false
-      }
-    }),
-  )
 
   // ── supplierQuote：远端分片落地到本地键（页面下次挂载即读到） ──
   trackTeardown(

@@ -243,21 +243,12 @@ export function setupAuthInterceptors(http: AxiosInstance) {
 
       if (isBackendUnavailableError(error)) {
         const description = normalizeErrorMessage(error.message, status)
-        markHandledRequestError(error)
         const networkErr = new Error(description)
         attachResponseMetadataToError(networkErr, error)
-        markHandledRequestError(networkErr)
         /*
-         * 后端不可达**不再整页跳 /server-error**。
-         *
-         * <p>原来的 `navigateToServerErrorPage()` 会 `location.assign` 整页导航：
-         * 所有页签、筛选条件、已填未保存的表单全部丢失，用户点一次浏览器返回也回不到
-         * 原上下文（多标签页 store 已随页面销毁）。而 5xx 的错误响应走的是"页面内
-         * Alert + 重试"（见 BusinessGridContent 的 hasLoadError 分支），
-         * 同一类故障出现两套完全不同的表现。</p>
-         *
-         * <p>现在两条路径统一为就地提示：错误对象照常向上抛，由页面渲染可重试的错误态；
-         * 页签、URL 与筛选条件都保留。只有登录态失效（401）才需要离开当前页。</p>
+         * 后端不可达**不再整页跳 /server-error**，且不弹全局 Toast（未标记 handled），
+         * 以便登录页 / 表单动作可通过 useRequestError().showError() 呈现错误，
+         * 列表页则渲染就地可重试错误态，页签与筛选条件均保留。
          */
         return Promise.reject(networkErr)
       }
@@ -312,6 +303,7 @@ export function setupAuthInterceptors(http: AxiosInstance) {
         status,
       )
 
+      let handled = false
       if (
         shouldClearAuthState(
           status,
@@ -322,6 +314,7 @@ export function setupAuthInterceptors(http: AxiosInstance) {
       ) {
         markHandledRequestError(error)
         handleAuthFailure(description)
+        handled = true
       } else if (
         // 查询类请求（GET）的错误由页面内呈现，避免与页内错误重复提示；
         // 写操作（POST/PUT/PATCH/DELETE）错误仍走全局提示。
@@ -331,11 +324,14 @@ export function setupAuthInterceptors(http: AxiosInstance) {
       ) {
         markHandledRequestError(error)
         message.error(description)
+        handled = true
       }
 
       const normalizedErr = new Error(description)
       attachResponseMetadataToError(normalizedErr, error)
-      markHandledRequestError(normalizedErr)
+      if (handled) {
+        markHandledRequestError(normalizedErr)
+      }
 
       return Promise.reject(normalizedErr)
     },

@@ -19,7 +19,9 @@ export function useRequestError() {
       return
     }
     const msg =
-      error instanceof Error ? error.message : String(error || fallback)
+      error instanceof Error
+        ? error.message.trim() || fallback
+        : String(error || fallback)
     message.error(msg)
   }
 

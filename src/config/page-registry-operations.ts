@@ -29,7 +29,11 @@ export const operationPageDefinitions: AppPageDefinition[] = [
     icon: 'RollbackOutlined',
     menuParent: 'purchase',
     moduleKey: 'purchase-return',
-    searchable: true,
+    // Leo 后端尚未上线 /purchase-returns 端点（B5）：保留定义满足模块完整性断言，
+    // 但从菜单、独立路由与全局搜索下线，避免点击后必现 404。
+    hiddenInMenu: true,
+    routeless: true,
+    searchable: false,
   },
   {
     key: 'sales-order',
@@ -88,3 +92,14 @@ export const operationPageDefinitions: AppPageDefinition[] = [
     searchable: true,
   },
 ]
+
+/**
+ * 采购退货模块是否已上线（唯一口径：跟随 page-registry-operations 注册态）。
+ * 未上线时同步隐藏收款单「采购退货退款」用途及采购入库工具栏下推入口，避免触发 404。
+ */
+export function isPurchaseReturnModuleEnabled(): boolean {
+  const entry = operationPageDefinitions.find(
+    (page) => page.key === 'purchase-return',
+  )
+  return Boolean(entry && !entry.routeless && !entry.hiddenInMenu)
+}

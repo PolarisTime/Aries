@@ -111,6 +111,52 @@ const operationLogActionOptions = [
     ),
     value: '导出附件恢复清单',
   },
+  {
+    label: i18next.t(
+      'modules.pages.operationLogOptions.createAttachmentUploadSession',
+    ),
+    value: '创建附件直传会话',
+  },
+  {
+    label: i18next.t('modules.pages.operationLogOptions.import'),
+    value: '导入',
+  },
+  {
+    label: i18next.t('modules.pages.operationLogOptions.manualSync'),
+    value: '手动同步',
+  },
+  {
+    label: i18next.t('modules.pages.operationLogOptions.saveQuotes'),
+    value: '保存报价',
+  },
+  {
+    label: i18next.t('modules.pages.operationLogOptions.addQuoteItem'),
+    value: '新增商品行',
+  },
+  {
+    label: i18next.t('modules.pages.operationLogOptions.editQuoteItem'),
+    value: '编辑商品行',
+  },
+  {
+    label: i18next.t('modules.pages.operationLogOptions.deleteQuoteItem'),
+    value: '删除商品行',
+  },
+  {
+    label: i18next.t('modules.pages.operationLogOptions.reorderItems'),
+    value: '调整行序',
+  },
+  {
+    label: i18next.t('modules.pages.operationLogOptions.toggleHrb400eFallback'),
+    value: '切换代取开关',
+  },
+  {
+    label: i18next.t('modules.pages.operationLogOptions.replaceContent'),
+    value: '替换内容',
+  },
+  {
+    label: i18next.t('modules.pages.operationLogOptions.resetPassword'),
+    value: '重置密码',
+  },
 ]
 
 const operationLogActionOptionsByModule: Record<
@@ -141,6 +187,28 @@ const operationLogActionOptionsByModule: Record<
       value: '编辑',
     },
   ],
+  用户账号: [
+    {
+      label: i18next.t('modules.pages.operationLogOptions.create'),
+      value: '新增',
+    },
+    {
+      label: i18next.t('modules.pages.operationLogOptions.edit'),
+      value: '编辑',
+    },
+    {
+      label: i18next.t('modules.pages.operationLogOptions.delete'),
+      value: '删除',
+    },
+    {
+      label: i18next.t('modules.pages.operationLogOptions.statusChange'),
+      value: '状态变更',
+    },
+    {
+      label: i18next.t('modules.pages.operationLogOptions.resetPassword'),
+      value: '重置密码',
+    },
+  ],
   数据库管理: [
     {
       label: i18next.t('modules.pages.operationLogOptions.exportBackup'),
@@ -157,10 +225,34 @@ const operationLogActionOptionsByModule: Record<
       value: '保存',
     },
   ],
+  打印模板: [
+    {
+      label: i18next.t('modules.pages.operationLogOptions.create'),
+      value: '新增',
+    },
+    {
+      label: i18next.t('modules.pages.operationLogOptions.edit'),
+      value: '编辑',
+    },
+    {
+      label: i18next.t('modules.pages.operationLogOptions.replaceContent'),
+      value: '替换内容',
+    },
+    {
+      label: i18next.t('modules.pages.operationLogOptions.delete'),
+      value: '删除',
+    },
+  ],
   附件管理: [
     {
       label: i18next.t('modules.pages.operationLogOptions.uploadAttachment'),
       value: '上传附件',
+    },
+    {
+      label: i18next.t(
+        'modules.pages.operationLogOptions.createAttachmentUploadSession',
+      ),
+      value: '创建附件直传会话',
     },
     {
       label: i18next.t(
@@ -181,6 +273,74 @@ const operationLogActionOptionsByModule: Record<
       value: '导出附件恢复清单',
     },
   ],
+  报单比价: [
+    {
+      label: i18next.t('modules.pages.operationLogOptions.create'),
+      value: '新增',
+    },
+    {
+      label: i18next.t('modules.pages.operationLogOptions.edit'),
+      value: '编辑',
+    },
+    {
+      label: i18next.t('modules.pages.operationLogOptions.delete'),
+      value: '删除',
+    },
+    {
+      label: i18next.t('modules.pages.operationLogOptions.addQuoteItem'),
+      value: '新增商品行',
+    },
+    {
+      label: i18next.t('modules.pages.operationLogOptions.editQuoteItem'),
+      value: '编辑商品行',
+    },
+    {
+      label: i18next.t('modules.pages.operationLogOptions.deleteQuoteItem'),
+      value: '删除商品行',
+    },
+    {
+      label: i18next.t('modules.pages.operationLogOptions.reorderItems'),
+      value: '调整行序',
+    },
+  ],
+  比价项目配置: [
+    {
+      label: i18next.t('modules.pages.operationLogOptions.save'),
+      value: '保存',
+    },
+    {
+      label: i18next.t(
+        'modules.pages.operationLogOptions.toggleHrb400eFallback',
+      ),
+      value: '切换代取开关',
+    },
+  ],
+  供应商价格表: [
+    {
+      label: i18next.t('modules.pages.operationLogOptions.create'),
+      value: '新增',
+    },
+    {
+      label: i18next.t('modules.pages.operationLogOptions.saveQuotes'),
+      value: '保存报价',
+    },
+    {
+      label: i18next.t('modules.pages.operationLogOptions.delete'),
+      value: '删除',
+    },
+  ],
+  钢材行情同步: [
+    {
+      label: i18next.t('modules.pages.operationLogOptions.manualSync'),
+      value: '手动同步',
+    },
+  ],
+  商品资料导入: [
+    {
+      label: i18next.t('modules.pages.operationLogOptions.import'),
+      value: '导入',
+    },
+  ],
 }
 
 export const operationLogModuleOptions = [
@@ -194,6 +354,10 @@ export const operationLogModuleOptions = [
       {
         label: i18next.t('modules.pages.operationLogOptions.currentAccount'),
         value: '个人账号',
+      },
+      {
+        label: i18next.t('modules.pages.operationLogOptions.userAccount'),
+        value: '用户账号',
       },
       {
         label: i18next.t('modules.pages.operationLogOptions.database'),
@@ -236,6 +400,10 @@ export const operationLogModuleOptions = [
         value: '商品资料',
       },
       {
+        label: i18next.t('modules.pages.operationLogOptions.materialImport'),
+        value: '商品资料导入',
+      },
+      {
         label: i18next.t('modules.pages.operationLogOptions.supplier'),
         value: '供应商',
       },
@@ -250,6 +418,24 @@ export const operationLogModuleOptions = [
       {
         label: i18next.t('modules.pages.operationLogOptions.warehouse'),
         value: '仓库',
+      },
+      {
+        label: i18next.t('modules.pages.operationLogOptions.priceCompare'),
+        value: '报单比价',
+      },
+      {
+        label: i18next.t(
+          'modules.pages.operationLogOptions.quoteProjectConfig',
+        ),
+        value: '比价项目配置',
+      },
+      {
+        label: i18next.t('modules.pages.operationLogOptions.supplierPriceList'),
+        value: '供应商价格表',
+      },
+      {
+        label: i18next.t('modules.pages.operationLogOptions.steelQuoteSync'),
+        value: '钢材行情同步',
       },
       {
         label: i18next.t('modules.pages.operationLogOptions.purchaseOrder'),

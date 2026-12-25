@@ -53,17 +53,15 @@ export function useInfiniteBusinessItems<Key extends ModuleKey>({
 }: Props<Key>): BusinessItemsResult<ModuleListRecordFor<Key>> {
   const { data, error, isFetching, isLoading, refetch, failureCount } =
     useQuery({
-      // 排序进 queryKey: 排序变化必须触发新查询, 否则会命中旧排序的缓存
-      queryKey: [
-        ...QUERY_KEYS.businessGridList(
-          moduleKey,
-          filters,
-          currentPage,
-          pageSize,
-        ),
+      // 排序进 queryKey: 排序变化必须触发新查询, 否则会命中旧排序的缓存；与 page-prefetch 共用同一 7 元组口径
+      queryKey: QUERY_KEYS.businessGridList(
+        moduleKey,
+        filters,
+        currentPage,
+        pageSize,
         sortBy ?? '',
         sortDirection ?? '',
-      ] as const,
+      ),
       queryFn: ({ signal }) =>
         listBusinessModule(
           moduleKey,

@@ -10,22 +10,36 @@ import { ENDPOINTS } from '@/constants/endpoints'
 import { HTTP_STATUS } from '@/constants/http-status'
 import { rawRecordSchema, responseEntityIdSchema } from '@/shared/schemas/api'
 
+const optionalNullableString = z
+  .string()
+  .nullish()
+  .transform((value) => value ?? undefined)
+const optionalNullableNumber = z
+  .number()
+  .nullish()
+  .transform((value) => value ?? undefined)
+const optionalNullableBoolean = z
+  .boolean()
+  .nullish()
+  .transform((value) => value ?? undefined)
+
 const attachmentRecordSchema = z.object({
   id: z.string(),
   name: z.string(),
   fileName: z.string(),
-  originalFileName: z.string().optional(),
-  contentType: z.string().optional(),
-  fileSize: z.number().optional(),
-  sourceType: z.string().optional(),
-  uploader: z.string().optional(),
-  uploadTime: z.string().optional(),
-  previewSupported: z.boolean().optional(),
-  previewType: z.string().optional(),
-  previewUrl: z.string().optional(),
-  downloadUrl: z.string().optional(),
-  storageType: z.string().optional(),
-  storageLabel: z.string().optional(),
+  originalFileName: optionalNullableString,
+  contentType: optionalNullableString,
+  fileSize: optionalNullableNumber,
+  sourceType: optionalNullableString,
+  uploader: optionalNullableString,
+  uploadTime: optionalNullableString,
+  previewSupported: optionalNullableBoolean,
+  previewType: optionalNullableString,
+  /** 非图片/PDF 附件（如 .xlsx/.docx/.zip）后端返回 previewUrl: null。 */
+  previewUrl: optionalNullableString,
+  downloadUrl: optionalNullableString,
+  storageType: optionalNullableString,
+  storageLabel: optionalNullableString,
 })
 /**
  * `POST /attachments` 的 201 响应（后端 `AttachmentUploadResponse`）。
@@ -34,8 +48,8 @@ const attachmentRecordSchema = z.object({
  * 避免服务端补齐/省略某个展示字段时把一次成功的上传判成契约失败。</p>
  */
 const attachmentUploadResponseSchema = attachmentRecordSchema.extend({
-  name: z.string().optional(),
-  fileName: z.string().optional(),
+  name: optionalNullableString,
+  fileName: optionalNullableString,
 })
 const attachmentBindingSchema = z.object({
   moduleKey: z.string(),

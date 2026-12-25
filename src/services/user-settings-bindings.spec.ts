@@ -34,9 +34,7 @@ import {
   writeSupplierTabs,
 } from '@/views/price-compare/supplier-quote-view-prefs'
 import {
-  applyLayoutTabsSection,
   applyUiSettingsSection,
-  buildLayoutTabsSectionValue,
   installUserSettingsBindings,
   resetUserSettingsBindingsForTests,
   type UiSettingsSectionValue,
@@ -152,55 +150,32 @@ describe('用户设置同步接线', () => {
     expect(getUserSettingsSyncSnapshot().dirty).toEqual([])
   })
 
-  it('远端页签按既有 sanitize 规则清洗（失效路径/重复/工作台置顶）', () => {
-    applyLayoutTabsSection({
-      tabs: [
-        { id: 'a', pathname: '/sales-order', search: '?x=1' },
-        { id: 'b', pathname: '/not-registered' },
-        { id: 'c', pathname: '/sales-order' },
-        { id: 'd', pathname: '/dashboard' },
-      ],
-      activeTabPath: '/sales-order',
-    })
-
-    const { tabs, activeTabId } = useLayoutTabsStore.getState()
-    expect(tabs.map((tab) => tab.pathname)).toEqual([
-      '/dashboard',
-      '/sales-order',
-    ])
-    expect(tabs[0]?.pinned).toBe(true)
-    expect(tabs.find((tab) => tab.id === activeTabId)?.pathname).toBe(
-      '/sales-order',
-    )
-  })
-
-  it('本地页签变化写入 layoutTabs 分片（激活页按 pathname 记录）', () => {
+  it('本地页签变化不再写入 layoutTabs 云端同步分片（避免双开窗口 409 风暴）', () => {
     useLayoutTabsStore.getState().openTab({ pathname: '/sales-order' })
 
-    const section = readSection<{
-      tabs?: Array<{ pathname: string }>
-      activeTabPath?: string
-    }>('layoutTabs')
-    expect(section?.tabs?.map((tab) => tab.pathname)).toContain('/sales-order')
-    expect(section?.activeTabPath).toBe('/sales-order')
+    expect(readSection('layoutTabs')).toBeNull()
+    expect(getUserSettingsSyncSnapshot().dirty).toEqual([])
   })
 
-  it('buildLayoutTabsSectionValue 只带可持久化字段', () => {
-    const dashboard = useLayoutTabsStore
-      .getState()
-      .tabs.find((tab) => tab.pathname === '/dashboard')
-    if (dashboard) useLayoutTabsStore.getState().activateTab(dashboard.id)
+  it('其它标签页遗留的 layoutTabs storage 事件不会覆盖当前窗口页签', () => {
+    useLayoutTabsStore.getState().openTab({ pathname: '/purchase-order' })
 
-    const section = buildLayoutTabsSectionValue()
-    expect(section.tabs?.[0]).toEqual({
-      id: expect.any(String),
-      pathname: '/dashboard',
-      search: '',
-      pinned: true,
-      userPinned: false,
-      protectedFromEviction: false,
+    emitStorageMirror('u1', {
+      layoutTabs: {
+        value: {
+          tabs: [
+            { id: 'd', pathname: '/dashboard' },
+            { id: 's', pathname: '/sales-order' },
+          ],
+          activeTabPath: '/sales-order',
+        },
+        clientUpdatedAt: '2026-12-24T00:00:00Z',
+      },
     })
-    expect(section.activeTabPath).toBe('/dashboard')
+
+    const paths = useLayoutTabsStore.getState().tabs.map((tab) => tab.pathname)
+    expect(paths).toEqual(['/dashboard', '/purchase-order'])
+    expect(readSection('layoutTabs')).toBeNull()
   })
 
   it('供应商页签与材质 tab 写入 supplierQuote 分片，materialTabs 按 supplierId 合并', () => {

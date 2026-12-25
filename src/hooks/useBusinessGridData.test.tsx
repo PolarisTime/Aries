@@ -265,4 +265,56 @@ describe('useBusinessGridData', () => {
     expect(fetchAttachmentCountsMock).not.toHaveBeenCalled()
     expect(latest.attachmentCounts).toEqual({})
   })
+
+  it('按用户 RBAC 权限推导增改删审按钮能力（C19）', async () => {
+    const { useAuthStore } = await import('@/stores/authStore')
+    const baseUser = {
+      id: '1',
+      loginName: 'tester',
+      userName: '测试',
+    }
+
+    // 超级管理员通配权限
+    act(() => {
+      useAuthStore.setState({
+        user: { ...baseUser, permissions: ['*'] },
+      })
+    })
+    renderOnce()
+    expect(latest.canCreateRecord).toBe(true)
+    expect(latest.canUpdateRecord).toBe(true)
+    expect(latest.canDeleteRecord).toBe(true)
+    expect(latest.canAuditRecord).toBe(true)
+
+    // 仅读权限：全部写/审能力关闭
+    act(() => {
+      useAuthStore.setState({
+        user: { ...baseUser, permissions: ['materials:read'] },
+      })
+    })
+    renderOnce()
+    expect(latest.canCreateRecord).toBe(false)
+    expect(latest.canUpdateRecord).toBe(false)
+    expect(latest.canDeleteRecord).toBe(false)
+    expect(latest.canAuditRecord).toBe(false)
+
+    // 细粒度权限：仅创建与更新
+    act(() => {
+      useAuthStore.setState({
+        user: {
+          ...baseUser,
+          permissions: ['materials:read', 'materials:create'],
+        },
+      })
+    })
+    renderOnce()
+    expect(latest.canCreateRecord).toBe(true)
+    expect(latest.canUpdateRecord).toBe(false)
+    expect(latest.canDeleteRecord).toBe(false)
+    expect(latest.canAuditRecord).toBe(false)
+
+    act(() => {
+      useAuthStore.setState({ user: null })
+    })
+  })
 })

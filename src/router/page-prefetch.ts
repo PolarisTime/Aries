@@ -54,18 +54,28 @@ export async function prefetchListData(
      * 用 view 字面量判断会让它们的预取丢掉配置、退化成空筛选键。
      */
     const config = await loadBusinessPageConfig(moduleKey)
+    const defaultFilters = buildDefaultModuleFilters(config)
+    const sortBy = config.defaultSort?.field ?? ''
+    const sortDirection = config.defaultSort?.direction ?? ''
     await queryClient.ensureQueryData({
       queryKey: QUERY_KEYS.businessGridList(
         moduleKey,
-        buildDefaultModuleFilters(config),
+        defaultFilters,
         1,
         pageSize,
+        sortBy,
+        sortDirection,
       ),
       queryFn: ({ signal }) =>
         listBusinessModule(
           moduleKey,
-          buildDefaultModuleFilters(config),
-          { currentPage: 1, pageSize },
+          defaultFilters,
+          {
+            currentPage: 1,
+            pageSize,
+            ...(sortBy ? { sortBy } : {}),
+            ...(sortDirection ? { sortDirection } : {}),
+          },
           { signal },
         ),
       staleTime: 60_000,

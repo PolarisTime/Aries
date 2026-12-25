@@ -9,7 +9,7 @@
 #   - 安全响应头与主站模板保持一致(HSTS/CSP/X-Frame-Options/nosniff/Referrer-Policy/
 #     Permissions-Policy), 避免新入口成为"弱化版"暴露面。
 #
-# 说明: 本文件不定义 map, 以免与 steelx.conf 的 map 重名导致 nginx -t 失败。
+# 说明: 本文件为 map 变量附加端口后缀 ($MIRROR_PORT), 避免与 steelx.conf 或其他镜像端口重名导致 nginx -t 失败。
 #
 # 用法:
 #   bash scripts/deploy/install-steelx-mirror-nginx-config.sh --mirror-port 7777
@@ -131,6 +131,15 @@ run_as_root chmod 700 "$client_body_temp_path"
 cat > "$tmp_conf" <<EOF
 # 由 scripts/deploy/install-steelx-mirror-nginx-config.sh 生成, 请勿手改。
 # 镜像入口: https://<mirror-server-name>:${MIRROR_PORT}/  (静态资源与主站同一份)
+map "\$uri:\$status" \$aries_mirror_${MIRROR_PORT}_cache_control {
+    default "no-cache, no-store, must-revalidate";
+    ~^/assets/.+:(?:200|206|304)$ "public, max-age=31536000, immutable";
+}
+
+map \$uri \$aries_mirror_${MIRROR_PORT}_clear_site_data {
+    default "";
+    /_app/cache '"cache"';
+}
 EOF
 
 if [[ -n "$MIRROR_HTTP_REDIRECT_PORT" ]]; then
@@ -169,6 +178,8 @@ server {
     add_header X-XSS-Protection "0" always;
     add_header Referrer-Policy "no-referrer" always;
     add_header Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=(), usb=()" always;
+    add_header Cache-Control "\$aries_mirror_${MIRROR_PORT}_cache_control" always;
+    add_header Clear-Site-Data "\$aries_mirror_${MIRROR_PORT}_clear_site_data" always;
 
     root $FRONTEND_ROOT/current;
     index index.html;
@@ -180,16 +191,8 @@ server {
     client_body_temp_path $client_body_temp_path 1 2;
     client_body_buffer_size 64k;
 
-    location /uploads/ {
-        alias $RELEASE_ROOT/shared/uploads/;
-        expires 7d;
-        access_log off;
-    }
-
     location /assets/ {
         try_files \$uri =404;
-        expires 30d;
-        add_header Cache-Control "public, max-age=2592000, immutable";
     }
 
     location = /_app/cache {

@@ -17,5 +17,5 @@ export const STALE_LONG = 30 * 60_000
 /** 主数据选项：基础资料下拉选项，新增/停用后即可容忍几分钟延迟。 */
 export const STALE_MASTER_OPTIONS = 300_000
 
-/** 静态数据：本地元数据、模板、字典等，会话内视为不变。 */
-export const STALE_STATIC = Number.POSITIVE_INFINITY
+/** 准静态数据：主数据品种/项目配置/行情日历等，5 分钟内复用并在变更时显式失效，避免永不过期。 */
+export const STALE_STATIC = 5 * 60_000

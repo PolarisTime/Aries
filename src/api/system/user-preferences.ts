@@ -41,10 +41,15 @@ export async function saveUserColumnSettings(
  * `pages` 仍是列设置。后端把 v1 归一成 v2 下发；前端对 `version` / 未知分片都保持宽容，
  * 避免某个字段异常让整份设置读不出来（读不出就意味着用户所有偏好回默认）。</p>
  */
+const optionalTimestampSchema = z
+  .string()
+  .nullish()
+  .transform((value) => value ?? undefined)
+
 const settingsSectionSchema = z.object({
   value: z.unknown(),
-  clientUpdatedAt: z.string().optional(),
-  serverUpdatedAt: z.string().optional(),
+  clientUpdatedAt: optionalTimestampSchema,
+  serverUpdatedAt: optionalTimestampSchema,
 })
 
 export const userAccountSettingsSchema = z.object({

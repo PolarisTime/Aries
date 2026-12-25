@@ -116,14 +116,6 @@ interface LayoutTabsState {
   removeAllTabs: () => void
   /** 用户固定/取消固定（工作台等结构钉选标签被拒绝，见 {@link isTabPinned}） */
   setTabPinned: (id: string, pinned: boolean) => void
-  /**
-   * 用跨端同步下来的页签清单恢复（docs/client-state-sync.md §6.2）。
-   *
-   * <p>与本地持久化恢复走**同一套清洗规则**（{@link sanitizePersistedTabs}：白名单路径、
-   * 去重、工作台恒在首位、上限与钉选优先），避免"远端数据比本地脏"时绕过守卫。
-   * 传入值来自服务端，形状不可信，因此按 unknown 接收。</p>
-   */
-  applySyncedTabs: (value: unknown) => void
 }
 
 /** 去尾斜杠归一化路径（供 Tab 协调层与守卫复用） */
@@ -502,26 +494,6 @@ function readPersistedTabs(userId: string): PersistedTabsPayload | null {
 let currentUserId = 'anonymous'
 let persistTimer: ReturnType<typeof setTimeout> | undefined
 
-/**
- * 「已同步页签」提供者：跨设备同步引擎把远端 `layoutTabs` 分片注册进来。
- *
- * <p>为什么需要它：登录后 {@link hydrateForUser} 从 localStorage 恢复页签，而远端落地
- * 与本地防抖持久化（300ms）之间存在竞态——新设备首次登录时 localStorage 还是空的，
- * hydration 会恢复出「仅工作台」的默认清单，把刚应用成功的远端清单覆盖掉，随后又把
- * 默认清单 PUT 回服务端（实测：另一端打开的页签被清空）。恢复时优先信任引擎镜像
- * （远端值），能把这条竞态收口；未注册（如单测、未登录）时行为完全不变。</p>
- */
-let syncedTabsProvider:
-  | (() => { tabs?: unknown; activeTabPath?: unknown } | null)
-  | null = null
-
-/** 注册/注销「已同步页签」提供者（由 user-settings-bindings 调用）。 */
-export function setSyncedTabsProvider(
-  provider: (() => { tabs?: unknown; activeTabPath?: unknown } | null) | null,
-): void {
-  syncedTabsProvider = provider
-}
-
 /** 清除指定用户的持久化标签页，供工作台强制刷新使用。 */
 export function clearPersistedLayoutTabs(userId?: string): void {
   if (typeof window === 'undefined') {
@@ -584,6 +556,9 @@ export const useLayoutTabsStore = create<LayoutTabsState>()((set, get) => ({
   /**
    * 恢复某个用户的标签页清单，并让"首次打开的深链"优先于上次工作区。
    *
+   * <p>页签仅在本机按用户隔离持久化（`localStorage`），不参与云端设置同步，避免多窗口
+   * 并发切换页面互相覆盖。</p>
+   *
    * <p><b>竞态已收口（原"已知结构性瑕疵"）</b>：改造前本方法用恢复结果整体覆盖 store，而
    * {@link useTabRouteReconciliation} 的定位 effect 可能**已经**为当前深链建过一个标签——
    * React 先跑子组件 effect（AppTabContainer 是 AppLayout 的子节点），hydrate 总是发生在它之后。
@@ -604,28 +579,14 @@ export const useLayoutTabsStore = create<LayoutTabsState>()((set, get) => ({
   hydrateForUser: (userId, currentLocation) => {
     currentUserId = String(userId || 'anonymous').trim() || 'anonymous'
     const persisted = readPersistedTabs(currentUserId)
-    /*
-     * 优先用「已同步（远端）页签」而不是 localStorage：新设备首次登录时本地还是空的，
-     * 若先按本地默认清单恢复，会把刚落地的远端清单覆盖掉并反向上传（跨设备丢页签）。
-     * 引擎镜像里有清单时，它与 localStorage 是同一份数据的更新版本。
-     */
-    const synced = syncedTabsProvider?.() ?? null
-    const restored = synced?.tabs ?? persisted?.tabs ?? []
-    const syncedActivePath =
-      typeof synced?.activeTabPath === 'string'
-        ? normalizeTabPathname(synced.activeTabPath)
-        : null
-    let tabs = sanitizePersistedTabs(restored)
+    let tabs = sanitizePersistedTabs(persisted?.tabs ?? [])
     let activeTabId =
-      (syncedActivePath
-        ? tabs.find((tab) => tab.pathname === syncedActivePath)?.id
-        : undefined) ??
-      (persisted?.activeTabId &&
+      persisted?.activeTabId &&
       tabs.some((tab) => tab.id === persisted.activeTabId)
         ? persisted.activeTabId
         : (tabs.find((tab) => tab.pathname === DASHBOARD_TAB_PATH)?.id ??
           tabs[0]?.id ??
-          null))
+          null)
 
     // 首次打开的深链优先于持久化的上次工作区，避免 hydration 将外部意图丢失。
     // 与路由协调层共用 ensureTabIn：已在清单中的路径复用原标签与查询串，不在清单中才新建。
@@ -790,31 +751,6 @@ export const useLayoutTabsStore = create<LayoutTabsState>()((set, get) => ({
         tab.id === id ? { ...tab, userPinned: pinned } : tab,
       ),
     })
-  },
-
-  applySyncedTabs: (value) => {
-    const candidate =
-      value && typeof value === 'object' && !Array.isArray(value)
-        ? (value as { tabs?: unknown; activeTabPath?: unknown })
-        : {}
-    // 清洗规则与本地持久化恢复完全一致：远端数据同样不可信
-    const tabs = sanitizePersistedTabs(candidate.tabs)
-    const activePath =
-      typeof candidate.activeTabPath === 'string'
-        ? normalizeTabPathname(candidate.activeTabPath)
-        : null
-    const currentActiveId = get().activeTabId
-    const activeTabId =
-      tabs.find((tab) => tab.pathname === activePath)?.id ??
-      (tabs.some((tab) => tab.id === currentActiveId)
-        ? currentActiveId
-        : (tabs.find((tab) => tab.pathname === DASHBOARD_TAB_PATH)?.id ??
-          tabs[0]?.id ??
-          null))
-    set({ tabs, activeTabId })
-    // 远端落地后**立即**写 localStorage：本地持久化本身是 300ms 防抖，若登录流程的
-    // hydrateForUser 落在窗口内会读到旧清单（见 syncedTabsProvider 注释）。
-    persistTabs()
   },
 }))
 
