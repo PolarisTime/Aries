@@ -137,4 +137,153 @@ describe('附加费用明细行序', () => {
     render()
     expect(rows()).toHaveLength(0)
   })
+
+  it('未保存草稿行按稳定 rowKeys 隔离勾选，且每行勾选框与输入框均带可访问名', () => {
+    const onSelectedChange = vi.fn()
+    const draftItems: DocumentChargeItemDraft[] = [
+      { chargeName: '', amount: 10 },
+      { chargeName: '', amount: 20 },
+    ]
+    act(() => {
+      root.render(
+        createElement(ModuleExpenseItemsTable, {
+          expenseItems: draftItems,
+          rowKeys: ['expense-draft-row-1', 'expense-draft-row-2'],
+          materialOptions: [],
+          materialSearch,
+          selectedItemIds: ['expense-draft-row-1'],
+          onSelectedChange,
+          onSelectAll: vi.fn(),
+          onChange: vi.fn(),
+          onCreateExpense: vi.fn(),
+          onDelete: vi.fn(),
+        }),
+      )
+    })
+
+    const checkboxes = Array.from(
+      container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+    )
+    // 索引 0 为表头全选，1 与 2 分别为两行草稿
+    expect(checkboxes).toHaveLength(3)
+    expect(checkboxes[0]?.checked).toBe(false)
+    expect(checkboxes[1]?.checked).toBe(true)
+    expect(checkboxes[2]?.checked).toBe(false)
+    expect(checkboxes[1]?.getAttribute('aria-label')).toBeTruthy()
+    expect(checkboxes[2]?.getAttribute('aria-label')).toBeTruthy()
+
+    act(() => {
+      checkboxes[2]?.click()
+    })
+    expect(onSelectedChange).toHaveBeenCalledWith('expense-draft-row-2', true)
+
+    const amountInputs = container.querySelectorAll<HTMLInputElement>(
+      '.ant-input-number-input',
+    )
+    expect(amountInputs[0]?.getAttribute('aria-label')).toContain('金额')
+    const textInputs =
+      container.querySelectorAll<HTMLInputElement>('input.ant-input')
+    expect(textInputs.length).toBeGreaterThanOrEqual(4)
+    for (const input of textInputs) {
+      expect(input.getAttribute('aria-label')).toBeTruthy()
+    }
+  })
+
+  it('批量删除多条勾选草稿行时一次性提交，即使外层按当前渲染快照执行 updater 也不会漏删', async () => {
+    const [{ QueryClient, QueryClientProvider }, { useState }] =
+      await Promise.all([import('@tanstack/react-query'), import('react')])
+    const { useModuleEditorExpenseItems } = await import(
+      '@/views/modules/use-module-editor-expense-items'
+    )
+    const { ModuleEditorExpensePanel } = await import(
+      './ModuleEditorExpensePanel'
+    )
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    function Harness() {
+      const [expenseItems, setExpenseItems] = useState<
+        DocumentChargeItemDraft[]
+      >([
+        { chargeName: '草稿A', amount: 10 },
+        { chargeName: '草稿B', amount: 20 },
+        { chargeName: '草稿C', amount: 30 },
+      ])
+      // 模拟 useModuleEditorWorkspace.updateExpenseItems：读取当前渲染闭包的 expenseItems。
+      const updateExpenseItems = (
+        updater: (
+          current: DocumentChargeItemDraft[],
+        ) => DocumentChargeItemDraft[],
+      ) => {
+        setExpenseItems(updater(expenseItems))
+      }
+      const expense = useModuleEditorExpenseItems({
+        open: false,
+        expenseItems,
+        updateExpenseItems,
+      })
+      return createElement(ModuleEditorExpensePanel, {
+        expenseItems,
+        expenseSelectedItemIds: expense.expenseSelectedItemIds,
+        expenseMaterialOptions: [],
+        expenseMaterialSearch: materialSearch,
+        expenseTotalAmount: expenseItems.reduce(
+          (sum, row) => sum + Number(row.amount || 0),
+          0,
+        ),
+        saving: false,
+        footerActions: null,
+        onExpenseSelectedChange: expense.handleExpenseSelectedChange,
+        onExpenseSelectAll: expense.handleExpenseSelectAll,
+        onExpenseChange: expense.handleExpenseChange,
+        onCreateExpense: expense.handleCreateExpense,
+        onExpenseAddItem: expense.handleExpenseAddItem,
+        onExpenseDelete: expense.handleExpenseDelete,
+        onExpenseDeleteSelected: expense.handleExpenseDeleteSelected,
+        onExpenseReorder: expense.handleExpenseReorder,
+        expenseRowKeys: expense.expenseRowKeys,
+      })
+    }
+
+    act(() => {
+      root.render(
+        createElement(QueryClientProvider, { client }, createElement(Harness)),
+      )
+    })
+
+    const checkboxes = () =>
+      Array.from(
+        container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+      )
+    // 勾选第 1、3 条未保存草稿行
+    act(() => {
+      checkboxes()[1]?.click()
+      checkboxes()[3]?.click()
+    })
+    expect(checkboxes()[1]?.checked).toBe(true)
+    expect(checkboxes()[2]?.checked).toBe(false)
+    expect(checkboxes()[3]?.checked).toBe(true)
+
+    const removeBtn = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button'),
+    ).find((btn) =>
+      (btn.textContent ?? '').includes(
+        i18n.t('modules.expense.removeSelected'),
+      ),
+    )
+    expect(removeBtn).toBeDefined()
+
+    act(() => {
+      removeBtn?.click()
+    })
+
+    // 只剩未勾选的「草稿B」（amount = 20）
+    const remainingAmounts = Array.from(
+      container.querySelectorAll<HTMLInputElement>('.ant-input-number-input'),
+    ).map((el) => el.value)
+    expect(remainingAmounts).toHaveLength(1)
+    expect(remainingAmounts[0]).toMatch(/^20(\.00)?$/)
+    client.clear()
+  })
 })

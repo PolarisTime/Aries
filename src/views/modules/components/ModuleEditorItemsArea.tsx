@@ -38,6 +38,7 @@ interface ExpenseController {
   ) => Promise<CreatedExpenseMaterial | undefined>
   handleExpenseAddItem: () => void
   handleExpenseDelete: (index: number) => void
+  handleExpenseDeleteSelected?: () => void
   /** 附加费用行序变化(整行长按拖动 / 键盘 Alt+↑↓)。 */
   handleExpenseReorder: (nextRowKeys: string[]) => void
   /** 附加费用行 key(顺序与 expenseItems 一致): 草稿行也有稳定 key。 */
@@ -203,6 +204,7 @@ export function ModuleEditorItemsArea({
       onCreateExpense={expense.handleCreateExpense}
       onExpenseAddItem={expense.handleExpenseAddItem}
       onExpenseDelete={expense.handleExpenseDelete}
+      onExpenseDeleteSelected={expense.handleExpenseDeleteSelected}
       onExpenseReorder={expense.handleExpenseReorder}
       expenseRowKeys={expense.expenseRowKeys}
       onCancel={onCancel}

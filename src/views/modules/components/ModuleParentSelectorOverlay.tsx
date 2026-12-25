@@ -74,8 +74,19 @@ function ParentSelectorSelectedPanel({
   t,
 }: ParentSelectorSelectedPanelProps) {
   return (
-    <div className="parent-selector-selected-panel">
-      <div className="parent-selector-selected-header">
+    <div
+      className="parent-selector-selected-panel"
+      style={{
+        marginBottom: 'var(--space-xs)',
+        padding: 'var(--space-xs) var(--space-sm)',
+      }}
+    >
+      <div
+        className="parent-selector-selected-header"
+        style={{
+          marginBottom: selectedRows.length ? 'var(--space-xs)' : 0,
+        }}
+      >
         <span className="parent-selector-selected-title">
           {t('modules.parentSelector.selectedDocuments')}
           <span className="parent-selector-selected-count">
@@ -83,13 +94,24 @@ function ParentSelectorSelectedPanel({
               count: selectedRows.length,
             })}
           </span>
+          {selectedRows.length === 0 ? (
+            <span
+              className="parent-selector-selected-empty"
+              style={{ marginInlineStart: 'var(--space-sm)', fontWeight: 400 }}
+            >
+              {t('modules.parentSelector.noSelectionHint')}
+            </span>
+          ) : null}
         </span>
-        <Button disabled={!selectedRows.length} onClick={onClear}>
+        <Button size="small" disabled={!selectedRows.length} onClick={onClear}>
           {t('modules.parentSelector.clearSelected')}
         </Button>
       </div>
       {selectedRows.length ? (
-        <div className="parent-selector-selected-list">
+        <div
+          className="parent-selector-selected-list"
+          style={{ maxHeight: 'min(76px, 14dvh)' }}
+        >
           {selectedRows.map((record) => {
             const recordId = String(record.id)
             const summary = buildSelectedRecordSummary(
@@ -145,11 +167,7 @@ function ParentSelectorSelectedPanel({
             )
           })}
         </div>
-      ) : (
-        <div className="parent-selector-selected-empty">
-          {t('modules.parentSelector.noSelectionHint')}
-        </div>
-      )}
+      ) : null}
     </div>
   )
 }
@@ -196,7 +214,10 @@ function ParentSelectorTop({
   t,
 }: ParentSelectorTopProps) {
   return (
-    <div className="parent-selector-top">
+    <div
+      className="parent-selector-top"
+      style={{ paddingTop: 'var(--space-sm)' }}
+    >
       {overlayFilterConfig ? (
         <ModuleFilterToolbar
           config={overlayFilterConfig}
@@ -221,7 +242,12 @@ function ParentSelectorTop({
         />
       ) : null}
       {footerActions ? (
-        <div className="parent-selector-top-actions">{footerActions}</div>
+        <div
+          className="parent-selector-top-actions"
+          style={{ paddingBottom: 'var(--space-xs)' }}
+        >
+          {footerActions}
+        </div>
       ) : null}
     </div>
   )
@@ -283,6 +309,8 @@ function ParentSelectorTable({
   return (
     <Table
       rowKey="id"
+      size="small"
+      bordered
       columns={columns}
       dataSource={records}
       loading={loading}

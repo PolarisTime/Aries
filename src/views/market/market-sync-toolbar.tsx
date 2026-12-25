@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { resolveQuoteRegions } from '@/constants/quote-regions'
 import { useSmartSelect } from '@/hooks/useSmartSelect'
 import { DATE_PICKER_FORMATS } from '@/utils/formatters'
+import { translatePricePeriod } from '@/views/modules/components/pricing-quote-labels'
 import { MATRIX_DAYS, PERIODS } from './market-sync-model'
 
 const { Text } = Typography
@@ -64,10 +65,17 @@ export function MarketSyncHeader({
         <Select
           size="small"
           className="market-sync-source-select"
+          aria-label={t('marketSync.dataSource')}
           value={source}
           options={[
-            { value: 'MYSTEEL', label: 'Mysteel' },
-            { value: 'STEELX', label: '西本新干线' },
+            {
+              value: 'MYSTEEL',
+              label: t('modules.pages.project.quoteSourceMysteel'),
+            },
+            {
+              value: 'STEELX',
+              label: t('modules.pages.project.quoteSourceSteelx'),
+            },
           ]}
           onChange={(value) => onSourceChange(value)}
         />
@@ -75,6 +83,7 @@ export function MarketSyncHeader({
           <Select
             size="small"
             className="market-sync-region-select"
+            aria-label={t('marketSync.region')}
             value={region}
             placeholder={t('marketSync.region')}
             options={regionSelect.options}
@@ -166,6 +175,7 @@ export function MarketSyncToolbar({
             </span>
             <DatePicker
               className="market-sync-date"
+              aria-label={t('marketSync.dateLabel')}
               value={singleDate ? dayjs(singleDate) : null}
               format={DATE_PICKER_FORMATS}
               allowClear={false}
@@ -186,7 +196,10 @@ export function MarketSyncToolbar({
               <Checkbox.Group
                 className="market-sync-periods"
                 value={syncPeriods}
-                options={[...PERIODS]}
+                options={PERIODS.map((period) => ({
+                  value: period,
+                  label: translatePricePeriod(t, period),
+                }))}
                 onChange={(values) => onSyncPeriodsChange(values)}
               />
             </div>
@@ -219,6 +232,7 @@ export function MarketSyncToolbar({
             </span>
             <Select
               className="market-sync-days"
+              aria-label={t('marketSync.rangeLabel')}
               value={backfillDays}
               options={BACKFILL_DAY_OPTIONS.map((days) => ({
                 value: days,

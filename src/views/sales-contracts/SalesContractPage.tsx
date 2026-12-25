@@ -112,7 +112,9 @@ export function SalesContractPage() {
             isFetching={listQuery.isFetching}
             hasListError={hasListError}
             errorMessage={listErrorMessage}
-            onSelectionChange={(keys) => setSelectedRowKeys(keys.map(String))}
+            onSelectionChange={(keys) =>
+              setSelectedRowKeys(keys.slice(0, 1).map(String))
+            }
             onToggleRecordSelected={handleToggleRecordSelected}
             onRecordDoubleClick={handleRecordDoubleClick}
             onPageChange={handlePageChange}

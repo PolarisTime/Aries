@@ -158,4 +158,41 @@ describe('buildBalanceColumns 渲染冒烟', () => {
     expect(onLedger).toHaveBeenCalledWith(record)
     expect(onQuickCreate).toHaveBeenCalledWith(record, 'receipt')
   })
+
+  it('数值列统一右对齐并带 tabular-nums，往来类型按语言翻译', async () => {
+    await i18next.changeLanguage('en-US')
+    try {
+      const columns = buildBalanceColumns(
+        i18next.t,
+        'RECEIVABLE',
+        (value: unknown) => (value == null ? '--' : String(value)),
+        vi.fn(),
+        vi.fn(),
+      )
+      const typeCol = columns.find(
+        (column) =>
+          'dataIndex' in column && column.dataIndex === 'counterpartyType',
+      ) as { render?: (value: unknown) => unknown } | undefined
+      expect(typeCol?.render?.('客户')).toBe('Customer')
+      expect(typeCol?.render?.('供应商')).toBe('Supplier')
+      expect(typeCol?.render?.('物流商')).toBe('Carrier')
+
+      for (const field of [
+        'recognizedAmount',
+        'settledAmount',
+        'outstandingAmount',
+        'advanceAmount',
+      ]) {
+        const col = columns.find(
+          (column) => 'dataIndex' in column && column.dataIndex === field,
+        )
+        expect(col?.align, `${field} 应右对齐`).toBe('right')
+        expect(col?.className, `${field} 应启用 tabular-nums`).toBe(
+          'tabular-nums',
+        )
+      }
+    } finally {
+      await i18next.changeLanguage('zh-CN')
+    }
+  })
 })

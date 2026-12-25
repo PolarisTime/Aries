@@ -179,6 +179,7 @@ function buildAllocationColumns(
     {
       title: t('openingBalance.allocationSource'),
       key: 'source',
+      width: 260,
       render: (_value, row, index) => {
         if (row.sourceType === 'OPENING_BALANCE') {
           return (
@@ -250,8 +251,11 @@ function buildAllocationColumns(
       title: t('openingBalance.allocatedAmount'),
       dataIndex: 'allocatedAmount',
       width: 165,
+      align: 'right',
+      className: 'tabular-nums',
       render: (val: number | undefined, row, index) => (
         <InputNumber
+          className="tabular-nums"
           min={0.01}
           max={resolveRowMaxAmount(row, ctx.openingById, ctx.statementById)}
           precision={2}
@@ -329,7 +333,10 @@ export function ReceiptAllocationField({
   onChange?: (next: ReceiptAllocationDraftRow[]) => void
   disabled?: boolean
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const isEnglish = (i18n.resolvedLanguage ?? i18n.language ?? '')
+    .toLowerCase()
+    .startsWith('en')
   const form = Form.useFormInstance()
   const counterpartyType = Form.useWatch('counterpartyType', form) as
     | string
@@ -436,6 +443,16 @@ export function ReceiptAllocationField({
     onChange?.(rows.filter((_row, idx) => idx !== index))
   }
 
+  const candidateErrorMessages = [
+    openingQuery.isError ? t('openingBalance.loadFailed') : null,
+    statementQuery.isError ? t('api.queryStatementCandidatesFailed') : null,
+  ].filter((item): item is string => Boolean(item))
+
+  const handleRetryCandidates = () => {
+    if (openingQuery.isError) void openingQuery.refetch()
+    if (statementQuery.isError) void statementQuery.refetch()
+  }
+
   const columns = buildAllocationColumns({
     t,
     disabled,
@@ -461,6 +478,18 @@ export function ReceiptAllocationField({
           title={t('openingBalance.allocationNeedCustomerHint')}
         />
       )}
+      {canLoadCandidates && candidateErrorMessages.length > 0 ? (
+        <Alert
+          type="error"
+          showIcon
+          title={candidateErrorMessages.join(isEnglish ? '; ' : '；')}
+          action={
+            <Button size="small" onClick={handleRetryCandidates}>
+              {t('common.retry')}
+            </Button>
+          }
+        />
+      ) : null}
       <Flex justify="space-between" align="center" wrap gap={8}>
         <Space size={8}>
           <Button
@@ -481,7 +510,7 @@ export function ReceiptAllocationField({
           </Button>
         </Space>
         <Space size={8}>
-          <Typography.Text type="secondary">
+          <Typography.Text type="secondary" className="tabular-nums">
             {t('openingBalance.allocationTotalLabel', {
               amount: formatAmount(totalAllocated),
             })}
@@ -495,11 +524,13 @@ export function ReceiptAllocationField({
       </Flex>
       {rows.length > 0 ? (
         <Table<ReceiptAllocationDraftRow>
+          bordered
           size="small"
           rowKey="key"
           pagination={false}
           columns={columns}
           dataSource={rows}
+          scroll={{ x: 660 }}
         />
       ) : (
         <Typography.Text type="secondary">

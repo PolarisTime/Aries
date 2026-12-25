@@ -11,6 +11,7 @@ import { AccessibleFormItem } from '@/components/AccessibleFormItem'
 import { useOverlayUnsavedGuard } from '@/hooks/useOverlayUnsavedGuard'
 import type { EntityId } from '@/types/entity-id'
 import { WorkspaceOverlay } from '@/views/modules/components/WorkspaceOverlay'
+import { useEditorSaveShortcuts } from '@/views/modules/use-editor-save-shortcuts'
 import {
   buildLengthPremiumFormRules,
   buildLengthPremiumStatusOptions,
@@ -56,7 +57,15 @@ export function LengthPremiumEditorDialog({
   const { t } = useTranslation()
 
   const editingId: EntityId | null = editing ? editing.id : null
-  const sessionKey = open ? (editingId ?? 'create') : ''
+  const [openCount, setOpenCount] = useState(0)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
+    if (open) {
+      setOpenCount((count) => count + 1)
+    }
+  }
+  const sessionKey = open ? `${openCount}:${editingId ?? 'create'}` : ''
   const [dirtySessionKey, setDirtySessionKey] = useState('')
   const dirty = open && dirtySessionKey === sessionKey
   const statusOptions = useMemo(() => buildLengthPremiumStatusOptions(t), [t])
@@ -65,6 +74,11 @@ export function LengthPremiumEditorDialog({
     [editingId, records, t],
   )
 
+  const handleClose = () => {
+    setDirtySessionKey('')
+    onClose()
+  }
+
   const { sentinelId, handleRequestClose } = useOverlayUnsavedGuard({
     open,
     dirty,
@@ -72,7 +86,7 @@ export function LengthPremiumEditorDialog({
     moduleKey: 'length-premium',
     mode: editing ? 'edit' : 'create',
     recordId: editingId ?? undefined,
-    onClose,
+    onClose: handleClose,
   })
 
   const handleSubmit = async () => {
@@ -94,6 +108,16 @@ export function LengthPremiumEditorDialog({
     }
     onSubmit(parsed.data)
   }
+
+  useEditorSaveShortcuts({
+    enabled: open,
+    canSave: true,
+    canAudit: false,
+    saving,
+    onSave: () => {
+      void handleSubmit()
+    },
+  })
 
   return (
     <WorkspaceOverlay
@@ -128,6 +152,7 @@ export function LengthPremiumEditorDialog({
         form={form}
         layout="vertical"
         disabled={saving}
+        onFinish={() => void handleSubmit()}
         onValuesChange={() => setDirtySessionKey(sessionKey)}
         initialValues={
           editing
@@ -195,7 +220,7 @@ export function LengthPremiumEditorDialog({
               />
             </AccessibleFormItem>
           </Col>
-          <Col span={6}>
+          <Col span={12}>
             <AccessibleFormItem
               name="remark"
               label={t('lengthPremium.remark')}
@@ -204,7 +229,7 @@ export function LengthPremiumEditorDialog({
               <Input placeholder={t('lengthPremium.remarkPlaceholder')} />
             </AccessibleFormItem>
           </Col>
-          <Col span={6}>
+          <Col span={12}>
             {/*
              * 打印规格后缀：打印时追加到商品规格之后（如 12米 → `*12`）。
              * 短提示直接走 extra（不是一句话以上的长说明，不需要 ⓘ）。

@@ -1,9 +1,11 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
-import { Button, Empty, Tag } from 'antd'
+import { Button, Empty } from 'antd'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CompanySettingProfile } from '@/api/system/company-settings'
-import { getStatusText } from '@/constants/document-status'
+import { StatusTag } from '@/components/StatusTag'
 import { STATUS } from '@/constants/status-constants'
+import { buildCompanyStatusMap } from './company-settings-view-utils'
 
 interface CompanySubjectListProps {
   companies: CompanySettingProfile[]
@@ -33,6 +35,7 @@ export function CompanySubjectList({
   onSelect,
 }: CompanySubjectListProps) {
   const { t } = useTranslation()
+  const statusMap = useMemo(() => buildCompanyStatusMap(t), [t])
   const isEmpty = companies.length === 0 && !isDraft
 
   return (
@@ -84,13 +87,10 @@ export function CompanySubjectList({
                     {item.companyName ||
                       t('system.companySubject.pendingCompany')}
                   </span>
-                  <Tag
-                    color={
-                      item.status === STATUS.NORMAL ? 'processing' : 'default'
-                    }
-                  >
-                    {getStatusText(item.status || STATUS.NORMAL, t)}
-                  </Tag>
+                  <StatusTag
+                    status={item.status || STATUS.NORMAL}
+                    statusMap={statusMap}
+                  />
                 </span>
                 <span className="company-subject-selector-meta">
                   {item.taxNo || t('system.companySubject.pendingTaxNo')}

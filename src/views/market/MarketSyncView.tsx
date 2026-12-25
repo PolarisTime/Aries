@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { Alert, Button } from 'antd'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getRuntimeConfig } from '@/api/system/runtime-config'
@@ -41,6 +42,8 @@ export function MarketSyncView() {
     backfillStatus,
     backfillTotalDays,
     backfilling,
+    calendarError,
+    calendarErrorMessage,
     calendarQuery,
     calendars,
     changeSort,
@@ -53,6 +56,8 @@ export function MarketSyncView() {
     quotePage,
     quoteTotal,
     quotes,
+    quotesError,
+    quotesErrorMessage,
     quotesQuery,
     detailPageSize,
     resetFilters,
@@ -117,45 +122,69 @@ export function MarketSyncView() {
             source={source}
           />
 
-          <MarketSyncMetrics
-            periods={activePeriods}
-            stats={stats}
-            latest={latestQuotedSlot(calendars)}
-          />
-
           <MarketSyncNotices
             backfillStatus={backfillStatus}
             backfillTotalDays={backfillTotalDays}
           />
 
-          <div className="market-sync-body">
-            <MarketSyncMatrix
-              windowRange={windowRange}
-              windowCanPrev={canPrevWindow}
-              windowCanNext={canNextWindow}
-              windowIsLatest={isLatestWindow}
-              onPrevWindow={onPrevWindow}
-              onNextWindow={onNextWindow}
-              matrixDays={matrixDays}
-              periods={activePeriods}
-              calendars={calendars}
-              selected={selected}
-              syncingCell={syncingCell}
-              onSyncDate={(date, period) => void onSyncDate(date, period)}
-              onSelectQuote={(date, period) => {
-                selectQuote(date, period)
-                setDetailOpen(true)
-              }}
-            />
-          </div>
+          {calendarError ? (
+            <div className="market-sync-error">
+              <Alert
+                type="error"
+                showIcon
+                title={t('emptyState.error.title')}
+                description={
+                  calendarErrorMessage ?? t('emptyState.error.description')
+                }
+                action={
+                  <Button
+                    size="small"
+                    loading={calendarQuery.isFetching}
+                    onClick={() => void calendarQuery.refetch()}
+                  >
+                    {t('common.retry')}
+                  </Button>
+                }
+              />
+            </div>
+          ) : (
+            <>
+              <MarketSyncMetrics
+                periods={activePeriods}
+                stats={stats}
+                latest={latestQuotedSlot(calendars)}
+              />
 
-          <MarketSyncGapList
-            calendars={calendars}
-            matrixDays={matrixDays}
-            periods={activePeriods}
-            syncingCell={syncingCell}
-            onSyncDate={(date, period) => void onSyncDate(date, period)}
-          />
+              <div className="market-sync-body">
+                <MarketSyncMatrix
+                  windowRange={windowRange}
+                  windowCanPrev={canPrevWindow}
+                  windowCanNext={canNextWindow}
+                  windowIsLatest={isLatestWindow}
+                  onPrevWindow={onPrevWindow}
+                  onNextWindow={onNextWindow}
+                  matrixDays={matrixDays}
+                  periods={activePeriods}
+                  calendars={calendars}
+                  selected={selected}
+                  syncingCell={syncingCell}
+                  onSyncDate={(date, period) => void onSyncDate(date, period)}
+                  onSelectQuote={(date, period) => {
+                    selectQuote(date, period)
+                    setDetailOpen(true)
+                  }}
+                />
+              </div>
+
+              <MarketSyncGapList
+                calendars={calendars}
+                matrixDays={matrixDays}
+                periods={activePeriods}
+                syncingCell={syncingCell}
+                onSyncDate={(date, period) => void onSyncDate(date, period)}
+              />
+            </>
+          )}
         </div>
 
         <MarketSyncDetailDrawer
@@ -170,6 +199,9 @@ export function MarketSyncView() {
           quoteTotal={quoteTotal}
           quotes={quotes}
           quotesFetching={quotesQuery.isFetching}
+          quotesError={quotesError}
+          quotesErrorMessage={quotesErrorMessage}
+          onRetryQuotes={() => void quotesQuery.refetch()}
           sort={sort}
           onChangeSort={changeSort}
           quotePage={quotePage}

@@ -271,6 +271,7 @@ export function ProjectOpeningBalanceToolbar({
           <Statistic
             title={t('openingBalance.summaryReceivable')}
             value={summary?.openingReceivableAmount ?? 0}
+            loading={!summary && refreshLoading}
             precision={2}
             prefix="¥"
           />
@@ -279,6 +280,7 @@ export function ProjectOpeningBalanceToolbar({
           <Statistic
             title={t('openingBalance.summarySettled')}
             value={summary?.openingSettledAmount ?? 0}
+            loading={!summary && refreshLoading}
             precision={2}
             prefix="¥"
           />
@@ -287,6 +289,7 @@ export function ProjectOpeningBalanceToolbar({
           <Statistic
             title={t('openingBalance.summaryRemaining')}
             value={summary?.openingRemainingAmount ?? 0}
+            loading={!summary && refreshLoading}
             precision={2}
             prefix="¥"
           />
@@ -295,6 +298,7 @@ export function ProjectOpeningBalanceToolbar({
           <Statistic
             title={t('openingBalance.summaryAdvance')}
             value={summary?.openingAdvanceAmount ?? 0}
+            loading={!summary && refreshLoading}
             precision={2}
             prefix="¥"
           />
@@ -303,6 +307,7 @@ export function ProjectOpeningBalanceToolbar({
           <Statistic
             title={t('openingBalance.summaryNetBalance')}
             value={summary?.openingNetBalance ?? 0}
+            loading={!summary && refreshLoading}
             precision={2}
             prefix="¥"
           />

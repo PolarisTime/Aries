@@ -218,7 +218,10 @@ function textareaFieldElement({
   )
 }
 
-function uploadFieldElement({ disabledValue }: BaseControlProps): ReactElement {
+function uploadFieldElement({
+  disabledValue,
+  placeholder,
+}: BaseControlProps): ReactElement {
   return (
     <Upload
       accept="image/*,.pdf,application/pdf"
@@ -229,7 +232,7 @@ function uploadFieldElement({ disabledValue }: BaseControlProps): ReactElement {
       disabled={disabledValue}
     >
       <Button type="dashed" block>
-        选择回单或凭证
+        {placeholder}
       </Button>
     </Upload>
   )

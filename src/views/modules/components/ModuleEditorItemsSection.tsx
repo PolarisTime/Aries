@@ -97,6 +97,7 @@ interface Props {
   onCreateExpense: (name: string) => Promise<CreatedExpenseMaterial | undefined>
   onExpenseAddItem: () => void
   onExpenseDelete: (index: number) => void
+  onExpenseDeleteSelected?: () => void
   /** 附加费用行序变化(整行长按拖动 / 键盘 Alt+↑↓)。 */
   onExpenseReorder: (nextRowKeys: string[]) => void
   /** 附加费用行 key(顺序与 expenseItems 一致)。 */
@@ -160,6 +161,7 @@ export function ModuleEditorItemsSection({
   onCreateExpense,
   onExpenseAddItem,
   onExpenseDelete,
+  onExpenseDeleteSelected,
   onExpenseReorder,
   expenseRowKeys,
   onCancel,
@@ -304,6 +306,7 @@ export function ModuleEditorItemsSection({
               onCreateExpense={onCreateExpense}
               onExpenseAddItem={onExpenseAddItem}
               onExpenseDelete={onExpenseDelete}
+              onExpenseDeleteSelected={onExpenseDeleteSelected}
               onExpenseReorder={onExpenseReorder}
               expenseRowKeys={expenseRowKeys}
             />

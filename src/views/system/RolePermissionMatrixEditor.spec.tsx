@@ -464,7 +464,7 @@ describe('RolePermissionMatrixEditor', () => {
     expect(onChangeSpy.mock.lastCall?.[0]).toEqual([])
   })
 
-  it('清空需要二次确认：只点按钮不确认时已选不变', async () => {
+  it('清空需要二次确认且确认按钮带危险态：只点按钮不确认时已选不变', async () => {
     const onChangeSpy = vi.fn()
     await render({ initialSelected: ['sales-orders:read'], onChangeSpy })
 
@@ -475,6 +475,12 @@ describe('RolePermissionMatrixEditor', () => {
     })
     await flush()
     expect(onChangeSpy).not.toHaveBeenCalled()
+
+    const confirm = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.ant-popconfirm button'),
+    ).find((node) => (node.textContent ?? '').replace(/\s+/g, '') === '确认')
+    expect(confirm).toBeTruthy()
+    expect(confirm?.className).toMatch(/ant-btn-(color-)?dangerous/)
   })
 
   // ─────────────────────────── 筛选：域 / 搜索 / 只看已选 ───────────────────────────

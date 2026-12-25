@@ -1,6 +1,7 @@
 import { Empty } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { formatDate } from '@/utils/formatters'
+import { translatePricePeriod } from '@/views/modules/components/pricing-quote-labels'
 import { type CalendarMap, matrixCellState, PERIODS } from './market-sync-model'
 
 /**
@@ -62,16 +63,18 @@ export function MarketSyncGapList({
         />
       ) : (
         <div className="market-sync-gaps-body">
-          {gaps.map((group) =>
-            group.dates.length === 0 ? null : (
+          {gaps.map((group) => {
+            if (group.dates.length === 0) return null
+            const periodLabel = translatePricePeriod(t, group.period)
+            return (
               <div key={group.period} className="market-sync-gaps-group">
-                <span className="market-sync-gaps-period">{group.period}</span>
+                <span className="market-sync-gaps-period">{periodLabel}</span>
                 <div className="market-sync-gaps-chips">
                   {group.dates.map((date) => {
                     const syncing = syncingCell === `${date}|${group.period}`
                     const label = t('marketSync.gapsChipLabel', {
                       date: formatDate(date),
-                      period: group.period,
+                      period: periodLabel,
                     })
                     return (
                       <button
@@ -90,8 +93,8 @@ export function MarketSyncGapList({
                   })}
                 </div>
               </div>
-            ),
-          )}
+            )
+          })}
         </div>
       )}
     </section>

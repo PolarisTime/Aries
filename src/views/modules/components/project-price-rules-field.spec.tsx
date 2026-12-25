@@ -139,6 +139,14 @@ describe('项目资料 · 价格规定清单编辑', () => {
         dispatchEvent: () => false,
       })
     }
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
     ;(
       globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = true
@@ -167,6 +175,7 @@ describe('项目资料 · 价格规定清单编辑', () => {
     container?.remove()
     container = null
     root = null
+    vi.unstubAllGlobals()
   })
 
   it('编辑态按项目 ID 加载既有规则，未改动时保存按钮不可点', async () => {
@@ -247,7 +256,7 @@ describe('项目资料 · 价格规定清单编辑', () => {
     )
   })
 
-  it('删除某行后保存：载荷里不再包含它（整体替换语义 = 软删）', async () => {
+  it('删除某行需经气泡确认，确认后保存载荷里不再包含它（整体替换语义 = 软删）', async () => {
     await render({})
 
     const removeButtons = Array.from(
@@ -256,6 +265,16 @@ describe('项目资料 · 价格规定清单编辑', () => {
       ),
     )
     await click(removeButtons[0])
+    // 未确认前该行不应立即消失
+    expect(nameInputs()).toHaveLength(2)
+
+    const confirmBtn = document.body.querySelector<HTMLButtonElement>(
+      '.ant-popconfirm .ant-btn-dangerous',
+    )
+    expect(confirmBtn).not.toBeNull()
+    await click(confirmBtn ?? undefined)
+    expect(nameInputs()).toHaveLength(1)
+
     await click(buttonByText(i18n.t('priceRule.save')))
 
     const [, payload] = rulesApi.saveProjectPriceRules.mock.calls[0] as [

@@ -30,7 +30,13 @@ import {
 } from './finance-overview-state'
 import { FinanceOverviewTableSection } from './finance-overview-table-section'
 
-function FinanceOverviewSummarySection({ items }: { items: SummaryItem[] }) {
+function FinanceOverviewSummarySection({
+  items,
+  loading,
+}: {
+  items: SummaryItem[]
+  loading: boolean
+}) {
   return (
     <section className="finance-overview-summary">
       {items.map((item) => (
@@ -41,7 +47,8 @@ function FinanceOverviewSummarySection({ items }: { items: SummaryItem[] }) {
         >
           <Statistic
             title={item.label}
-            value={item.value as number}
+            value={item.value ?? 0}
+            loading={loading}
             precision={2}
             prefix="¥"
           />
@@ -102,7 +109,12 @@ export function FinanceOverviewView() {
   const handleRefresh = async (): Promise<void> => {
     const result = await overviewQuery.refetch()
     if (result.isError) {
-      message.error(requestErrorMessage(result.error, '刷新财务概览失败'))
+      message.error(
+        requestErrorMessage(
+          result.error,
+          t('financeDetail.loadOverviewFailed'),
+        ),
+      )
     }
   }
 
@@ -194,18 +206,21 @@ export function FinanceOverviewView() {
               title={t('financeDetail.loadOverviewFailed')}
               description={requestErrorMessage(
                 overviewQuery.error,
-                '请稍后重试',
+                t('financeDetail.retryLater'),
               )}
               action={
                 <Button onClick={() => void overviewQuery.refetch()}>
-                  重试
+                  {t('common.retry')}
                 </Button>
               }
             />
           ) : null}
 
-          {overviewQuery.isSuccess ? (
-            <FinanceOverviewSummarySection items={summaryItems} />
+          {queryEnabled && !overviewQuery.isError ? (
+            <FinanceOverviewSummarySection
+              items={summaryItems}
+              loading={overviewQuery.isLoading && !overviewQuery.data}
+            />
           ) : null}
 
           <FinanceOverviewTableSection

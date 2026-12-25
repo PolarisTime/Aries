@@ -102,14 +102,12 @@ function PrintTemplateUploadJson({
   label,
   disabledHint,
   onUploadJson,
-  asMenuItem,
 }: {
   record: PrintTemplateRecord
   uploadPending: boolean
   label: string
   disabledHint: string
   onUploadJson: (record: PrintTemplateRecord, file: File) => void
-  asMenuItem?: boolean
 }) {
   const enabled =
     record.templateType === 'PDF_FORM' && record.syncMode !== 'FILE'
@@ -118,17 +116,13 @@ function PrintTemplateUploadJson({
 
   if (!enabled) {
     if (!disabledHintVisible) return null
-    return asMenuItem ? (
+    return (
       <Tooltip title={disabledHint}>
-        <span className="print-template-menu-item">
-          <UploadOutlined /> {label}
+        <span>
+          <Button disabled icon={<UploadOutlined />} size="small">
+            {label}
+          </Button>
         </span>
-      </Tooltip>
-    ) : (
-      <Tooltip title={disabledHint}>
-        <Button disabled icon={<UploadOutlined />}>
-          {label}
-        </Button>
       </Tooltip>
     )
   }
@@ -143,82 +137,50 @@ function PrintTemplateUploadJson({
       }}
       showUploadList={false}
     >
-      {asMenuItem ? (
-        <span className="print-template-menu-item">
-          <UploadOutlined /> {label}
-        </span>
-      ) : (
-        <Button icon={<UploadOutlined />} loading={uploadPending}>
-          {label}
-        </Button>
-      )}
+      <Button icon={<UploadOutlined />} loading={uploadPending} size="small">
+        {label}
+      </Button>
     </Upload>
   )
 }
 
-/** 行尾 / 详情区共用的「更多」菜单（复制 + 上传 JSON + 删除）。 */
+/** 行尾 / 详情区共用的「更多」菜单（复制 + 删除；上传 JSON 统一在详情顶栏操作，避免重复）。 */
 function PrintTemplateMoreMenu({
   record,
-  uploadPending,
   labels,
   onCopy,
   onDelete,
-  onUploadJson,
 }: {
   record: PrintTemplateRecord
-  uploadPending: boolean
   labels: {
     copy: string
     delete: string
     more: string
-    uploadJson: string
-    uploadJsonHint: string
   }
   onCopy: (record: PrintTemplateRecord) => void
   onDelete: (record: PrintTemplateRecord) => void
-  onUploadJson: (record: PrintTemplateRecord, file: File) => void
 }) {
-  /*
-   * 「上传 JSON」只对 PDF_FORM 有意义：非 PDF_FORM 模板连菜单项都不进数组，
-   * 否则 antd 会渲染出一条空行（menu item 的 label 无条件渲染）。
-   */
-  const uploadItem: MenuItem =
-    record.templateType === 'PDF_FORM'
-      ? {
-          key: 'upload',
-          label: (
-            <PrintTemplateUploadJson
-              asMenuItem
-              disabledHint={labels.uploadJsonHint}
-              label={labels.uploadJson}
-              record={record}
-              uploadPending={uploadPending}
-              onUploadJson={onUploadJson}
-            />
-          ),
-        }
-      : null
+  const items: MenuItem[] = [
+    {
+      key: 'copy',
+      icon: <CopyOutlined />,
+      label: labels.copy,
+      onClick: () => onCopy(record),
+    },
+    {
+      key: 'delete',
+      danger: true,
+      icon: <DeleteOutlined />,
+      label: labels.delete,
+      onClick: () => onDelete(record),
+    },
+  ]
 
   return (
     <Dropdown
       trigger={['click']}
       menu={{
-        items: [
-          {
-            key: 'copy',
-            icon: <CopyOutlined />,
-            label: labels.copy,
-            onClick: () => onCopy(record),
-          },
-          uploadItem,
-          {
-            key: 'delete',
-            danger: true,
-            icon: <DeleteOutlined />,
-            label: labels.delete,
-            onClick: () => onDelete(record),
-          },
-        ].filter(Boolean),
+        items,
       }}
     >
       <Button
@@ -259,10 +221,6 @@ export function PrintTemplateTableCard({
   const { t } = useTranslation()
   const [keyword, setKeyword] = useState('')
   const [detailTab, setDetailTab] = useState<DetailTab>('basic')
-  const activeTemplate =
-    templates.find((template) => template.id === activeTemplateId) ??
-    pickDefaultPrintTemplate(templates) ??
-    null
   const filteredTemplates = (() => {
     const normalizedKeyword = keyword.trim().toLowerCase()
     if (!normalizedKeyword) return templates
@@ -281,13 +239,15 @@ export function PrintTemplateTableCard({
         ),
     )
   })()
+  const activeTemplate =
+    filteredTemplates.find((template) => template.id === activeTemplateId) ??
+    pickDefaultPrintTemplate(filteredTemplates) ??
+    null
 
   const menuLabels = {
     copy: t('system.printTemplate.copy'),
     delete: t('common.delete'),
     more: t('common.more'),
-    uploadJson: t('system.printTemplate.uploadJson'),
-    uploadJsonHint: t('system.printTemplate.uploadJsonHint'),
   }
   const syncLabel = (record: PrintTemplateRecord) =>
     record.syncMode === 'FILE'
@@ -379,10 +339,8 @@ export function PrintTemplateTableCard({
                         <PrintTemplateMoreMenu
                           labels={menuLabels}
                           record={record}
-                          uploadPending={uploadPending}
                           onCopy={onCopy}
                           onDelete={onDelete}
-                          onUploadJson={onUploadJson}
                         />
                       </div>
                     </div>
@@ -423,16 +381,27 @@ export function PrintTemplateTableCard({
                   >
                     {t('system.printTemplate.preview')}
                   </Button>
-                  <Button
-                    disabled={!canEditRecord(activeTemplate)}
-                    icon={<EditOutlined />}
-                    size="small"
-                    onClick={() => onEdit(activeTemplate)}
-                  >
-                    {t('common.edit')}
-                  </Button>
+                  {canEditRecord(activeTemplate) ? (
+                    <Button
+                      icon={<EditOutlined />}
+                      size="small"
+                      onClick={() => onEdit(activeTemplate)}
+                    >
+                      {t('common.edit')}
+                    </Button>
+                  ) : (
+                    <Tooltip
+                      title={t('system.printTemplate.fileManagedEditHint')}
+                    >
+                      <span>
+                        <Button disabled icon={<EditOutlined />} size="small">
+                          {t('common.edit')}
+                        </Button>
+                      </span>
+                    </Tooltip>
+                  )}
                   <PrintTemplateUploadJson
-                    disabledHint={menuLabels.uploadJsonHint}
+                    disabledHint={t('system.printTemplate.uploadJsonHint')}
                     label={t('system.printTemplate.uploadJson')}
                     record={activeTemplate}
                     uploadPending={uploadPending}
@@ -441,10 +410,8 @@ export function PrintTemplateTableCard({
                   <PrintTemplateMoreMenu
                     labels={menuLabels}
                     record={activeTemplate}
-                    uploadPending={uploadPending}
                     onCopy={onCopy}
                     onDelete={onDelete}
-                    onUploadJson={onUploadJson}
                   />
                 </div>
               </header>

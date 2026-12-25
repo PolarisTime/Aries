@@ -94,9 +94,17 @@ describe('CashLedgerView 一致性渲染', () => {
       container.querySelector('.module-filter-reset-button'),
     ).not.toBeNull()
     expect(container.querySelector('.module-table-pagination')).not.toBeNull()
+    expect(container.querySelector('.ant-table-bordered')).not.toBeNull()
+    expect(
+      container.querySelector('[data-testid="empty-state-no-data"]'),
+    ).not.toBeNull()
     expect(
       container.querySelectorAll('th.tabular-nums').length,
     ).toBeGreaterThanOrEqual(5)
     expect(container.textContent).not.toContain('--')
+    const searchButton = [...container.querySelectorAll('button')].find(
+      (button) => button.textContent?.replace(/\s/g, '') === '搜索',
+    )
+    expect(searchButton).toBeTruthy()
   })
 })

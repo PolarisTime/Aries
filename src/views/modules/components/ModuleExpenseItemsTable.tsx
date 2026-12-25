@@ -34,6 +34,7 @@ const QUICK_CREATE_VALUE = '__quick_create__'
 
 interface ChargeNameSelectProps {
   item: DocumentChargeItemDraft
+  rowIndex: number
   materialOptions: MaterialOption[]
   materialSearch: MaterialSearchController
   onChange: (patch: Partial<DocumentChargeItemDraft>) => void
@@ -47,6 +48,7 @@ interface ChargeNameSelectProps {
  */
 function ChargeNameSelect({
   item,
+  rowIndex,
   materialOptions,
   materialSearch,
   onChange,
@@ -157,6 +159,7 @@ function ChargeNameSelect({
 
   return (
     <Select
+      aria-label={`${t('modules.expense.chargeName')} ${t('common.rowDragSort.rowLabel', { index: rowIndex + 1 })}`}
       showSearch={smartSelect.showSearch}
       value={materialId || undefined}
       placeholder={t('modules.expense.chargeNamePlaceholder')}
@@ -164,28 +167,6 @@ function ChargeNameSelect({
       options={smartSelect.options}
       onSelect={smartSelect.onSelect}
       onOpenChange={smartSelect.onOpenChange}
-      popupRender={(menu) => (
-        <>
-          {menu}
-          {showQuickCreate ? (
-            <button
-              type="button"
-              className="w-full text-left cursor-pointer"
-              style={{
-                padding: 'var(--space-xs) var(--space-sm)',
-                color: 'var(--theme-primary-text)',
-                background: 'transparent',
-                border: 0,
-              }}
-              onClick={() => {
-                void handleCreate()
-              }}
-            >
-              + {t('modules.expense.quickCreate', { name: trimmedSearchText })}
-            </button>
-          ) : null}
-        </>
-      )}
       notFoundContent={
         materialSearch.searching ? (
           <Spin size="small" />
@@ -281,13 +262,14 @@ export function ModuleExpenseItemsTable({
   onDelete,
 }: ModuleExpenseItemsTableProps) {
   const { t } = useTranslation()
-  const allSelected =
-    expenseItems.length > 0 && selectedItemIds.length === expenseItems.length
-
   const selectedItemIdsSet = useMemo(
     () => new Set(selectedItemIds),
     [selectedItemIds],
   )
+  const allSelected =
+    expenseItems.length > 0 &&
+    rowKeys.length === expenseItems.length &&
+    rowKeys.every((key) => selectedItemIdsSet.has(key))
 
   return (
     <RowDragSortScope
@@ -325,80 +307,93 @@ export function ModuleExpenseItemsTable({
             {t('modules.expense.emptyHint')}
           </div>
         ) : null}
-        {expenseItems.map((item, index) => (
-          <RowDragSortItem
-            key={rowKeys[index]}
-            rowKey={rowKeys[index]}
-            className="grid items-center"
-            style={EXPENSE_ROW_STYLE}
-          >
-            <span className="flex items-center justify-center">
-              <Checkbox
-                checked={selectedItemIdsSet.has(item.id ?? '')}
-                onChange={(event) =>
-                  onSelectedChange(item.id ?? '', event.target.checked)
+        {expenseItems.map((item, index) => {
+          const rowKey = rowKeys[index]
+          const rowLabel = t('common.rowDragSort.rowLabel', {
+            index: index + 1,
+          })
+          return (
+            <RowDragSortItem
+              key={rowKey}
+              rowKey={rowKey}
+              className="grid items-center"
+              style={EXPENSE_ROW_STYLE}
+            >
+              <span className="flex items-center justify-center">
+                <Checkbox
+                  checked={selectedItemIdsSet.has(rowKey)}
+                  onChange={(event) =>
+                    onSelectedChange(rowKey, event.target.checked)
+                  }
+                  aria-label={t('common.table.selectRowNamed', {
+                    label: item.chargeName?.trim() || rowLabel,
+                  })}
+                />
+              </span>
+              <span
+                className="flex items-center justify-center tabular-nums"
+                style={EXPENSE_MUTED_CELL_STYLE}
+              >
+                <span>{index + 1}</span>
+              </span>
+              <ChargeNameSelect
+                item={item}
+                rowIndex={index}
+                materialOptions={materialOptions}
+                materialSearch={materialSearch}
+                onChange={(patch) => onChange(index, patch)}
+                onCreateExpense={onCreateExpense}
+                t={t}
+              />
+              <InputNumber
+                aria-label={`${t('modules.expense.amount')} ${rowLabel}`}
+                value={item.amount}
+                min={0}
+                precision={2}
+                /*
+                 * 金额改为直接填写：去掉上下步进器（窄列里它只占宽度、几乎没人点），
+                 * 保留数字输入语义 —— min/precision 仍在，键盘 ↑/↓ 仍可微调。
+                 */
+                controls={false}
+                className="w-full tabular-nums"
+                onChange={(value) =>
+                  onChange(index, {
+                    amount: typeof value === 'number' ? value : 0,
+                  })
                 }
               />
-            </span>
-            <span
-              className="flex items-center justify-center tabular-nums"
-              style={EXPENSE_MUTED_CELL_STYLE}
-            >
-              <span>{index + 1}</span>
-            </span>
-            <ChargeNameSelect
-              item={item}
-              materialOptions={materialOptions}
-              materialSearch={materialSearch}
-              onChange={(patch) => onChange(index, patch)}
-              onCreateExpense={onCreateExpense}
-              t={t}
-            />
-            <InputNumber
-              value={item.amount}
-              min={0}
-              precision={2}
-              /*
-               * 金额改为直接填写：去掉上下步进器（窄列里它只占宽度、几乎没人点），
-               * 保留数字输入语义 —— min/precision 仍在，键盘 ↑/↓ 仍可微调。
-               */
-              controls={false}
-              className="w-full tabular-nums"
-              onChange={(value) =>
-                onChange(index, {
-                  amount: typeof value === 'number' ? value : 0,
-                })
-              }
-            />
-            <Input
-              value={item.unit ?? ''}
-              placeholder={t('modules.expense.unitPlaceholder')}
-              onChange={(event) =>
-                onChange(index, { unit: event.target.value })
-              }
-            />
-            <Input
-              value={item.remark ?? ''}
-              onChange={(event) =>
-                onChange(index, { remark: event.target.value })
-              }
-            />
-            <span className="flex items-center justify-center gap-1">
-              {/* 拖动排序的非拖动替代(WCAG 2.2 SC 2.5.7): 点击即可上移/下移, 不用拖 */}
-              <RowDragSortMoveButtons rowId={rowKeys[index]} />
-              <Button
-                type="text"
-                danger
-                size="small"
-                icon={<DeleteOutlined />}
-                onClick={() => onDelete(index)}
-                aria-label={t('modules.expense.deleteRowAriaLabel', {
-                  index: index + 1,
-                })}
+              <Input
+                aria-label={`${t('modules.expense.unit')} ${rowLabel}`}
+                value={item.unit ?? ''}
+                placeholder={t('modules.expense.unitPlaceholder')}
+                onChange={(event) =>
+                  onChange(index, { unit: event.target.value })
+                }
               />
-            </span>
-          </RowDragSortItem>
-        ))}
+              <Input
+                aria-label={`${t('modules.expense.remark')} ${rowLabel}`}
+                value={item.remark ?? ''}
+                onChange={(event) =>
+                  onChange(index, { remark: event.target.value })
+                }
+              />
+              <span className="flex items-center justify-center gap-1">
+                {/* 拖动排序的非拖动替代(WCAG 2.2 SC 2.5.7): 点击即可上移/下移, 不用拖 */}
+                <RowDragSortMoveButtons rowId={rowKey} />
+                <Button
+                  type="text"
+                  danger
+                  size="small"
+                  icon={<DeleteOutlined />}
+                  onClick={() => onDelete(index)}
+                  aria-label={t('modules.expense.deleteRowAriaLabel', {
+                    index: index + 1,
+                  })}
+                />
+              </span>
+            </RowDragSortItem>
+          )
+        })}
       </div>
     </RowDragSortScope>
   )

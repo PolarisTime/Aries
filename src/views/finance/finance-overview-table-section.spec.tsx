@@ -110,12 +110,19 @@ describe('FinanceOverviewTableSection 渲染冒烟', () => {
     })
   }
 
-  it('渲染数据行与分页总数', () => {
+  it('渲染数据行与分页总数，且分页位于 .module-table-shell 外侧避免裁切', () => {
     renderSection()
     expect(container.textContent).toContain('客户A')
     expect(container.textContent).toContain('100')
     expect(container.textContent).toContain('共 21 条')
     expect(container.querySelector('.finance-overview-table')).toBeTruthy()
+    expect(container.querySelector('.ant-table-bordered')).toBeTruthy()
+    const shell = container.querySelector('.module-table-shell')
+    const pagination = container.querySelector('.module-table-pagination')
+    expect(shell).toBeTruthy()
+    expect(pagination).toBeTruthy()
+    expect(shell?.contains(pagination)).toBe(false)
+    expect(shell?.querySelector('.ant-table-pagination')).toBeNull()
   })
 
   it('分页变更回调透传页码', () => {
@@ -129,8 +136,11 @@ describe('FinanceOverviewTableSection 渲染冒烟', () => {
     expect(baseProps.onPageChange).toHaveBeenCalledWith(2, 20)
   })
 
-  it('空数据时根据 queryEnabled 展示不同空态文案', () => {
+  it('空数据时根据 queryEnabled 展示共享 EmptyState 文案', () => {
     renderSection({ rows: [], total: 0 })
+    expect(
+      container.querySelector('[data-testid="empty-state-no-data"]'),
+    ).toBeTruthy()
     expect(container.textContent).toContain('暂无往来余额')
     renderSection({ rows: [], total: 0, queryEnabled: false })
     expect(container.textContent).toContain('请选择结算主体')

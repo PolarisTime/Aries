@@ -130,7 +130,7 @@ export function ModuleFilterChip({
           className={`module-filter-chip module-filter-control${active ? ' module-filter-control-active' : ''}`}
           style={{
             width: '100%',
-            paddingInlineEnd: active ? 28 : undefined,
+            paddingInlineEnd: active ? 32 : undefined,
           }}
           aria-expanded={open}
           aria-haspopup="listbox"
@@ -153,20 +153,22 @@ export function ModuleFilterChip({
           onClick={handleClear}
           style={{
             position: 'absolute',
-            right: 8,
+            right: 4,
             top: '50%',
             transform: 'translateY(-50%)',
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            width: 16,
-            height: 16,
+            minWidth: 24,
+            minHeight: 24,
+            width: 24,
+            height: 24,
             padding: 0,
             border: 0,
             background: 'transparent',
             color: 'var(--theme-text-muted)',
             cursor: 'pointer',
-            fontSize: 12,
+            fontSize: 'var(--app-font-size-xs)',
           }}
         >
           <CloseCircleFilled aria-hidden />

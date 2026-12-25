@@ -74,7 +74,7 @@ export function AttachmentPreviewLayers({
             src={pdfPreviewUrl}
             sandbox=""
             className="w-full border-none pdf-preview-iframe"
-            title="PDF Preview"
+            title={t('modules.attachment.pdfPreview')}
           />
         ) : null}
       </Modal>

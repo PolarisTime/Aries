@@ -1,9 +1,9 @@
 import { PlusOutlined } from '@ant-design/icons'
-import { Button, Empty, Form, Tag } from 'antd'
+import { Button, Empty, Form } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CompanySettingProfile } from '@/api/system/company-settings'
-import { getStatusText } from '@/constants/document-status'
+import { StatusTag } from '@/components/StatusTag'
 import { STATUS } from '@/constants/status-constants'
 import { validateForm } from '@/lib/antd-form'
 import { message, modal } from '@/utils/antd-app'
@@ -25,6 +25,7 @@ import {
   CompanySettingsHeaderActions,
   CompanySettingsPageShell,
 } from './company-settings-page-shell'
+import { buildCompanyStatusMap } from './company-settings-view-utils'
 import { CompanySubjectList } from './company-subject-list'
 import { useCompanySettingsMutations } from './use-company-settings-mutations'
 
@@ -177,6 +178,7 @@ export function CompanySettingsForm({
     })
   }
 
+  const statusMap = useMemo(() => buildCompanyStatusMap(t), [t])
   const headerName = isDraft
     ? watchedCompanyName?.trim() || t('system.company.draftSubject')
     : watchedCompanyName?.trim() ||
@@ -209,13 +211,7 @@ export function CompanySettingsForm({
                 {selectedId ? headerName : t('system.company.noSubjects')}
               </span>
               {selectedId ? (
-                <Tag
-                  color={
-                    headerStatus === STATUS.NORMAL ? 'processing' : 'default'
-                  }
-                >
-                  {getStatusText(headerStatus, t)}
-                </Tag>
+                <StatusTag status={headerStatus} statusMap={statusMap} />
               ) : null}
               {isDirty ? (
                 <span

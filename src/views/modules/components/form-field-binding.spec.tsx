@@ -128,4 +128,32 @@ describe('表单字段与 antd 控件的受控绑定', () => {
     expect(select).not.toBeNull()
     expect(select?.textContent).toContain('客户甲')
   })
+
+  it('上传字段未指定 placeholder 时使用「请选择」占位文案并随 locale 切换', async () => {
+    const i18n = (await import('i18next')).default
+    await act(async () => {
+      await i18n.changeLanguage('zh-CN')
+    })
+    await renderForm(
+      [{ key: 'attachments', label: '回单凭证', type: 'upload' }],
+      {},
+    )
+    expect(container.querySelector('button')?.textContent).toBe(
+      '请选择回单凭证',
+    )
+
+    await act(async () => {
+      await i18n.changeLanguage('en-US')
+    })
+    await renderForm(
+      [{ key: 'attachments', label: 'Receipt voucher', type: 'upload' }],
+      {},
+    )
+    expect(container.querySelector('button')?.textContent).toBe(
+      'Select Receipt voucher',
+    )
+    await act(async () => {
+      await i18n.changeLanguage('zh-CN')
+    })
+  })
 })

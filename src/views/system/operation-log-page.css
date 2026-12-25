@@ -74,8 +74,8 @@
   flex: 0 0 auto;
   align-items: stretch;
   box-sizing: border-box;
-  height: 96px;
-  overflow: hidden;
+  min-height: 96px;
+  height: auto;
   background: var(--theme-surface);
   border: 1px solid var(--theme-card-border);
   border-radius: var(--app-border-radius);
@@ -94,7 +94,7 @@
   justify-content: center;
   gap: 2px;
   min-width: 112px;
-  padding: 0 var(--space-md);
+  padding: var(--space-xs) var(--space-md);
   border-inline-end: 1px solid var(--theme-border-subtle);
 }
 
@@ -126,7 +126,7 @@
   justify-content: center;
   gap: 4px;
   min-width: 0;
-  padding: 0 var(--space-md);
+  padding: var(--space-xs) var(--space-md);
   border-inline-end: 1px solid var(--theme-border-subtle);
 }
 
@@ -137,7 +137,7 @@
   justify-content: center;
   gap: 4px;
   min-width: 0;
-  padding: 0 var(--space-md);
+  padding: var(--space-xs) var(--space-md);
 }
 
 .oplog-summary-title {

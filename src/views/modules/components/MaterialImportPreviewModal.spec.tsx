@@ -189,7 +189,7 @@ describe('MaterialImportPreviewModal', () => {
     await flushAsync()
 
     const cell = document.querySelector(
-      '.material-import-rows-table tbody td:last-child',
+      '.material-import-rows-table tbody tr.ant-table-row td:last-child',
     )
     expect(cell?.textContent).toContain(longCode)
     // 长文本靠 material-import-overlay.css 的 overflow-wrap 换行，列必须有该类

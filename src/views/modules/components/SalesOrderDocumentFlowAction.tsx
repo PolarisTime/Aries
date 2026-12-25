@@ -4,7 +4,6 @@ import {
   Alert,
   Button,
   Drawer,
-  Empty,
   Listy,
   Space,
   Spin,
@@ -19,15 +18,21 @@ import { getSalesOrderDocumentFlow } from '@/api/sales/sales-order-document-flow
 import {
   documentFlowLinkTypeLabel,
   documentFlowTypeLabel,
+  formatDocumentFlowAmount,
+  formatDocumentFlowWeight,
 } from '@/components/document-flow/document-flow-meta'
+import { EmptyState } from '@/components/EmptyState'
+import { getPageDefinition, getPageRoutePath } from '@/config/page-registry'
 import { getStatusText } from '@/constants/document-status'
 import { QUERY_KEYS } from '@/constants/query-keys'
+import { useTabOpen } from '@/layouts/tabs/use-tab-open'
 import type {
   SalesOrderDocumentFlow,
   SalesOrderDocumentFlowLink,
   SalesOrderDocumentFlowNode,
 } from '@/shared/schemas/sales-order-document-flow'
 import type { ModuleRecord } from '@/types/module-page'
+import { message } from '@/utils/antd-app'
 
 interface Props {
   selectedRows: ModuleRecord[]
@@ -73,6 +78,7 @@ function DocumentFlowDrawerBody({
   isError,
   isFetching,
   isPending,
+  onOpenNode,
   onRetry,
 }: {
   data: SalesOrderDocumentFlow | undefined
@@ -80,6 +86,7 @@ function DocumentFlowDrawerBody({
   isError: boolean
   isFetching: boolean
   isPending: boolean
+  onOpenNode: (node: SalesOrderDocumentFlowNode) => void
   onRetry: () => void
 }) {
   const { t } = useTranslation()
@@ -114,11 +121,18 @@ function DocumentFlowDrawerBody({
           type="error"
         />
       ) : null}
-      {!isPending && nodes.length === 0 ? (
-        <Empty description={t('modules.pages.salesOrder.documentFlow.empty')} />
+      {!isPending && !isError && nodes.length === 0 ? (
+        <EmptyState
+          type="no-data"
+          title={t('modules.pages.salesOrder.documentFlow.empty')}
+        />
       ) : null}
       {nodeGroups.map((group) => (
-        <DocumentFlowNodeGroup key={group.type} group={group} />
+        <DocumentFlowNodeGroup
+          key={group.type}
+          group={group}
+          onOpenNode={onOpenNode}
+        />
       ))}
       {!isPending && hasContent ? (
         <div>
@@ -133,7 +147,13 @@ function DocumentFlowDrawerBody({
 }
 
 /** 单据分组列表: 一组单据(同类型)的明细行。 */
-function DocumentFlowNodeGroup({ group }: { group: NodeGroup }) {
+function DocumentFlowNodeGroup({
+  group,
+  onOpenNode,
+}: {
+  group: NodeGroup
+  onOpenNode: (node: SalesOrderDocumentFlowNode) => void
+}) {
   const { t } = useTranslation()
   if (group.nodes.length === 0) {
     return (
@@ -158,24 +178,45 @@ function DocumentFlowNodeGroup({ group }: { group: NodeGroup }) {
         classNames={{ root: 'sales-doc-flow-list' }}
         items={group.nodes}
         rowKey="id"
-        itemRender={(node) => (
-          <div className="sales-doc-flow-row">
-            <div className="sales-doc-flow-row-meta">
-              <div className="sales-doc-flow-row-title">
-                {node.no || String(node.id)}
+        itemRender={(node) => {
+          const weightText = formatDocumentFlowWeight(node.weight)
+          const amountText = formatDocumentFlowAmount(node.amount)
+          const canNavigate = Boolean(getPageDefinition(node.type))
+          const label = node.no || String(node.id)
+          return (
+            <div className="sales-doc-flow-row">
+              <div className="sales-doc-flow-row-meta">
+                <div className="sales-doc-flow-row-title">
+                  {canNavigate ? (
+                    <Button
+                      type="link"
+                      size="small"
+                      style={{ paddingInline: 0, height: 'auto' }}
+                      onClick={() => onOpenNode(node)}
+                    >
+                      {label}
+                    </Button>
+                  ) : (
+                    label
+                  )}
+                </div>
+                <div className="sales-doc-flow-row-desc">{node.date || ''}</div>
               </div>
-              <div className="sales-doc-flow-row-desc">{node.date || ''}</div>
+              {/* 状态值是 code：展示转中文 */}
+              {node.status ? <Tag>{getStatusText(node.status, t)}</Tag> : null}
+              {weightText ? (
+                <Typography.Text className="tabular-nums" type="secondary">
+                  {t('documentFlow.weight')}: {weightText}
+                </Typography.Text>
+              ) : null}
+              {amountText ? (
+                <Typography.Text className="tabular-nums" type="secondary">
+                  {t('documentFlow.amount')}: {amountText}
+                </Typography.Text>
+              ) : null}
             </div>
-            {/* 状态值是 code：展示转中文 */}
-            {node.status ? <Tag>{getStatusText(node.status, t)}</Tag> : null}
-            {node.weight != null ? (
-              <Typography.Text>{String(node.weight)}</Typography.Text>
-            ) : null}
-            {node.amount != null ? (
-              <Typography.Text>{String(node.amount)}</Typography.Text>
-            ) : null}
-          </div>
-        )}
+          )
+        }}
       />
     </div>
   )
@@ -236,6 +277,7 @@ function DocumentFlowRelations({
 
 export function SalesOrderDocumentFlowAction({ selectedRows }: Props) {
   const { t } = useTranslation()
+  const openTab = useTabOpen()
   const [open, setOpen] = useState(false)
   const target = selectedRows.length === 1 ? selectedRows[0] : null
   const targetId = target ? String(target.id ?? '') : ''
@@ -252,7 +294,7 @@ export function SalesOrderDocumentFlowAction({ selectedRows }: Props) {
 
   /*
    * 无勾选时不渲染（放在所有 hook 之后, 保持 hook 调用顺序稳定）。
-   * 单据流只对"某一张单"有意义: 常驻一个灰按钮既占工具栏, 又要用户点了才知道要先选行。
+   * 单据流只对"某一张单"有意义: 常驻一个灰按钮既占位置, 又要用户点了才知道要先选行。
    * 勾选多行时仍保留按钮但置灰说明"只能选一条", 避免选择过程中按钮忽隐忽现。
    */
   if (selectedRows.length === 0) return null
@@ -265,6 +307,24 @@ export function SalesOrderDocumentFlowAction({ selectedRows }: Props) {
       return
     }
     setOpen(true)
+  }
+
+  const handleOpenNode = (node: SalesOrderDocumentFlowNode) => {
+    const targetPage = getPageDefinition(node.type)
+    if (!targetPage) {
+      message.warning(t('layouts.routePage.businessPageNotFound'))
+      return
+    }
+    const query = new URLSearchParams({ docNo: node.no ?? '', openDetail: '1' })
+    if (node.id) {
+      query.set('trackId', String(node.id))
+    }
+    openTab({
+      pathname: `/${getPageRoutePath(targetPage)}`,
+      search: query.toString(),
+      forceSearch: true,
+    })
+    setOpen(false)
   }
 
   return (
@@ -293,6 +353,7 @@ export function SalesOrderDocumentFlowAction({ selectedRows }: Props) {
           isError={isError}
           isFetching={isFetching}
           isPending={isPending}
+          onOpenNode={handleOpenNode}
           onRetry={() => void refetch()}
         />
       </Drawer>

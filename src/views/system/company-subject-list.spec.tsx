@@ -76,12 +76,16 @@ describe('CompanySubjectList 渲染冒烟', () => {
     })
   }
 
-  it('渲染公司列表与选中态', () => {
+  it('渲染公司列表与选中态，正常状态使用绿色 StatusTag', () => {
     renderList()
     expect(container.textContent).toContain('公司A')
     expect(container.textContent).toContain('TAX-A')
     expect(container.textContent).toContain(i18n.t('modules.status.normal'))
     expect(container.textContent).toContain(i18n.t('modules.status.disabled'))
+    expect(
+      container.querySelector('.ant-tag-green.ant-tag-filled'),
+    ).toBeTruthy()
+    expect(container.querySelector('.ant-tag-processing')).toBeNull()
     const activeItem = container.querySelector(
       '.company-subject-selector-item.is-active',
     )

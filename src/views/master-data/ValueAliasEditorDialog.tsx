@@ -11,6 +11,7 @@ import { AccessibleFormItem } from '@/components/AccessibleFormItem'
 import { useOverlayUnsavedGuard } from '@/hooks/useOverlayUnsavedGuard'
 import type { EntityId } from '@/types/entity-id'
 import { WorkspaceOverlay } from '@/views/modules/components/WorkspaceOverlay'
+import { useEditorSaveShortcuts } from '@/views/modules/use-editor-save-shortcuts'
 import {
   buildValueAliasDimensionOptions,
   buildValueAliasFormRules,
@@ -56,7 +57,15 @@ export function ValueAliasEditorDialog({
   const { t } = useTranslation()
 
   const editingId: EntityId | null = editing ? editing.id : null
-  const sessionKey = open ? (editingId ?? 'create') : ''
+  const [openCount, setOpenCount] = useState(0)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
+    if (open) {
+      setOpenCount((count) => count + 1)
+    }
+  }
+  const sessionKey = open ? `${openCount}:${editingId ?? 'create'}` : ''
   const [dirtySessionKey, setDirtySessionKey] = useState('')
   const dirty = open && dirtySessionKey === sessionKey
   const dimensionOptions = useMemo(
@@ -74,6 +83,11 @@ export function ValueAliasEditorDialog({
     [editingId, form, records, t],
   )
 
+  const handleClose = () => {
+    setDirtySessionKey('')
+    onClose()
+  }
+
   const { sentinelId, handleRequestClose } = useOverlayUnsavedGuard({
     open,
     dirty,
@@ -81,7 +95,7 @@ export function ValueAliasEditorDialog({
     moduleKey: 'value-alias',
     mode: editing ? 'edit' : 'create',
     recordId: editingId ?? undefined,
-    onClose,
+    onClose: handleClose,
   })
 
   const handleSubmit = async () => {
@@ -103,6 +117,16 @@ export function ValueAliasEditorDialog({
     }
     onSubmit(parsed.data)
   }
+
+  useEditorSaveShortcuts({
+    enabled: open,
+    canSave: true,
+    canAudit: false,
+    saving,
+    onSave: () => {
+      void handleSubmit()
+    },
+  })
 
   return (
     <WorkspaceOverlay
@@ -135,6 +159,7 @@ export function ValueAliasEditorDialog({
         form={form}
         layout="vertical"
         disabled={saving}
+        onFinish={() => void handleSubmit()}
         onValuesChange={() => setDirtySessionKey(sessionKey)}
         initialValues={
           editing

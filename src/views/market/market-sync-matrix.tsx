@@ -1,8 +1,9 @@
 import { Card, Empty, Switch, Tooltip, Typography } from 'antd'
 import dayjs from 'dayjs'
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatDate } from '@/utils/formatters'
+import { translatePricePeriod } from '@/views/modules/components/pricing-quote-labels'
 import {
   type CalendarMap,
   isWeekend,
@@ -101,6 +102,7 @@ export function MarketSyncMatrix({
   periods?: readonly string[]
 }) {
   const { t } = useTranslation()
+  const onlyMissingId = useId()
   const todayDate = today()
   const [onlyMissing, setOnlyMissing] = useState(false)
   const gridWrapRef = useRef<HTMLDivElement>(null)
@@ -124,16 +126,23 @@ export function MarketSyncMatrix({
   const labelOf = (date: string, period: string, state: MatrixCellState) => {
     // 读屏文案与 Tooltip 用完整中文日期(月/日补零); 表头格子仍用紧凑的 MM-DD 以免撑爆矩阵列宽。
     const shownDate = formatDate(date)
+    const shownPeriod = translatePricePeriod(t, period)
     if (state === 'off')
-      return t('marketSync.matrixCellOff', { date: shownDate, period })
+      return t('marketSync.matrixCellOff', {
+        date: shownDate,
+        period: shownPeriod,
+      })
     if (state === 'synced') {
       return t('marketSync.matrixCellSynced', {
         date: shownDate,
-        period,
+        period: shownPeriod,
         rows: calendars[date]?.rows[period] ?? 0,
       })
     }
-    return t('marketSync.matrixCellMissing', { date: shownDate, period })
+    return t('marketSync.matrixCellMissing', {
+      date: shownDate,
+      period: shownPeriod,
+    })
   }
 
   /** 某时段的缺口统计: 缺失数 / 交易日数。汇总列与行内提示共用这一处口径。 */
@@ -172,17 +181,19 @@ export function MarketSyncMatrix({
           </span>
           <div className="market-sync-pager">
             <Tooltip title={t('marketSync.windowPrevHint')}>
-              <button
-                type="button"
-                className="market-sync-pager-button"
-                aria-label={t('marketSync.windowPrev', {
-                  days: DAYS_PER_WINDOW,
-                })}
-                disabled={!windowCanPrev}
-                onClick={onPrevWindow}
-              >
-                ‹ {t('marketSync.windowPrev', { days: DAYS_PER_WINDOW })}
-              </button>
+              <span className="market-sync-pager-tooltip-wrap">
+                <button
+                  type="button"
+                  className="market-sync-pager-button"
+                  aria-label={t('marketSync.windowPrev', {
+                    days: DAYS_PER_WINDOW,
+                  })}
+                  disabled={!windowCanPrev}
+                  onClick={onPrevWindow}
+                >
+                  ‹ {t('marketSync.windowPrev', { days: DAYS_PER_WINDOW })}
+                </button>
+              </span>
             </Tooltip>
             <span className="market-sync-matrix-range">
               {t('marketSync.windowRangeLabel', {
@@ -191,17 +202,19 @@ export function MarketSyncMatrix({
               })}
             </span>
             <Tooltip title={t('marketSync.windowNextHint')}>
-              <button
-                type="button"
-                className="market-sync-pager-button"
-                aria-label={t('marketSync.windowNext', {
-                  days: DAYS_PER_WINDOW,
-                })}
-                disabled={!windowCanNext}
-                onClick={onNextWindow}
-              >
-                {t('marketSync.windowNext', { days: DAYS_PER_WINDOW })} ›
-              </button>
+              <span className="market-sync-pager-tooltip-wrap">
+                <button
+                  type="button"
+                  className="market-sync-pager-button"
+                  aria-label={t('marketSync.windowNext', {
+                    days: DAYS_PER_WINDOW,
+                  })}
+                  disabled={!windowCanNext}
+                  onClick={onNextWindow}
+                >
+                  {t('marketSync.windowNext', { days: DAYS_PER_WINDOW })} ›
+                </button>
+              </span>
             </Tooltip>
             {windowIsLatest ? null : (
               <span className="market-sync-pager-tag">
@@ -214,15 +227,16 @@ export function MarketSyncMatrix({
       extra={
         <div className="market-sync-matrix-tools">
           <MarketSyncLegend />
-          <span className="market-sync-matrix-filter">
+          <label htmlFor={onlyMissingId} className="market-sync-matrix-filter">
             <Switch
+              id={onlyMissingId}
               size="small"
               aria-label={t('marketSync.matrixOnlyMissing')}
               checked={onlyMissing}
               onChange={setOnlyMissing}
             />
             <span>{t('marketSync.matrixOnlyMissing')}</span>
-          </span>
+          </label>
         </div>
       }
     >
@@ -282,7 +296,7 @@ export function MarketSyncMatrix({
                 return (
                   <tr key={period}>
                     <th scope="row" className="market-sync-grid-rowhead">
-                      {period}
+                      {translatePricePeriod(t, period)}
                     </th>
                     {days.map((date) => {
                       const state = stateOf(date, period)

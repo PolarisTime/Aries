@@ -19,6 +19,7 @@ const {
   cancelMock,
   confirmMock,
   successMock,
+  errorMock,
   hasPermissionMock,
   validateFieldsMock,
 } = vi.hoisted(() => ({
@@ -26,6 +27,7 @@ const {
   cancelMock: vi.fn(),
   confirmMock: vi.fn(),
   successMock: vi.fn(),
+  errorMock: vi.fn(),
   hasPermissionMock: vi.fn(() => true),
   validateFieldsMock: vi.fn(() => Promise.resolve({ reason: '剩余 1 件报废' })),
 }))
@@ -36,7 +38,7 @@ vi.mock('@/api/purchase/purchase-order-force-close', () => ({
 }))
 
 vi.mock('@/utils/antd-app', () => ({
-  message: { success: successMock, warning: vi.fn(), error: vi.fn() },
+  message: { success: successMock, warning: vi.fn(), error: errorMock },
   modal: { confirm: confirmMock },
 }))
 
@@ -90,6 +92,7 @@ describe('PurchaseOrderForceCloseAction', () => {
     cancelMock.mockReset().mockResolvedValue(undefined)
     confirmMock.mockReset()
     successMock.mockReset()
+    errorMock.mockReset()
     hasPermissionMock.mockReset().mockReturnValue(true)
     validateFieldsMock
       .mockReset()
@@ -124,16 +127,19 @@ describe('PurchaseOrderForceCloseAction', () => {
     expect(container.querySelector('button')).toBeNull()
   })
 
-  it('已审核订单可结单; 未选中或非已审核时按钮禁用', () => {
+  it('已审核订单可结单; 未选中或非已审核时按钮禁用且包在 span 内以承载 Tooltip', () => {
     render([record()])
     expect(
       findButton(container, 'modules.purchaseForceClose.action')?.disabled,
     ).toBe(false)
 
     render([])
-    expect(
-      findButton(container, 'modules.purchaseForceClose.action')?.disabled,
-    ).toBe(true)
+    const disabledBtn = findButton(
+      container,
+      'modules.purchaseForceClose.action',
+    )
+    expect(disabledBtn?.disabled).toBe(true)
+    expect(disabledBtn?.parentElement?.tagName).toBe('SPAN')
 
     render([record({ status: DOCUMENT_STATUS.DRAFT })])
     expect(
@@ -141,13 +147,14 @@ describe('PurchaseOrderForceCloseAction', () => {
     ).toBe(true)
   })
 
-  it('结单弹窗确认后提交原因并刷新列表', async () => {
+  it('结单弹窗确认后提交原因并刷新列表，且确认按钮为 danger 样式', async () => {
     render([record()])
 
     act(() => {
       findButton(container, 'modules.purchaseForceClose.action')?.click()
     })
     expect(confirmMock).toHaveBeenCalledTimes(1)
+    expect(confirmMock.mock.calls[0][0].okButtonProps).toEqual({ danger: true })
 
     await act(async () => {
       await confirmMock.mock.calls[0][0].onOk()
@@ -163,7 +170,7 @@ describe('PurchaseOrderForceCloseAction', () => {
     expect(refreshMock).toHaveBeenCalledTimes(1)
   })
 
-  it('未强制结单时不出现撤销入口; 结单后出现且可撤销', async () => {
+  it('未强制结单时不出现撤销入口; 结单后出现且需二次确认才可撤销', async () => {
     render([record()])
     expect(
       findButton(container, 'modules.purchaseForceClose.cancelAction'),
@@ -185,9 +192,16 @@ describe('PurchaseOrderForceCloseAction', () => {
       findButton(container, 'modules.purchaseForceClose.action')?.disabled,
     ).toBe(true)
 
-    await act(async () => {
+    act(() => {
       cancelButton?.click()
-      await Promise.resolve()
+    })
+    // 点击撤销不能直接执行，必须先弹出 danger 二次确认框
+    expect(cancelMock).not.toHaveBeenCalled()
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+    expect(confirmMock.mock.calls[0][0].okButtonProps).toEqual({ danger: true })
+
+    await act(async () => {
+      await confirmMock.mock.calls[0][0].onOk()
     })
 
     expect(cancelMock).toHaveBeenCalledWith('363907829455855616')
@@ -195,6 +209,31 @@ describe('PurchaseOrderForceCloseAction', () => {
       'modules.purchaseForceClose.cancelSuccess',
     )
     expect(refreshMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('撤销强制结单失败时弹出错误提示且不误报成功', async () => {
+    cancelMock.mockRejectedValue(new Error('订单已生成下游结算单'))
+    render([
+      record({
+        status: DOCUMENT_STATUS.PURCHASE_COMPLETED,
+        forceClose: { reason: '剩余 1 件报废', remainingQuantity: 1 },
+      }),
+    ])
+
+    act(() => {
+      findButton(container, 'modules.purchaseForceClose.cancelAction')?.click()
+    })
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      await expect(confirmMock.mock.calls[0][0].onOk()).rejects.toThrow(
+        '订单已生成下游结算单',
+      )
+    })
+
+    expect(errorMock).toHaveBeenCalledWith('订单已生成下游结算单')
+    expect(successMock).not.toHaveBeenCalled()
+    expect(refreshMock).not.toHaveBeenCalled()
   })
 
   it('提交失败时保留弹窗结果且不误报成功', async () => {

@@ -99,5 +99,25 @@ describe('inventory-columns 一致性与脱敏契约', () => {
         'tabular-nums',
       )
     }
+
+    const lengthCol = balanceCols.find(
+      (item) => 'dataIndex' in item && item.dataIndex === 'length',
+    )
+    expect(lengthCol?.align).toBe('right')
+
+    const directionCol = txCols.find(
+      (item) => 'dataIndex' in item && item.dataIndex === 'direction',
+    )
+    expect(directionCol?.align).toBe('center')
+    const inTag = directionCol?.render?.(1, {} as never, 0) as {
+      props?: { color?: string; children?: string }
+    }
+    const outTag = directionCol?.render?.(-1, {} as never, 0) as {
+      props?: { color?: string; children?: string }
+    }
+    expect(inTag?.props?.color).toBe('green')
+    expect(inTag?.props?.children).toBe('inventory.direction.in')
+    expect(outTag?.props?.color).toBe('volcano')
+    expect(outTag?.props?.children).toBe('inventory.direction.out')
   })
 })

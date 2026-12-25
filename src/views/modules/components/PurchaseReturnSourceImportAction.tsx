@@ -239,9 +239,11 @@ export function PurchaseReturnSourceImportAction({
         )}
       </Button>
       <Modal
+        centered
         open={open}
         title={t('modules.pages.purchaseReturn.sourceImport.title')}
-        width={1080}
+        width="min(1080px, calc(100vw - 32px))"
+        styles={{ body: { maxHeight: 'min(72dvh, 640px)', overflowY: 'auto' } }}
         onCancel={handleClose}
         onOk={() => {
           void handleConfirm()

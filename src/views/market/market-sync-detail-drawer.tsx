@@ -5,6 +5,7 @@ import {
   SearchOutlined,
 } from '@ant-design/icons'
 import {
+  Alert,
   Button,
   Drawer,
   Empty,
@@ -23,6 +24,7 @@ import { useTranslation } from 'react-i18next'
 import type { SteelQuote } from '@/api/market/steel-quotes'
 import { useMasterOptions } from '@/hooks/useMasterOptions'
 import { formatDate } from '@/utils/formatters'
+import { translatePricePeriod } from '@/views/modules/components/pricing-quote-labels'
 import { BREEDS, type Filters, type QuoteSort } from './market-sync-model'
 
 const { Text } = Typography
@@ -41,11 +43,14 @@ export function MarketSyncDetailDrawer({
   onFormChange,
   onPageChange,
   onResetFilters,
+  onRetryQuotes,
   open,
   pageSize,
   quotePage,
   quoteTotal,
   quotes,
+  quotesError = false,
+  quotesErrorMessage,
   quotesFetching,
   selected,
   sort,
@@ -58,12 +63,15 @@ export function MarketSyncDetailDrawer({
   onFormChange: Dispatch<SetStateAction<Filters>>
   onPageChange: (page: number) => void
   onResetFilters: () => void
+  onRetryQuotes: () => void
   open: boolean
   /** 明细每页行数（随视口高度自适应，见 detailPageSizeFor）。 */
   pageSize: number
   quotePage: number
   quoteTotal: number
   quotes: SteelQuote[]
+  quotesError?: boolean
+  quotesErrorMessage?: string
   quotesFetching: boolean
   selected: { date: string; period: string }
   sort: QuoteSort
@@ -114,6 +122,7 @@ export function MarketSyncDetailDrawer({
       dataIndex: 'price',
       width: 120,
       align: 'right',
+      className: 'market-sync-num-cell',
       sorter: true,
       sortOrder:
         sort.field === 'price'
@@ -133,6 +142,7 @@ export function MarketSyncDetailDrawer({
       dataIndex: 'changeVal',
       width: 90,
       align: 'right',
+      className: 'market-sync-num-cell',
       render: (value: string | null) => {
         if (!value) return '-'
         const positive = value.startsWith('+') || Number(value) > 0
@@ -160,7 +170,7 @@ export function MarketSyncDetailDrawer({
       open={open}
       onClose={onClose}
       placement="right"
-      size="large"
+      size={860}
       // 标题即抽屉的可访问名(antd 会把它接到 aria-labelledby)
       title={
         <Space size={6}>
@@ -172,7 +182,9 @@ export function MarketSyncDetailDrawer({
             {selected.date
               ? formatDate(selected.date)
               : t('marketSync.notSelected')}
-            {selected.period ? ` · ${selected.period}` : ''}
+            {selected.period
+              ? ` · ${translatePricePeriod(t, selected.period)}`
+              : ''}
           </Text>
         </Space>
       }
@@ -206,6 +218,7 @@ export function MarketSyncDetailDrawer({
             <Select
               size="small"
               style={{ width: 110 }}
+              aria-label={t('marketSync.columnBreed')}
               placeholder={t('marketSync.columnBreed')}
               allowClear
               value={form.breed}
@@ -217,6 +230,7 @@ export function MarketSyncDetailDrawer({
             <Select
               size="small"
               style={{ width: 110 }}
+              aria-label={t('marketSync.columnMaterial')}
               placeholder={t('marketSync.columnMaterial')}
               allowClear
               showSearch={{ optionFilterProp: 'label' }}
@@ -229,6 +243,7 @@ export function MarketSyncDetailDrawer({
             <Select
               size="small"
               style={{ width: 120 }}
+              aria-label={t('marketSync.columnFactory')}
               placeholder={t('marketSync.columnFactory')}
               allowClear
               showSearch={{ optionFilterProp: 'label' }}
@@ -241,6 +256,7 @@ export function MarketSyncDetailDrawer({
             <Input
               size="small"
               style={{ width: 90 }}
+              aria-label={t('marketSync.columnSpec')}
               placeholder={t('marketSync.columnSpec')}
               allowClear
               value={form.spec}
@@ -252,6 +268,7 @@ export function MarketSyncDetailDrawer({
             <Select
               size="small"
               style={{ width: 100 }}
+              aria-label={t('marketSync.columnChange')}
               placeholder={t('marketSync.columnChange')}
               allowClear
               value={form.change}
@@ -278,52 +295,75 @@ export function MarketSyncDetailDrawer({
             >
               {t('marketSync.reset')}
             </Button>
-            <Text
-              type="secondary"
-              style={{ fontSize: 'var(--font-size-xs)' }}
-              className="market-sync-detail-target"
-            >
-              {t('marketSync.total', { total: quoteTotal })}
-            </Text>
+            {quotesError ? null : (
+              <Text
+                type="secondary"
+                style={{ fontSize: 'var(--font-size-xs)' }}
+                className="market-sync-detail-target"
+              >
+                {t('marketSync.total', { total: quoteTotal })}
+              </Text>
+            )}
           </div>
-          <Flex vertical style={{ minWidth: 0 }}>
-            <Table<SteelQuote>
-              size="small"
-              rowKey={(row) =>
-                `${row.quoteDate}|${row.period}|${row.factory}|${row.breed}|${row.material}|${row.spec}|${row.id ?? ''}`
+          {quotesError ? (
+            <Alert
+              type="error"
+              showIcon
+              title={t('emptyState.error.title')}
+              description={
+                quotesErrorMessage ?? t('emptyState.error.description')
               }
-              columns={columns}
-              dataSource={quotes}
-              loading={quotesFetching}
-              scroll={{ x: 760 }}
-              onChange={(pagination, _filters, sorter) => {
-                const single = Array.isArray(sorter) ? sorter[0] : sorter
-                const field =
-                  single?.order && single.field
-                    ? String(single.field)
-                    : undefined
-                const order =
-                  single?.order === 'ascend'
-                    ? 'asc'
-                    : single?.order === 'descend'
-                      ? 'desc'
-                      : undefined
-                if (field !== sort.field || order !== sort.order) {
-                  onChangeSort({ field, order })
-                  return
-                }
-                const page = (pagination.current ?? 1) - 1
-                if (page !== quotePage) onPageChange(page)
-              }}
-              pagination={{
-                current: quotePage + 1,
-                pageSize,
-                total: quoteTotal,
-                showSizeChanger: false,
-                size: 'small',
-              }}
+              action={
+                <Button
+                  size="small"
+                  loading={quotesFetching}
+                  onClick={onRetryQuotes}
+                >
+                  {t('common.retry')}
+                </Button>
+              }
             />
-          </Flex>
+          ) : (
+            <Flex vertical style={{ minWidth: 0 }}>
+              <Table<SteelQuote>
+                bordered
+                size="small"
+                rowKey={(row) =>
+                  `${row.quoteDate}|${row.period}|${row.factory}|${row.breed}|${row.material}|${row.spec}|${row.id ?? ''}`
+                }
+                columns={columns}
+                dataSource={quotes}
+                loading={quotesFetching}
+                scroll={{ x: 760 }}
+                onChange={(pagination, _filters, sorter) => {
+                  const single = Array.isArray(sorter) ? sorter[0] : sorter
+                  const field =
+                    single?.order && single.field
+                      ? String(single.field)
+                      : undefined
+                  const order =
+                    single?.order === 'ascend'
+                      ? 'asc'
+                      : single?.order === 'descend'
+                        ? 'desc'
+                        : undefined
+                  if (field !== sort.field || order !== sort.order) {
+                    onChangeSort({ field, order })
+                    return
+                  }
+                  const page = (pagination.current ?? 1) - 1
+                  if (page !== quotePage) onPageChange(page)
+                }}
+                pagination={{
+                  current: quotePage + 1,
+                  pageSize,
+                  total: quoteTotal,
+                  showSizeChanger: false,
+                  size: 'small',
+                }}
+              />
+            </Flex>
+          )}
         </div>
       ) : (
         <Empty

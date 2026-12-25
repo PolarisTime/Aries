@@ -69,7 +69,7 @@
 }
 
 .market-sync-source-select {
-  width: 130px;
+  width: 140px;
 }
 
 .market-sync-region-select {
@@ -158,7 +158,8 @@
   margin: 0;
 }
 
-.market-sync-metric-progress .ant-progress-inner {
+.market-sync-metric-progress .ant-progress-rail,
+.market-sync-metric-progress .ant-progress-track {
   height: 4px;
 }
 
@@ -438,7 +439,7 @@
   position: sticky;
   left: 0;
   z-index: 2;
-  width: 56px;
+  width: 72px;
   padding-inline-end: var(--space-xs);
   font-size: var(--font-size-xs);
   text-align: start;
@@ -451,6 +452,7 @@
   right: 0;
   z-index: 2;
   width: 88px;
+  padding-inline: var(--space-xs);
   font-size: var(--font-size-xs);
   text-align: end;
   white-space: nowrap;
@@ -573,6 +575,14 @@
   gap: var(--space-2);
 }
 
+.market-sync-pager-tooltip-wrap {
+  display: inline-flex;
+}
+
+.market-sync-pager-tooltip-wrap:has(.market-sync-pager-button:disabled) {
+  cursor: not-allowed;
+}
+
 .market-sync-pager-button {
   display: inline-flex;
   align-items: center;
@@ -595,6 +605,7 @@
 .market-sync-pager-button:disabled {
   color: var(--theme-disabled);
   cursor: not-allowed;
+  pointer-events: none;
 }
 
 .market-sync-pager-button:focus-visible {
@@ -611,13 +622,22 @@
   white-space: nowrap;
 }
 
-/* 行尾缺口汇总: 数字右对齐, 与格子的颜色语义一致 */
-.market-sync-grid-summary {
-  padding-inline-start: var(--space-xs);
+/* 行尾缺口汇总: 吸右与表头保持同步，数字右对齐，与格子的颜色语义一致 */
+.market-sync-grid .market-sync-grid-summary {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  padding-inline: var(--space-xs);
   font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
   text-align: end;
   white-space: nowrap;
+  background: var(--theme-card-bg, #fff);
+}
+
+.market-sync-grid tbody tr:hover .market-sync-grid-rowhead,
+.market-sync-grid tbody tr:hover .market-sync-grid-summary {
+  background: var(--theme-card-bg, #fff);
 }
 
 .market-sync-grid-summary .is-gap {
@@ -692,7 +712,8 @@
 }
 
 .market-sync-gaps-period {
-  flex: 0 0 32px;
+  flex: 0 0 auto;
+  min-width: 32px;
   padding-top: var(--space-2);
   font-size: var(--font-size-xs);
   color: var(--text-secondary);
@@ -738,6 +759,12 @@
   padding: var(--space-md) 0;
 }
 
+/* ── 加载失败提示 ── */
+.market-sync-error {
+  padding: var(--space-md);
+  border-top: 1px solid var(--theme-border-subtle);
+}
+
 /* ── 明细抽屉 ── */
 .market-sync-detail-filters {
   display: flex;
@@ -750,7 +777,13 @@
 .market-sync-detail-target {
   margin-inline-start: auto;
   font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
+}
+
+.market-sync-num-cell,
+.market-sync-num-cell .ant-tag {
+  font-variant-numeric: tabular-nums;
 }
 
 .market-sync-detail-empty {
@@ -763,17 +796,16 @@
   min-height: 0;
 }
 
-/* 1440 以下: 矩阵需要整幅宽度(30 列), 缺口清单落到它下面 */
-@media (max-width: 1440px) {
-  .market-sync-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* 窄屏(≤1100px): 动作区改成上下排列, 指标条变两列 */
+/* 窄屏(≤1100px): 动作行改为上下堆叠，指标条变两列 */
 @media (max-width: 1100px) {
-  .market-sync-actions {
+  .market-sync-action {
     grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-xs);
+  }
+
+  .market-sync-action-submit {
+    justify-self: start;
   }
 
   .market-sync-metrics {

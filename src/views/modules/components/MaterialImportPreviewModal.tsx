@@ -90,12 +90,15 @@ export function MaterialImportPreviewModal({
       title: t('modules.pages.material.importColumnRowNumber'),
       dataIndex: 'rowNumber',
       width: 56,
+      align: 'right',
+      className: 'tabular-nums',
     },
     {
       title: t('modules.pages.material.materialCode'),
       dataIndex: 'materialCode',
       // 176 = 18 位雪花编码(约 151px) + 单元格内边距，固定布局下也不会被折成两行
       width: 176,
+      className: 'tabular-nums',
       render: (value: string | null) => value ?? '-',
     },
     {
@@ -188,12 +191,14 @@ export function MaterialImportPreviewModal({
             onChange={(value) => setFilter(String(value) as OutcomeFilter)}
           />
           <Table<MaterialImportPreviewRow>
+            bordered
             className="material-import-rows-table"
             rowKey="rowNumber"
             size="small"
             tableLayout="fixed"
             columns={columns}
             dataSource={filteredRows}
+            scroll={{ x: 760 }}
             locale={{
               emptyText: t('modules.pages.material.importPreviewEmpty'),
             }}

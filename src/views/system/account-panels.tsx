@@ -74,20 +74,20 @@ export function AccountProfilePanel() {
     },
   })
 
-  const saveProfile = async (): Promise<void> => {
-    try {
-      const values = await profileForm.validateFields()
-      const payload: CurrentAccountUpdate = {
-        userName: values.userName,
-        mobile: values.mobile,
-        remark: values.remark,
-      }
-      profileMutation.mutate(payload)
-    } catch (error) {
-      const errorFields = readAntdFormValidationErrorFields(error)
-      if (errorFields) {
-        focusFirstInvalidField(profileForm, errorFields)
-      }
+  const handleProfileFinish = (values: AccountProfileFormValues): void => {
+    if (profileMutation.isPending) return
+    const payload: CurrentAccountUpdate = {
+      userName: values.userName,
+      mobile: values.mobile,
+      remark: values.remark,
+    }
+    profileMutation.mutate(payload)
+  }
+
+  const handleProfileFinishFailed = (errorInfo: unknown): void => {
+    const errorFields = readAntdFormValidationErrorFields(errorInfo)
+    if (errorFields) {
+      focusFirstInvalidField(profileForm, errorFields)
     }
   }
 
@@ -118,7 +118,13 @@ export function AccountProfilePanel() {
   }
 
   return (
-    <Form form={profileForm} layout="vertical" className="account-form">
+    <Form
+      form={profileForm}
+      layout="vertical"
+      className="account-form"
+      onFinish={handleProfileFinish}
+      onFinishFailed={handleProfileFinishFailed}
+    >
       <Row gutter={[24, 0]}>
         <Col span={12}>
           <Form.Item label={t('system.account.loginName')}>
@@ -158,11 +164,9 @@ export function AccountProfilePanel() {
       <div className="account-form-actions">
         <Button
           type="primary"
+          htmlType="submit"
           icon={<SaveOutlined />}
           loading={profileMutation.isPending}
-          onClick={() => {
-            void saveProfile()
-          }}
         >
           {t('system.account.saveProfile')}
         </Button>
@@ -196,34 +200,40 @@ export function AccountPasswordPanel() {
     },
   })
 
-  const changePassword = async (): Promise<void> => {
-    try {
-      const values = await passwordForm.validateFields()
-      if (values.newPassword !== values.confirmPassword) {
-        passwordForm.setFields([
-          {
-            name: 'confirmPassword',
-            errors: [t('system.account.passwordMismatch')],
-          },
-        ])
-        passwordForm.focusField?.('confirmPassword')
-        return
-      }
-      const payload: PasswordChange = {
-        currentPassword: values.currentPassword,
-        newPassword: values.newPassword,
-      }
-      passwordMutation.mutate(payload)
-    } catch (error) {
-      const errorFields = readAntdFormValidationErrorFields(error)
-      if (errorFields) {
-        focusFirstInvalidField(passwordForm, errorFields)
-      }
+  const handlePasswordFinish = (values: PasswordFormValues): void => {
+    if (passwordMutation.isPending) return
+    if (values.newPassword !== values.confirmPassword) {
+      passwordForm.setFields([
+        {
+          name: 'confirmPassword',
+          errors: [t('system.account.passwordMismatch')],
+        },
+      ])
+      passwordForm.focusField?.('confirmPassword')
+      return
+    }
+    const payload: PasswordChange = {
+      currentPassword: values.currentPassword,
+      newPassword: values.newPassword,
+    }
+    passwordMutation.mutate(payload)
+  }
+
+  const handlePasswordFinishFailed = (errorInfo: unknown): void => {
+    const errorFields = readAntdFormValidationErrorFields(errorInfo)
+    if (errorFields) {
+      focusFirstInvalidField(passwordForm, errorFields)
     }
   }
 
   return (
-    <Form form={passwordForm} layout="vertical" className="account-form">
+    <Form
+      form={passwordForm}
+      layout="vertical"
+      className="account-form"
+      onFinish={handlePasswordFinish}
+      onFinishFailed={handlePasswordFinishFailed}
+    >
       <Row gutter={[24, 0]}>
         <Col span={8}>
           <Form.Item
@@ -255,11 +265,10 @@ export function AccountPasswordPanel() {
       </Row>
       <div className="account-form-actions">
         <Button
+          type="primary"
+          htmlType="submit"
           icon={<LockOutlined />}
           loading={passwordMutation.isPending}
-          onClick={() => {
-            void changePassword()
-          }}
         >
           {t('system.account.changePassword')}
         </Button>

@@ -588,4 +588,74 @@ describe('定尺加价维护页', () => {
     expect(document.body.querySelector('.workspace-overlay')).toBeNull()
     expect(createLengthPremiumMock).not.toHaveBeenCalled()
   })
+
+  it('新增保存后再次打开新增并按 Escape 直接关闭，不误报未保存修改；支持 Ctrl+S 保存', async () => {
+    const { bindAntdAppApi } = await import('@/utils/antd-app')
+    const confirmSpy = vi.fn()
+    bindAntdAppApi({
+      modal: { confirm: confirmSpy },
+      message: {},
+    } as unknown as Parameters<typeof bindAntdAppApi>[0])
+
+    try {
+      await renderPage()
+      await openCreateDialog()
+
+      await setTextValue(overlayInput('lengthName'), '10米')
+      await setTextValue(overlayInput('premium'), '20')
+      await setTextValue(overlayInput('sortOrder'), '2')
+      await act(async () => {
+        window.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 's',
+            ctrlKey: true,
+            bubbles: true,
+            cancelable: true,
+          }),
+        )
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      await flushAsync()
+
+      expect(createLengthPremiumMock).toHaveBeenCalledTimes(1)
+      expect(document.body.querySelector('.workspace-overlay')).toBeNull()
+
+      await openCreateDialog()
+      await act(async () => {
+        document.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+        )
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      await flushAsync()
+
+      expect(confirmSpy).not.toHaveBeenCalled()
+      expect(document.body.querySelector('.workspace-overlay')).toBeNull()
+    } finally {
+      bindAntdAppApi(null)
+    }
+  })
+
+  it('表格使用 small + bordered、加价与排序号右对齐 tabular-nums，空态渲染共享 EmptyState', async () => {
+    await renderPage()
+    expect(container.querySelector('.ant-table-small')).toBeTruthy()
+    expect(container.querySelector('.ant-table-bordered')).toBeTruthy()
+    expect(
+      container.querySelectorAll('th.tabular-nums').length,
+    ).toBeGreaterThanOrEqual(3)
+
+    listLengthPremiumsMock.mockResolvedValue(pageOf([]))
+    const refreshButton = container.querySelector<HTMLButtonElement>(
+      '.module-table-refresh-button',
+    )
+    await act(async () => {
+      refreshButton?.click()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    await flushAsync()
+    expect(
+      container.querySelector('[data-testid="empty-state-no-data"]'),
+    ).toBeTruthy()
+    expect(container.textContent).toContain('暂无可维护的定尺加价')
+  })
 })

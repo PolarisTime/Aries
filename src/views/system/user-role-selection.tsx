@@ -55,6 +55,22 @@ export interface UserRoleSelectionModel {
   readonly rolesUnavailable: boolean
   /** 服务端已存角色已就绪（新建账号恒为 true）。 */
   readonly ready: boolean
+  /** 当前角色勾选是否相对服务端已存角色发生了变更。 */
+  readonly dirty: boolean
+}
+
+function hasRoleSelectionChanges(
+  edited: readonly string[] | null,
+  baseline: readonly string[],
+): boolean {
+  if (edited === null) return false
+  const prev = new Set(baseline)
+  const next = new Set(edited)
+  if (prev.size !== next.size) return true
+  for (const id of next) {
+    if (!prev.has(id)) return true
+  }
+  return false
 }
 
 /**
@@ -99,6 +115,7 @@ export function useUserRoleSelection(
     rolesUnavailable: roleOptionsQuery.isError || userRolesQuery.isError,
     // 新建账号没有已存角色可等；编辑态必须等服务端结果或明确的失败态。
     ready: !userId || Boolean(userRolesQuery.data) || userRolesQuery.isError,
+    dirty: hasRoleSelectionChanges(edited, savedRoleIds),
   }
 }
 

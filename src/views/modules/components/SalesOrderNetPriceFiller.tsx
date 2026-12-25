@@ -440,9 +440,11 @@ export function SalesOrderNetPriceFiller(props: ModuleItemsActionsContext) {
         </Tooltip>
       )}
       <Modal
+        centered
         open={open}
         title={t('modules.pages.salesOrder.netPriceTitle')}
-        width={640}
+        width="min(640px, calc(100vw - 32px))"
+        styles={{ body: { maxHeight: 'min(72dvh, 640px)', overflowY: 'auto' } }}
         okText={t('modules.pages.salesOrder.netPriceApply')}
         confirmLoading={loading}
         onOk={() => void applyNetPrices()}

@@ -1,4 +1,4 @@
-import type { TableColumnsType } from 'antd'
+import { type TableColumnsType, Tag } from 'antd'
 import type { TFunction } from 'i18next'
 import type {
   InventoryBalance,
@@ -66,6 +66,7 @@ export function buildInventoryBalanceColumns({
       title: t('inventory.columns.length'),
       dataIndex: 'length',
       width: 90,
+      align: 'right',
       className: 'tabular-nums',
       render: displayText,
     },
@@ -203,8 +204,13 @@ export function buildInventoryTransactionColumns({
       title: t('inventory.columns.direction'),
       dataIndex: 'direction',
       width: 80,
+      align: 'center',
       render: (value: number) =>
-        value < 0 ? t('inventory.direction.out') : t('inventory.direction.in'),
+        value < 0 ? (
+          <Tag color="volcano">{t('inventory.direction.out')}</Tag>
+        ) : (
+          <Tag color="green">{t('inventory.direction.in')}</Tag>
+        ),
     },
     {
       title: t('inventory.columns.quantity'),

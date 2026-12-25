@@ -151,6 +151,7 @@ export function UserAccountEditorModal({
     <Modal
       key={String(open)}
       open={open}
+      centered
       title={
         editing
           ? t('system.userAccount.editUser')

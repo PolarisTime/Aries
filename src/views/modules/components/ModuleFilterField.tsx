@@ -18,6 +18,7 @@ import { asString } from '@/utils/type-narrowing'
 import type { ModuleDateRangePreset } from '@/views/modules/components/module-date-range'
 import { resolveFilterOptions } from '@/views/modules/components/module-filter-options'
 import {
+  isBlurTargetSkippingTextCommit,
   normalizeAllOptionValue,
   SEGMENTED_ALL_VALUE,
 } from '@/views/modules/components/module-filter-utils'
@@ -62,6 +63,7 @@ function ModuleFilterSelectField({
     typeof rawValue === 'string' || typeof rawValue === 'number'
       ? rawValue
       : SEGMENTED_ALL_VALUE
+  const canClear = value !== SEGMENTED_ALL_VALUE
   const resolvedEntries = resolveFilterOptions(field, filters, projectOptions)
   const isFlatOptions = resolvedEntries.every((entry) => !('options' in entry))
   const smartDomain = isFlatOptions
@@ -94,7 +96,7 @@ function ModuleFilterSelectField({
       <Select
         id={fieldId}
         aria-label={field.label}
-        allowClear
+        allowClear={canClear}
         className={selectClassName}
         style={{ width: '100%' }}
         placeholder={allOptionLabel}
@@ -111,7 +113,7 @@ function ModuleFilterSelectField({
     <Select
       id={fieldId}
       aria-label={field.label}
-      allowClear
+      allowClear={canClear}
       className={selectClassName}
       style={{ width: '100%' }}
       placeholder={allOptionLabel}
@@ -207,6 +209,7 @@ export function ModuleFilterField({
       value={asString(filters[field.key])}
       onChange={(event) => onUpdateFilter(field.key, event.target.value)}
       onBlur={(event) => {
+        if (isBlurTargetSkippingTextCommit(event.relatedTarget)) return
         if (event.target.value.trim() === committedValue.trim()) return
         onCommitTextFilter(field.key, event.target.value)
       }}

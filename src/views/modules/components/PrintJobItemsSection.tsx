@@ -10,7 +10,6 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { TableProps } from 'antd'
 import {
-  Button,
   Checkbox,
   Input,
   Space,
@@ -30,6 +29,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PrintRecordItem } from '@/api/system/print-template'
+import { EmptyState } from '@/components/EmptyState'
 import { RowContextMenuRow } from '@/components/RowContextMenuRow'
 import {
   RowContextMenuContext,
@@ -47,6 +47,7 @@ import {
   getPrintItemColumnEllipsis,
   getPrintItemColumnWidth,
 } from '@/utils/print-module-config'
+import { sumColumnWidths } from '@/views/modules/components/business-grid-table-utils'
 import type { PrintItemSplitPart } from '@/views/modules/components/print-item-split'
 import { buildPrintItemSplitPreviews } from '@/views/modules/components/print-item-split'
 import {
@@ -249,11 +250,13 @@ function PrintJobSplitPartsTable({
   const hasAmount = parts.some((part) => part.amount !== undefined)
   return (
     <Table<PrintItemSplitPart>
+      bordered
       columns={[
         {
           key: 'part',
           width: 96,
           align: 'center',
+          className: 'tabular-nums',
           title: t('modules.print.splitPartIndex'),
           render: (_, part) => `${part.index} / ${part.total}`,
         },
@@ -261,6 +264,7 @@ function PrintJobSplitPartsTable({
           key: 'quantity',
           width: 96,
           align: 'right',
+          className: 'tabular-nums',
           title: t('modules.print.itemQuantity'),
           render: (_, part) => part.quantity,
         },
@@ -270,6 +274,7 @@ function PrintJobSplitPartsTable({
                 key: 'weightTon',
                 width: 120,
                 align: 'right' as const,
+                className: 'tabular-nums',
                 title: t('modules.print.itemWeight'),
                 render: (_: unknown, part: PrintItemSplitPart) =>
                   part.weightTon ?? '-',
@@ -282,6 +287,7 @@ function PrintJobSplitPartsTable({
                 key: 'amount',
                 width: 120,
                 align: 'right' as const,
+                className: 'tabular-nums',
                 title: t('modules.print.itemAmount'),
                 render: (_: unknown, part: PrintItemSplitPart) =>
                   part.amount ?? '-',
@@ -535,6 +541,7 @@ export function PrintJobItemsSection({
       key: 'sequence',
       width: 56,
       align: 'center',
+      className: 'tabular-nums',
       title: t('modules.print.itemSequence'),
       render: (_, item, index) => (
         <Space size={4}>
@@ -562,11 +569,13 @@ export function PrintJobItemsSection({
                     : t('modules.print.splitPieceCountRequired')
                 }
               >
-                <Checkbox
-                  checked={splitItemIdSet.has(item.id)}
-                  disabled={!splitPieceCount}
-                  onChange={() => onToggleSplitItem(item.id)}
-                />
+                <span className="inline-flex">
+                  <Checkbox
+                    checked={splitItemIdSet.has(item.id)}
+                    disabled={!splitPieceCount}
+                    onChange={() => onToggleSplitItem(item.id)}
+                  />
+                </span>
               </Tooltip>
             ),
           },
@@ -580,10 +589,12 @@ export function PrintJobItemsSection({
        * 放不下就让表格横向滚动。长文本的单号列仍然省略，全文进 title。
        */
       const columnEllipsis = getPrintItemColumnEllipsis(field)
+      const columnAlign = getPrintItemColumnAlign(field, moduleKey)
       const itemColumn = {
         key: field.key,
         width: getPrintItemColumnWidth(field, { mergeMarker: showMergeGroup }),
-        align: getPrintItemColumnAlign(field, moduleKey),
+        align: columnAlign,
+        className: columnAlign === 'right' ? 'tabular-nums' : undefined,
         ellipsis: columnEllipsis,
         title: t(field.labelKey),
         render: (_: unknown, item: PrintRecordItem) => {
@@ -646,17 +657,21 @@ export function PrintJobItemsSection({
     }),
   ]
 
+  const tableScrollX =
+    sumColumnWidths(columns.map((column) => column.width)) +
+    (rowSelection ? 48 : 0)
+
   const tableEmptyText = printItemsError ? (
-    <div className="flex flex-col items-center gap-2 py-4">
-      <Typography.Text type="secondary">
-        {t('modules.print.printItemsLoadFailed')}
-      </Typography.Text>
-      <Button size="small" onClick={onRetryPrintItems}>
-        {t('common.retry')}
-      </Button>
-    </div>
+    <EmptyState
+      type="error"
+      title={t('modules.print.printItemsLoadFailed')}
+      primaryAction={{
+        label: t('common.retry'),
+        onClick: onRetryPrintItems,
+      }}
+    />
   ) : (
-    t('modules.print.noPrintItems')
+    <EmptyState type="no-data" title={t('modules.print.noPrintItems')} />
   )
 
   const expandedSplitRowKeys = Object.keys(splitPartsByItemId)
@@ -677,6 +692,7 @@ export function PrintJobItemsSection({
 
   const printItemsTable = (items: PrintRecordItem[]) => (
     <Table<PrintRecordItem>
+      bordered
       columns={columns}
       components={{ body: { row: SortableRow } }}
       dataSource={items}
@@ -687,8 +703,8 @@ export function PrintJobItemsSection({
       rowSelection={rowSelection}
       scroll={
         isStatementPrintModule
-          ? undefined
-          : { y: brandOverrideEnabled ? 376 : 320 }
+          ? { x: tableScrollX }
+          : { x: tableScrollX, y: brandOverrideEnabled ? 376 : 320 }
       }
       size="small"
     />

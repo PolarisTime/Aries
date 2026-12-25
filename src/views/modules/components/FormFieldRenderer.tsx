@@ -41,11 +41,11 @@ const EMPTY_PROJECT_OPTIONS: readonly ProjectOption[] = []
 const EMPTY_SELECT_OPTIONS: readonly SelectOption[] = []
 
 /**
- * 只能从选项里挑、不能手输的控件：占位文案必须是「请选择」，用「请输入」会让人以为要打字。
+ * 只能从选项或文件里挑、不能手输的控件：占位文案必须是「请选择」，用「请输入」会让人以为要打字。
  * （number/input/textarea 仍走「请输入」。）
  */
 const SELECT_LIKE_FIELD_TYPES: ReadonlySet<ModuleFormFieldDefinition['type']> =
-  new Set(['select', 'multiSelect', 'date'])
+  new Set(['select', 'multiSelect', 'date', 'upload'])
 
 /**
  * 动态表单字段渲染器。

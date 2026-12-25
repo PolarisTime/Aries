@@ -408,6 +408,7 @@ export function RoleTableCard({
       </div>
       <div className="surface-panel__body">
         <Table<RoleResponse>
+          bordered
           rowKey="id"
           size="small"
           columns={columns}

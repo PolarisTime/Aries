@@ -26,6 +26,7 @@ import { message } from '@/utils/antd-app'
 import { DATE_PICKER_FORMATS } from '@/utils/formatters'
 import { asString } from '@/utils/type-narrowing'
 import { WorkspaceOverlay } from '@/views/modules/components/WorkspaceOverlay'
+import { useEditorSaveShortcuts } from '@/views/modules/use-editor-save-shortcuts'
 import {
   buildSalesContractUpsertPayload,
   isSalesContractDateRangeValid,
@@ -60,9 +61,22 @@ export function SalesContractEditorOverlay({
   const { t } = useTranslation()
   const [saving, setSaving] = useState(false)
   const recordId = editorBaseRecord?.id
-  const sessionKey = open ? (recordId ?? 'create') : ''
+  const [openCount, setOpenCount] = useState(0)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
+    if (open) {
+      setOpenCount((count) => count + 1)
+    }
+  }
+  const sessionKey = open ? `${openCount}:${recordId ?? 'create'}` : ''
   const [dirtySessionKey, setDirtySessionKey] = useState('')
   const dirty = open && dirtySessionKey === sessionKey
+
+  const handleClose = () => {
+    setDirtySessionKey('')
+    onClose()
+  }
 
   const { sentinelId, handleRequestClose, closeImmediately } =
     useOverlayUnsavedGuard({
@@ -72,7 +86,7 @@ export function SalesContractEditorOverlay({
       moduleKey: 'sales-contract',
       mode: editorBaseRecord ? 'edit' : 'create',
       recordId,
-      onClose,
+      onClose: handleClose,
     })
 
   const customerSelectOptions = useMemo(
@@ -152,9 +166,20 @@ export function SalesContractEditorOverlay({
     setSaving(false)
   }
 
+  useEditorSaveShortcuts({
+    enabled: open,
+    canSave: true,
+    canAudit: false,
+    saving,
+    onSave: () => {
+      void handleSave()
+    },
+  })
+
   return (
     <WorkspaceOverlay
       open={open}
+      className="workspace-overlay-panel--form-dialog"
       title={t('modules.editor.title', {
         mode: editorBaseRecord
           ? t('modules.editor.edit')
@@ -162,18 +187,34 @@ export function SalesContractEditorOverlay({
         title: t('modules.pages.salesContract.title'),
       })}
       onClose={handleRequestClose}
+      footer={
+        <Space>
+          <Button disabled={saving} onClick={handleRequestClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            type="primary"
+            loading={saving}
+            onClick={() => void handleSave()}
+          >
+            {t('common.save')}
+          </Button>
+        </Space>
+      }
     >
       {open ? <span id={sentinelId} hidden aria-hidden="true" /> : null}
       <Form
         form={form}
         layout="vertical"
+        className="master-form"
         disabled={saving}
+        onFinish={() => void handleSave()}
         onValuesChange={(changedValues) => {
           setDirtySessionKey(sessionKey)
           syncEditorForm(changedValues)
         }}
       >
-        <Row gutter={[12, 12]}>
+        <Row gutter={[16, 8]}>
           <Col span={8}>
             <Form.Item
               name="contractNo"
@@ -300,10 +341,12 @@ export function SalesContractEditorOverlay({
                 style={{ width: '100%' }}
                 format={DATE_PICKER_FORMATS}
                 disabledDate={(current) => {
-                  const start = dayjs(form.getFieldValue('startDate') as string)
-                  return (
-                    Boolean(start?.isValid()) && current.isBefore(start, 'day')
-                  )
+                  const rawStart = form.getFieldValue('startDate') as unknown
+                  if (!rawStart) {
+                    return false
+                  }
+                  const start = dayjs(rawStart as string | dayjs.Dayjs)
+                  return start.isValid() && current.isBefore(start, 'day')
                 }}
               />
             </Form.Item>
@@ -355,20 +398,6 @@ export function SalesContractEditorOverlay({
           </Col>
         </Row>
       </Form>
-      <div className="workspace-overlay-footer">
-        <Space>
-          <Button disabled={saving} onClick={handleRequestClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            type="primary"
-            loading={saving}
-            onClick={() => void handleSave()}
-          >
-            {t('common.save')}
-          </Button>
-        </Space>
-      </div>
     </WorkspaceOverlay>
   )
 }

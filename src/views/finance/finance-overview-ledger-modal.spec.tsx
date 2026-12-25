@@ -141,4 +141,67 @@ describe('FinanceCounterpartyLedgerModal 渲染冒烟', () => {
     await flushAsync()
     expect(document.body.textContent).toContain('加载对账明细失败')
   })
+
+  it('支持服务端分页翻页、bordered 表格、tabular-nums 与本地化流水类型', async () => {
+    vi.mocked(cashLedgerApi.getCashLedger).mockResolvedValue({
+      page: {
+        content: [
+          {
+            key: 'f1',
+            businessDate: '2026-01-01',
+            flowType: 'RECEIPT',
+            documentNo: 'SK-1',
+            incomeAmount: 40,
+            expenseAmount: 0,
+          },
+        ],
+        totalElements: 45,
+      },
+    } as unknown as Awaited<ReturnType<typeof cashLedgerApi.getCashLedger>>)
+    renderModal()
+    await flushAsync()
+
+    expect(
+      document.querySelector('.ant-modal .ant-table-bordered'),
+    ).toBeTruthy()
+    expect(
+      document.querySelectorAll('.ant-modal th.tabular-nums').length,
+    ).toBeGreaterThanOrEqual(4)
+    expect(document.body.textContent).toContain('收款')
+    expect(document.body.textContent).toContain('共 45 条')
+
+    const pageTwo = Array.from(
+      document.querySelectorAll('.ant-modal .ant-pagination-item'),
+    ).find((item) => item.textContent === '2')
+    expect(pageTwo).toBeTruthy()
+    act(() => {
+      pageTwo?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    await flushAsync()
+
+    expect(cashLedgerApi.getCashLedger).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        settlementCompanyId: '10',
+        counterpartyId: '1',
+        page: 1,
+        size: 20,
+      }),
+      expect.anything(),
+    )
+  })
+
+  it('空数据时渲染共享 EmptyState', async () => {
+    vi.mocked(cashLedgerApi.getCashLedger).mockResolvedValue({
+      page: {
+        content: [],
+        totalElements: 0,
+      },
+    } as unknown as Awaited<ReturnType<typeof cashLedgerApi.getCashLedger>>)
+    renderModal()
+    await flushAsync()
+
+    expect(
+      document.querySelector('.ant-modal [data-testid="empty-state-no-data"]'),
+    ).toBeTruthy()
+  })
 })

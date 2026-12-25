@@ -25,6 +25,7 @@ import { useSmartSelect } from '@/hooks/useSmartSelect'
 import { message } from '@/utils/antd-app'
 import { DATE_PICKER_FORMATS } from '@/utils/formatters'
 import { WorkspaceOverlay } from '@/views/modules/components/WorkspaceOverlay'
+import { useEditorSaveShortcuts } from '@/views/modules/use-editor-save-shortcuts'
 import {
   buildOpeningBalancePayload,
   isOpeningBalanceVersionConflict,
@@ -57,10 +58,23 @@ export function ProjectOpeningBalanceEditorOverlay({
   const { t } = useTranslation()
   const [saving, setSaving] = useState(false)
   const recordId = editingRecord?.id
-  const sessionKey = open ? (recordId ?? 'create') : ''
+  const [openCount, setOpenCount] = useState(0)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
+    if (open) {
+      setOpenCount((count) => count + 1)
+    }
+  }
+  const sessionKey = open ? `${openCount}:${recordId ?? 'create'}` : ''
   const [dirtySessionKey, setDirtySessionKey] = useState('')
   const dirty = open && dirtySessionKey === sessionKey
   const watchedProjectId = Form.useWatch('projectId', form)
+
+  const handleClose = () => {
+    setDirtySessionKey('')
+    onClose()
+  }
 
   const { sentinelId, handleRequestClose, closeImmediately } =
     useOverlayUnsavedGuard({
@@ -70,7 +84,7 @@ export function ProjectOpeningBalanceEditorOverlay({
       moduleKey: 'project-opening-balance',
       mode: editingRecord ? 'edit' : 'create',
       recordId,
-      onClose,
+      onClose: handleClose,
     })
 
   const selectedProject = useMemo(
@@ -137,6 +151,16 @@ export function ProjectOpeningBalanceEditorOverlay({
     setSaving(false)
   }
 
+  useEditorSaveShortcuts({
+    enabled: open,
+    canSave: true,
+    canAudit: canConfirm,
+    saving,
+    onSave: (confirmAfterSave) => {
+      void handleSave(confirmAfterSave)
+    },
+  })
+
   return (
     <WorkspaceOverlay
       open={open}
@@ -152,7 +176,11 @@ export function ProjectOpeningBalanceEditorOverlay({
           <Button onClick={handleRequestClose} disabled={saving}>
             {t('common.cancel')}
           </Button>
-          <Button loading={saving} onClick={() => void handleSave(false)}>
+          <Button
+            type={canConfirm ? 'default' : 'primary'}
+            loading={saving}
+            onClick={() => void handleSave(false)}
+          >
             {t('openingBalance.saveDraft')}
           </Button>
           {canConfirm ? (
@@ -173,6 +201,7 @@ export function ProjectOpeningBalanceEditorOverlay({
         layout="vertical"
         className="master-form"
         disabled={saving}
+        onFinish={() => void handleSave(false)}
         onValuesChange={() => setDirtySessionKey(sessionKey)}
       >
         <Row gutter={[16, 8]}>

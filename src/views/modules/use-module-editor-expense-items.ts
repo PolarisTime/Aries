@@ -4,6 +4,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   type CreatedExpenseMaterial,
   createExpenseMaterial,
@@ -40,11 +41,10 @@ export function useModuleEditorExpenseItems({
   expenseItems,
   updateExpenseItems,
 }: Options) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const token = useAuthStore((s) => s.token)
-  const [expenseSelectedItemIds, setExpenseSelectedItemIds] = useState<
-    string[]
-  >([])
+  const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([])
   const [materialSearchKeyword, setMaterialSearchKeyword] = useState('')
   const [debouncedMaterialSearchKeyword, setDebouncedMaterialSearchKeyword] =
     useState('')
@@ -128,54 +128,9 @@ export function useModuleEditorExpenseItems({
     },
   }
 
-  const handleCreateExpense = async (
-    name: string,
-  ): Promise<CreatedExpenseMaterial | undefined> => {
-    // 快捷创建：静默写入商品资料（附加费用类型），成功后刷新选项缓存。
-    try {
-      const created = await createExpenseMaterial(name)
-      await queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.masterOptions.material,
-      })
-      return created
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : '费用项创建失败')
-      return undefined
-    }
-  }
-
-  const handleExpenseSelectedChange = (itemId: string, selected: boolean) => {
-    setExpenseSelectedItemIds((current) =>
-      selected ? [...current, itemId] : current.filter((id) => id !== itemId),
-    )
-  }
-
-  const handleExpenseSelectAll = (selected: boolean) => {
-    setExpenseSelectedItemIds(
-      selected ? expenseItems.map((item) => item.id ?? '') : [],
-    )
-  }
-
-  const handleExpenseChange = (
-    index: number,
-    patch: Partial<DocumentChargeItemDraft>,
-  ) => {
-    updateExpenseItems((current) =>
-      current.map((item, itemIndex) =>
-        itemIndex === index ? { ...item, ...patch } : item,
-      ),
-    )
-  }
-
-  const handleExpenseDelete = (index: number) => {
-    updateExpenseItems((current) =>
-      current.filter((_, itemIndex) => itemIndex !== index),
-    )
-  }
-
   /*
    * 行 key: 持久化行用业务 id; 手工新增行没有 id, 用「对象身份 → 生成 key」的 WeakMap 记住,
-   * 保证拖动重排后 key 跟着同一行对象走(用下标当 key 时, 重排后焦点保持会落到别的行上)。
+   * 保证拖动重排与草稿勾选后 key 跟着同一行对象走(用下标或空字符串当 key 会导致重排错位或全选撞车)。
    */
   const draftRowKeysRef = useRef(new WeakMap<DocumentChargeItemDraft, string>())
   const draftRowSeqRef = useRef(0)
@@ -189,6 +144,93 @@ export function useModuleEditorExpenseItems({
     return key
   }, [])
 
+  /** 当前费用的行 key(顺序与 expenseItems 一致): 拖动作用域、行与勾选都用它做身份。 */
+  const expenseRowKeys = useMemo(
+    () => expenseItems.map(expenseRowKeyOf),
+    [expenseItems, expenseRowKeyOf],
+  )
+
+  const expenseSelectedItemIds = useMemo(() => {
+    const activeKeySet = new Set(expenseRowKeys)
+    return selectedRowKeys.filter((rowKey) => activeKeySet.has(rowKey))
+  }, [expenseRowKeys, selectedRowKeys])
+
+  const handleCreateExpense = async (
+    name: string,
+  ): Promise<CreatedExpenseMaterial | undefined> => {
+    // 快捷创建：静默写入商品资料（附加费用类型），成功后刷新选项缓存。
+    try {
+      const created = await createExpenseMaterial(name)
+      await queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.masterOptions.material,
+      })
+      return created
+    } catch (error) {
+      message.error(
+        error instanceof Error && error.message
+          ? error.message
+          : t('api.createFailed'),
+      )
+      return undefined
+    }
+  }
+
+  const handleExpenseSelectedChange = (rowKey: string, selected: boolean) => {
+    if (!rowKey) return
+    setSelectedRowKeys((current) => {
+      if (selected) {
+        return current.includes(rowKey) ? current : [...current, rowKey]
+      }
+      return current.filter((id) => id !== rowKey)
+    })
+  }
+
+  const handleExpenseSelectAll = (selected: boolean) => {
+    setSelectedRowKeys(selected ? [...expenseRowKeys] : [])
+  }
+
+  const handleExpenseChange = (
+    index: number,
+    patch: Partial<DocumentChargeItemDraft>,
+  ) => {
+    updateExpenseItems((current) =>
+      current.map((item, itemIndex) => {
+        if (itemIndex !== index) return item
+        const nextItem = { ...item, ...patch }
+        // 草稿行编辑会产生新对象引用，沿用原稳定行 key，避免勾选状态丢失与行重挂载失焦。
+        if (!nextItem.id) {
+          const prevKey = draftRowKeysRef.current.get(item)
+          if (prevKey !== undefined) {
+            draftRowKeysRef.current.set(nextItem, prevKey)
+          }
+        }
+        return nextItem
+      }),
+    )
+  }
+
+  const handleExpenseDelete = (index: number) => {
+    const removedKey = expenseRowKeys[index]
+    updateExpenseItems((current) =>
+      current.filter((_, itemIndex) => itemIndex !== index),
+    )
+    if (removedKey) {
+      setSelectedRowKeys((current) => current.filter((id) => id !== removedKey))
+    }
+  }
+
+  /** 批量删除已勾选费用行：单次 updateExpenseItems 原子提交，避免连续按旧快照调用导致漏删。 */
+  const handleExpenseDeleteSelected = () => {
+    if (!expenseSelectedItemIds.length) return
+    const selectedKeySet = new Set(expenseSelectedItemIds)
+    updateExpenseItems((current) =>
+      current.filter((item) => !selectedKeySet.has(expenseRowKeyOf(item))),
+    )
+    setSelectedRowKeys((current) =>
+      current.filter((id) => !selectedKeySet.has(id)),
+    )
+  }
+
   /**
    * 附加费用行序变化(整行长按拖动 / 键盘 Alt+↑↓): 只按新顺序重排数组, 不改行内容。
    * <p>后端口径是「items 数组顺序即最终顺序」, 且 `bd_document_charge_item.line_no` 由服务端
@@ -199,12 +241,6 @@ export function useModuleEditorExpenseItems({
       applyEditorLineItemOrder(current, nextRowKeys, expenseRowKeyOf),
     )
   }
-
-  /** 当前费用的行 key(顺序与 expenseItems 一致): 拖动作用域与行都用它做身份。 */
-  const expenseRowKeys = useMemo(
-    () => expenseItems.map(expenseRowKeyOf),
-    [expenseItems, expenseRowKeyOf],
-  )
 
   const handleExpenseAddItem = () => {
     updateExpenseItems((current) => [...current, { chargeName: '', amount: 0 }])
@@ -220,6 +256,7 @@ export function useModuleEditorExpenseItems({
     expenseRowKeyOf,
     handleExpenseChange,
     handleExpenseDelete,
+    handleExpenseDeleteSelected,
     handleExpenseReorder,
     handleExpenseSelectAll,
     handleExpenseSelectedChange,

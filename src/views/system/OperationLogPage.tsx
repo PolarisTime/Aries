@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Flex, Table, Tag, Tooltip, Typography } from 'antd'
+import { Alert, Button, Flex, Table, Tag, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { useMemo, useState } from 'react'
@@ -240,7 +240,6 @@ export function OperationLogPage() {
       title: t('modules.pages.operationLog.result'),
       dataIndex: 'resultStatus',
       width: 150,
-      fixed: 'right',
       render: (_value, record) => {
         const failed = isFailure(record)
         const duration = formatDuration(record.durationMs)
@@ -317,46 +316,77 @@ export function OperationLogPage() {
               today={today}
             />
 
-            <Table<OperationLogRecord>
-              className="oplog-table"
-              columns={columns}
-              dataSource={logsQuery.data?.content ?? []}
-              loading={logsQuery.isPending}
-              onRow={(record) => ({
-                'aria-keyshortcuts': 'Enter Space',
-                /* 整行可点：让读屏/键盘用户仍知道「这一行能打开详情」。 */
-                'aria-label': t('modules.pages.operationLog.openDetailA11y', {
-                  logNo: record.logNo,
-                }),
-                title: t('modules.pages.operationLog.rowDetailHint'),
-                tabIndex: 0,
-                onClick: () => setDetail(record),
-                onKeyDown: (event) => {
-                  if (event.key !== 'Enter' && event.key !== ' ') return
-                  event.preventDefault()
-                  setDetail(record)
-                },
-              })}
-              pagination={{
-                current: page + 1,
-                pageSize: size,
-                total: logsQuery.data?.totalElements ?? 0,
-                showSizeChanger: true,
-                pageSizeOptions: [20, 30, 50, 100],
-                showTotal: (total) =>
-                  t('modules.pages.operationLog.totalCount', { total }),
-                onChange: (nextPage, nextSize) => {
-                  setPage(nextSize === size ? nextPage - 1 : 0)
-                  setSize(nextSize)
-                },
-              }}
-              rowClassName={(record) =>
-                isFailure(record) ? 'oplog-row oplog-row--failed' : 'oplog-row'
-              }
-              rowKey="id"
-              scroll={{ x: 1200 }}
-              size="small"
-            />
+            {logsQuery.isError ? (
+              <Alert
+                type="error"
+                showIcon
+                title={t('emptyState.error.title')}
+                description={
+                  logsQuery.error instanceof Error &&
+                  logsQuery.error.message.trim()
+                    ? logsQuery.error.message.trim()
+                    : t('emptyState.error.description')
+                }
+                action={
+                  <Button
+                    size="small"
+                    loading={logsQuery.isFetching}
+                    onClick={() => {
+                      void logsQuery.refetch()
+                      if (summaryQuery.isError) {
+                        void summaryQuery.refetch()
+                      }
+                    }}
+                  >
+                    {t('common.retry')}
+                  </Button>
+                }
+              />
+            ) : (
+              <Table<OperationLogRecord>
+                bordered
+                className="oplog-table"
+                columns={columns}
+                dataSource={logsQuery.data?.content ?? []}
+                loading={logsQuery.isPending}
+                onRow={(record) => ({
+                  'aria-keyshortcuts': 'Enter Space',
+                  /* 整行可点：让读屏/键盘用户仍知道「这一行能打开详情」。 */
+                  'aria-label': t('modules.pages.operationLog.openDetailA11y', {
+                    logNo: record.logNo,
+                  }),
+                  title: t('modules.pages.operationLog.rowDetailHint'),
+                  tabIndex: 0,
+                  onClick: () => setDetail(record),
+                  onKeyDown: (event) => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return
+                    event.preventDefault()
+                    setDetail(record)
+                  },
+                })}
+                pagination={{
+                  current: page + 1,
+                  pageSize: size,
+                  total: logsQuery.data?.totalElements ?? 0,
+                  showSizeChanger: true,
+                  pageSizeOptions: [20, 30, 50, 100],
+                  showTotal: (total) =>
+                    t('modules.pages.operationLog.totalCount', { total }),
+                  onChange: (nextPage, nextSize) => {
+                    setPage(nextSize === size ? nextPage - 1 : 0)
+                    setSize(nextSize)
+                  },
+                }}
+                rowClassName={(record) =>
+                  isFailure(record)
+                    ? 'oplog-row oplog-row--failed'
+                    : 'oplog-row'
+                }
+                rowKey="id"
+                scroll={{ x: 1210 }}
+                size="small"
+              />
+            )}
           </div>
         </div>
 

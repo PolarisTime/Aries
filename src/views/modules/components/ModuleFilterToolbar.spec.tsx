@@ -227,6 +227,9 @@ describe('ModuleFilterToolbar', () => {
     expect(clearBtn?.getAttribute('aria-label')).toBe(
       'modules.filter.clearField',
     )
+    expect(clearBtn?.style.width).toBe('24px')
+    expect(clearBtn?.style.height).toBe('24px')
+    expect(clearBtn?.style.fontSize).toBe('var(--app-font-size-xs)')
 
     act(() => clearBtn?.click())
     expect(onUpdateFilter).toHaveBeenCalledWith('referencedBy', undefined)

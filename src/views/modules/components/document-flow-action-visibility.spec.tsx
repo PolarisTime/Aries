@@ -172,4 +172,49 @@ describe('单据流按钮显隐', () => {
       await i18n.changeLanguage('zh-CN')
     })
   })
+
+  it('销售单据流格式化展示重量/金额并在接口失败时不叠加空态', async () => {
+    vi.mocked(getSalesOrderDocumentFlow).mockResolvedValueOnce({
+      salesOrderId: 'row-1',
+      nodes: [
+        {
+          type: 'sales-order',
+          id: 'row-1',
+          no: 'SO-1',
+          status: 'AUDITED',
+          weight: 12.5,
+          amount: 12345.6,
+        },
+      ],
+      links: [],
+    })
+    render(
+      createElement(SalesOrderDocumentFlowAction, { selectedRows: rows(1) }),
+    )
+    act(() => flowButton()?.click())
+    await vi.waitFor(() => {
+      expect(document.body.textContent).toContain(
+        `${i18n.t('documentFlow.weight')}: 12.500`,
+      )
+    })
+    expect(document.body.textContent).toContain(
+      `${i18n.t('documentFlow.amount')}: 12345.60`,
+    )
+
+    // 切到新单据并模拟接口失败：展示错误 Alert，不叠加 EmptyState
+    vi.mocked(getSalesOrderDocumentFlow).mockRejectedValueOnce(
+      new Error('backend down'),
+    )
+    render(
+      createElement(SalesOrderDocumentFlowAction, {
+        selectedRows: [{ id: 'row-err', orderNo: 'SO-ERR' }],
+      }),
+    )
+    await vi.waitFor(() => {
+      expect(document.body.textContent).toContain('backend down')
+    })
+    expect(
+      document.body.querySelector('[data-testid="empty-state-no-data"]'),
+    ).toBeNull()
+  })
 })

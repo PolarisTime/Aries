@@ -104,15 +104,22 @@ export function PickupSplitModal({ row, open, onConfirm, onClose }: Props) {
   const parts = pieceCount === null ? [] : previewParts(total, pieceCount)
   const valid = pieceCount !== null && isValidSplitPieceCount(total, pieceCount)
 
+  const handleSubmit = () => {
+    if (valid && pieceCount !== null) {
+      onConfirm(pieceCount)
+    }
+  }
+
   return (
     <Modal
+      centered
       title={t('modules.purchasePickupList.splitTitle')}
       open={open}
       destroyOnHidden
       okText={t('modules.purchasePickupList.splitConfirm')}
       cancelText={t('common.cancel')}
       okButtonProps={{ disabled: !valid }}
-      onOk={() => valid && pieceCount !== null && onConfirm(pieceCount)}
+      onOk={handleSubmit}
       onCancel={onClose}
     >
       <div className="purchase-pickup-list-split-form">
@@ -122,7 +129,8 @@ export function PickupSplitModal({ row, open, onConfirm, onClose }: Props) {
           </Typography.Text>
           <InputNumber
             aria-label={t('modules.purchasePickupList.splitPieceCountLabel')}
-            className="purchase-pickup-list-split-piece-count"
+            autoFocus
+            className="purchase-pickup-list-split-piece-count tabular-nums"
             controls={false}
             min={1}
             precision={0}
@@ -131,6 +139,7 @@ export function PickupSplitModal({ row, open, onConfirm, onClose }: Props) {
             )}
             value={pieceCount}
             onChange={(value) => setPieceCountDraft({ row, open, value })}
+            onPressEnter={handleSubmit}
           />
         </div>
         <Typography.Text type="secondary">

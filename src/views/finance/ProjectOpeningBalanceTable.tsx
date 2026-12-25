@@ -19,14 +19,20 @@ import type { ColumnsType } from 'antd/es/table'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ProjectOpeningBalanceRecord } from '@/api/finance/project-opening-balances'
+import { EmptyState } from '@/components/EmptyState'
+import type { ModuleOverviewItem } from '@/types/module-page'
 import { formatAmount, formatDate, formatDateTime } from '@/utils/formatters'
 import { renderProjectNameCell } from '@/utils/project-display'
+import { sumColumnWidths } from '@/views/modules/components/business-grid-table-utils'
+import { ModuleTablePagination } from '@/views/modules/components/ModuleTablePagination'
 import { useTableBodyScrollY } from '@/views/modules/components/use-table-body-scroll-y'
 import {
   canUnlockOpeningBalance,
   isDraftOpeningBalance,
   type ProjectOpeningBalanceCapabilities,
 } from './project-opening-balance-model'
+
+const EMPTY_OVERVIEW_ITEMS: ModuleOverviewItem[] = []
 
 interface Props {
   records: ProjectOpeningBalanceRecord[]
@@ -73,6 +79,7 @@ export function ProjectOpeningBalanceTable({
         dataIndex: 'balanceNo',
         width: 170,
         fixed: 'start',
+        className: 'tabular-nums',
       },
       {
         title: t('openingBalance.project'),
@@ -106,6 +113,7 @@ export function ProjectOpeningBalanceTable({
         title: t('openingBalance.cutoffDate'),
         dataIndex: 'cutoffDate',
         width: 130,
+        className: 'tabular-nums',
         render: (value: string) => formatDate(value),
       },
       {
@@ -113,6 +121,7 @@ export function ProjectOpeningBalanceTable({
         dataIndex: 'openingAmount',
         width: 125,
         align: 'right',
+        className: 'tabular-nums',
         render: (value: number) => `¥${formatAmount(value)}`,
       },
       {
@@ -120,6 +129,7 @@ export function ProjectOpeningBalanceTable({
         dataIndex: 'settledAmount',
         width: 125,
         align: 'right',
+        className: 'tabular-nums',
         render: (value: number, record) =>
           record.balanceType === 'RECEIVABLE' ? `¥${formatAmount(value)}` : '-',
       },
@@ -128,6 +138,7 @@ export function ProjectOpeningBalanceTable({
         dataIndex: 'remainingAmount',
         width: 125,
         align: 'right',
+        className: 'tabular-nums',
         render: (value: number, record) =>
           record.balanceType === 'RECEIVABLE' ? (
             <Typography.Text strong={value > 0}>
@@ -155,12 +166,14 @@ export function ProjectOpeningBalanceTable({
         title: t('openingBalance.legacyDocNo'),
         dataIndex: 'legacyDocNo',
         width: 140,
+        className: 'tabular-nums',
         render: (value: string | null) => value || '-',
       },
       {
         title: t('openingBalance.confirmedInfo'),
         dataIndex: 'confirmedAt',
         width: 170,
+        className: 'tabular-nums',
         render: (value: string | null, record) =>
           value
             ? `${record.confirmedByName || '-'} · ${formatDateTime(value)}`
@@ -247,14 +260,16 @@ export function ProjectOpeningBalanceTable({
           if (!unlockable) {
             return (
               <Tooltip title={t('openingBalance.unlockBlockedByReceipt')}>
-                <Button
-                  type="link"
-                  size="small"
-                  icon={<UnlockOutlined />}
-                  disabled
-                >
-                  {t('openingBalance.unlockAction')}
-                </Button>
+                <span>
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={<UnlockOutlined />}
+                    disabled
+                  >
+                    {t('openingBalance.unlockAction')}
+                  </Button>
+                </span>
               </Tooltip>
             )
           }
@@ -291,6 +306,10 @@ export function ProjectOpeningBalanceTable({
       t,
     ],
   )
+  const scrollX = useMemo(
+    () => sumColumnWidths(columns.map((column) => column.width)),
+    [columns],
+  )
 
   if (hasError) {
     return (
@@ -305,25 +324,34 @@ export function ProjectOpeningBalanceTable({
   }
 
   return (
-    <section className="finance-overview-table">
-      <div ref={shellRef} className="module-table-shell" style={shellStyle}>
-        <Table<ProjectOpeningBalanceRecord>
-          rowKey="id"
-          size="small"
-          columns={columns}
-          dataSource={records}
-          loading={loading}
-          scroll={{ x: 1875, y: scrollY }}
-          pagination={{
-            current: page,
-            pageSize,
-            total,
-            showSizeChanger: true,
-            showTotal: (count) => t('common.total', { count }),
-            onChange: onPageChange,
-          }}
-        />
-      </div>
-    </section>
+    <>
+      <section className="finance-overview-table">
+        <div ref={shellRef} className="module-table-shell" style={shellStyle}>
+          <Table<ProjectOpeningBalanceRecord>
+            rowKey="id"
+            size="small"
+            bordered
+            columns={columns}
+            dataSource={records}
+            loading={loading}
+            scroll={{ x: scrollX, y: scrollY }}
+            locale={{
+              emptyText: (
+                <EmptyState type="no-data" title={t('common.noData')} />
+              ),
+            }}
+            pagination={false}
+          />
+        </div>
+      </section>
+      <ModuleTablePagination
+        total={total}
+        currentPage={page}
+        pageSize={pageSize}
+        currentItemCount={records.length}
+        overviewItems={EMPTY_OVERVIEW_ITEMS}
+        onPageChange={onPageChange}
+      />
+    </>
   )
 }

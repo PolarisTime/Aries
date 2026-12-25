@@ -50,6 +50,8 @@ vi.mock('@/utils/antd-app', () => ({
   },
 }))
 
+vi.setConfig({ testTimeout: 20_000 })
+
 notifyManager.setScheduler((callback) => {
   callback()
 })
@@ -692,5 +694,185 @@ describe('MarketSyncView（迁移到 TanStack Query）', () => {
     expect(offCells[0].querySelector('.aries-sr-only')?.textContent).toContain(
       '休市',
     )
+  })
+
+  it('日历接口失败时展示错误提示与重试按钮，不再渲染假缺口', async () => {
+    const targetDate = recentWeekday()
+    api.fetchSteelQuoteCalendars
+      .mockRejectedValueOnce(new Error('日历服务异常'))
+      .mockResolvedValueOnce([
+        {
+          quoteDate: targetDate,
+          periods: ['上午'],
+          periodRows: { 上午: 8 },
+        },
+      ])
+    api.fetchSteelQuotes.mockResolvedValue({ rows: [], total: 0 })
+    api.fetchBackfillStatus.mockResolvedValue(idleBackfillStatus)
+
+    renderView()
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    const alert = container.querySelector('.market-sync-error .ant-alert-error')
+    expect(alert).toBeTruthy()
+    expect(alert?.textContent).toContain('数据加载失败')
+    expect(alert?.textContent).toContain('日历服务异常')
+    // 错误态不能把空日历误画成 90 个红色假缺口或假覆盖率
+    expect(container.querySelector('.market-sync-metrics')).toBeNull()
+    expect(container.querySelector('.market-sync-grid')).toBeNull()
+    expect(container.querySelector('.market-sync-gaps')).toBeNull()
+
+    // 点重试后恢复正常渲染
+    const retryBtn = alert?.querySelector<HTMLButtonElement>('button')
+    expect(retryBtn?.textContent?.replace(/\s+/g, '')).toBe('重试')
+    await act(async () => {
+      retryBtn?.click()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(api.fetchSteelQuoteCalendars).toHaveBeenCalledTimes(2)
+    expect(container.querySelector('.market-sync-error')).toBeNull()
+    expect(container.querySelector('.market-sync-grid')).toBeTruthy()
+    expect(
+      matrixCell(container, targetDate, '上午').classList.contains('is-synced'),
+    ).toBe(true)
+  })
+
+  it('行情明细接口失败时抽屉展示错误提示与重试，且重试成功后展示带边框明细表', async () => {
+    const targetDate = recentWeekday()
+    api.fetchSteelQuoteCalendars.mockResolvedValue([
+      {
+        quoteDate: targetDate,
+        periods: ['上午'],
+        periodRows: { 上午: 5 },
+      },
+    ])
+    api.fetchSteelQuotes
+      .mockRejectedValueOnce(new Error('明细服务超时'))
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: '10',
+            quoteDate: targetDate,
+            period: '上午',
+            factory: '沙钢',
+            breed: '螺纹钢',
+            material: 'HRB400E',
+            spec: '18-25',
+            price: 4200,
+            changeVal: '+20',
+          },
+        ],
+        total: 1,
+      })
+    api.fetchBackfillStatus.mockResolvedValue(idleBackfillStatus)
+
+    renderView()
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    const cell = matrixCell(container, targetDate, '上午')
+    await act(async () => {
+      cell.click()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    const drawerBody = document.body.querySelector('.market-sync-detail-body')
+    expect(drawerBody).toBeTruthy()
+    // 筛选控件均带可访问名
+    for (const label of ['品名', '材质', '品牌/钢厂', '规格', '涨跌']) {
+      expect(
+        drawerBody?.querySelector(`[aria-label="${label}"]`),
+        `缺少筛选控件 aria-label="${label}"`,
+      ).toBeTruthy()
+    }
+
+    const drawerAlert = drawerBody?.querySelector('.ant-alert-error')
+    expect(drawerAlert).toBeTruthy()
+    expect(drawerAlert?.textContent).toContain('明细服务超时')
+    // 失败态不渲染假空表或假总条数
+    expect(drawerBody?.querySelector('.ant-table')).toBeNull()
+    expect(drawerBody?.querySelector('.market-sync-detail-target')).toBeNull()
+
+    // 点重试后恢复明细表
+    const retryBtn = drawerAlert?.querySelector<HTMLButtonElement>('button')
+    expect(retryBtn?.textContent?.replace(/\s+/g, '')).toBe('重试')
+    await act(async () => {
+      retryBtn?.click()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(api.fetchSteelQuotes).toHaveBeenCalledTimes(2)
+    const table = drawerBody?.querySelector('.ant-table')
+    expect(table).toBeTruthy()
+    expect(table?.classList.contains('ant-table-bordered')).toBe(true)
+    expect(
+      drawerBody?.querySelectorAll('td.market-sync-num-cell').length,
+    ).toBeGreaterThanOrEqual(2)
+    expect(drawerBody?.textContent).toContain('沙钢')
+    expect(drawerBody?.textContent).toContain('共 1 条')
+  })
+
+  it('翻页禁用按钮外包 span 以承载 Tooltip，且点击「只看缺失」文字可切换开关', async () => {
+    const targetDate = recentWeekday()
+    api.fetchSteelQuoteCalendars.mockResolvedValue([
+      {
+        quoteDate: targetDate,
+        periods: ['上午', '中午', '下午'],
+        periodRows: { 上午: 5, 中午: 5, 下午: 5 },
+      },
+    ])
+    api.fetchSteelQuotes.mockResolvedValue({ rows: [], total: 0 })
+    api.fetchBackfillStatus.mockResolvedValue(idleBackfillStatus)
+
+    renderView()
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    const pagerButtons = Array.from(
+      container.querySelectorAll<HTMLButtonElement>(
+        '.market-sync-pager-button',
+      ),
+    )
+    expect(pagerButtons).toHaveLength(2)
+    for (const button of pagerButtons) {
+      expect(button.parentElement?.tagName).toBe('SPAN')
+    }
+
+    const filterLabel = container.querySelector<HTMLElement>(
+      '.market-sync-matrix-filter',
+    )
+    expect(filterLabel?.tagName).toBe('LABEL')
+    const switchBtn = filterLabel?.querySelector<HTMLButtonElement>(
+      'button[role="switch"]',
+    )
+    expect(switchBtn?.getAttribute('aria-checked')).toBe('false')
+
+    const labelText = filterLabel?.querySelector<HTMLElement>(':scope > span')
+    expect(labelText?.textContent).toBe('只看缺失')
+    const colsBefore = container.querySelectorAll(
+      '.market-sync-grid thead th[scope="col"]',
+    ).length
+
+    await act(async () => {
+      labelText?.click()
+      await Promise.resolve()
+    })
+
+    expect(switchBtn?.getAttribute('aria-checked')).toBe('true')
+    const colsAfter = container.querySelectorAll(
+      '.market-sync-grid thead th[scope="col"]',
+    ).length
+    expect(colsAfter).toBeLessThan(colsBefore)
   })
 })

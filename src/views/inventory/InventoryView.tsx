@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Alert, Button, Empty, Table, Tabs } from 'antd'
+import { Alert, Button, Table, Tabs } from 'antd'
 import type { RefObject } from 'react'
 import { useCallback, useEffect, useMemo, useReducer } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -10,6 +10,7 @@ import {
   type InventoryTransaction,
 } from '@/api/inventory/inventory'
 import { AppProPage } from '@/components/AppProPage'
+import { EmptyState } from '@/components/EmptyState'
 import { QUERY_KEYS } from '@/constants/query-keys'
 import { useDefaultPageSize } from '@/hooks/useDefaultPageSize'
 import { useMasterOptions } from '@/hooks/useMasterOptions'
@@ -90,7 +91,7 @@ function useFocusableTableBody(
     body.tabIndex = 0
     body.setAttribute('role', 'region')
     body.setAttribute('aria-label', label)
-  })
+  }, [label, shellRef])
 }
 
 // ---------- 余额面板状态 ----------
@@ -124,7 +125,9 @@ function balancesReducer(
 ): BalancesState {
   switch (action.type) {
     case 'keywordInput':
-      return { ...state, keywordInput: action.value }
+      return action.value
+        ? { ...state, keywordInput: action.value }
+        : { ...state, keywordInput: '', keyword: '', page: 1 }
     case 'keywordCommit':
       return { ...state, keyword: action.value.trim(), page: 1 }
     case 'warehouse':
@@ -225,15 +228,16 @@ function InventoryBalancesPanel() {
           <Table
             rowKey="key"
             size="small"
+            bordered
             columns={columns}
             dataSource={rows}
             loading={balancesQuery.isFetching}
             scroll={{ x: scrollX, y: scrollY }}
             locale={{
               emptyText: (
-                <Empty
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description={t('inventory.empty.balances')}
+                <EmptyState
+                  type="no-data"
+                  title={t('inventory.empty.balances')}
                 />
               ),
             }}
@@ -299,7 +303,9 @@ function transactionsReducer(
 ): TransactionsState {
   switch (action.type) {
     case 'keywordInput':
-      return { ...state, keywordInput: action.value }
+      return action.value
+        ? { ...state, keywordInput: action.value }
+        : { ...state, keywordInput: '', keyword: '', page: 1 }
     case 'keywordCommit':
       return { ...state, keyword: action.value.trim(), page: 1 }
     case 'warehouse':
@@ -446,15 +452,16 @@ function InventoryTransactionsPanel() {
           <Table
             rowKey="key"
             size="small"
+            bordered
             columns={columns}
             dataSource={rows}
             loading={transactionsQuery.isFetching}
             scroll={{ x: scrollX, y: scrollY }}
             locale={{
               emptyText: (
-                <Empty
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description={t('inventory.empty.transactions')}
+                <EmptyState
+                  type="no-data"
+                  title={t('inventory.empty.transactions')}
                 />
               ),
             }}

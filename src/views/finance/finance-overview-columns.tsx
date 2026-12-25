@@ -5,6 +5,7 @@ import type {
   FinanceBalance,
   FinanceDirection,
 } from '@/api/finance/finance-overview'
+import { formatCounterpartyType } from './finance-overview-support'
 
 function displayText(value: unknown): string {
   const text = String(value ?? '').trim()
@@ -27,11 +28,13 @@ export function buildBalanceColumns(
       dataIndex: 'counterpartyType',
       width: 100,
       fixed: 'left',
+      render: (value: unknown) => formatCounterpartyType(t, value),
     },
     {
       title: t('financeDetail.counterpartyCode'),
       dataIndex: 'counterpartyCode',
       width: 175,
+      className: 'tabular-nums',
       ellipsis: true,
       render: displayText,
     },
@@ -50,6 +53,7 @@ export function buildBalanceColumns(
       dataIndex: 'recognizedAmount',
       width: 150,
       align: 'right',
+      className: 'tabular-nums',
       render: formatAmount,
     },
     {
@@ -60,6 +64,7 @@ export function buildBalanceColumns(
       dataIndex: 'settledAmount',
       width: 150,
       align: 'right',
+      className: 'tabular-nums',
       render: formatAmount,
     },
     {
@@ -70,6 +75,7 @@ export function buildBalanceColumns(
       dataIndex: 'outstandingAmount',
       width: 150,
       align: 'right',
+      className: 'tabular-nums',
       render: (value) => {
         const amount = Number(value ?? 0)
         return (
@@ -91,6 +97,7 @@ export function buildBalanceColumns(
       dataIndex: 'advanceAmount',
       width: 150,
       align: 'right',
+      className: 'tabular-nums',
       render: formatAmount,
     },
     {

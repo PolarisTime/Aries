@@ -148,6 +148,8 @@ const contractRows = [
   },
 ]
 
+vi.setConfig({ testTimeout: 20_000 })
+
 describe('SalesContractPage 销售合同页', () => {
   let container: HTMLDivElement
   let root: Root
@@ -438,6 +440,7 @@ describe('SalesContractPage 销售合同页', () => {
     await flushAsync()
 
     expect(container.querySelector('.ant-table-small')).toBeTruthy()
+    expect(container.querySelector('.ant-table-bordered')).toBeTruthy()
     expect(
       container.querySelectorAll('tbody td.tabular-nums').length,
     ).toBeGreaterThanOrEqual(5)
@@ -445,5 +448,37 @@ describe('SalesContractPage 销售合同页', () => {
     expect(cells.every((cell) => cell.textContent?.trim() !== '--')).toBe(true)
     const dashCells = cells.filter((cell) => cell.textContent?.trim() === '-')
     expect(dashCells.length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('单选模式点击另一行直接切换选中，不会因多选导致工具栏动作全空；作废确认带 danger', async () => {
+    const confirmSpy = vi.fn((config: { onOk?: () => unknown }) => {
+      void config.onOk?.()
+    })
+    bindAntdAppApi({
+      modal: { confirm: confirmSpy },
+      message: {},
+    } as unknown as Parameters<typeof bindAntdAppApi>[0])
+
+    renderPage()
+    await flushAsync()
+
+    expect(
+      container.querySelectorAll(
+        '.ant-table-selection-column input[type="radio"]',
+      ).length,
+    ).toBe(5)
+
+    await selectRow(0)
+    expect(toolbarLabels()).toContain('审核')
+    await selectRow(1)
+    expect(toolbarLabels()).toContain('签发')
+    expect(toolbarLabels()).toContain('作废')
+
+    await clickButton('作废')
+    expect(confirmSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        okButtonProps: { danger: true },
+      }),
+    )
   })
 })

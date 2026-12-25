@@ -2,6 +2,7 @@ import { Alert, Flex, Progress, Tag, Tooltip, Typography } from 'antd'
 import { useTranslation } from 'react-i18next'
 import type { SteelQuoteBackfillStatus } from '@/api/market/steel-quotes'
 import { formatDate } from '@/utils/formatters'
+import { translatePricePeriod } from '@/views/modules/components/pricing-quote-labels'
 import { type CalendarMap, PERIODS } from './market-sync-model'
 
 const { Text } = Typography
@@ -74,7 +75,7 @@ export function MarketSyncMetrics({
         <Progress
           className="market-sync-metric-progress"
           percent={coveragePercent}
-          size="small"
+          size={['100%', 4]}
           showInfo={false}
           status={stats.covered >= stats.tradingDays ? 'success' : 'active'}
           aria-label={t('marketSync.metricCoverageTitle')}
@@ -116,7 +117,9 @@ export function MarketSyncMetrics({
         <span className="market-sync-metric-value">
           {latest ? latest.date.slice(5) : t('marketSync.metricLatestNone')}
           {latest ? (
-            <span className="market-sync-metric-unit">{latest.period}</span>
+            <span className="market-sync-metric-unit">
+              {translatePricePeriod(t, latest.period)}
+            </span>
           ) : null}
         </span>
         <span className="market-sync-metric-hint">
@@ -136,6 +139,7 @@ export function MarketSyncMetrics({
         <div className="market-sync-today">
           {periods.map((period) => {
             const done = todayPeriodSet.has(period)
+            const periodLabel = translatePricePeriod(t, period)
             return (
               <span
                 key={period}
@@ -148,11 +152,11 @@ export function MarketSyncMetrics({
                 */}
                 <span className="aries-sr-only">
                   {t('marketSync.todayPeriod', {
-                    period,
+                    period: periodLabel,
                     mark: done ? '✓' : '—',
                   })}
                 </span>
-                <span aria-hidden="true">{period}</span>
+                <span aria-hidden="true">{periodLabel}</span>
               </span>
             )
           })}

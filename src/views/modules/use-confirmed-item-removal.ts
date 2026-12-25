@@ -116,15 +116,15 @@ export function useConfirmedItemRemoval({
          *
          * <p>判据是信息量与操作：这条提示带着一个真正的动作（撤销），并且用户要读完、
          * 判断"删错了没有"，10 秒内随时可能回来点。antd 给 notification 就是这类场景
-         * （`btn` 动作位、默认不自动消失），而 toast 的定位是"点完即走的回执"——
+         * （`actions` 动作位、默认不自动消失），而 toast 的定位是"点完即走的回执"——
          * 此前靠把 ReactNode 塞进 message.content + 拉长 duration 硬撑，形态上是错的：
          * 后续多条提示会在同一位置堆叠并互相顶掉。</p>
          */
         notification.info({
           key: UNDO_MESSAGE_KEY,
           duration: 10,
-          message: t('modules.itemsSection.removedToast', { count }),
-          btn: createElement(
+          title: t('modules.itemsSection.removedToast', { count }),
+          actions: createElement(
             Button,
             {
               type: 'primary',

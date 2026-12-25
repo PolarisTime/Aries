@@ -452,6 +452,7 @@ function PermissionMatrixPanel({
           description={structural('clearConfirmContent', language)}
           okText={t('common.confirm')}
           cancelText={t('common.cancel')}
+          okButtonProps={{ danger: true }}
           onConfirm={onClearAll}
         >
           <Button size="small" danger disabled={locked}>

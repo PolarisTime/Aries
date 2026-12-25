@@ -98,22 +98,48 @@ describe('CompanySettings 表单字段渲染冒烟', () => {
     expect(onChange).toHaveBeenCalled()
   })
 
-  it('SettlementAccountsTable 渲染已有行与操作列', () => {
+  it('SettlementAccountsTable 表格带边框且删除行前需 Popconfirm 二次确认', () => {
+    const onChange = vi.fn()
     act(() => {
       root.render(
         createElement(
           Form,
           { initialValues: { settlementAccounts: [{ id: '9' }] } },
-          createElement(SettlementAccountsTable, { onChange: () => {} }),
+          createElement(SettlementAccountsTable, { onChange }),
         ),
       )
     })
-    const rows = container.querySelectorAll('.ant-table-tbody tr')
-    expect(rows.length).toBeGreaterThan(0)
+    expect(container.querySelector('.ant-table-bordered')).toBeTruthy()
+    const dataRows = () =>
+      container.querySelectorAll('.ant-table-tbody tr.ant-table-row')
+    expect(dataRows().length).toBe(1)
     const deleteButton = container.querySelector<HTMLButtonElement>(
       'button[aria-label="删除"]',
     )
     expect(deleteButton).toBeTruthy()
+
+    // 只点删除按钮：弹出确认框，尚未真正删除
+    act(() => {
+      deleteButton?.click()
+      vi.runAllTimers()
+    })
+    expect(onChange).not.toHaveBeenCalled()
+    expect(dataRows().length).toBe(1)
+
+    const confirmButton = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.ant-popconfirm button'),
+    ).find(
+      (button) => (button.textContent ?? '').replace(/\s+/g, '') === '确认',
+    )
+    expect(confirmButton).toBeTruthy()
+    expect(confirmButton?.className).toMatch(/ant-btn-(color-)?dangerous/)
+
+    act(() => {
+      confirmButton?.click()
+      vi.runAllTimers()
+    })
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(dataRows().length).toBe(0)
   })
 
   it('CompanyRemarkField 在 Form 内渲染备注文本域', () => {

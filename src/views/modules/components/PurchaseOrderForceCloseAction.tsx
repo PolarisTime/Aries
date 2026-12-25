@@ -9,7 +9,8 @@ import {
 import { DOCUMENT_STATUS } from '@/constants/status-constants'
 import { useHasPermission } from '@/hooks/usePermission'
 import type { ModuleRecord } from '@/types/module-page'
-import { message, modal } from '@/utils/antd-app'
+import { message } from '@/utils/antd-app'
+import { confirmDanger } from '@/utils/confirm-danger'
 
 const FORCE_CLOSE_PERMISSION = 'purchase-orders:force-close'
 
@@ -55,7 +56,7 @@ export function PurchaseOrderForceCloseAction({
   const handleForceClose = () => {
     if (!target) return
     form.resetFields()
-    modal.confirm({
+    confirmDanger({
       title: t('modules.purchaseForceClose.confirmTitle'),
       width: 520,
       icon: null,
@@ -114,13 +115,34 @@ export function PurchaseOrderForceCloseAction({
 
   const handleCancelForceClose = () => {
     if (!target) return
-    setCancelling(true)
-    void cancelPurchaseOrderForceClose(String(target.id))
-      .then(() => {
-        message.success(t('modules.purchaseForceClose.cancelSuccess'))
-        return refreshModuleQueries()
-      })
-      .finally(() => setCancelling(false))
+    const orderNo = String(target.orderNo ?? '').trim()
+    confirmDanger({
+      title: t('modules.purchaseForceClose.cancelAction'),
+      content: orderNo
+        ? `${t('modules.purchaseForceClose.alreadyClosedHint')} (${orderNo})`
+        : t('modules.purchaseForceClose.alreadyClosedHint'),
+      okText: t('common.confirm'),
+      cancelText: t('common.cancel'),
+      onOk: () => {
+        setCancelling(true)
+        return cancelPurchaseOrderForceClose(String(target.id))
+          .then(() => {
+            message.success(t('modules.purchaseForceClose.cancelSuccess'))
+            return refreshModuleQueries()
+          })
+          .catch((error: unknown) => {
+            const errorMessage =
+              error instanceof Error && error.message
+                ? error.message
+                : t('api.errorMessages.requestFailed')
+            message.error(errorMessage)
+            return Promise.reject(
+              error instanceof Error ? error : new Error(errorMessage),
+            )
+          })
+          .finally(() => setCancelling(false))
+      },
+    })
   }
 
   const unavailableHint = !target
@@ -132,20 +154,22 @@ export function PurchaseOrderForceCloseAction({
   return (
     <>
       <Tooltip title={canClose ? undefined : unavailableHint}>
-        <Button
-          icon={<CheckCircleOutlined />}
-          disabled={!canClose}
-          loading={closing}
-          onClick={handleForceClose}
-        >
-          {t('modules.purchaseForceClose.action')}
-        </Button>
+        <span className="inline-flex">
+          <Button
+            icon={<CheckCircleOutlined />}
+            disabled={!canClose}
+            loading={closing}
+            onClick={handleForceClose}
+          >
+            {t('modules.purchaseForceClose.action')}
+          </Button>
+        </span>
       </Tooltip>
       {canCancel ? (
         <Button
           icon={<StopOutlined />}
           loading={cancelling}
-          onClick={() => void handleCancelForceClose()}
+          onClick={handleCancelForceClose}
         >
           {t('modules.purchaseForceClose.cancelAction')}
         </Button>

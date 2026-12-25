@@ -4,6 +4,7 @@ import type { ColumnsType } from 'antd/es/table'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { QuoteRegionRecord } from '@/api/master/quote-regions'
+import { EmptyState } from '@/components/EmptyState'
 import { StatusTag } from '@/components/StatusTag'
 import { TableActions } from '@/components/TableActions'
 import { formatDateTime } from '@/utils/formatters'
@@ -70,6 +71,8 @@ export function QuoteRegionTable({
         dataIndex: 'sortOrder',
         key: 'sortOrder',
         width: 100,
+        align: 'right',
+        className: 'tabular-nums',
       },
       {
         title: t('quoteRegion.status'),
@@ -92,6 +95,7 @@ export function QuoteRegionTable({
         dataIndex: 'updatedAt',
         key: 'updatedAt',
         width: 180,
+        className: 'tabular-nums',
         render: (_value, record) =>
           formatDateTime(record.updatedAt ?? record.createdAt),
       },
@@ -163,11 +167,17 @@ export function QuoteRegionTable({
       <div ref={shellRef} className="module-table-shell" style={shellStyle}>
         <Table<QuoteRegionRecord>
           rowKey={(record) => String(record.id)}
+          size="small"
+          bordered
           columns={columns}
           dataSource={records}
           loading={isLoading || isFetching}
           pagination={false}
-          locale={{ emptyText: t('quoteRegion.empty') }}
+          locale={{
+            emptyText: (
+              <EmptyState type="no-data" title={t('quoteRegion.empty')} />
+            ),
+          }}
           scroll={{ x: 'max-content', y: scrollY }}
         />
       </div>

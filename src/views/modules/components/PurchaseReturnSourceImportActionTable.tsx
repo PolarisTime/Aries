@@ -82,12 +82,14 @@ export function PurchaseReturnSourceImportActionTable({
       dataIndex: 'inboundQuantity',
       width: 96,
       align: 'right',
+      className: 'tabular-nums',
     },
     {
       title: t('modules.pages.purchaseReturn.sourceImport.colReturnedQuantity'),
       dataIndex: 'returnedQuantity',
       width: 96,
       align: 'right',
+      className: 'tabular-nums',
     },
     {
       title: t(
@@ -96,6 +98,7 @@ export function PurchaseReturnSourceImportActionTable({
       dataIndex: 'salesAllocatedQuantity',
       width: 96,
       align: 'right',
+      className: 'tabular-nums',
     },
     {
       title: t(
@@ -104,6 +107,7 @@ export function PurchaseReturnSourceImportActionTable({
       dataIndex: 'returnableQuantity',
       width: 96,
       align: 'right',
+      className: 'tabular-nums',
     },
     {
       title: t('modules.pages.purchaseReturn.sourceImport.colSettlementMode'),
@@ -114,6 +118,8 @@ export function PurchaseReturnSourceImportActionTable({
       title: t('modules.pages.purchaseReturn.sourceImport.colReturnQuantity'),
       dataIndex: 'sourcePurchaseInboundItemId',
       width: 140,
+      align: 'right',
+      className: 'tabular-nums',
       render: (_value, item, index) => {
         const inputId = `purchase-return-quantity-${item.sourcePurchaseInboundItemId}`
         const errorId = `${inputId}-error`
@@ -122,6 +128,7 @@ export function PurchaseReturnSourceImportActionTable({
           <div>
             <InputNumber
               id={inputId}
+              className="tabular-nums"
               min={0}
               max={item.returnableQuantity}
               precision={0}
@@ -159,13 +166,14 @@ export function PurchaseReturnSourceImportActionTable({
       dataIndex: 'weightTon',
       width: 150,
       align: 'right',
+      className: 'tabular-nums',
       render: (_value, item, index) => {
         const weightTon = resolveRowWeightTon(item, state)
         const weighed = isPurchaseReturnWeightOverridable(item)
         if (!weighed) {
           /* 理算 / 混合行的吨位由件数推出，不给编辑入口（避免与来源口径打架）。 */
           return (
-            <Typography.Text>
+            <Typography.Text className="tabular-nums">
               {weightTon === undefined ? '-' : formatWeight(weightTon)}
             </Typography.Text>
           )
@@ -177,6 +185,7 @@ export function PurchaseReturnSourceImportActionTable({
           <div>
             <InputNumber
               id={inputId}
+              className="tabular-nums"
               min={0}
               max={item.remainingWeightTon}
               precision={3}
@@ -214,6 +223,7 @@ export function PurchaseReturnSourceImportActionTable({
       dataIndex: 'unitPrice',
       width: 140,
       align: 'right',
+      className: 'tabular-nums',
       render: (_value, item, index) => {
         const inputId = `purchase-return-unit-price-${item.sourcePurchaseInboundItemId}`
         const errorId = `${inputId}-error`
@@ -222,6 +232,7 @@ export function PurchaseReturnSourceImportActionTable({
           <div>
             <InputNumber
               id={inputId}
+              className="tabular-nums"
               min={0}
               precision={2}
               status={invalid ? 'error' : undefined}
@@ -257,6 +268,7 @@ export function PurchaseReturnSourceImportActionTable({
       dataIndex: 'amount',
       width: 120,
       align: 'right',
+      className: 'tabular-nums',
       render: (_value, item): ReactNode => {
         const amount = resolveRowAmount(item, state)
         return formatAmount(amount ?? 0)
@@ -266,6 +278,7 @@ export function PurchaseReturnSourceImportActionTable({
 
   return (
     <Table<PurchaseReturnCandidateItem>
+      bordered
       rowKey="sourcePurchaseInboundItemId"
       size="small"
       columns={columns}

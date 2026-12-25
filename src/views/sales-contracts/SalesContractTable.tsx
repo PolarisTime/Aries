@@ -12,6 +12,7 @@ import { SALES_CONTRACT_QUOTA_STATUSES } from '@/shared/schemas/sales-contract'
 import type { ModuleStatusMeta } from '@/types/module-page'
 import { formatAmount, formatDate, formatWeight } from '@/utils/formatters'
 import { asString } from '@/utils/type-narrowing'
+import { shouldIgnoreRowInteraction } from '@/views/modules/components/business-grid-table-utils'
 import { ModuleTablePagination } from '@/views/modules/components/ModuleTablePagination'
 import { useTableBodyScrollY } from '@/views/modules/components/use-table-body-scroll-y'
 import { SALES_CONTRACT_STATUS } from './sales-contract-model'
@@ -242,13 +243,14 @@ export function SalesContractTable({
         <Table<SalesContractResponse>
           rowKey={(record) => String(record.id)}
           size="small"
+          bordered
           columns={columns}
           dataSource={records}
           loading={isLoading || isFetching}
           pagination={false}
           rowSelection={{
+            type: 'radio',
             selectedRowKeys,
-            preserveSelectedRowKeys: true,
             onChange: onSelectionChange,
           }}
           rowClassName={(record) =>
@@ -257,7 +259,18 @@ export function SalesContractTable({
               : ''
           }
           onRow={(record) => ({
-            onClick: () => onToggleRecordSelected(record),
+            onClick: (event) => {
+              if (
+                shouldIgnoreRowInteraction(event.target) ||
+                (event.target instanceof Element &&
+                  Boolean(
+                    event.target.closest('.ant-radio-wrapper, .ant-radio'),
+                  ))
+              ) {
+                return
+              }
+              onToggleRecordSelected(record)
+            },
             onDoubleClick: () => onRecordDoubleClick(record),
           })}
           scroll={{ x: 'max-content', y: scrollY }}

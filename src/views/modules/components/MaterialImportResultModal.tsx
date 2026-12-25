@@ -88,12 +88,15 @@ export function MaterialImportResultModal({
       title: t('modules.pages.material.importColumnRowNumber'),
       dataIndex: 'rowNumber',
       width: 64,
+      align: 'right',
+      className: 'tabular-nums',
     },
     {
       title: t('modules.pages.material.materialCode'),
       dataIndex: 'materialCode',
       // 176 = 18 位雪花编码(约 151px) + 单元格内边距，固定布局下也不会被折成两行
       width: 176,
+      className: 'tabular-nums',
       render: (value: string | null) => value ?? '-',
     },
     {
@@ -112,12 +115,15 @@ export function MaterialImportResultModal({
       title: t('modules.pages.material.spec'),
       dataIndex: 'spec',
       width: 72,
+      className: 'tabular-nums',
       render: (value: string | null) => value ?? '-',
     },
     {
       title: t('modules.pages.material.length'),
       dataIndex: 'length',
       width: 72,
+      align: 'right',
+      className: 'tabular-nums',
       render: (value: string | null) => value ?? '-',
     },
     {
@@ -187,12 +193,14 @@ export function MaterialImportResultModal({
             onChange={(value) => setFilter(String(value) as OutcomeFilter)}
           />
           <Table<MaterialImportRowResult>
+            bordered
             className="material-import-rows-table"
             rowKey="rowNumber"
             size="small"
             tableLayout="fixed"
             columns={columns}
             dataSource={filteredRows}
+            scroll={{ x: 880 }}
             pagination={{ pageSize: 10, showSizeChanger: false }}
           />
         </div>

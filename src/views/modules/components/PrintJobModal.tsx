@@ -279,6 +279,7 @@ export function PrintJobModal({
 
   return (
     <Modal
+      centered
       closable={!pendingOutputAction}
       destroyOnHidden
       footer={
@@ -302,6 +303,7 @@ export function PrintJobModal({
       mask={{ closable: !pendingOutputAction }}
       onCancel={handleRequestClose}
       open={open}
+      styles={{ body: { maxHeight: 'min(72dvh, 640px)', overflowY: 'auto' } }}
       title={t('modules.print.jobTitle')}
       width="min(1440px, calc(100vw - 32px))"
     >

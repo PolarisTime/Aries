@@ -57,7 +57,8 @@ export function PrintTemplateContentCard({
           placeholder={t(
             'system.printTemplateEditor.templateContentPlaceholder',
           )}
-          className="text-xs font-mono"
+          className="font-mono"
+          style={{ fontSize: 'var(--app-font-size-xs)' }}
         />
       </Form.Item>
       <Typography.Text type="secondary">

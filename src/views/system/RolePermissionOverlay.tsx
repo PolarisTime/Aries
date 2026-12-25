@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Skeleton, Tag } from 'antd'
+import { Alert, Button, Skeleton, Tag } from 'antd'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { listPermissions } from '@/api/system/permissions'
@@ -203,7 +203,26 @@ export function RolePermissionOverlay({
                 type="error"
                 showIcon
                 title={t('system.role.loadFailed')}
-                description={t('system.role.permissionsSaveFailed')}
+                description={
+                  roleQuery.error instanceof Error &&
+                  roleQuery.error.message.trim()
+                    ? roleQuery.error.message.trim()
+                    : t('result.error.subTitle')
+                }
+                action={
+                  <Button
+                    size="small"
+                    loading={roleQuery.isFetching}
+                    onClick={() => {
+                      void roleQuery.refetch()
+                      if (catalogQuery.isError) {
+                        void catalogQuery.refetch()
+                      }
+                    }}
+                  >
+                    {t('common.retry')}
+                  </Button>
+                }
               />
             ) : (
               <Skeleton active paragraph={{ rows: 8 }} />

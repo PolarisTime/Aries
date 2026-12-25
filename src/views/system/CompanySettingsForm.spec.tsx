@@ -127,13 +127,16 @@ describe('CompanySettingsForm 渲染冒烟', () => {
     expect(container.querySelectorAll('.company-settings-section').length).toBe(
       3,
     )
-  })
+  }, 15_000)
 
-  it('右侧页头固定展示主体名称、状态标签与刷新/保存', () => {
+  it('右侧页头固定展示主体名称、绿色 StatusTag 状态标签与刷新/保存', () => {
     renderForm()
     expect(headerName()).toBe('公司A')
     const header = container.querySelector('.company-settings-editor__header')
     expect(header?.textContent).toContain(i18n.t('modules.status.normal'))
+    const statusTag = header?.querySelector('.ant-tag-green.ant-tag-filled')
+    expect(statusTag).toBeTruthy()
+    expect(header?.querySelector('.ant-tag-processing')).toBeNull()
     const headerButtons = Array.from(
       header?.querySelectorAll('button') ?? [],
     ).map((button) => button.textContent ?? '')

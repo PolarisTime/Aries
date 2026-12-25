@@ -5,15 +5,7 @@ import {
   SearchOutlined,
   UpOutlined,
 } from '@ant-design/icons'
-import {
-  Button,
-  DatePicker,
-  Flex,
-  Input,
-  Segmented,
-  Select,
-  Tooltip,
-} from 'antd'
+import { Button, DatePicker, Input, Segmented, Select, Tooltip } from 'antd'
 import dayjs from 'dayjs'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -79,8 +71,8 @@ export function FinanceOverviewFilters({
     <section className="module-grid-filter-region finance-overview-toolbar">
       <div className="module-filter-top">
         <div className="module-filter-fields">
-          <Flex wrap="wrap" align="center" gap={16}>
-            <div className="module-filter-field" style={{ flex: '0 0 auto' }}>
+          <div className="module-filter-row">
+            <div className="module-filter-field">
               <span className="module-filter-field-label">
                 {t('financeDetail.direction')}
               </span>
@@ -103,7 +95,7 @@ export function FinanceOverviewFilters({
                 }}
               />
             </div>
-            <div className="module-filter-field" style={{ flex: '1 1 180px' }}>
+            <div className="module-filter-field">
               <span className="module-filter-field-label">
                 {t('financeDetail.settlementCompany')}
               </span>
@@ -128,7 +120,7 @@ export function FinanceOverviewFilters({
                 }}
               />
             </div>
-            <div className="module-filter-field" style={{ flex: '1 1 180px' }}>
+            <div className="module-filter-field">
               <span className="module-filter-field-label">
                 {t('financeDetail.counterparty')}
               </span>
@@ -148,13 +140,12 @@ export function FinanceOverviewFilters({
                   }
                   dispatch({ type: 'update', values: { keywordInput: value } })
                 }}
-                onBlur={(event) => commitKeyword(event.target.value)}
                 onPressEnter={(event) =>
                   commitKeyword(event.currentTarget.value)
                 }
               />
             </div>
-            <div className="module-filter-field" style={{ flex: '0 1 190px' }}>
+            <div className="module-filter-field">
               <span className="module-filter-field-label">
                 {t('financeDetail.dueDate')}
               </span>
@@ -176,7 +167,7 @@ export function FinanceOverviewFilters({
                 }}
               />
             </div>
-            <div className="module-filter-field" style={{ flex: '0 0 auto' }}>
+            <div className="module-filter-field">
               <span className="module-filter-field-label">
                 {t('financeDetail.balanceRange')}
               </span>
@@ -195,7 +186,7 @@ export function FinanceOverviewFilters({
                 }}
               />
             </div>
-          </Flex>
+          </div>
 
           {showAdvancedRow ? (
             <div
@@ -232,6 +223,14 @@ export function FinanceOverviewFilters({
               dispatch({ type: 'reset-filters' })
             }}
           />
+          <Button
+            color="primary"
+            variant="filled"
+            icon={<SearchOutlined />}
+            onClick={() => commitKeyword(state.keywordInput)}
+          >
+            {t('common.search')}
+          </Button>
           {hasAdvancedFilters ? (
             <Button
               aria-controls="finance-overview-advanced-filters"

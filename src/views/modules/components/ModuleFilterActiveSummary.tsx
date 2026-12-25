@@ -61,6 +61,7 @@ export function ModuleFilterActiveSummary({
           className="module-filter-active-clear"
           type="link"
           size="small"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             setPopoverOpen(false)
             onClear()
@@ -134,6 +135,7 @@ export function ModuleFilterActiveSummary({
         type="link"
         size="small"
         icon={hasDetailItems ? undefined : <CloseOutlined />}
+        onMouseDown={(event) => event.preventDefault()}
         onClick={() => {
           setPopoverOpen(false)
           onClear()

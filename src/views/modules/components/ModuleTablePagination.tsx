@@ -1,4 +1,5 @@
 import { Pagination } from 'antd'
+import enUS from 'antd/locale/en_US'
 import zhCN from 'antd/locale/zh_CN'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -13,11 +14,13 @@ interface Props {
   onPageChange: (page: number, pageSize: number) => void
 }
 
-const PAGINATION_LOCALE = {
+const ZH_PAGINATION_LOCALE = {
   ...zhCN.Pagination,
   items_per_page: '/ 页',
   page: '页',
 }
+
+const EN_PAGINATION_LOCALE = enUS.Pagination
 
 export function ModuleTablePagination({
   total,
@@ -27,7 +30,13 @@ export function ModuleTablePagination({
   overviewItems,
   onPageChange,
 }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const isEnglish = (i18n.resolvedLanguage ?? i18n.language ?? '')
+    .toLowerCase()
+    .startsWith('en')
+  const paginationLocale = isEnglish
+    ? EN_PAGINATION_LOCALE
+    : ZH_PAGINATION_LOCALE
   /*
    * 按 scope 把相邻指标归组: 口径只渲染一次, 组内平铺各指标。
    * 这样「已选 15 项」不会在三个指标前各重复一遍, 同时每个数值仍属于明确的口径组。
@@ -100,7 +109,7 @@ export function ModuleTablePagination({
           showLessItems
           showSizeChanger
           pageSizeOptions={['10', '20', '30', '50', '100']}
-          locale={PAGINATION_LOCALE}
+          locale={paginationLocale}
           onChange={onPageChange}
         />
       </div>

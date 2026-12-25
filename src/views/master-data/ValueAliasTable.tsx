@@ -4,6 +4,7 @@ import type { ColumnsType } from 'antd/es/table'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ValueAliasRecord } from '@/api/master/value-aliases'
+import { EmptyState } from '@/components/EmptyState'
 import { TableActions } from '@/components/TableActions'
 import { formatDateTime } from '@/utils/formatters'
 import { asString } from '@/utils/type-narrowing'
@@ -92,6 +93,7 @@ export function ValueAliasTable({
         dataIndex: 'updatedAt',
         key: 'updatedAt',
         width: 180,
+        className: 'tabular-nums',
         render: (_value, record) =>
           formatDateTime(record.updatedAt ?? record.createdAt),
       },
@@ -164,11 +166,17 @@ export function ValueAliasTable({
       <div ref={shellRef} className="module-table-shell" style={shellStyle}>
         <Table<ValueAliasRecord>
           rowKey={(record) => String(record.id)}
+          size="small"
+          bordered
           columns={columns}
           dataSource={records}
           loading={isLoading || isFetching}
           pagination={false}
-          locale={{ emptyText: t('valueAlias.empty') }}
+          locale={{
+            emptyText: (
+              <EmptyState type="no-data" title={t('valueAlias.empty')} />
+            ),
+          }}
           scroll={{ x: 'max-content', y: scrollY }}
         />
       </div>

@@ -207,9 +207,11 @@ export function SalesReturnSourceImportAction({ refreshModuleQueries }: Props) {
         {t('modules.pages.salesReturn.sourceImport.action')}
       </Button>
       <Modal
+        centered
         open={open}
         title={t('modules.pages.salesReturn.sourceImport.title')}
-        width={960}
+        width="min(960px, calc(100vw - 32px))"
+        styles={{ body: { maxHeight: 'min(72dvh, 640px)', overflowY: 'auto' } }}
         onCancel={handleClose}
         onOk={() => {
           void handleConfirm()

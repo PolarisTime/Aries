@@ -20,6 +20,7 @@ import {
 import { hasFilterValue } from '@/views/modules/components/module-filter-summary-items'
 import {
   buildNextFilters,
+  isBlurTargetSkippingTextCommit,
   normalizeFilters,
 } from '@/views/modules/components/module-filter-utils'
 import { ModuleFilterChip, ModuleQuickFilterChip } from './ModuleFilterChip'
@@ -325,6 +326,7 @@ export function ModuleFilterToolbar({
         value={asString(filters[key])}
         onChange={(event) => onUpdateFilter(key, event.target.value)}
         onBlur={(event) => {
+          if (isBlurTargetSkippingTextCommit(event.relatedTarget)) return
           if (event.target.value.trim() === committedValue.trim()) return
           commitTextFilter(key, event.target.value)
         }}
@@ -437,7 +439,14 @@ export function ModuleFilterToolbar({
         {visibleFields}
         {hasTailActions ? (
           <div className="module-filter-tail-actions">
-            {showResetButton ? <ModuleResetButton onClick={onReset} /> : null}
+            {showResetButton ? (
+              <span
+                className="inline-flex"
+                onMouseDown={(event) => event.preventDefault()}
+              >
+                <ModuleResetButton onClick={onReset} />
+              </span>
+            ) : null}
             {showSubmitButton ? (
               <Button
                 className="module-filter-submit-button"

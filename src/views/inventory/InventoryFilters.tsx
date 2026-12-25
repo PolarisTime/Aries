@@ -61,7 +61,6 @@ export function InventoryBalancesFilters({
                 }
                 placeholder={t('inventory.filters.balanceKeywordPlaceholder')}
                 onChange={(event) => onKeywordInputChange(event.target.value)}
-                onBlur={(event) => onKeywordCommit(event.target.value)}
                 onPressEnter={(event) =>
                   onKeywordCommit(event.currentTarget.value)
                 }
@@ -90,6 +89,7 @@ export function InventoryBalancesFilters({
         </div>
         <FilterActions
           onReset={onReset}
+          onSearch={() => onKeywordCommit(keywordInput)}
           onRefresh={onRefresh}
           refreshing={refreshing}
         />
@@ -163,7 +163,6 @@ export function InventoryTransactionsFilters({
                   'inventory.filters.transactionKeywordPlaceholder',
                 )}
                 onChange={(event) => onKeywordInputChange(event.target.value)}
-                onBlur={(event) => onKeywordCommit(event.target.value)}
                 onPressEnter={(event) =>
                   onKeywordCommit(event.currentTarget.value)
                 }
@@ -222,6 +221,7 @@ export function InventoryTransactionsFilters({
         </div>
         <FilterActions
           onReset={onReset}
+          onSearch={() => onKeywordCommit(keywordInput)}
           onRefresh={onRefresh}
           refreshing={refreshing}
         />
@@ -232,10 +232,12 @@ export function InventoryTransactionsFilters({
 
 function FilterActions({
   onReset,
+  onSearch,
   onRefresh,
   refreshing,
 }: {
   onReset: () => void
+  onSearch: () => void
   onRefresh: () => void
   refreshing: boolean
 }) {
@@ -243,6 +245,14 @@ function FilterActions({
   return (
     <div className="module-filter-top-actions module-filter-top-actions--inline finance-filter-actions">
       <ModuleResetButton onClick={onReset} />
+      <Button
+        color="primary"
+        variant="filled"
+        icon={<SearchOutlined />}
+        onClick={onSearch}
+      >
+        {t('common.search')}
+      </Button>
       <Tooltip title={t('common.refresh')}>
         <span>
           <Button

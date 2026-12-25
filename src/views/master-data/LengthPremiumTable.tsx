@@ -4,6 +4,7 @@ import type { ColumnsType } from 'antd/es/table'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { LengthPremiumRecord } from '@/api/master/length-premiums'
+import { EmptyState } from '@/components/EmptyState'
 import { StatusTag } from '@/components/StatusTag'
 import { TableActions } from '@/components/TableActions'
 import { formatDateTime } from '@/utils/formatters'
@@ -66,6 +67,8 @@ export function LengthPremiumTable({
         dataIndex: 'premium',
         key: 'premium',
         width: 150,
+        align: 'right',
+        className: 'tabular-nums',
         // 正负号由 formatPremium 统一给出：列、测试共用一个口径，不在渲染处另写算式。
         render: (_value, record) => formatPremium(record.premium),
       },
@@ -74,6 +77,8 @@ export function LengthPremiumTable({
         dataIndex: 'sortOrder',
         key: 'sortOrder',
         width: 100,
+        align: 'right',
+        className: 'tabular-nums',
       },
       {
         title: t('lengthPremium.status'),
@@ -105,6 +110,7 @@ export function LengthPremiumTable({
         dataIndex: 'updatedAt',
         key: 'updatedAt',
         width: 180,
+        className: 'tabular-nums',
         render: (_value, record) =>
           formatDateTime(record.updatedAt ?? record.createdAt),
       },
@@ -176,11 +182,17 @@ export function LengthPremiumTable({
       <div ref={shellRef} className="module-table-shell" style={shellStyle}>
         <Table<LengthPremiumRecord>
           rowKey={(record) => String(record.id)}
+          size="small"
+          bordered
           columns={columns}
           dataSource={records}
           loading={isLoading || isFetching}
           pagination={false}
-          locale={{ emptyText: t('lengthPremium.empty') }}
+          locale={{
+            emptyText: (
+              <EmptyState type="no-data" title={t('lengthPremium.empty')} />
+            ),
+          }}
           scroll={{ x: 'max-content', y: scrollY }}
         />
       </div>

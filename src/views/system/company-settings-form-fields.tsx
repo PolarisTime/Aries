@@ -1,6 +1,16 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import type { FormListFieldData, TableColumnsType } from 'antd'
-import { Button, Col, Empty, Form, Input, Row, Select, Table } from 'antd'
+import {
+  Button,
+  Col,
+  Empty,
+  Form,
+  Input,
+  Popconfirm,
+  Row,
+  Select,
+  Table,
+} from 'antd'
 import type { ReactNode } from 'react'
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -248,17 +258,24 @@ export function SettlementAccountsTable({
       align: 'center',
       fixed: 'right',
       render: (_, field) => (
-        <Button
-          danger
-          type="text"
-          size="small"
-          icon={<DeleteOutlined />}
-          aria-label={t('common.delete')}
-          onClick={() => {
+        <Popconfirm
+          title={t('priceCompare.sheet.contextMenu.removeRowTitle')}
+          okText={t('common.confirm')}
+          cancelText={t('common.cancel')}
+          okButtonProps={{ danger: true }}
+          onConfirm={() => {
             removeFieldRef.current?.(field.name)
             onChange()
           }}
-        />
+        >
+          <Button
+            danger
+            type="text"
+            size="small"
+            icon={<DeleteOutlined />}
+            aria-label={t('common.delete')}
+          />
+        </Popconfirm>
       ),
     },
   ]
@@ -307,6 +324,7 @@ export function SettlementAccountsTable({
           >
             <div className="company-settings-bank-section">
               <Table
+                bordered
                 size="small"
                 rowKey="key"
                 columns={resizableColumns}

@@ -12,7 +12,6 @@ import {
   Button,
   Card,
   DatePicker,
-  Empty,
   Input,
   Select,
   Statistic,
@@ -37,6 +36,7 @@ import {
 } from '@/api/finance/cash-ledger'
 import { AppProPage } from '@/components/AppProPage'
 import { formatDocumentReferenceText } from '@/components/document-reference/document-reference-utils'
+import { EmptyState } from '@/components/EmptyState'
 import { ModuleResetButton } from '@/components/ModuleResetButton'
 import { QUERY_KEYS } from '@/constants/query-keys'
 import { useColumnResizing } from '@/hooks/useColumnResizing'
@@ -55,24 +55,17 @@ import {
   cashLedgerReducer,
   createInitialLedgerState,
 } from '@/views/finance/cash-ledger-state'
+import {
+  COUNTERPARTY_TYPE_LABELS,
+  FLOW_TYPE_LABEL_KEYS,
+  formatCashLedgerFlowType,
+  formatCounterpartyType,
+} from '@/views/finance/finance-overview-support'
 import { sumColumnWidths } from '@/views/modules/components/business-grid-table-utils'
 import { ModuleTablePagination } from '@/views/modules/components/ModuleTablePagination'
 import { useTableBodyScrollY } from '@/views/modules/components/use-table-body-scroll-y'
 
 const EMPTY_OVERVIEW_ITEMS: ModuleOverviewItem[] = []
-
-const COUNTERPARTY_TYPE_LABELS: Record<string, string> = {
-  客户: 'financeDetail.counterpartyCustomer',
-  供应商: 'financeDetail.counterpartySupplier',
-  物流商: 'financeDetail.counterpartyCarrier',
-}
-
-const FLOW_TYPE_LABEL_KEYS: Record<CashLedgerFlowType, string> = {
-  RECEIPT: 'financeDetail.flowReceipt',
-  PAYMENT: 'financeDetail.flowPayment',
-  PAYMENT_REVERSAL: 'financeDetail.flowPaymentReversal',
-  RECEIPT_REVERSAL: 'financeDetail.flowReceiptReversal',
-}
 
 const PURPOSE_LABEL_KEYS: Record<string, string> = {
   CUSTOMER_STATEMENT_SETTLEMENT:
@@ -115,29 +108,29 @@ interface CashLedgerSummaryCardItem {
 
 function buildSummaryItems(
   t: TFunction,
-  summary: CashLedgerSummary,
+  summary: CashLedgerSummary | undefined,
   formatCellValue: FormatCellValue,
 ): CashLedgerSummaryCardItem[] {
   return [
     {
       key: 'openingBalance',
       label: t('financeDetail.openingBalance'),
-      displayValue: formatAmount(formatCellValue, summary.openingBalance),
+      displayValue: formatAmount(formatCellValue, summary?.openingBalance),
     },
     {
       key: 'periodIncome',
       label: t('financeDetail.periodIncome'),
-      displayValue: formatAmount(formatCellValue, summary.periodIncome),
+      displayValue: formatAmount(formatCellValue, summary?.periodIncome),
     },
     {
       key: 'periodExpense',
       label: t('financeDetail.periodExpense'),
-      displayValue: formatAmount(formatCellValue, summary.periodExpense),
+      displayValue: formatAmount(formatCellValue, summary?.periodExpense),
     },
     {
       key: 'closingBalance',
       label: t('financeDetail.closingBalance'),
-      displayValue: formatAmount(formatCellValue, summary.closingBalance),
+      displayValue: formatAmount(formatCellValue, summary?.closingBalance),
     },
   ]
 }
@@ -159,8 +152,7 @@ function buildColumns(
       title: t('financeDetail.colFlowType'),
       dataIndex: 'flowType',
       width: 120,
-      render: (value: CashLedgerFlowType) =>
-        FLOW_TYPE_LABEL_KEYS[value] ? t(FLOW_TYPE_LABEL_KEYS[value]) : value,
+      render: (value: CashLedgerFlowType) => formatCashLedgerFlowType(t, value),
     },
     {
       title: t('financeDetail.colDocumentNo'),
@@ -175,7 +167,7 @@ function buildColumns(
       title: t('financeDetail.colCounterpartyType'),
       dataIndex: 'counterpartyType',
       width: 110,
-      render: displayText,
+      render: (value: unknown) => formatCounterpartyType(t, value, '-'),
     },
     {
       title: t('financeDetail.colCounterpartyName'),
@@ -368,12 +360,6 @@ function CashLedgerWorkspace({ model }: { model: CashLedgerWorkspaceModel }) {
                           value: event.target.value,
                         })
                       }}
-                      onBlur={(event) =>
-                        model.dispatch({
-                          type: 'keyword-committed',
-                          value: event.target.value,
-                        })
-                      }
                       onPressEnter={(event) =>
                         model.dispatch({
                           type: 'keyword-committed',
@@ -461,6 +447,19 @@ function CashLedgerWorkspace({ model }: { model: CashLedgerWorkspaceModel }) {
                   }}
                 />
                 <Button
+                  color="primary"
+                  variant="filled"
+                  icon={<SearchOutlined />}
+                  onClick={() =>
+                    model.dispatch({
+                      type: 'keyword-committed',
+                      value: model.state.keywordInput,
+                    })
+                  }
+                >
+                  {t('common.search')}
+                </Button>
+                <Button
                   aria-controls="cash-ledger-advanced-filters"
                   aria-expanded={advancedFiltersOpen}
                   icon={<FilterOutlined />}
@@ -523,7 +522,7 @@ function CashLedgerWorkspace({ model }: { model: CashLedgerWorkspaceModel }) {
             />
           ) : null}
 
-          {model.summary && !model.isError ? (
+          {model.queryEnabled && !model.isError ? (
             <section className="finance-overview-summary">
               {buildSummaryItems(t, model.summary, model.formatCellValue).map(
                 (item) => (
@@ -535,6 +534,7 @@ function CashLedgerWorkspace({ model }: { model: CashLedgerWorkspaceModel }) {
                     <Statistic
                       title={item.label}
                       value={item.displayValue}
+                      loading={!model.summary && model.isFetching}
                       formatter={() => item.displayValue}
                     />
                   </Card>
@@ -565,6 +565,7 @@ function CashLedgerWorkspace({ model }: { model: CashLedgerWorkspaceModel }) {
               <Table
                 rowKey="key"
                 size="small"
+                bordered
                 columns={model.columns}
                 components={model.components}
                 dataSource={model.rows}
@@ -574,15 +575,14 @@ function CashLedgerWorkspace({ model }: { model: CashLedgerWorkspaceModel }) {
                   y: scrollY,
                 }}
                 locale={{
-                  emptyText: model.queryEnabled ? (
-                    <Empty
-                      image={Empty.PRESENTED_IMAGE_SIMPLE}
-                      description={t('financeDetail.empty')}
-                    />
-                  ) : (
-                    <Empty
-                      image={Empty.PRESENTED_IMAGE_SIMPLE}
-                      description={t('financeDetail.selectSettlementCompany')}
+                  emptyText: (
+                    <EmptyState
+                      type="no-data"
+                      title={
+                        model.queryEnabled
+                          ? t('financeDetail.empty')
+                          : t('financeDetail.selectSettlementCompany')
+                      }
                     />
                   ),
                 }}

@@ -385,6 +385,7 @@ export function UserAccountTableCard({
       </div>
       <div className="surface-panel__body">
         <Table<UserAccountResponse>
+          bordered
           rowKey="id"
           size="small"
           columns={columns}

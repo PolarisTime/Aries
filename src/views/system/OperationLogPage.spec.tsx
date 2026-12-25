@@ -302,4 +302,46 @@ describe('操作日志页（重做版）', () => {
       container.querySelectorAll('tbody .ant-tag-filled').length,
     ).toBeGreaterThanOrEqual(2)
   })
+
+  it('表格带 bordered 且中间结果列不设 fixed:right 避免遮挡后续列', async () => {
+    await render()
+
+    expect(container.querySelector('.ant-table-bordered')).not.toBeNull()
+    const headers = Array.from(container.querySelectorAll('thead th'))
+    const resultHeader = headers.find((th) =>
+      (th.textContent ?? '').includes(
+        i18n.t('modules.pages.operationLog.result'),
+      ),
+    )
+    expect(resultHeader).toBeTruthy()
+    expect(resultHeader?.className).not.toContain('ant-table-cell-fix-right')
+    expect(resultHeader?.className).not.toContain('ant-table-cell-fix-end')
+  })
+
+  it('日志查询失败时渲染错误 Alert 与重试按钮且不渲染空表格，点重试可恢复', async () => {
+    api.fetchOperationLogs.mockRejectedValueOnce(new Error('服务暂时不可用'))
+    await render()
+
+    const alert = container.querySelector('.ant-alert-error')
+    expect(alert).not.toBeNull()
+    expect(alert?.textContent).toContain(i18n.t('emptyState.error.title'))
+    expect(alert?.textContent).toContain('服务暂时不可用')
+    expect(container.querySelector('.oplog-table')).toBeNull()
+
+    const retryButton = Array.from(
+      alert?.querySelectorAll('button') ?? [],
+    ).find((button) =>
+      (button.textContent ?? '')
+        .replace(/\s+/g, '')
+        .includes(i18n.t('common.retry')),
+    )
+    expect(retryButton).toBeTruthy()
+
+    api.fetchOperationLogs.mockResolvedValueOnce(pageResponse)
+    await click(retryButton)
+    await flush()
+
+    expect(container.querySelector('.ant-alert-error')).toBeNull()
+    expect(container.querySelector('.oplog-table')).not.toBeNull()
+  })
 })

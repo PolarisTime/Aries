@@ -19,6 +19,10 @@ const feedback = vi.hoisted(() => ({
     error: vi.fn(),
     info: vi.fn(),
   },
+  modal: {
+    confirm: vi.fn(),
+    info: vi.fn(),
+  },
 }))
 
 const dndCapture = vi.hoisted(() => ({
@@ -144,6 +148,8 @@ describe('提货清单浮层：跨组拖拽提示、DragOverlay 与右键移至�
     feedback.message.warning.mockReset()
     feedback.message.error.mockReset()
     feedback.message.info.mockReset()
+    feedback.modal.confirm.mockReset()
+    feedback.modal.info.mockReset()
 
     container = document.createElement('div')
     document.body.appendChild(container)
@@ -174,7 +180,7 @@ describe('提货清单浮层：跨组拖拽提示、DragOverlay 与右键移至�
     }
   }
 
-  async function renderOverlay() {
+  async function renderOverlay(onClose: () => void = () => {}) {
     await act(async () => {
       root.render(
         createElement(
@@ -183,7 +189,7 @@ describe('提货清单浮层：跨组拖拽提示、DragOverlay 与右键移至�
           createElement(PurchaseOrderPickupListOverlay, {
             open: true,
             orderIds: ['po-1'],
-            onClose: () => {},
+            onClose,
           }),
         ),
       )
@@ -332,5 +338,31 @@ describe('提货清单浮层：跨组拖拽提示、DragOverlay 与右键移至�
     expect(groups[1]?.querySelectorAll('.ant-table-row')).toHaveLength(2)
     expect(feedback.message.success).toHaveBeenCalledWith('已移至分组 2')
     expect(groupDragId('g2')).toBe('pickup-group:g2')
+  })
+
+  it('有自定义分组草稿时关闭弹层会触发未保存确认，确认后才关闭', async () => {
+    const onClose = vi.fn()
+    await renderOverlay(onClose)
+    await splitIntoTwoGroupsByWarehouse()
+
+    const closeBtn = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('button'),
+    ).find((button) => button.textContent?.replace(/\s+/g, '') === '关闭')
+    expect(closeBtn).toBeDefined()
+
+    act(() => {
+      closeBtn?.click()
+    })
+
+    expect(onClose).not.toHaveBeenCalled()
+    expect(feedback.modal.confirm).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      const confirmArg = feedback.modal.confirm.mock.calls[0]?.[0] as
+        | { onOk?: () => void }
+        | undefined
+      confirmArg?.onOk?.()
+    })
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })

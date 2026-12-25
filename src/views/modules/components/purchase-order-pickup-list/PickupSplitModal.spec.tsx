@@ -174,4 +174,18 @@ describe('PickupSplitModal', () => {
     })
     expect(props.onConfirm).toHaveBeenCalledWith(4)
   })
+
+  it('在输入框按回车键直接提交有效拆分件数', async () => {
+    const props = render()
+    await flush()
+    const input = document.querySelector(
+      '.purchase-pickup-list-split-piece-count input',
+    ) as HTMLInputElement
+    act(() => {
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      )
+    })
+    expect(props.onConfirm).toHaveBeenCalledWith(4)
+  })
 })

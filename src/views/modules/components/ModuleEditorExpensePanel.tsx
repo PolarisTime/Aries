@@ -39,6 +39,7 @@ interface Props {
   onCreateExpense: (name: string) => Promise<CreatedExpenseMaterial | undefined>
   onExpenseAddItem: () => void
   onExpenseDelete: (index: number) => void
+  onExpenseDeleteSelected?: () => void
   /** 附加费用行序变化(整行长按拖动 / 键盘 Alt+↑↓)。 */
   onExpenseReorder: (nextRowKeys: string[]) => void
   /** 附加费用行 key(顺序与 expenseItems 一致)。 */
@@ -59,6 +60,7 @@ export function ModuleEditorExpensePanel({
   onCreateExpense,
   onExpenseAddItem,
   onExpenseDelete,
+  onExpenseDeleteSelected,
   onExpenseReorder,
   expenseRowKeys,
   footerActions,
@@ -82,28 +84,30 @@ export function ModuleEditorExpensePanel({
             {t('modules.itemsSection.addExpense')}
           </Button>
           {expenseSelectedItemIds.length ? (
-            <button
-              type="button"
-              className="text-red-500 hover:text-red-700"
+            <Button
+              type="link"
+              danger
+              size="small"
               onClick={() => {
-                // 先建索引再删除，避免循环内反复线性查找费用项下标。
-                const expenseItemIndexById = new Map(
-                  expenseItems.map((item, index) => [item.id, index] as const),
-                )
-                for (const id of expenseSelectedItemIds) {
-                  const index = expenseItemIndexById.get(id)
-                  if (index != null) {
-                    onExpenseDelete(index)
-                  }
+                if (onExpenseDeleteSelected) {
+                  onExpenseDeleteSelected()
+                  return
                 }
-                for (const id of expenseSelectedItemIds) {
-                  onExpenseSelectedChange(id, false)
+                // 兼容仅传入单项删除的独立测试调用：按稳定行 key 定位下标并降序删除。
+                const selectedKeySet = new Set(expenseSelectedItemIds)
+                const indicesToDelete = expenseRowKeys
+                  .map((key, index) => (selectedKeySet.has(key) ? index : -1))
+                  .filter((index) => index >= 0)
+                  .sort((a, b) => b - a)
+                for (const index of indicesToDelete) {
+                  onExpenseDelete(index)
                 }
+                onExpenseSelectAll(false)
               }}
             >
               {t('modules.expense.removeSelected')} (
               {expenseSelectedItemIds.length})
-            </button>
+            </Button>
           ) : null}
           <ExpenseItemsSummaryBar
             count={expenseItems.length}

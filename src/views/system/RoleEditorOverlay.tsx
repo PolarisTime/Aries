@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Form, Input, Skeleton, Tag } from 'antd'
+import { Alert, Button, Form, Input, Skeleton, Tag } from 'antd'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { listPermissions } from '@/api/system/permissions'
@@ -292,6 +292,11 @@ export function RoleEditorOverlay({
             <RolePermissionSection
               permissionsReady={permissionsReady}
               failed={roleQuery.isError}
+              error={roleQuery.error}
+              retrying={roleQuery.isFetching}
+              onRetry={() => {
+                void roleQuery.refetch()
+              }}
               selected={effectivePermissions}
               wildcard={wildcard}
               onChange={setEditedPermissions}
@@ -316,12 +321,18 @@ export function RoleEditorOverlay({
 function RolePermissionSection({
   permissionsReady,
   failed,
+  error,
+  retrying,
+  onRetry,
   selected,
   wildcard,
   onChange,
 }: {
   permissionsReady: boolean
   failed: boolean
+  error: unknown
+  retrying: boolean
+  onRetry: () => void
   selected: string[]
   wildcard: boolean
   onChange: (next: string[]) => void
@@ -338,7 +349,25 @@ function RolePermissionSection({
         type="error"
         showIcon
         title={t('system.role.loadFailed')}
-        description={t('system.role.permissionsSaveFailed')}
+        description={
+          error instanceof Error && error.message.trim()
+            ? error.message.trim()
+            : t('result.error.subTitle')
+        }
+        action={
+          <Button
+            size="small"
+            loading={retrying}
+            onClick={() => {
+              onRetry()
+              if (catalogQuery.isError) {
+                void catalogQuery.refetch()
+              }
+            }}
+          >
+            {t('common.retry')}
+          </Button>
+        }
       />
     ) : (
       <Skeleton active paragraph={{ rows: 8 }} />

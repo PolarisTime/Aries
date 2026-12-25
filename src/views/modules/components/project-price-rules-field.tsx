@@ -7,6 +7,7 @@ import {
   Form,
   Input,
   InputNumber,
+  Popconfirm,
   Select,
   Table,
   Typography,
@@ -120,7 +121,10 @@ interface Props {
  * <p>新建项目时没有 id：此时只给一条提示，不渲染表格（避免填了半天却无处提交）。</p>
  */
 export function ProjectPriceRulesField({ projectId, disabled, label }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const isEnglish = (i18n.resolvedLanguage ?? i18n.language ?? '')
+    .toLowerCase()
+    .startsWith('en')
   const queryClient = useQueryClient()
   const editorSession = useOptionalEditorSession()
   const parentForm = Form.useFormInstance()
@@ -313,9 +317,12 @@ export function ProjectPriceRulesField({ projectId, disabled, label }: Props) {
       title: t('priceRule.amount'),
       dataIndex: 'amount',
       width: 150,
+      align: 'right',
+      className: 'tabular-nums',
       render: (_value, rule) => (
         <InputNumber
           aria-label={`${t('priceRule.amount')} ${rule.name || rule.key}`}
+          className="tabular-nums"
           disabled={disabled}
           min={0}
           onChange={(value) =>
@@ -332,6 +339,7 @@ export function ProjectPriceRulesField({ projectId, disabled, label }: Props) {
     {
       title: t('priceRule.remark'),
       dataIndex: 'remark',
+      width: 180,
       render: (_value, rule) => (
         <Input
           aria-label={`${t('priceRule.remark')} ${rule.name || rule.key}`}
@@ -346,19 +354,35 @@ export function ProjectPriceRulesField({ projectId, disabled, label }: Props) {
       ),
     },
     {
-      title: '',
+      title: t('common.actions'),
       key: 'actions',
       width: 64,
       align: 'center',
       render: (_value, rule) => (
-        <Button
-          aria-label={`${t('priceRule.remove')} ${rule.name || rule.key}`}
-          danger
+        <Popconfirm
           disabled={disabled}
-          icon={<DeleteOutlined />}
-          onClick={() => removeRule(rule.key)}
-          type="text"
-        />
+          title={
+            rule.name.trim()
+              ? isEnglish
+                ? `${t('priceRule.remove')} (${rule.name.trim()})?`
+                : `${t('priceRule.remove')}（${rule.name.trim()}）？`
+              : isEnglish
+                ? `${t('priceRule.remove')}?`
+                : `${t('priceRule.remove')}？`
+          }
+          okText={t('common.delete')}
+          cancelText={t('common.cancel')}
+          okButtonProps={{ danger: true }}
+          onConfirm={() => removeRule(rule.key)}
+        >
+          <Button
+            aria-label={`${t('priceRule.remove')} ${rule.name || rule.key}`}
+            danger
+            disabled={disabled}
+            icon={<DeleteOutlined />}
+            type="text"
+          />
+        </Popconfirm>
       ),
     },
   ]
@@ -372,11 +396,13 @@ export function ProjectPriceRulesField({ projectId, disabled, label }: Props) {
       vertical
     >
       <Table<DraftRule>
+        bordered
         columns={columns}
         dataSource={rules}
         loading={loading}
         pagination={false}
         rowKey="key"
+        scroll={{ x: 720 }}
         size="small"
         locale={{
           emptyText: (

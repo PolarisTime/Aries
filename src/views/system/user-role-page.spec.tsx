@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import i18n from 'i18next'
 import { act, createElement, type ReactElement } from 'react'
@@ -31,6 +33,7 @@ const api = vi.hoisted(() => ({
   getRole: vi.fn(),
   getUserRoles: vi.fn(),
   listPermissions: vi.fn(),
+  modalConfirm: vi.fn(),
 }))
 
 vi.mock('@/api/system/roles', () => ({
@@ -59,7 +62,7 @@ vi.mock('@/utils/antd-app', () => ({
     info: vi.fn(),
     warning: vi.fn(),
   },
-  modal: { confirm: vi.fn() },
+  modal: { confirm: api.modalConfirm },
 }))
 
 import { ModalFooterActions } from './modal-footer-actions'
@@ -68,6 +71,7 @@ import { RolePermissionOverlay } from './RolePermissionOverlay'
 import { RoleTableCard } from './RoleTableCard'
 import { UserAccountEditorModal } from './UserAccountEditorModal'
 import { UserAccountTableCard } from './UserAccountTableCard'
+import { UserRoleAssignmentModal } from './UserRoleAssignmentModal'
 
 /** 取 zh-CN 文案：断言一律走 i18n 取值，不硬编码中文串。 */
 const t = (key: string, options?: Record<string, unknown>) =>
@@ -712,8 +716,8 @@ describe('用户账号 / 角色管理 两页 UI 与交互契约', () => {
     expect(notice?.textContent).toContain('保留')
   })
 
-  it('角色沉浸页：来源权限加载失败时禁止保存（否则会把该角色授权清空）', async () => {
-    api.getRole.mockRejectedValue(new Error('boom'))
+  it('角色沉浸页：来源权限加载失败时禁止保存、不误报保存失败且点重试可恢复', async () => {
+    api.getRole.mockRejectedValueOnce(new Error('boom'))
     await render(
       createElement(RoleEditorOverlay, {
         open: true,
@@ -733,10 +737,151 @@ describe('用户账号 / 角色管理 两页 UI 与交互契约', () => {
     expect(saveButton).toBeTruthy()
     expect(saveButton?.disabled).toBe(true)
 
-    // 权限卡直接给出错误提示，而不是永远转骨架屏
-    expect(normalize(document.body.textContent)).toContain(
-      t('system.role.loadFailed'),
+    // 权限卡直接给出错误提示，而不是永远转骨架屏，且不再误报「保存权限失败」
+    const bodyText = normalize(document.body.textContent)
+    expect(bodyText).toContain(t('system.role.loadFailed'))
+    expect(bodyText).not.toContain(t('system.role.permissionsSaveFailed'))
+
+    const retryButton = buttonByText(t('common.retry'))
+    expect(retryButton).toBeTruthy()
+    api.getRole.mockResolvedValueOnce({
+      ...ROLE,
+      permissions: ['sales-orders:read'],
+    })
+    await click(retryButton)
+    await flush()
+
+    expect(buttonByText(t('common.save'))?.disabled).toBe(false)
+    expect(document.querySelector('.perm-matrix-shell')).toBeTruthy()
+  })
+
+  it('独立「配置权限」页：加载失败时不误报保存失败且提供重试恢复', async () => {
+    api.getRole.mockRejectedValueOnce(new Error('network error'))
+    await render(
+      createElement(RolePermissionOverlay, {
+        role: ROLE,
+        saving: false,
+        onSave: () => {},
+        onClose: () => {},
+      }),
     )
+
+    const bodyText = normalize(document.body.textContent)
+    expect(bodyText).toContain(t('system.role.loadFailed'))
+    expect(bodyText).not.toContain(t('system.role.permissionsSaveFailed'))
+    expect(buttonByText(t('common.save'))?.disabled).toBe(true)
+
+    const retryButton = buttonByText(t('common.retry'))
+    expect(retryButton).toBeTruthy()
+    api.getRole.mockResolvedValueOnce({
+      ...ROLE,
+      permissions: ['sales-orders:read'],
+    })
+    await click(retryButton)
+    await flush()
+
+    expect(buttonByText(t('common.save'))?.disabled).toBe(false)
+    expect(document.querySelector('.perm-matrix-shell')).toBeTruthy()
+  })
+
+  it('用户账号与角色管理表格均带 bordered，编辑用户弹窗使用 centered', async () => {
+    await renderUserTable({ users: [makeUser()] })
+    expect(container.querySelector('.ant-table-bordered')).toBeTruthy()
+
+    await renderRoleTable([ROLE])
+    expect(container.querySelector('.ant-table-bordered')).toBeTruthy()
+
+    await render(
+      createElement(UserAccountEditorModal, {
+        open: true,
+        user: null,
+        saving: false,
+        onSave: () => {},
+        onClose: () => {},
+      }),
+    )
+    expect(document.querySelector('.ant-modal-centered')).toBeTruthy()
+  })
+
+  it('分配角色弹窗：存在未保存改动时关闭触发二次确认，无改动或改回原值直接关闭', async () => {
+    const onClose = vi.fn()
+    await render(
+      createElement(UserRoleAssignmentModal, {
+        user: makeUser(),
+        onSaved: () => {},
+        onClose,
+      }),
+    )
+
+    expect(document.querySelector('.ant-modal-centered')).toBeTruthy()
+
+    // 未做任何改动：点取消直接关闭，不弹确认
+    await click(buttonByText(t('common.cancel')))
+    await flush()
+    expect(api.modalConfirm).not.toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalledTimes(1)
+
+    onClose.mockClear()
+
+    // 取消勾选 r1 → 产生未保存改动
+    const roleCheckbox = document.querySelector<HTMLInputElement>(
+      '.user-role-card input[type="checkbox"]',
+    )
+    expect(roleCheckbox).toBeTruthy()
+    await click(roleCheckbox)
+    await flush()
+
+    // 点取消 → 触发未保存修改确认框，未立即关闭
+    await click(buttonByText(t('common.cancel')))
+    await flush()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(api.modalConfirm).toHaveBeenCalledTimes(1)
+    expect(api.modalConfirm.mock.calls[0]?.[0]).toMatchObject({
+      title: t('common.unsavedChangesTitle'),
+      okText: t('common.discardChanges'),
+    })
+
+    // 确认放弃后关闭
+    act(() => {
+      api.modalConfirm.mock.calls[0]?.[0]?.onOk?.()
+    })
+    expect(onClose).toHaveBeenCalledTimes(1)
+
+    // 再次勾回原值 r1 → 不再视为脏数据
+    onClose.mockClear()
+    api.modalConfirm.mockClear()
+    await click(roleCheckbox)
+    await flush()
+    await click(buttonByText(t('common.cancel')))
+    await flush()
+    expect(api.modalConfirm).not.toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('CSS 契约：user-role-page.css 使用 AntD v6 .ant-collapse-body 且弹层 body 可滚动，oplog-summary 不裁剪', () => {
+    const userRoleCss = readFileSync(
+      resolve(process.cwd(), 'src/views/system/user-role-page.css'),
+      'utf8',
+    )
+    expect(userRoleCss).not.toContain('.ant-collapse-content-box')
+    expect(userRoleCss).toContain(
+      '.user-role-selection__preview .ant-collapse-body',
+    )
+    expect(userRoleCss).toMatch(
+      /\.user-role-modal \.ant-modal-body\s*\{[^}]*max-height:\s*min\(70dvh,\s*640px\)/,
+    )
+    expect(userRoleCss).toMatch(
+      /\.user-role-modal \.ant-modal-body\s*\{[^}]*overflow-y:\s*auto/,
+    )
+
+    const opLogCss = readFileSync(
+      resolve(process.cwd(), 'src/views/system/operation-log-page.css'),
+      'utf8',
+    )
+    expect(opLogCss).toMatch(
+      /\.oplog-summary\s*\{[^}]*min-height:\s*96px;[^}]*height:\s*auto;/,
+    )
+    expect(opLogCss).not.toMatch(/\.oplog-summary\s*\{[^}]*overflow:\s*hidden/)
   })
 
   it('弹层底栏：取消在左、主按钮在右，且主按钮文案可覆盖', async () => {

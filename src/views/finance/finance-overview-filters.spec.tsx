@@ -172,4 +172,35 @@ describe('FinanceOverviewFilters 渲染冒烟', () => {
     expect(container.querySelector('[aria-label="往来类型"]')).toBeTruthy()
     expect(props.dispatch).not.toHaveBeenCalled()
   })
+
+  it('失焦不自动提交关键字避免与重置竞态，点击搜索按钮提交关键字', () => {
+    const props = renderFilters({
+      state: { ...createInitialState(), keywordInput: '客户B' },
+    })
+    expect(container.querySelector('.module-filter-row')).toBeTruthy()
+
+    const keywordInput = container.querySelector<HTMLInputElement>(
+      'input[aria-label="往来方"]',
+    )
+    act(() => {
+      keywordInput?.dispatchEvent(new FocusEvent('blur', { bubbles: true }))
+    })
+    expect(props.dispatch).not.toHaveBeenCalled()
+
+    const searchButton = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent?.replace(/\s/g, '') === '搜索',
+    )
+    expect(searchButton).toBeTruthy()
+    act(() => {
+      searchButton?.click()
+    })
+    expect(props.dispatch).toHaveBeenCalledWith({
+      type: 'update',
+      values: {
+        keywordInput: '客户B',
+        keyword: '客户B',
+        page: 1,
+      },
+    })
+  })
 })

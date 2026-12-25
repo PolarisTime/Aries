@@ -186,4 +186,44 @@ describe('行情同步页重做契约', () => {
       expect(source).not.toMatch(/price-compare-head/)
     }
   })
+
+  it('行尾缺口汇总单元格与表头同步吸右，防止横向滚动错位', () => {
+    const headBlock = blockOf(pageCss, '.market-sync-grid-summaryhead {')
+    const cellBlock = blockOf(pageCss, '.market-sync-grid-summary {')
+    for (const block of [headBlock, cellBlock]) {
+      expect(block).toMatch(/position:\s*sticky/)
+      expect(block).toMatch(/right:\s*0/)
+      expect(block).toMatch(/background:\s*var\(--theme-card-bg/)
+    }
+    expect(cellBlock).toMatch(/z-index:\s*1/)
+  })
+
+  it('覆盖进度条使用 AntD v6 的 .ant-progress-rail/.ant-progress-track（不含已废弃的 .ant-progress-inner）', () => {
+    expect(pageCss).not.toContain('.ant-progress-inner')
+    expect(pageCss).toContain('.ant-progress-rail')
+    expect(pageCss).toContain('.ant-progress-track')
+  })
+
+  it('移除 flex 容器上的死 grid-template-columns 规则，并在窄屏堆叠 .market-sync-action', () => {
+    const mediaBlock = pageCss.slice(pageCss.indexOf('@media'))
+    expect(mediaBlock).not.toContain('.market-sync-body')
+    expect(mediaBlock).not.toContain('.market-sync-actions')
+    expect(mediaBlock).toMatch(
+      /\.market-sync-action\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/,
+    )
+  })
+
+  it('明细抽屉加宽至 860px、表格带边框且数值列等宽右对齐', () => {
+    expect(detailSource).toMatch(/size=\{860\}/)
+    expect(detailSource).toMatch(/<Table<SteelQuote>[\s\S]*?bordered/)
+    expect(detailSource).toMatch(/className:\s*'market-sync-num-cell'/)
+    const numBlock = blockOf(pageCss, '.market-sync-num-cell .ant-tag {')
+    expect(numBlock).toMatch(/font-variant-numeric:\s*tabular-nums/)
+  })
+
+  it('数据源下拉复用已有 i18n key，不硬编码中文西本名称', () => {
+    expect(toolbarSource).not.toContain("'西本新干线'")
+    expect(toolbarSource).toContain('modules.pages.project.quoteSourceMysteel')
+    expect(toolbarSource).toContain('modules.pages.project.quoteSourceSteelx')
+  })
 })

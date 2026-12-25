@@ -65,3 +65,19 @@ export function buildNextFilters(
   nextFilters[key] = value
   return normalizeFilters(nextFilters)
 }
+
+const SKIP_TEXT_BLUR_COMMIT_SELECTOR =
+  '.module-filter-reset-button, .module-filter-submit-button, .module-filter-active-clear'
+
+/**
+ * 判断文本框失焦的去向是否为「重置 / 查询 / 清空筛选」按钮。
+ * 若是，则跳过失焦自动提交，避免点击重置前抢发一次多余查询。
+ */
+export function isBlurTargetSkippingTextCommit(
+  relatedTarget: EventTarget | null,
+): boolean {
+  return (
+    relatedTarget instanceof Element &&
+    Boolean(relatedTarget.closest(SKIP_TEXT_BLUR_COMMIT_SELECTOR))
+  )
+}

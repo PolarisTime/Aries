@@ -15,9 +15,10 @@ export function PrintTemplatePreviewModal({ open, template, onClose }: Props) {
     <Modal
       title={t('system.printTemplatePreview.title')}
       open={open}
+      centered
       onCancel={onClose}
       footer={null}
-      width={800}
+      width="min(800px, calc(100vw - 32px))"
     >
       {template && (
         <div>
@@ -36,7 +37,10 @@ export function PrintTemplatePreviewModal({ open, template, onClose }: Props) {
               maxHeight: 400,
             }}
           >
-            <pre className="m-0 text-xs whitespace-pre-wrap break-all">
+            <pre
+              className="m-0 whitespace-pre-wrap break-all"
+              style={{ fontSize: 'var(--app-font-size-xs)' }}
+            >
               {template.templateHtml ||
                 t('system.printTemplatePreview.emptyTemplate')}
             </pre>

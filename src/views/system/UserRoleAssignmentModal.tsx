@@ -5,6 +5,7 @@ import { updateUserRoles } from '@/api/system/user-roles'
 import { StatusTag } from '@/components/StatusTag'
 import { QUERY_KEYS } from '@/constants/query-keys'
 import { STATUS } from '@/constants/status-constants'
+import { useOverlayUnsavedGuard } from '@/hooks/useOverlayUnsavedGuard'
 import { useRequestError } from '@/hooks/useRequestError'
 import type { UserAccountResponse } from '@/shared/schemas'
 import { message } from '@/utils/antd-app'
@@ -63,11 +64,22 @@ export function UserRoleAssignmentModal({ user, onSaved, onClose }: Props) {
       })
       message.success(t('system.userAccount.rolesSaved'))
       onSaved()
-      onClose()
+      closeImmediately()
     },
     onError: (error: Error) =>
       showError(error, t('system.userAccount.rolesSaveFailed')),
   })
+
+  const { sentinelId, handleRequestClose, closeImmediately } =
+    useOverlayUnsavedGuard({
+      open,
+      dirty: roles.dirty,
+      saving: saveMutation.isPending,
+      moduleKey: 'user-role-assignment',
+      mode: 'edit',
+      recordId: userId || undefined,
+      onClose,
+    })
 
   const handleSubmit = () => {
     if (!user || roles.rolesUnavailable || !roles.ready) return
@@ -77,6 +89,7 @@ export function UserRoleAssignmentModal({ user, onSaved, onClose }: Props) {
   return (
     <Modal
       open={open}
+      centered
       title={t('system.userAccount.assignRolesTitle', {
         name: user?.userName || user?.loginName || '',
       })}
@@ -87,12 +100,14 @@ export function UserRoleAssignmentModal({ user, onSaved, onClose }: Props) {
           saving={saveMutation.isPending}
           submitDisabled={roles.rolesUnavailable || !roles.ready}
           onSubmit={handleSubmit}
-          onClose={onClose}
+          onClose={handleRequestClose}
         />
       }
-      onCancel={onClose}
+      onCancel={handleRequestClose}
       destroyOnHidden
+      mask={{ closable: false }}
     >
+      {open ? <span id={sentinelId} hidden aria-hidden="true" /> : null}
       {user ? (
         <UserIdentityBanner
           loginName={user.loginName}

@@ -59,23 +59,28 @@ export function SalesReturnSourceImportActionTable({
       dataIndex: 'outboundQuantity',
       width: 100,
       align: 'right',
+      className: 'tabular-nums',
     },
     {
       title: t('modules.pages.salesReturn.sourceImport.colReturnedQuantity'),
       dataIndex: 'returnedQuantity',
       width: 100,
       align: 'right',
+      className: 'tabular-nums',
     },
     {
       title: t('modules.pages.salesReturn.sourceImport.colReturnableQuantity'),
       dataIndex: 'returnableQuantity',
       width: 100,
       align: 'right',
+      className: 'tabular-nums',
     },
     {
       title: t('modules.pages.salesReturn.sourceImport.colReturnQuantity'),
       dataIndex: 'sourceSalesOutboundItemId',
       width: 160,
+      align: 'right',
+      className: 'tabular-nums',
       render: (_value, item, index) => {
         const inputId = `sales-return-quantity-${item.sourceSalesOutboundItemId}`
         const errorId = `${inputId}-error`
@@ -84,6 +89,7 @@ export function SalesReturnSourceImportActionTable({
           <div>
             <InputNumber
               id={inputId}
+              className="tabular-nums"
               min={0}
               max={item.returnableQuantity}
               precision={0}
@@ -127,12 +133,13 @@ export function SalesReturnSourceImportActionTable({
 
   return (
     <Table<SalesReturnCandidateItem>
+      bordered
       rowKey="sourceSalesOutboundItemId"
       size="small"
       columns={columns}
       dataSource={items}
       pagination={false}
-      scroll={{ y: 320 }}
+      scroll={{ x: 960, y: 320 }}
       rowSelection={{
         selectedRowKeys: selectedIds,
         onChange: (keys) => onSelectedIdsChange(keys.map(String)),

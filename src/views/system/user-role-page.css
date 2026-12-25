@@ -1022,6 +1022,11 @@
   border-bottom: 1px solid var(--theme-border-subtle);
 }
 
+.user-role-modal .ant-modal-body {
+  max-height: min(70dvh, 640px);
+  overflow-y: auto;
+}
+
 .user-role-modal .ant-modal-footer {
   padding-top: var(--space-sm);
   margin-top: var(--space-md);
@@ -1166,7 +1171,7 @@
   padding: var(--space-xs) var(--space-sm);
 }
 
-.user-role-selection__preview .ant-collapse-content-box {
+.user-role-selection__preview .ant-collapse-body {
   padding: var(--space-xs) var(--space-sm) var(--space-sm);
 }
 

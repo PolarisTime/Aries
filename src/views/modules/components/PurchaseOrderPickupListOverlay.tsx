@@ -23,6 +23,7 @@ import { rowDragActivationConstraint } from '@/components/table/row-drag/row-dra
 import { QUERY_KEYS } from '@/constants/query-keys'
 import { useColumnResizing } from '@/hooks/useColumnResizing'
 import { useColumnSettingsSupport } from '@/hooks/useColumnSettingsSupport'
+import { useOverlayUnsavedGuard } from '@/hooks/useOverlayUnsavedGuard'
 import type { EntityId } from '@/types/entity-id'
 import { formatWeight } from '@/utils/formatters'
 import { WorkspaceOverlay } from '@/views/modules/components/WorkspaceOverlay'
@@ -63,6 +64,14 @@ export function PurchaseOrderPickupListOverlay({
   })
   const draft = usePickupListDraft(data, orderIds)
   const drag = usePickupListDrag(draft)
+  const { sentinelId, handleRequestClose } = useOverlayUnsavedGuard({
+    open,
+    dirty: draft.hasCustomDraft,
+    saving: false,
+    moduleKey: 'purchase-order:pickup-list',
+    mode: 'edit',
+    onClose,
+  })
   const sensors = useSensors(
     useSensor(MouseSensor, {
       activationConstraint: rowDragActivationConstraint(),
@@ -122,9 +131,10 @@ export function PurchaseOrderPickupListOverlay({
     <WorkspaceOverlay
       title={t('modules.purchasePickupList.title', { count: orderIds.length })}
       open={open}
-      onClose={onClose}
+      onClose={handleRequestClose}
       width="min(1440px, calc(100vw - 32px))"
     >
+      {open ? <span id={sentinelId} hidden aria-hidden="true" /> : null}
       <Spin spinning={isPending || isFetching}>
         <div className="purchase-pickup-list-content">
           {isError ? (
@@ -146,7 +156,7 @@ export function PurchaseOrderPickupListOverlay({
                 canRestore={draft.hasCustomDraft}
                 summaryItems={summaryItems}
                 onAddGroup={draft.addGroup}
-                onClose={onClose}
+                onClose={handleRequestClose}
                 onGroupByWarehouse={draft.groupByWarehouse}
                 onRestore={draft.resetDraft}
               />

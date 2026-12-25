@@ -231,9 +231,7 @@ export function useSalesContractPage() {
   const handleToggleRecordSelected = (record: SalesContractResponse) => {
     setSelectedRowKeys((previous) => {
       const recordKey = String(record.id)
-      return previous.includes(recordKey)
-        ? previous.filter((key) => key !== recordKey)
-        : [...previous, recordKey]
+      return previous.includes(recordKey) ? [] : [recordKey]
     })
   }
 
@@ -285,6 +283,7 @@ export function useSalesContractPage() {
         contractNo: asString(record.contractNo),
         status: targetLabel,
       }),
+      ...(kind === 'void' ? { okButtonProps: { danger: true } } : {}),
       okText: t('common.confirm'),
       cancelText: t('common.cancel'),
       onOk: async () => {

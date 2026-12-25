@@ -216,8 +216,24 @@ export function useMarketSync() {
     placeholderData: keepPreviousData,
   })
 
-  const quotes = quotesQuery.data?.rows ?? []
-  const quoteTotal = quotesQuery.data?.total ?? 0
+  const calendarError = calendarQuery.isError
+  const calendarErrorMessage =
+    calendarError &&
+    calendarQuery.error instanceof Error &&
+    calendarQuery.error.message.trim()
+      ? calendarQuery.error.message.trim()
+      : undefined
+
+  const quotesError = quotesQuery.isError
+  const quotesErrorMessage =
+    quotesError &&
+    quotesQuery.error instanceof Error &&
+    quotesQuery.error.message.trim()
+      ? quotesQuery.error.message.trim()
+      : undefined
+
+  const quotes = quotesError ? [] : (quotesQuery.data?.rows ?? [])
+  const quoteTotal = quotesError ? 0 : (quotesQuery.data?.total ?? 0)
 
   const backfillStatusQuery = useQuery({
     queryKey: QUERY_KEYS.marketBackfillStatus,
@@ -508,7 +524,11 @@ export function useMarketSync() {
     detailPageSize,
     matrixDays,
     calendars,
+    calendarError,
+    calendarErrorMessage,
     calendarQuery,
+    quotesError,
+    quotesErrorMessage,
     quotesQuery,
     quotes,
     quoteTotal,
