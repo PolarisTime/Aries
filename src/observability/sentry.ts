@@ -29,7 +29,13 @@ function loadSentry(): Promise<SentrySdk | null> {
         dsn,
         environment,
         release,
-        sendDefaultPii: false,
+        dataCollection: {
+          userInfo: false,
+          cookies: false,
+          httpHeaders: false,
+          httpBodies: [],
+          urlQueryParams: false,
+        },
         tracesSampleRate: parseSampleRate(
           import.meta.env.VITE_SENTRY_TRACES_SAMPLE_RATE,
         ),

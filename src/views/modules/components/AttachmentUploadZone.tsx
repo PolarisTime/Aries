@@ -1,6 +1,7 @@
 import { InboxOutlined } from '@ant-design/icons'
 import { Progress, Typography, Upload } from 'antd'
 import type { RefObject } from 'react'
+import type { TranslateFn } from '@/i18n/types'
 
 interface AttachmentUploadZoneProps {
   uploading: boolean
@@ -13,7 +14,7 @@ interface AttachmentUploadZoneProps {
    * （调用方内部完成进度与失败提示，返回类型声明为 void 以允许 async 实现）。
    */
   onUpload: (file: File) => void
-  t: (key: string, options?: Record<string, unknown>) => string
+  t: TranslateFn
 }
 
 /**

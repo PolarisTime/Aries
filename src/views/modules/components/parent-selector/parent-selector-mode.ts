@@ -1,10 +1,8 @@
+import type { TranslateFn } from '@/i18n/types'
 import type { ModuleRecord } from '@/types/module-page'
 import { asString } from '@/utils/type-narrowing'
 
-export type ParentSelectorTranslator = (
-  key: string,
-  options?: Record<string, unknown>,
-) => string
+export type ParentSelectorTranslator = TranslateFn
 
 export type ParentSelectorFormatCellValue = (
   value: unknown,

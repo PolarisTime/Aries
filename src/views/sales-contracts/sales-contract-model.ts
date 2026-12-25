@@ -80,10 +80,7 @@ export function getSalesContractStatusLabelKey(
 }
 
 export type SalesContractStatusActionKind =
-  | 'audit'
-  | 'issue'
-  | 'archive'
-  | 'void'
+  'audit' | 'issue' | 'archive' | 'void'
 
 export interface SalesContractCapabilities {
   canEdit: boolean

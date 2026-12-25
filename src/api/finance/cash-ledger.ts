@@ -11,10 +11,7 @@ import {
 import { asArray, asNumber, asString } from '@/utils/type-narrowing'
 
 export type CashLedgerFlowType =
-  | 'RECEIPT'
-  | 'PAYMENT'
-  | 'PAYMENT_REVERSAL'
-  | 'RECEIPT_REVERSAL'
+  'RECEIPT' | 'PAYMENT' | 'PAYMENT_REVERSAL' | 'RECEIPT_REVERSAL'
 
 export interface CashLedgerFilter {
   settlementCompanyId: EntityId

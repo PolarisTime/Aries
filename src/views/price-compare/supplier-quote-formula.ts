@@ -11,16 +11,10 @@
  */
 
 export type FormulaFailureReason =
-  | 'empty'
-  | 'syntax'
-  | 'no-base'
-  | 'divide-by-zero'
-  | 'not-finite'
-  | 'negative'
+  'empty' | 'syntax' | 'no-base' | 'divide-by-zero' | 'not-finite' | 'negative'
 
 export type FormulaResult =
-  | { ok: true; value: number }
-  | { ok: false; reason: FormulaFailureReason }
+  { ok: true; value: number } | { ok: false; reason: FormulaFailureReason }
 
 /**
  * 是不是「一个普通数字」的文本（空串也算）。

@@ -1,3 +1,4 @@
+import type { TranslateFn } from '@/i18n/types'
 import { getCustomerProjectOptions } from '@/module-system/core/module-option-resolvers'
 import type { PrintTemplateRecord } from '@/shared/schemas'
 import type { ModuleRecord } from '@/types/module-page'
@@ -91,7 +92,7 @@ export function isPdfTemplate(template?: PrintTemplateRecord) {
 
 export function templateTypeLabel(
   template: PrintTemplateRecord | undefined,
-  t: (key: string, values?: Record<string, unknown>) => string,
+  t: TranslateFn,
 ) {
   return isPdfTemplate(template)
     ? t('system.printTemplateEditor.templateTypePdfForm')

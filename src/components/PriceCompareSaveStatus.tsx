@@ -17,12 +17,7 @@ import { useTranslation } from 'react-i18next'
  * store 类型，避免 `components/` 反向依赖 `views/`。</p>
  */
 export type PriceCompareSaveStatusValue =
-  | 'idle'
-  | 'dirty'
-  | 'saving'
-  | 'saved'
-  | 'error'
-  | 'conflict'
+  'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict'
 
 interface StatusPresentation {
   icon?: ReactNode

@@ -7,11 +7,7 @@
 
 /** 单个房间（一张价格表）的连接状态。 */
 export type CollabEntryState =
-  | 'connecting'
-  | 'connected'
-  | 'reconnecting'
-  | 'offline'
-  | 'auth-failed'
+  'connecting' | 'connected' | 'reconnecting' | 'offline' | 'auth-failed'
 
 /** 页面上聚合后的协作状态。 */
 export type CollabConnectionState =
@@ -25,11 +21,7 @@ export type CollabConnectionState =
 
 /** 徽标语义色（直接对应 antd `Tag` 的 color 语义 / `Badge` 的 status）。 */
 export type CollabStatusTone =
-  | 'default'
-  | 'processing'
-  | 'success'
-  | 'warning'
-  | 'error'
+  'default' | 'processing' | 'success' | 'warning' | 'error'
 
 /**
  * 把多张价格表的状态聚合成页面级状态。

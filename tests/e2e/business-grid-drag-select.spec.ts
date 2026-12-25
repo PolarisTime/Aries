@@ -34,7 +34,10 @@ test.describe('列表页拖拽框选', () => {
     test.skip(rowCount < 3, '列表数据不足 3 行，跳过拖拽框选用例')
 
     const first = await rows.nth(0).boundingBox()
-    if (!first) test.skip(true, '行位置不可测，跳过拖拽框选用例')
+    if (!first) {
+      test.skip(true, '行位置不可测，跳过拖拽框选用例')
+      return
+    }
     const x = Math.round(first.x + first.width * 0.55)
 
     await page.mouse.move(x, first.y + first.height / 2)

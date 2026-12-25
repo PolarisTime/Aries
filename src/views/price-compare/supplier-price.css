@@ -575,14 +575,14 @@
  * 遮罩会挡住数字本身。声明在价格格基础样式之后：选中态颜色覆盖基础底色。
  */
 .supplier-price-board
-.ant-input.supplier-price-sheet-input.supplier-price-cell-selected {
+  .ant-input.supplier-price-sheet-input.supplier-price-cell-selected {
   background: var(--supplier-price-sel-bg, #e8f2ff);
   box-shadow: inset 0 0 0 1px var(--supplier-price-sel-border, #7cb0ff);
 }
 
 /* 选中且正在编辑的格子：聚焦描边优先，避免两层描边叠在一起 */
 .supplier-price-board
-.ant-input.supplier-price-sheet-input.supplier-price-cell-selected:focus {
+  .ant-input.supplier-price-sheet-input.supplier-price-cell-selected:focus {
   box-shadow: inset 0 0 0 2px var(--ant-color-primary, #1677ff);
 }
 
@@ -626,7 +626,7 @@
 
 /* 报价表：基价规格（左主题色细条，兼容扁平文本输入框） */
 .supplier-price-board
-.ant-input.supplier-price-sheet-input.supplier-price-base-cell {
+  .ant-input.supplier-price-sheet-input.supplier-price-base-cell {
   box-shadow: inset 3px 0 0 var(--ant-color-primary, #1677ff);
 }
 
@@ -637,7 +637,7 @@
 
 /* 同行最低价弱提示：右下角极细微斜角点，不喧宾夺主，悬停/聚焦 Tooltip 说明具体同行最低价 */
 .supplier-price-board
-.ant-input.supplier-price-sheet-input.supplier-price-cell-above-peer {
+  .ant-input.supplier-price-sheet-input.supplier-price-cell-above-peer {
   background-image: linear-gradient(
     315deg,
     var(--supplier-price-above-peer-dot, #94a3b8) 0 4px,
@@ -647,7 +647,7 @@
 
 /* 异常价预警：柔和琥珀底 + 右上角斜角三角（配 Tooltip，不靠颜色单打独斗） */
 .supplier-price-board
-.ant-input.supplier-price-sheet-input.supplier-price-cell-outlier {
+  .ant-input.supplier-price-sheet-input.supplier-price-cell-outlier {
   background: linear-gradient(
     225deg,
     var(--ant-color-warning, #faad14) 0 6px,

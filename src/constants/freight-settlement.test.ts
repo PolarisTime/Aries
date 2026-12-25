@@ -37,10 +37,10 @@ describe('物流单结算方式口径', () => {
       { settlementMode: 'fixed' },
       { settlementMode: 'UNKNOWN' },
     ]) {
-      expect(resolveFreightSettlementMode(form as never)).toBe(
+      expect(resolveFreightSettlementMode(form)).toBe(
         FREIGHT_SETTLEMENT_MODE_BY_TONNAGE,
       )
-      expect(isFixedFreightSettlement(form as never)).toBe(false)
+      expect(isFixedFreightSettlement(form)).toBe(false)
     }
   })
 

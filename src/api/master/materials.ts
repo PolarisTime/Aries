@@ -225,10 +225,7 @@ export interface MaterialFieldChange {
 }
 
 export type MaterialImportPreviewOutcome =
-  | 'CREATED'
-  | 'UPDATED'
-  | 'SKIPPED'
-  | 'FAILED'
+  'CREATED' | 'UPDATED' | 'SKIPPED' | 'FAILED'
 
 export interface MaterialImportPreviewRow {
   rowNumber: number

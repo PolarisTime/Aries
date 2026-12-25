@@ -40,8 +40,7 @@ export interface WizardStepValidationFailure {
 }
 
 export type WizardTransitionOutcome =
-  | { kind: 'stay' }
-  | { kind: 'move'; stepIndex: number; focusFieldKey?: string }
+  { kind: 'stay' } | { kind: 'move'; stepIndex: number; focusFieldKey?: string }
 
 /** 计算表单字段在 24 栅格中的列宽（向导与单页表单唯一来源）。 */
 export function getModuleFormFieldSpan(

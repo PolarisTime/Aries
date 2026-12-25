@@ -1,3 +1,5 @@
+import type { TranslateFn } from '@/i18n/types'
+
 /**
  * 明细表空态文案的唯一出口。
  *
@@ -19,7 +21,7 @@ export function resolveItemsEmptyText(options: {
   /** 该模块「导入上级单据」按钮的显示文案；没有导入能力时为 undefined。 */
   importActionLabel?: string
   /** 翻译函数（`t('modules.itemsSection.emptyImportOnlyHint', { action })`）。 */
-  t: (key: string, options?: Record<string, unknown>) => string
+  t: TranslateFn
 }): string | undefined {
   const { canAddManualItems, importActionLabel, t } = options
   if (canAddManualItems) return undefined

@@ -740,7 +740,7 @@ export function PrintJobItemsSection({
                         group={projectGroup}
                         showSubtotal={false}
                       />
-                      {printItemsTable(projectGroup.items as PrintRecordItem[])}
+                      {printItemsTable(projectGroup.items)}
                     </div>
                   ))}
                 </div>
@@ -748,7 +748,7 @@ export function PrintJobItemsSection({
             ) : (
               <>
                 <CustomerStatementItemGroupHeader group={group} />
-                {printItemsTable(group.items as PrintRecordItem[])}
+                {printItemsTable(group.items)}
               </>
             )}
           </div>

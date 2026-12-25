@@ -43,8 +43,7 @@ export type ModuleFilterType = 'input' | 'select' | 'dateRange' | 'segmented'
 
 /** 字段说明文案：静态字符串，或按当前表单值动态求值（返回空表示不展示）。 */
 export type ModuleFormFieldHint =
-  | string
-  | ((form?: ModuleRecordInput) => string | null | undefined)
+  string | ((form?: ModuleRecordInput) => string | null | undefined)
 
 export type ModuleFormFieldType =
   | 'input'
@@ -69,8 +68,7 @@ export interface ModuleFilterOptionGroup {
 }
 
 export type ModuleFilterOptionEntry =
-  | ModuleFilterOption
-  | ModuleFilterOptionGroup
+  ModuleFilterOption | ModuleFilterOptionGroup
 
 export type ModuleFilterOptionResolver = (
   filters: ModuleRecordInput,

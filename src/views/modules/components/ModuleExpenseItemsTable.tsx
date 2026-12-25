@@ -17,6 +17,7 @@ import {
   RowDragSortScope,
 } from '@/components/table/row-drag'
 import { useSmartSelect } from '@/hooks/useSmartSelect'
+import type { TranslateFn } from '@/i18n/types'
 import type { MaterialSearchController } from '@/module-system/editor/module-editor-material-select'
 import { recordSelectUsage } from '@/services/select-usage-store'
 import { formatAmount } from '@/utils/formatters'
@@ -39,7 +40,7 @@ interface ChargeNameSelectProps {
   materialSearch: MaterialSearchController
   onChange: (patch: Partial<DocumentChargeItemDraft>) => void
   onCreateExpense: (name: string) => Promise<CreatedExpenseMaterial | undefined>
-  t: (key: string, values?: Record<string, unknown>) => string
+  t: TranslateFn
 }
 
 /**

@@ -1301,9 +1301,9 @@
     .price-compare-row-remark:not(:disabled):focus,
     .price-compare-ton:not(:disabled):focus,
     .price-compare-opened-trigger:not(:disabled):is(
-        :focus-visible,
-        [aria-expanded="true"]
-      ),
+      :focus-visible,
+      [aria-expanded="true"]
+    ),
     .price-compare-variety-cell
       .ant-select:not(.ant-select-disabled):is(
         .ant-select-focused,

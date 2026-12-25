@@ -7,15 +7,12 @@ import { AppProPage } from '@/components/AppProPage'
 
 const pageContainerPropsSpy = vi.hoisted(() => vi.fn())
 
-vi.mock(
-  '@ant-design/pro-components/es/layout/components/PageContainer',
-  () => ({
-    PageContainer: (props: Record<string, unknown>) => {
-      pageContainerPropsSpy(props)
-      return createElement('div', null, props.children as React.ReactNode)
-    },
-  }),
-)
+vi.mock('@ant-design/pro-components/layout', () => ({
+  PageContainer: (props: Record<string, unknown>) => {
+    pageContainerPropsSpy(props)
+    return createElement('div', null, props.children as React.ReactNode)
+  },
+}))
 
 describe('AppProPage', () => {
   let container: HTMLDivElement

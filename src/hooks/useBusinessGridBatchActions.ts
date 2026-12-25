@@ -8,6 +8,7 @@ import {
   showBatchFailureNotification,
 } from '@/components/batch-failure-notification'
 import { getStatusText } from '@/constants/document-status'
+import type { TranslateFn } from '@/i18n/types'
 import {
   canAuditFromStatus,
   resolveReverseAuditTargetForStatus,
@@ -437,10 +438,7 @@ export function describeTargetRecordNo(record: ModuleRecord) {
 }
 
 /** 确认框里列出目标单据号(最多 5 条), 让用户在删除前核对批量目标。 */
-export function describeTargetRecords(
-  records: ModuleRecord[],
-  t: (key: string, options?: Record<string, unknown>) => string,
-) {
+export function describeTargetRecords(records: ModuleRecord[], t: TranslateFn) {
   const numbers = records.map(describeTargetRecordNo).filter(Boolean)
   if (!numbers.length) return ''
   const head = numbers.slice(0, 5).join('、')

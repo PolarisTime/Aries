@@ -75,7 +75,7 @@ import { UserRoleAssignmentModal } from './UserRoleAssignmentModal'
 
 /** 取 zh-CN 文案：断言一律走 i18n 取值，不硬编码中文串。 */
 const t = (key: string, options?: Record<string, unknown>) =>
-  i18n.t(key, options)
+  options ? i18n.t(key, options) : i18n.t(key)
 
 const makeUser = (
   overrides: Partial<UserAccountResponse> = {},

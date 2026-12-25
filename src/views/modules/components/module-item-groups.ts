@@ -57,10 +57,7 @@ export interface ModuleItemGroupStrategy {
 }
 /** 分组明细视图形态：除固定形态外，含 projectGroups 的分组按物流对账单渲染。 */
 export type ModuleItemGroupViewKind =
-  | 'freight-project'
-  | 'freight-statement'
-  | 'customer-statement'
-  | 'plain'
+  'freight-project' | 'freight-statement' | 'customer-statement' | 'plain'
 
 const MODULE_ITEM_GROUP_STRATEGIES = {
   'freight-statement': {

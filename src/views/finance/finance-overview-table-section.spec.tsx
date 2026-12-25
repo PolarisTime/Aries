@@ -130,8 +130,9 @@ describe('FinanceOverviewTableSection 渲染冒烟', () => {
     const pageTwo = Array.from(
       container.querySelectorAll('.ant-pagination-item'),
     ).find((item) => item.textContent === '2')
+    const pageTwoTrigger = pageTwo?.querySelector('a, button') ?? pageTwo
     act(() => {
-      pageTwo?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      pageTwoTrigger?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
     expect(baseProps.onPageChange).toHaveBeenCalledWith(2, 20)
   })

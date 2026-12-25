@@ -1,4 +1,4 @@
-import { PageContainer } from '@ant-design/pro-components/es/layout/components/PageContainer'
+import { PageContainer } from '@ant-design/pro-components/layout'
 import type { ReactNode } from 'react'
 import '@/styles/pro-components.css'
 

@@ -2,6 +2,7 @@ import { CheckCircleFilled, CheckOutlined } from '@ant-design/icons'
 import { Button, Flex, InputNumber, Popover, Slider, Tooltip } from 'antd'
 import { type ComponentRef, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TranslateFn } from '@/i18n/types'
 import { message } from '@/utils/antd-app'
 import {
   buildOpenedTonPresets,
@@ -25,10 +26,7 @@ export interface OpenedTonCellProps {
 }
 
 /** 已开货单元格的可访问名：列名 + 当前行商品文案。 */
-function openedCellLabel(
-  t: (key: string, options?: Record<string, unknown>) => string,
-  row: PriceRow,
-): string {
+function openedCellLabel(t: TranslateFn, row: PriceRow): string {
   return t('priceCompare.sheet.a11y.cell', {
     column: t('priceCompare.sheet.columns.opened'),
     row:
@@ -39,10 +37,7 @@ function openedCellLabel(
 }
 
 /** 单元格主文案 + 悬停说明（未开 / 部分已开 / 已开完共用唯一口径）。 */
-function resolveCellPresentation(
-  row: PriceRow,
-  t: (key: string, options?: Record<string, unknown>) => string,
-) {
+function resolveCellPresentation(row: PriceRow, t: TranslateFn) {
   const status = resolveRowOpenStatus(row)
   const opened = normalizeOpenedTon(row.openedTon)
   const remaining = remainingTonOf(row)

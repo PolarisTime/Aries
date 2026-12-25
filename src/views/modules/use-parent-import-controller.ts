@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getBusinessModuleDetail } from '@/api/business/business-crud'
+import type { TranslateFn } from '@/i18n/types'
 import {
   buildParentImportState,
   resolveParentImportDefinition,
@@ -44,10 +45,7 @@ interface Options {
 /** 父单详情请求超时（毫秒）。 */
 export const PARENT_DETAIL_TIMEOUT_MS = 10_000
 
-type ParentDetailTranslator = (
-  key: string,
-  options?: Record<string, unknown>,
-) => string
+type ParentDetailTranslator = TranslateFn
 
 /**
  * 拉取父单详情：10s 超时 + 可中断。

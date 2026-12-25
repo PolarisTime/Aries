@@ -1,10 +1,8 @@
 import type { TableProps } from 'antd'
+import type { TranslateFn } from '@/i18n/types'
 import { asString } from '@/utils/type-narrowing'
 
-type SelectionTranslator = (
-  key: string,
-  options?: Record<string, unknown>,
-) => string
+type SelectionTranslator = TranslateFn
 
 /** 从记录里挑一个读屏可辨认的业务标识(名称/编码/单号), 都没有时退回主键。 */
 export function describeSelectionRow(record: unknown): string {

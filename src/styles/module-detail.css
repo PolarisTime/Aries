@@ -774,7 +774,7 @@
  * 其余模块的详情覆盖层外观一个字都不变。
  */
 .workspace-overlay-panel:has(.module-detail-surface--plan-b)
-> .workspace-overlay-header {
+  > .workspace-overlay-header {
   display: none;
 }
 
@@ -785,7 +785,7 @@
 
 /* 灰底铺满时不再需要外层圆角（白卡自己带圆角） */
 .workspace-overlay-body:has(.module-detail-surface--plan-b)
-.module-detail-surface--plan-b {
+  .module-detail-surface--plan-b {
   min-height: 100%;
   border-radius: 0;
 }

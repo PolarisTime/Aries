@@ -184,10 +184,7 @@ export function resolveSaveResultSubtitle({
 
 /** 回执操作区可出现的动作种类（顺序由 {@link resolveSaveResultActions} 决定）。 */
 export type SaveResultActionKind =
-  | 'upload-attachment'
-  | 'next-module'
-  | 'create-another'
-  | 'close'
+  'upload-attachment' | 'next-module' | 'create-another' | 'close'
 
 /** 回执里「创建下一模块」的快捷入口：只有该模块存在明确的下一环时才注册。 */
 export const NEXT_MODULE_PATHS: Record<

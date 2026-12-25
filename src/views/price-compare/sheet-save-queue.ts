@@ -58,12 +58,7 @@ export type SaveOutcome = 'saving' | 'saved' | 'error' | 'conflict'
  * - `conflict` 版本/锁冲突, 交由冲突弹窗或编辑锁横幅处理。
  */
 export type SheetSaveStatus =
-  | 'idle'
-  | 'dirty'
-  | 'saving'
-  | 'saved'
-  | 'error'
-  | 'conflict'
+  'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict'
 
 /**
  * 由保存结论与未保存集合推导单据保存状态。

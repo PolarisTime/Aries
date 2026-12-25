@@ -26,8 +26,7 @@ import type {
 } from '@/types/module-record'
 
 type BusinessModuleSaveRecord =
-  | LegacyModuleRecordInput
-  | MainFlowEditorDraft<MainFlowModuleKey>
+  LegacyModuleRecordInput | MainFlowEditorDraft<MainFlowModuleKey>
 
 export function getBusinessModuleDetail<Key extends MainFlowModuleKey>(
   moduleKey: Key,

@@ -203,9 +203,9 @@ describe('purchase-inbound-rules', () => {
           ],
         }),
       )
-      expect(Number.isNaN(items[0].quantity as number)).toBe(true)
-      expect(Number.isNaN(items[0].weightTon as number)).toBe(true)
-      expect(Number.isNaN(items[0].amount as number)).toBe(true)
+      expect(Number.isNaN(items[0].quantity)).toBe(true)
+      expect(Number.isNaN(items[0].weightTon)).toBe(true)
+      expect(Number.isNaN(items[0].amount)).toBe(true)
     })
   })
 

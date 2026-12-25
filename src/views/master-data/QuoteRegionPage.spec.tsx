@@ -436,8 +436,12 @@ describe('取价地区维护页', () => {
       '.ant-pagination-item-2',
     )
     expect(secondPage, '第二页按钮应存在').toBeTruthy()
+    const secondPageTrigger =
+      secondPage!.querySelector<HTMLElement>('a, button') ?? secondPage!
     await act(async () => {
-      secondPage!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      secondPageTrigger.dispatchEvent(
+        new MouseEvent('click', { bubbles: true }),
+      )
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
     await flushAsync()

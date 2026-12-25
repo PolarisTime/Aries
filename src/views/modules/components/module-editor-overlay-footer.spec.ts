@@ -30,12 +30,9 @@ describe('resolveEditorShowsOverlayFooter', () => {
     expect(resolveEditorShowsOverlayFooter('receipt')).toBe(true)
     expect(resolveEditorShowsOverlayFooter('payment')).toBe(true)
     expect(resolveEditorShowsOverlayFooter('customer')).toBe(true)
-    expect(
-      resolveEditorShowsOverlayFooter(
-        'project',
-        configMasterWizard as unknown as ModulePageConfig,
-      ),
-    ).toBe(true)
+    expect(resolveEditorShowsOverlayFooter('project', configMasterWizard)).toBe(
+      true,
+    )
   })
 
   it('显式偏好 top 时仅非财务/非向导模块退回顶部/明细工具栏', () => {
@@ -59,11 +56,9 @@ describe('resolveEditorShowsOverlayFooter', () => {
       }),
     ).toBe(true)
     expect(
-      resolveEditorShowsOverlayFooter(
-        'project',
-        configMasterWizard as unknown as ModulePageConfig,
-        { actionPlacement: 'top' },
-      ),
+      resolveEditorShowsOverlayFooter('project', configMasterWizard, {
+        actionPlacement: 'top',
+      }),
     ).toBe(true)
   })
 })

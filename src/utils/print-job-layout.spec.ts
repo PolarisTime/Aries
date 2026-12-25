@@ -45,7 +45,7 @@ describe('打印作业模块布局', () => {
       'payment',
     ]
     for (const key of targets) {
-      expect(getPrintJobLayout(key as ModuleKey).printable, key).toBe(true)
+      expect(getPrintJobLayout(key).printable, key).toBe(true)
     }
   })
 

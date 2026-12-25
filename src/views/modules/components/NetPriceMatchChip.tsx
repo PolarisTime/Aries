@@ -6,6 +6,7 @@ import {
 } from '@ant-design/icons'
 import { Tag, Tooltip } from 'antd'
 import { useTranslation } from 'react-i18next'
+import type { TranslateFn } from '@/i18n/types'
 import { formatAmount } from '@/utils/formatters'
 import type { NetPriceMatchState } from '../net-price-fill'
 import {
@@ -154,7 +155,7 @@ function findDocumentStateForItem(
 
 /** 悬浮说明: 说清"差在哪"(应有单价 vs 当前单价), 而不是只给一个状态词。 */
 function describeEntry(
-  t: (key: string, options?: Record<string, unknown>) => string,
+  t: TranslateFn,
   entry:
     | {
         expectedPrice?: number

@@ -178,8 +178,7 @@ export interface ModuleColumnOverride {
 }
 
 export type ModuleItemColumnKey<PrivateKey extends string = never> =
-  | TradeLineItemFieldKey
-  | PrivateKey
+  TradeLineItemFieldKey | PrivateKey
 
 export type ModuleItemColumnDefinition<PrivateKey extends string = string> =
   Omit<ModuleColumnDefinition, 'dataIndex'> & {

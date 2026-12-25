@@ -174,8 +174,9 @@ describe('FinanceCounterpartyLedgerModal 渲染冒烟', () => {
       document.querySelectorAll('.ant-modal .ant-pagination-item'),
     ).find((item) => item.textContent === '2')
     expect(pageTwo).toBeTruthy()
+    const pageTwoTrigger = pageTwo?.querySelector('a, button') ?? pageTwo
     act(() => {
-      pageTwo?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      pageTwoTrigger?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
     await flushAsync()
 

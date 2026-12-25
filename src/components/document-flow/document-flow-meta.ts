@@ -1,3 +1,4 @@
+import type { TranslateFn } from '@/i18n/types'
 import type { DocumentFlowNode } from '@/shared/schemas/document-flow'
 import { formatAmount, formatWeight } from '@/utils/formatters'
 import type { FlowLayoutEdge } from './flow-layout'
@@ -11,10 +12,7 @@ import type { FlowLayoutEdge } from './flow-layout'
  */
 
 /** 与项目其它父单选择器一致的最小翻译签名。 */
-export type DocumentFlowTranslator = (
-  key: string,
-  options?: Record<string, unknown>,
-) => string
+export type DocumentFlowTranslator = TranslateFn
 
 export interface DocumentFlowTypeMeta {
   /** i18n key 后缀（`documentFlow.types.<key>`）。 */

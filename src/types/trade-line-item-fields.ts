@@ -27,11 +27,7 @@ export type TradeLineItemFieldKey =
   | 'projectName'
 
 export type TradeLineItemEditorControl =
-  | 'text'
-  | 'number'
-  | 'material'
-  | 'warehouse'
-  | 'settlementMode'
+  'text' | 'number' | 'material' | 'warehouse' | 'settlementMode'
 
 export interface TradeLineItemEditorSemantics {
   control: TradeLineItemEditorControl

@@ -1,6 +1,7 @@
 import { Flex, Tag, Typography, theme } from 'antd'
 import { Fragment } from 'react'
 import { formatDocumentReferenceText } from '@/components/document-reference/document-reference-utils'
+import type { TranslateFn } from '@/i18n/types'
 import type { PrintTemplateRecord } from '@/shared/schemas'
 import { isPdfTemplate, templateTypeLabel } from './print-job-modal-format'
 
@@ -22,7 +23,7 @@ interface Props {
   orderNo: string
   projectSummaryText: string
   selectedTemplate?: PrintTemplateRecord
-  t: (key: string, values?: Record<string, unknown>) => string
+  t: TranslateFn
 }
 
 export function PrintJobHeader({

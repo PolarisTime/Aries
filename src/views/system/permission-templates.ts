@@ -30,11 +30,7 @@ export type PermissionCode = string
 
 /** antd Tag 预设色，用于模板卡片/徽标。 */
 export type PermissionTemplateColor =
-  | 'blue'
-  | 'cyan'
-  | 'gold'
-  | 'green'
-  | 'purple'
+  'blue' | 'cyan' | 'gold' | 'green' | 'purple'
 
 export interface PermissionTemplate {
   /** 稳定标识（埋点、持久化最近使用的模板）。不要用来展示。 */

@@ -1,6 +1,7 @@
 import { Input, Tooltip } from 'antd'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TranslateFn } from '@/i18n/types'
 import type { PriceRow } from './types'
 
 /**
@@ -37,10 +38,7 @@ export interface TonCellProps {
 }
 
 /** 吨位输入的可访问名: 列名 + 该行的商品文案(空行给占位说明)。 */
-function tonCellLabel(
-  t: (key: string, options?: Record<string, unknown>) => string,
-  row: PriceRow,
-) {
+function tonCellLabel(t: TranslateFn, row: PriceRow) {
   return t('priceCompare.sheet.a11y.cell', {
     column: t('priceCompare.sheet.columns.ton'),
     row:

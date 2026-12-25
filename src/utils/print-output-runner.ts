@@ -24,8 +24,7 @@ export interface LodopScriptPrintOutputResponse
 }
 
 export type PrintOutputResponse =
-  | PdfPrintOutputResponse
-  | LodopScriptPrintOutputResponse
+  PdfPrintOutputResponse | LodopScriptPrintOutputResponse
 
 interface RunPrintOutputsOptions {
   fallbackTemplateName: string

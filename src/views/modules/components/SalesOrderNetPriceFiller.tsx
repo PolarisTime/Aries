@@ -15,6 +15,7 @@ import type { ProjectPriceRule } from '@/api/master/project-price-rules'
 import { fetchProjectPriceRules } from '@/api/master/project-price-rules'
 import { buildSalesOrderPricingSnapshot } from '@/config/business-pages/operations/sales-order-price-snapshot'
 import { DOCUMENT_STATUS } from '@/constants/status-constants'
+import type { TranslateFn } from '@/i18n/types'
 import type {
   ModuleItemsActionsContext,
   ModuleLineItem,
@@ -543,7 +544,7 @@ async function fetchRulesSafely(
  * 上下文已经说明它是什么；前缀只会让一行变长却不增加信息。</p>
  */
 function describeSummary(
-  t: (key: string, options?: Record<string, unknown>) => string,
+  t: TranslateFn,
   summary: {
     total: number
     matched: number
@@ -567,7 +568,7 @@ function describeSummary(
 
 /** 二次确认：说清会改写多少行（其中多少行原本没有网价），取消即不改写。 */
 function confirmApply(
-  t: (key: string, options?: Record<string, unknown>) => string,
+  t: TranslateFn,
   counts: { total: number; overwrite: number; noPrice: number },
 ): Promise<boolean> {
   return new Promise((resolve) => {

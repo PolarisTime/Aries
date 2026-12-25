@@ -6,11 +6,7 @@ export interface LodopInstruction {
 }
 
 type ArgumentKind =
-  | 'boolean'
-  | 'number'
-  | 'numberOrString'
-  | 'primitive'
-  | 'string'
+  'boolean' | 'number' | 'numberOrString' | 'primitive' | 'string'
 
 const METHOD_ARGUMENTS: Readonly<Record<string, readonly ArgumentKind[]>> = {
   PRINT_INIT: ['string'],

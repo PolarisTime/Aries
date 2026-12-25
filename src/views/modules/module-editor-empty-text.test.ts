@@ -4,7 +4,7 @@ import '@/i18n'
 import { resolveItemsEmptyText } from './module-editor-empty-text'
 
 const t = (key: string, options?: Record<string, unknown>) =>
-  i18n.t(key, options)
+  options ? i18n.t(key, options) : i18n.t(key)
 
 describe('明细表空态文案', () => {
   beforeAll(async () => {

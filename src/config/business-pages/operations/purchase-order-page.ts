@@ -30,8 +30,7 @@ import { renderDerivedQuantity } from './sales-order-rules'
 
 // 行尾只读派生列：未入库件数由后端聚合返回，仅用于展示。
 type PurchaseOrderDerivedItemColumnKey =
-  | 'remainingQuantity'
-  | 'weightVarianceTon'
+  'remainingQuantity' | 'weightVarianceTon'
 
 // 采购订单明细列：批号版结构 + 实际重量列（位于重量吨之后、单价之前）。
 // 行尾追加只读「未入库」件数（订单量 − 已入库量），仅用于展示。
