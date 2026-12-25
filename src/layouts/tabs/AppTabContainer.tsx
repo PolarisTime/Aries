@@ -1,7 +1,9 @@
 import { RouterProvider } from '@tanstack/react-router'
-import { Layout } from 'antd'
+import { Layout, Skeleton } from 'antd'
 import { Activity, Suspense, useEffect, useMemo, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { AppErrorBoundary } from '@/components/AppErrorBoundary'
+import { getPageDefinition, type RouteViewKey } from '@/config/page-registry'
 import { AppBreadcrumb } from '@/layouts/AppBreadcrumb'
 import { EditorSessionScopeProvider } from '@/layouts/editor-session/EditorSessionGuard'
 import { editorSessionStore } from '@/layouts/editor-session/editor-session-store'
@@ -15,6 +17,40 @@ import { type LayoutTab, useLayoutTabsStore } from '@/stores/layoutTabsStore'
 import { BusinessGridPageSkeleton } from '@/views/modules/components/BusinessGridPageSkeleton'
 
 const { Content } = Layout
+
+/** 列表网格类视图集合：按 page-registry 唯一视图类型判定，切换时复用网格骨架。 */
+const GRID_ROUTE_VIEWS = new Set<RouteViewKey>([
+  'business-grid',
+  'master-material',
+  'master-project',
+  'sales-contract',
+  'finance-overview',
+  'project-opening-balance',
+  'cash-ledger',
+  'inventory',
+])
+
+function isGridRoutePath(pathname: string): boolean {
+  const def = getPageDefinition(pathname)
+  return Boolean(def && GRID_ROUTE_VIEWS.has(def.view))
+}
+
+/** 非列表路由（工作台 / 比价 / 供应商报价 / 系统设置等）使用的轻量通用页面骨架，避免闪出旧列表筛选骨架。 */
+function GenericPageSkeleton() {
+  const { t } = useTranslation()
+  return (
+    <div
+      className="page-stack"
+      style={{ padding: 'var(--space-md)' }}
+      role="status"
+      aria-busy="true"
+      aria-label={t('common.loading')}
+      data-testid="generic-page-skeleton"
+    >
+      <Skeleton active title={{ width: '28%' }} paragraph={{ rows: 6 }} />
+    </div>
+  )
+}
 
 /**
  * 非激活面板是否改用 React 19 的 `Activity` 承载。
@@ -112,6 +148,11 @@ export function AppTabContainer() {
         {tabs.map((tab) => {
           const mounted = tab.mountedOnce || tab.id === activeTabId
           const isActive = tab.id === activeTabId
+          const fallback = isGridRoutePath(tab.pathname) ? (
+            <BusinessGridPageSkeleton />
+          ) : (
+            <GenericPageSkeleton />
+          )
           /* 面板外壳始终存在, 内容仍按需挂载(恢复自持久化的标签保持惰性)。 */
           const content = mounted ? (
             <AppErrorBoundary resetKey={`${tab.id}:${tab.reloadKey}`}>
@@ -122,10 +163,10 @@ export function AppTabContainer() {
                  * 现下载（dev 下实测 200~300ms），React 在 chunk 到位前渲染 null ——
                  * 整个内容区**一片空白**，随后才出现页面内容。
                  *
-                 * fallback 复用路由 pending 用的同一个页面骨架，保证「空白 → 骨架 → 内容」
-                 * 收敛为「骨架 → 内容」：加载中始终有明确的版面占位，不再有无内容的空窗。
+                 * 列表网格路由复用 BusinessGridPageSkeleton，非列表路由（工作台 / 比价 /
+                 * 供应商报价 / 设置等）改用轻量 GenericPageSkeleton，避免切页时闪出列表筛选骨架。
                  */}
-                <Suspense fallback={<BusinessGridPageSkeleton />}>
+                <Suspense fallback={fallback}>
                   <TabPanelRouter
                     key={`${tab.id}:${tab.reloadKey}`}
                     tab={tab}

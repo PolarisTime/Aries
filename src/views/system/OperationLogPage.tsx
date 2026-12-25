@@ -11,7 +11,9 @@ import {
   type OperationLogRecord,
 } from '@/api/system/operation-logs'
 import { AppProPage } from '@/components/AppProPage'
+import { StatusTag } from '@/components/StatusTag'
 import { useAuthStore } from '@/stores/authStore'
+import type { ModuleStatusMeta } from '@/types/module-page'
 import { message } from '@/utils/antd-app'
 import { OperationLogDetailDrawer } from './operation-log-detail-drawer'
 import {
@@ -141,12 +143,27 @@ export function OperationLogPage() {
     [logsQuery.dataUpdatedAt],
   )
 
+  const resultStatusMap = useMemo<Record<string, ModuleStatusMeta>>(
+    () => ({
+      SUCCESS: {
+        text: t('modules.pages.operationLog.success'),
+        color: 'success',
+      },
+      FAILED: {
+        text: t('modules.pages.operationLog.failed'),
+        color: 'error',
+      },
+    }),
+    [t],
+  )
+
   const columns: ColumnsType<OperationLogRecord> = [
     {
       title: t('modules.pages.operationLog.operationTime'),
       dataIndex: 'operationTime',
       width: 170,
       fixed: 'left',
+      className: 'tabular-nums',
       render: (_value, record) => {
         const relative = relativeTimeParts(record.operationTime, now)
         return (
@@ -175,7 +192,7 @@ export function OperationLogPage() {
       width: 140,
       render: (_value, record) => (
         <Flex vertical gap={0}>
-          <Typography.Text>{record.operatorName || '—'}</Typography.Text>
+          <Typography.Text>{record.operatorName || '-'}</Typography.Text>
           {record.loginName && record.loginName !== record.operatorName ? (
             <Typography.Text type="secondary" className="oplog-time-abs">
               {record.loginName}
@@ -215,8 +232,9 @@ export function OperationLogPage() {
       title: t('modules.pages.operationLog.businessNo'),
       dataIndex: 'businessNo',
       width: 160,
+      className: 'tabular-nums',
       ellipsis: true,
-      render: (value?: string) => value || '—',
+      render: (value?: string) => value || '-',
     },
     {
       title: t('modules.pages.operationLog.result'),
@@ -228,13 +246,14 @@ export function OperationLogPage() {
         const duration = formatDuration(record.durationMs)
         return (
           <Flex align="center" gap={6}>
-            <Tag color={failed ? 'error' : 'success'}>
-              {failed
-                ? t('modules.pages.operationLog.failed')
-                : t('modules.pages.operationLog.success')}
-            </Tag>
+            <StatusTag
+              status={failed ? 'FAILED' : 'SUCCESS'}
+              statusMap={resultStatusMap}
+            />
             {duration ? (
-              <Typography.Text type="secondary">{duration}</Typography.Text>
+              <Typography.Text type="secondary" className="tabular-nums">
+                {duration}
+              </Typography.Text>
             ) : null}
           </Flex>
         )
@@ -254,7 +273,7 @@ export function OperationLogPage() {
             </Typography.Text>
           </Tooltip>
         ) : (
-          '—'
+          '-'
         )
       },
     },
@@ -262,7 +281,8 @@ export function OperationLogPage() {
       title: t('modules.pages.operationLog.clientIp'),
       dataIndex: 'clientIp',
       width: 130,
-      render: (value?: string) => value || '—',
+      className: 'tabular-nums',
+      render: (value?: string) => value || '-',
     },
   ]
 

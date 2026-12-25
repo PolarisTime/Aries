@@ -140,22 +140,36 @@ describe('FinanceOverviewFilters 渲染冒烟', () => {
     expect(refreshButton?.disabled).toBe(true)
   })
 
-  it('默认隐藏高级筛选行，展开后 PAYABLE 方向显示往来类型', () => {
-    const props = renderFilters()
+  it('RECEIVABLE 方向无额外条件时隐藏高级筛选按钮，不展开空行', () => {
+    renderFilters()
+    const advancedButton = Array.from(
+      container.querySelectorAll('button'),
+    ).find((button) => button.textContent?.includes('高级筛选'))
+    expect(advancedButton).toBeUndefined()
+    expect(
+      container.querySelector('#finance-overview-advanced-filters'),
+    ).toBeNull()
+    expect(container.querySelector('[aria-label="余额范围"]')).toBeTruthy()
+  })
+
+  it('PAYABLE 方向默认隐藏高级筛选行，展开后显示往来类型', () => {
+    const props = renderFilters({
+      state: { ...createInitialState(), direction: 'PAYABLE' },
+    })
     expect(
       container.querySelector('#finance-overview-advanced-filters'),
     ).toBeNull()
     const advancedButton = Array.from(
       container.querySelectorAll('button'),
     ).find((button) => button.textContent?.includes('高级筛选'))
+    expect(advancedButton).toBeTruthy()
     act(() => {
       advancedButton?.click()
     })
     expect(
       container.querySelector('#finance-overview-advanced-filters'),
     ).toBeTruthy()
-    // RECEIVABLE 方向不渲染往来类型筛选
-    expect(container.querySelector('[aria-label="往来类型"]')).toBeNull()
+    expect(container.querySelector('[aria-label="往来类型"]')).toBeTruthy()
     expect(props.dispatch).not.toHaveBeenCalled()
   })
 })

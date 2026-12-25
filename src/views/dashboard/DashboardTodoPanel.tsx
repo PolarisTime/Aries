@@ -29,6 +29,8 @@ const TODO_TAB_KEYS: Record<DashboardTodoCategory, string> = {
   'finance-reconcile': 'dashboard.todo.tabs.financeReconcile',
 }
 
+const MAX_VISIBLE_TODO_ROWS = 5
+
 /** 待办工作台：按类目展示紧急待办单据，一键直达处理 */
 export function DashboardTodoPanel() {
   const { t } = useTranslation()
@@ -38,7 +40,7 @@ export function DashboardTodoPanel() {
 
   const rows = (data?.todoItems ?? [])
     .filter((item) => category === 'all' || item.category === category)
-    .slice(0, 8)
+    .slice(0, MAX_VISIBLE_TODO_ROWS)
 
   const columns = useMemo<ColumnsType<DashboardTodoItem>>(
     () => [
@@ -46,6 +48,7 @@ export function DashboardTodoPanel() {
         title: t('dashboard.todo.columns.docNo'),
         dataIndex: 'docNo',
         key: 'docNo',
+        className: 'tabular-nums',
         ellipsis: true,
         // 单号只展示纯文本（列 ellipsis 负责省略并把全文写进 title）
         render: (value: string) => formatDocumentReferenceText(value) || '-',
@@ -54,7 +57,7 @@ export function DashboardTodoPanel() {
         title: t('dashboard.todo.columns.bizType'),
         dataIndex: 'category',
         key: 'category',
-        width: 110,
+        width: 100,
         render: (value: DashboardTodoItem['category']) =>
           t(TODO_TAB_KEYS[value]),
       },
@@ -63,6 +66,7 @@ export function DashboardTodoPanel() {
         dataIndex: 'relatedDocumentNo',
         key: 'relatedDocumentNo',
         width: 140,
+        className: 'tabular-nums',
         ellipsis: true,
         render: (value: string | null) =>
           formatDocumentReferenceText(value) || '-',
@@ -77,13 +81,15 @@ export function DashboardTodoPanel() {
         title: t('dashboard.todo.columns.businessDate'),
         dataIndex: 'businessDate',
         key: 'businessDate',
-        width: 130,
-        render: (value: string) => formatDate(value),
+        width: 120,
+        className: 'tabular-nums',
+        render: (value: string) => formatDate(value, '-'),
       },
       {
         title: t('dashboard.todo.columns.action'),
         key: 'action',
-        width: 90,
+        width: 80,
+        align: 'center',
         render: (_, record) => (
           <Button
             type="link"

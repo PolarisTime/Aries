@@ -166,9 +166,6 @@ export const zhCN = {
     greeting: {
       welcome: '欢迎回来，{{name}}',
     },
-    actions: {
-      forceRefresh: '强制刷新',
-    },
     metrics: {
       pendingGroupTitle: '待处理',
       monthGroupTitle: '本月经营',
@@ -285,9 +282,6 @@ export const zhCN = {
     alerts: {
       title: '当前重点',
       loadFailed: '工作台摘要加载失败，请稍后重试。',
-    },
-    fields: {
-      serverTime: '服务时间',
     },
     values: {
       unconfigured: '未配置',
@@ -877,11 +871,10 @@ export const zhCN = {
       salesOrder: '销售订单',
       /* 筛选区折叠按钮：还有几个条件被收起 */
       expandMore: '展开（{{count}}）',
-      /* 条件数没超过两行时，展开按钮置灰的说明 */
-      noMoreFilters: '当前没有更多筛选条件',
       /* 筛选生效提示: 只统计与默认值不同的条件, 让"现在有几项在生效"可见可清空。 */
       activeFilterCount: '已筛选 {{count}} 项',
       clearActiveFilters: '清空筛选',
+      clearField: '清除「{{label}}」',
     },
     formField: {
       inputPlaceholder: '请输入{{label}}',
@@ -2123,6 +2116,23 @@ export const zhCN = {
         freightStatement: '物流对账单',
         receipt: '收款单',
         payment: '付款单',
+        priceCompare: '报单比价',
+        quoteProjectConfig: '比价项目配置',
+        supplierPriceList: '供应商价格表',
+        steelQuoteSync: '钢材行情同步',
+        materialImport: '商品资料导入',
+        userAccount: '用户账号',
+        import: '导入',
+        manualSync: '手动同步',
+        saveQuotes: '保存报价',
+        addQuoteItem: '新增商品行',
+        editQuoteItem: '编辑商品行',
+        deleteQuoteItem: '删除商品行',
+        reorderItems: '调整行序',
+        toggleHrb400eFallback: '切换代取开关',
+        replaceContent: '替换内容',
+        createAttachmentUploadSession: '创建附件直传会话',
+        resetPassword: '重置密码',
       },
       systemCore: {
         keyword: '关键字',
@@ -2987,6 +2997,8 @@ export const zhCN = {
       staleBrandsHint: '以下品牌最后编辑时间非今日：{{details}}',
       collabActiveConflict:
         '该品牌价格表正处于实时协作中，REST 写入已中止，请通过实时协作同步',
+      versionConflict:
+        '{{name}} 价格表已被他人更新，已刷新最新数据，请确认后重试',
       clearRulesConfirmTitle: '确认清空该品牌的基价加价规则？',
       clearRulesConfirmDesc:
         '清空后将不再按基价自动带出其它规格价格，已录入的价格不会被删除。',
@@ -3010,11 +3022,28 @@ export const zhCN = {
       shortcutUndo: '撤销重做：Ctrl+Z 撤销，Ctrl+Y / Ctrl+Shift+Z 重做',
       shortcutBaseRule:
         '基价带价：右键品牌列头配置「基价加价」，填基价自动补空格',
+      shortcutOutOfStock:
+        '缺货标记：选中已报价格点击「标记缺货 / 恢复有货」或右键，保留原价且不参与比价',
+      markOutOfStock: '标记缺货',
+      restoreInStock: '恢复有货',
+      markedOutOfStock: '已标记 {{count}} 格为缺货（原价已保留）',
+      restoredInStock: '已恢复 {{count}} 格为有货',
+      outOfStockBadge: '缺',
+      outOfStockTooltip: '缺货（不参与报单比价）',
+      outOfStockAria: '缺货',
+      onlyQuotedToggle: '只看已报/缺货',
+      onlyQuotedTooltip: '隐藏当前表内全部为空的规格行，聚焦已报价与缺货规格',
+      onlyQuotedEmpty: '当前表内暂无已报或缺货的规格',
+      showAllRowsAction: '显示全部规格',
+      batchAdjustQuickSteps: '快捷调幅',
+      batchAdjustPreview: '预计调整 {{count}} 格（如 {{before}} → {{after}}）',
+      batchAdjustPreviewZero: '选区内没有已报价单元格可调整',
+      lowerPeerHint: '同行最低 {{price}}（低 {{diff}}）',
     },
     view: {
       title: '报单比价',
-      watermark: '内部资料 · 报单比价',
       noBatch: '暂无批次',
+      projectNoBatch: '项目「{{project}}」暂无批次',
       brandFallbackHint:
         '该项目未在项目资料限制品牌，暂用比价配置的品牌（建议到「项目资料」补齐允许品牌）',
       removeSheetConfirmTitle: '删除该批次？',
@@ -3063,6 +3092,8 @@ export const zhCN = {
       noBatch: '（未建批次）',
       newBatch: '新建批次',
       renameCurrentBatch: '重命名批次…',
+      duplicateCurrentBatch: '复制当前批次',
+      duplicateSuccess: '已复制当前批次到新批次',
       /* 重命名弹层。后端对 name 是 @NotBlank + @Size(max=64)，这里同口径校验后再提交。 */
       renameTitle: '重命名批次',
       renameLabel: '批次名称',
@@ -3107,9 +3138,11 @@ export const zhCN = {
       contextMenu: {
         rowLabel: '「{{row}}」行操作菜单',
         brandLabel: '「{{brand}}」品牌列操作菜单',
+        duplicateRow: '复制该行',
         moveRowUp: '上移',
         moveRowDown: '下移',
         insertRowAbove: '在上方插入行',
+        insertRowBelow: '在下方插入行',
         insertSeparatorBelow: '在下方插入隔断',
         deleteRow: '删除该行…',
         removeRowTitle: '删除该行？',
@@ -3120,6 +3153,40 @@ export const zhCN = {
         moveBrandLast: '移到最后',
       },
       tonTotal: '合计',
+      brandFreightTag: '运{{freight}}',
+      brandFreightTooltip: '运费 {{freight}} 元/吨',
+      diffFormulaTooltip:
+        '网价 {{net}} - 现货 {{spot}} - 运费 {{freight}} = {{diff}} 元/吨（{{summary}}）',
+      brandSummaryWeightedAvg: '加权均差',
+      brandSummarySimpleAvg: '算术均差',
+      brandSummaryTooltip:
+        '{{brand}}：{{avgLabel}} {{avg}} 元/吨｜覆盖 {{covered}}/{{total}} 行',
+      brandSummaryTooltipWithAmount:
+        '{{brand}}：总差价 {{amount}} 元｜{{avgLabel}} {{avg}} 元/吨｜覆盖 {{covered}}/{{total}} 行',
+      brandSummaryIncompleteHint: '（部分规格缺价，仅供参考）',
+      brandSummaryCoverageTooltip:
+        '{{brand}} 已覆盖 {{covered}}/{{total}} 个商品行',
+      brandSummaryAmount: '{{amount}}元',
+      selectedSummary: '已选 {{count}} 行 · 共 {{ton}} 吨',
+      undoTooltip: '撤销 (Ctrl+Z)',
+      redoTooltip: '重做 (Ctrl+Y)',
+      copyBestList: '复制最优清单',
+      copyBestListTooltip:
+        '按当前可见品牌的差价最优结果，汇总生成可粘贴的采购清单',
+      copyBestListEmpty:
+        '当前没有包含有效网价和现货价的商品行，无法生成最优采购清单',
+      copyBestListSuccess: '已复制最优采购清单（共 {{count}} 项）',
+      copyBestListFailed: '复制失败，请检查浏览器剪贴板权限',
+      bestListHeader: '【{{project}} · {{batch}}】最优采购清单',
+      bestListRef: '（参照 {{ref}}）',
+      bestListUnspecifiedSupplier: '未指定供应商',
+      bestListRowWithTon:
+        '  - {{product}} × {{ton}}吨｜现货 {{spot}}｜差价 {{diff}}',
+      bestListRowNoTon: '  - {{product}}｜现货 {{spot}}｜差价 {{diff}}',
+      bestListTied: '（并列：{{brands}}）',
+      bestListGroupSubtotal: '  小计：{{ton}} 吨',
+      bestListTotalWithTon: '合计：{{ton}} 吨（共 {{count}} 项）',
+      bestListTotalNoTon: '合计：共 {{count}} 项',
       columnSettings: '列显示',
       columnSettingsHidden: '列显示（已隐藏 {{n}} 列）',
       columnPanelShowAll: '全部显示',
@@ -3129,6 +3196,8 @@ export const zhCN = {
       selectProduct: '选择商品',
       /** 规格来自已保存行但不在项目可选商品范围: 只回显、不可选。 */
       varietyOutOfScope: '不在项目可选范围',
+      /** 该品牌未启用当前行商品类别（对应表格斜纹不可报占位格）。 */
+      brandCategoryNotEnabled: '该品牌不经营此类别',
       spotPricesFailed: '现货价获取失败，当前为快照',
       spotPricesRetry: '重试',
       /** 行级锁与工具栏「锁定规格和数量」是同一件事, 只是范围 = 一行, 文案保持同词根。 */
@@ -3441,7 +3510,6 @@ export const zhCN = {
     loadFailed: '加载资金流水失败',
     retryLater: '请稍后重试',
     empty: '暂无资金流水',
-    total: '共 {{count}} 条',
     exported: '资金流水已导出',
     exportFailed: '导出资金流水失败',
     refreshFailed: '刷新资金流水失败',

@@ -276,4 +276,30 @@ describe('操作日志页（重做版）', () => {
     expect(document.querySelector('.oplog-failure-alert')).not.toBeNull()
     expect(document.querySelector('.oplog-timeline-link')).not.toBeNull()
   })
+
+  it('空值统一渲染短横线 - 且结果列对齐 StatusTag filled 语义样式', async () => {
+    api.fetchOperationLogs.mockResolvedValueOnce({
+      ...pageResponse,
+      content: [
+        {
+          ...LOG_OK,
+          operatorName: '',
+          businessNo: '',
+          clientIp: '',
+        },
+        LOG_FAILED,
+      ],
+    })
+    await render()
+
+    const tbodyText = container.querySelector('tbody')?.textContent ?? ''
+    expect(tbodyText).not.toContain('—')
+    const dashCells = [...container.querySelectorAll('tbody td')].filter(
+      (cell) => cell.textContent?.trim() === '-',
+    )
+    expect(dashCells.length).toBeGreaterThanOrEqual(3)
+    expect(
+      container.querySelectorAll('tbody .ant-tag-filled').length,
+    ).toBeGreaterThanOrEqual(2)
+  })
 })

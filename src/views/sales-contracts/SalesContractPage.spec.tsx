@@ -416,4 +416,34 @@ describe('SalesContractPage 销售合同页', () => {
     expect(fetchAllEnabledProjectOptions).toHaveBeenCalled()
     expect(fetchProjectOptions).not.toHaveBeenCalled()
   })
+
+  it('表格统一使用紧凑密度 small、数值列 tabular-nums 与短横线 - 空值占位', async () => {
+    vi.mocked(listSalesContracts).mockResolvedValue({
+      content: [
+        {
+          ...contractRows[0],
+          customerName: '',
+          projectName: '',
+          remark: '',
+        },
+      ] as never,
+      totalElements: 1,
+      totalPages: 1,
+      currentPage: 0,
+      pageSize: 10,
+      hasMore: false,
+    })
+
+    renderPage()
+    await flushAsync()
+
+    expect(container.querySelector('.ant-table-small')).toBeTruthy()
+    expect(
+      container.querySelectorAll('tbody td.tabular-nums').length,
+    ).toBeGreaterThanOrEqual(5)
+    const cells = [...container.querySelectorAll('tbody td')]
+    expect(cells.every((cell) => cell.textContent?.trim() !== '--')).toBe(true)
+    const dashCells = cells.filter((cell) => cell.textContent?.trim() === '-')
+    expect(dashCells.length).toBeGreaterThanOrEqual(3)
+  })
 })

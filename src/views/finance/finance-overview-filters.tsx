@@ -1,15 +1,23 @@
 import {
-  ClearOutlined,
   DownOutlined,
   FilterOutlined,
   ReloadOutlined,
   SearchOutlined,
   UpOutlined,
 } from '@ant-design/icons'
-import { Button, DatePicker, Input, Segmented, Select, Tooltip } from 'antd'
+import {
+  Button,
+  DatePicker,
+  Flex,
+  Input,
+  Segmented,
+  Select,
+  Tooltip,
+} from 'antd'
 import dayjs from 'dayjs'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ModuleResetButton } from '@/components/ModuleResetButton'
 import { useSmartSelect } from '@/hooks/useSmartSelect'
 import { FILTER_DATE_PICKER_FORMATS } from '@/utils/formatters'
 import {
@@ -46,6 +54,8 @@ export function FinanceOverviewFilters({
 }) {
   const { t } = useTranslation()
   const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false)
+  const hasAdvancedFilters = state.direction === 'PAYABLE'
+  const showAdvancedRow = hasAdvancedFilters && advancedFiltersOpen
   const directionOptions = buildDirectionOptions(t)
   const payableCounterpartyOptions = buildPayableCounterpartyOptions(t)
   const companySmartSelect = useSmartSelect({
@@ -69,8 +79,8 @@ export function FinanceOverviewFilters({
     <section className="module-grid-filter-region finance-overview-toolbar">
       <div className="module-filter-top">
         <div className="module-filter-fields">
-          <div className="module-filter-row">
-            <div className="module-filter-field">
+          <Flex wrap="wrap" align="center" gap={16}>
+            <div className="module-filter-field" style={{ flex: '0 0 auto' }}>
               <span className="module-filter-field-label">
                 {t('financeDetail.direction')}
               </span>
@@ -79,6 +89,9 @@ export function FinanceOverviewFilters({
                 value={state.direction}
                 options={directionOptions}
                 onChange={(value) => {
+                  if (value !== 'PAYABLE') {
+                    setAdvancedFiltersOpen(false)
+                  }
                   dispatch({
                     type: 'update',
                     values: {
@@ -90,7 +103,7 @@ export function FinanceOverviewFilters({
                 }}
               />
             </div>
-            <div className="module-filter-field">
+            <div className="module-filter-field" style={{ flex: '1 1 180px' }}>
               <span className="module-filter-field-label">
                 {t('financeDetail.settlementCompany')}
               </span>
@@ -115,7 +128,7 @@ export function FinanceOverviewFilters({
                 }}
               />
             </div>
-            <div className="module-filter-field">
+            <div className="module-filter-field" style={{ flex: '1 1 180px' }}>
               <span className="module-filter-field-label">
                 {t('financeDetail.counterparty')}
               </span>
@@ -141,7 +154,7 @@ export function FinanceOverviewFilters({
                 }
               />
             </div>
-            <div className="module-filter-field">
+            <div className="module-filter-field" style={{ flex: '0 1 190px' }}>
               <span className="module-filter-field-label">
                 {t('financeDetail.dueDate')}
               </span>
@@ -163,10 +176,7 @@ export function FinanceOverviewFilters({
                 }}
               />
             </div>
-          </div>
-
-          <div className="module-filter-row">
-            <div className="module-filter-field">
+            <div className="module-filter-field" style={{ flex: '0 0 auto' }}>
               <span className="module-filter-field-label">
                 {t('financeDetail.balanceRange')}
               </span>
@@ -185,54 +195,54 @@ export function FinanceOverviewFilters({
                 }}
               />
             </div>
-          </div>
+          </Flex>
 
-          {advancedFiltersOpen ? (
+          {showAdvancedRow ? (
             <div
               className="module-filter-row"
               id="finance-overview-advanced-filters"
             >
-              {state.direction === 'PAYABLE' ? (
-                <div className="module-filter-field">
-                  <span className="module-filter-field-label">
-                    {t('financeDetail.counterpartyTypeShort')}
-                  </span>
-                  <Select
-                    aria-label={t('financeDetail.counterpartyTypeShort')}
-                    value={state.counterpartyType || ''}
-                    options={payableCounterpartyOptions}
-                    onChange={(value) => {
-                      dispatch({
-                        type: 'update',
-                        values: {
-                          counterpartyType: value || undefined,
-                          page: 1,
-                        },
-                      })
-                    }}
-                  />
-                </div>
-              ) : null}
+              <div className="module-filter-field">
+                <span className="module-filter-field-label">
+                  {t('financeDetail.counterpartyTypeShort')}
+                </span>
+                <Select
+                  aria-label={t('financeDetail.counterpartyTypeShort')}
+                  value={state.counterpartyType || ''}
+                  options={payableCounterpartyOptions}
+                  onChange={(value) => {
+                    dispatch({
+                      type: 'update',
+                      values: {
+                        counterpartyType: value || undefined,
+                        page: 1,
+                      },
+                    })
+                  }}
+                />
+              </div>
             </div>
           ) : null}
         </div>
 
         <div className="module-filter-top-actions module-filter-top-actions--inline finance-filter-actions">
-          <Button
-            icon={<ClearOutlined />}
-            onClick={() => dispatch({ type: 'reset-filters' })}
-          >
-            {t('common.reset')}
-          </Button>
-          <Button
-            aria-controls="finance-overview-advanced-filters"
-            aria-expanded={advancedFiltersOpen}
-            icon={<FilterOutlined />}
-            onClick={() => setAdvancedFiltersOpen((open) => !open)}
-          >
-            {t('finance.filters.advanced')}
-            {advancedFiltersOpen ? <UpOutlined /> : <DownOutlined />}
-          </Button>
+          <ModuleResetButton
+            onClick={() => {
+              setAdvancedFiltersOpen(false)
+              dispatch({ type: 'reset-filters' })
+            }}
+          />
+          {hasAdvancedFilters ? (
+            <Button
+              aria-controls="finance-overview-advanced-filters"
+              aria-expanded={advancedFiltersOpen}
+              icon={<FilterOutlined />}
+              onClick={() => setAdvancedFiltersOpen((open) => !open)}
+            >
+              {t('finance.filters.advanced')}
+              {advancedFiltersOpen ? <UpOutlined /> : <DownOutlined />}
+            </Button>
+          ) : null}
           {/* 禁用态的 antd 按钮不派发 mouse 事件，tooltip 需要 span 承接指针事件 */}
           <Tooltip title={t('common.refresh')}>
             <span>

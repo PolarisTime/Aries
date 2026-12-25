@@ -71,7 +71,7 @@ function useTransactionTypeLabel() {
   return useCallback(
     (value: string) => {
       const key = value.trim()
-      if (!key) return '--'
+      if (!key) return '-'
       return (TRANSACTION_TYPE_KEYS as readonly string[]).includes(key)
         ? t(`inventory.transactionType.${key}`)
         : key

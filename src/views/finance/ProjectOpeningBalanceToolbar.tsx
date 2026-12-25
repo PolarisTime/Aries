@@ -214,7 +214,10 @@ export function ProjectOpeningBalanceToolbar({
                   onChange={(value) => onStatusChange(value)}
                 />
               </div>
-              <div className="module-filter-field module-filter-field-range">
+              <div
+                className="module-filter-field module-filter-field-range"
+                style={{ gridColumn: 'span 2' }}
+              >
                 <span className="module-filter-field-label">
                   {t('openingBalance.cutoffDate')}
                 </span>
@@ -255,22 +258,6 @@ export function ProjectOpeningBalanceToolbar({
             >
               {t('common.search')}
             </Button>
-            {/* 禁用态的 antd 按钮不派发 mouse 事件，tooltip 需要 span 承接指针事件 */}
-            <Tooltip title={t('common.refresh')}>
-              <span>
-                <Button
-                  aria-label={t('common.refresh')}
-                  icon={<ReloadOutlined />}
-                  loading={refreshLoading}
-                  onClick={onRefresh}
-                />
-              </span>
-            </Tooltip>
-            {canCreate ? (
-              <Button type="primary" icon={<PlusOutlined />} onClick={onCreate}>
-                {t('openingBalance.createButton')}
-              </Button>
-            ) : null}
           </div>
         </div>
       </section>
@@ -321,6 +308,32 @@ export function ProjectOpeningBalanceToolbar({
           />
         </Card>
       </section>
+
+      {/* 独立命令条承载主操作「新建」与右侧刷新工具，避免把新建塞进筛选右栏挤压截止日期 RangePicker。 */}
+      <div className="module-grid-command-region">
+        <div className="module-table-toolbar">
+          <div className="module-table-actions">
+            {canCreate ? (
+              <Button type="primary" icon={<PlusOutlined />} onClick={onCreate}>
+                {t('openingBalance.createButton')}
+              </Button>
+            ) : null}
+          </div>
+          <div className="module-table-utilities">
+            {/* 禁用态的 antd 按钮不派发 mouse 事件，tooltip 需要 span 承接指针事件 */}
+            <Tooltip title={t('common.refresh')}>
+              <span>
+                <Button
+                  aria-label={t('common.refresh')}
+                  icon={<ReloadOutlined />}
+                  loading={refreshLoading}
+                  onClick={onRefresh}
+                />
+              </span>
+            </Tooltip>
+          </div>
+        </div>
+      </div>
     </>
   )
 }

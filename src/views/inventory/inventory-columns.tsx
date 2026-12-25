@@ -7,7 +7,7 @@ import type {
 
 export function displayText(value: unknown) {
   const text = String(value ?? '').trim()
-  return text || '--'
+  return text || '-'
 }
 
 export function sumColumnWidths(columns: { width?: unknown }[]): number {
@@ -31,13 +31,15 @@ export function buildInventoryBalanceColumns({
   canViewCost,
 }: BalanceColumnOptions): TableColumnsType<InventoryBalance> {
   const formatNumber = (value: number) => formatCellValue(value, 'number')
-  const formatAmount = (value: number) => formatCellValue(value, 'amount')
+  const formatAmount = (value: number | null) =>
+    formatCellValue(value, 'amount')
   return [
     {
       title: t('inventory.columns.materialCode'),
       dataIndex: 'materialCode',
       width: 150,
       fixed: 'left',
+      className: 'tabular-nums',
       ellipsis: true,
       render: displayText,
     },
@@ -57,12 +59,14 @@ export function buildInventoryBalanceColumns({
       title: t('inventory.columns.spec'),
       dataIndex: 'spec',
       width: 100,
+      className: 'tabular-nums',
       render: displayText,
     },
     {
       title: t('inventory.columns.length'),
       dataIndex: 'length',
       width: 90,
+      className: 'tabular-nums',
       render: displayText,
     },
     {
@@ -82,6 +86,7 @@ export function buildInventoryBalanceColumns({
       title: t('inventory.columns.batchNo'),
       dataIndex: 'batchNo',
       width: 130,
+      className: 'tabular-nums',
       ellipsis: true,
       render: displayText,
     },
@@ -90,6 +95,7 @@ export function buildInventoryBalanceColumns({
       dataIndex: 'quantity',
       width: 120,
       align: 'right',
+      className: 'tabular-nums',
       render: formatNumber,
     },
     ...(canViewCost
@@ -99,6 +105,7 @@ export function buildInventoryBalanceColumns({
             dataIndex: 'avgUnitCost',
             width: 130,
             align: 'right' as const,
+            className: 'tabular-nums',
             render: formatAmount,
           },
           {
@@ -106,6 +113,7 @@ export function buildInventoryBalanceColumns({
             dataIndex: 'amount',
             width: 140,
             align: 'right' as const,
+            className: 'tabular-nums',
             render: formatAmount,
           },
         ]
@@ -124,7 +132,8 @@ export function buildInventoryTransactionColumns({
   canViewCost,
 }: TransactionColumnOptions): TableColumnsType<InventoryTransaction> {
   const formatNumber = (value: number) => formatCellValue(value, 'number')
-  const formatAmount = (value: number) => formatCellValue(value, 'amount')
+  const formatAmount = (value: number | null) =>
+    formatCellValue(value, 'amount')
   const formatDateTime = (value: string) => formatCellValue(value, 'datetime')
   return [
     {
@@ -132,6 +141,7 @@ export function buildInventoryTransactionColumns({
       dataIndex: 'transactionNo',
       width: 180,
       fixed: 'left',
+      className: 'tabular-nums',
       ellipsis: true,
       render: displayText,
     },
@@ -145,6 +155,7 @@ export function buildInventoryTransactionColumns({
       title: t('inventory.columns.materialCode'),
       dataIndex: 'materialCode',
       width: 150,
+      className: 'tabular-nums',
       ellipsis: true,
       render: displayText,
     },
@@ -164,6 +175,7 @@ export function buildInventoryTransactionColumns({
       title: t('inventory.columns.spec'),
       dataIndex: 'spec',
       width: 100,
+      className: 'tabular-nums',
       render: displayText,
     },
     {
@@ -183,6 +195,7 @@ export function buildInventoryTransactionColumns({
       title: t('inventory.columns.batchNo'),
       dataIndex: 'batchNo',
       width: 130,
+      className: 'tabular-nums',
       ellipsis: true,
       render: displayText,
     },
@@ -198,6 +211,7 @@ export function buildInventoryTransactionColumns({
       dataIndex: 'quantity',
       width: 120,
       align: 'right',
+      className: 'tabular-nums',
       render: formatNumber,
     },
     ...(canViewCost
@@ -207,6 +221,7 @@ export function buildInventoryTransactionColumns({
             dataIndex: 'unitCost',
             width: 120,
             align: 'right' as const,
+            className: 'tabular-nums',
             render: formatAmount,
           },
           {
@@ -214,6 +229,7 @@ export function buildInventoryTransactionColumns({
             dataIndex: 'amount',
             width: 140,
             align: 'right' as const,
+            className: 'tabular-nums',
             render: formatAmount,
           },
         ]
@@ -222,6 +238,7 @@ export function buildInventoryTransactionColumns({
       title: t('inventory.columns.sourceDocumentNo'),
       dataIndex: 'sourceDocumentNo',
       width: 180,
+      className: 'tabular-nums',
       ellipsis: true,
       render: displayText,
     },
@@ -229,6 +246,7 @@ export function buildInventoryTransactionColumns({
       title: t('inventory.columns.occurredAt'),
       dataIndex: 'occurredAt',
       width: 170,
+      className: 'tabular-nums',
       render: formatDateTime,
     },
   ]

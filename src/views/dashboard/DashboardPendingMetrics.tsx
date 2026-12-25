@@ -17,6 +17,7 @@ import {
   type DashboardPendingMetric,
 } from '@/api/system/dashboard-workspace'
 import { QUERY_KEYS } from '@/constants/query-keys'
+import { DOCUMENT_STATUS } from '@/constants/status-constants'
 import { usePageVisibility } from '@/hooks/usePageVisibility'
 import { useTabOpen } from '@/layouts/tabs/use-tab-open'
 import { formatAmount } from '@/utils/formatters'
@@ -57,7 +58,7 @@ const MONTH_ICONS = {
 
 const AWAITING_INBOUND_TARGET = {
   pathname: '/purchase-order',
-  search: 'status=已审核',
+  search: `status=${DOCUMENT_STATUS.AUDITED}`,
 }
 
 type MetricSeverity = DashboardPendingMetric['severity'] | 'month'

@@ -1,5 +1,4 @@
 import {
-  ClearOutlined,
   DownloadOutlined,
   DownOutlined,
   FilterOutlined,
@@ -38,6 +37,7 @@ import {
 } from '@/api/finance/cash-ledger'
 import { AppProPage } from '@/components/AppProPage'
 import { formatDocumentReferenceText } from '@/components/document-reference/document-reference-utils'
+import { ModuleResetButton } from '@/components/ModuleResetButton'
 import { QUERY_KEYS } from '@/constants/query-keys'
 import { useColumnResizing } from '@/hooks/useColumnResizing'
 import { useColumnSettingsSupport } from '@/hooks/useColumnSettingsSupport'
@@ -46,6 +46,7 @@ import { useMasterOptions } from '@/hooks/useMasterOptions'
 import { useModuleDisplaySupport } from '@/hooks/useModuleDisplaySupport'
 import { useSmartSelect } from '@/hooks/useSmartSelect'
 import type { SmartSelectDomain } from '@/module-system/core/smart-select-domain-tag'
+import type { ModuleOverviewItem } from '@/types/module-page'
 import { message } from '@/utils/antd-app'
 import { FILTER_DATE_PICKER_FORMATS } from '@/utils/formatters'
 import {
@@ -55,7 +56,10 @@ import {
   createInitialLedgerState,
 } from '@/views/finance/cash-ledger-state'
 import { sumColumnWidths } from '@/views/modules/components/business-grid-table-utils'
+import { ModuleTablePagination } from '@/views/modules/components/ModuleTablePagination'
 import { useTableBodyScrollY } from '@/views/modules/components/use-table-body-scroll-y'
+
+const EMPTY_OVERVIEW_ITEMS: ModuleOverviewItem[] = []
 
 const COUNTERPARTY_TYPE_LABELS: Record<string, string> = {
   客户: 'financeDetail.counterpartyCustomer',
@@ -89,7 +93,7 @@ function requestErrorMessage(error: unknown, fallback: string) {
 
 function displayText(value: unknown) {
   const text = String(value ?? '').trim()
-  return text || '--'
+  return text || '-'
 }
 
 type FormatCellValue = ReturnType<
@@ -100,7 +104,7 @@ function formatAmount(
   formatCellValue: FormatCellValue,
   value: number | undefined,
 ) {
-  return value == null ? '--' : formatCellValue(value, 'amount')
+  return value == null ? '-' : formatCellValue(value, 'amount')
 }
 
 interface CashLedgerSummaryCardItem {
@@ -148,6 +152,7 @@ function buildColumns(
       dataIndex: 'businessDate',
       width: 120,
       fixed: 'left',
+      className: 'tabular-nums',
       render: (value) => formatCellValue(value, 'date'),
     },
     {
@@ -161,6 +166,7 @@ function buildColumns(
       title: t('financeDetail.colDocumentNo'),
       dataIndex: 'documentNo',
       width: 180,
+      className: 'tabular-nums',
       ellipsis: true,
       // 单号只展示纯文本（列 ellipsis 负责省略并把全文写进 title）
       render: (value: string) => formatDocumentReferenceText(value) || '-',
@@ -193,6 +199,7 @@ function buildColumns(
       dataIndex: 'incomeAmount',
       width: 130,
       align: 'right',
+      className: 'tabular-nums',
       render: (value) => formatAmount(formatCellValue, value),
     },
     {
@@ -200,6 +207,7 @@ function buildColumns(
       dataIndex: 'expenseAmount',
       width: 130,
       align: 'right',
+      className: 'tabular-nums',
       render: (value) => formatAmount(formatCellValue, value),
     },
     {
@@ -207,6 +215,7 @@ function buildColumns(
       dataIndex: 'runningBalance',
       width: 140,
       align: 'right',
+      className: 'tabular-nums',
       render: (value) => formatAmount(formatCellValue, value),
     },
     {
@@ -445,15 +454,12 @@ function CashLedgerWorkspace({ model }: { model: CashLedgerWorkspaceModel }) {
               </div>
 
               <div className="module-filter-top-actions module-filter-top-actions--inline finance-filter-actions">
-                <Button
-                  icon={<ClearOutlined />}
+                <ModuleResetButton
                   onClick={() => {
                     model.dispatch({ type: 'reset-filters' })
                     setAdvancedFiltersOpen(false)
                   }}
-                >
-                  {t('common.reset')}
-                </Button>
+                />
                 <Button
                   aria-controls="cash-ledger-advanced-filters"
                   aria-expanded={advancedFiltersOpen}
@@ -580,23 +586,25 @@ function CashLedgerWorkspace({ model }: { model: CashLedgerWorkspaceModel }) {
                     />
                   ),
                 }}
-                pagination={{
-                  current: model.state.page,
-                  pageSize: model.pageSize,
-                  total: model.total,
-                  showSizeChanger: true,
-                  showTotal: (count) => t('financeDetail.total', { count }),
-                  onChange: (nextPage, nextPageSize) => {
-                    model.dispatch({
-                      type: 'pagination-changed',
-                      page: nextPageSize === model.pageSize ? nextPage : 1,
-                      pageSize: nextPageSize,
-                    })
-                  },
-                }}
+                pagination={false}
               />
             </div>
           </section>
+
+          <ModuleTablePagination
+            total={model.total}
+            currentPage={model.state.page}
+            pageSize={model.pageSize}
+            currentItemCount={model.rows.length}
+            overviewItems={EMPTY_OVERVIEW_ITEMS}
+            onPageChange={(nextPage, nextPageSize) => {
+              model.dispatch({
+                type: 'pagination-changed',
+                page: nextPageSize === model.pageSize ? nextPage : 1,
+                pageSize: nextPageSize,
+              })
+            }}
+          />
         </div>
       </div>
     </AppProPage>

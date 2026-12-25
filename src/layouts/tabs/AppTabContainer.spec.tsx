@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { Activity, act, createElement, useEffect } from 'react'
+import { Activity, act, createElement, use, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -23,11 +23,20 @@ vi.mock('@/layouts/tabs/useTabRouteReconciliation', () => ({
 // 真实 RouterProvider 会在每个面板里渲染整棵业务路由树；换成浅壳后,
 // attachTabRouter/detachTabRouter 仍走真实实现, 资源回收才可观测。
 // 壳里保留一个面板内容节点：Activity 隐藏的是子树宿主节点（也就是它），断言要看这里。
+const routerProbe = vi.hoisted(() => ({
+  pendingPromise: null as Promise<never> | null,
+}))
+
 vi.mock('@tanstack/react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@tanstack/react-router')>()
   return {
     ...actual,
-    RouterProvider: () => <div className="probe-panel-content" />,
+    RouterProvider: () => {
+      if (routerProbe.pendingPromise) {
+        use(routerProbe.pendingPromise)
+      }
+      return <div className="probe-panel-content" />
+    },
   }
 })
 
@@ -446,5 +455,77 @@ describe('Activity 隐藏态语义（本实现依赖的官方行为）', () => {
     )
     expect(counters.adds, '恢复时必须重新武装').toBe(2)
     expect(counters.removes, '监听数不得累积').toBe(1)
+  })
+})
+
+describe('AppTabContainer 路由骨架分流', () => {
+  let container: HTMLDivElement
+  let root: Root
+
+  beforeEach(() => {
+    ;(
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true
+    routerProbe.pendingPromise = new Promise<never>(() => {})
+    editorSessionStore.clearAll()
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    routerProbe.pendingPromise = null
+    act(() => {
+      root.unmount()
+    })
+    container.remove()
+    editorSessionStore.clearAll()
+  })
+
+  it('非列表路由（工作台 / 比价 / 供应商报价 / 设置）使用轻量通用骨架，不闪出网格筛选骨架', async () => {
+    for (const pathname of [
+      '/dashboard',
+      '/price-compare',
+      '/supplier-quote',
+      '/company-setting',
+    ]) {
+      useLayoutTabsStore.setState({
+        tabs: [makeTab(`tab-${pathname}`, pathname)],
+        activeTabId: `tab-${pathname}`,
+      })
+      await act(async () => {
+        root.render(createElement(AppTabContainer))
+        await Promise.resolve()
+      })
+      expect(
+        container.querySelector('[data-testid="generic-page-skeleton"]'),
+        `${pathname} 应渲染轻量通用骨架`,
+      ).not.toBeNull()
+      expect(
+        container.querySelector('.module-page-skeleton'),
+        `${pathname} 不应闪出 BusinessGridPageSkeleton`,
+      ).toBeNull()
+    }
+  })
+
+  it('列表网格路由继续复用 BusinessGridPageSkeleton', async () => {
+    for (const pathname of ['/purchase-order', '/material', '/cash-ledger']) {
+      useLayoutTabsStore.setState({
+        tabs: [makeTab(`tab-${pathname}`, pathname)],
+        activeTabId: `tab-${pathname}`,
+      })
+      await act(async () => {
+        root.render(createElement(AppTabContainer))
+        await Promise.resolve()
+      })
+      expect(
+        container.querySelector('.module-page-skeleton'),
+        `${pathname} 应渲染 BusinessGridPageSkeleton`,
+      ).not.toBeNull()
+      expect(
+        container.querySelector('[data-testid="generic-page-skeleton"]'),
+        `${pathname} 不应退化为通用骨架`,
+      ).toBeNull()
+    }
   })
 })

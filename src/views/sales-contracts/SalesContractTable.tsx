@@ -111,6 +111,7 @@ export function SalesContractTable({
         dataIndex: 'contractNo',
         key: 'contractNo',
         width: 180,
+        className: 'tabular-nums',
         ellipsis: true,
         sorter: (left, right) =>
           asString(left.contractNo).localeCompare(asString(right.contractNo)),
@@ -128,7 +129,7 @@ export function SalesContractTable({
         key: 'customerName',
         width: 160,
         ellipsis: true,
-        render: (_: unknown, row) => asString(row.customerName) || '--',
+        render: (_: unknown, row) => asString(row.customerName) || '-',
       },
       {
         title: t('modules.pages.project.projectName'),
@@ -136,23 +137,25 @@ export function SalesContractTable({
         key: 'projectName',
         width: 180,
         ellipsis: true,
-        render: (_: unknown, row) => asString(row.projectName) || '--',
+        render: (_: unknown, row) => asString(row.projectName) || '-',
       },
       {
         title: t('modules.salesContract.startDate'),
         dataIndex: 'startDate',
         key: 'startDate',
         width: 130,
+        className: 'tabular-nums',
         sorter: (left, right) =>
           asString(left.startDate).localeCompare(asString(right.startDate)),
-        render: (_: unknown, row) => formatDate(row.startDate),
+        render: (_: unknown, row) => formatDate(row.startDate, '-'),
       },
       {
         title: t('modules.salesContract.endDate'),
         dataIndex: 'endDate',
         key: 'endDate',
         width: 130,
-        render: (_: unknown, row) => formatDate(row.endDate),
+        className: 'tabular-nums',
+        render: (_: unknown, row) => formatDate(row.endDate, '-'),
       },
       {
         title: t('modules.columns.totalAmount'),
@@ -160,6 +163,7 @@ export function SalesContractTable({
         key: 'totalAmount',
         width: 140,
         align: 'right',
+        className: 'tabular-nums',
         sorter: numericSorter('totalAmount'),
         render: (_: unknown, row) => formatAmount(row.totalAmount),
       },
@@ -169,6 +173,7 @@ export function SalesContractTable({
         key: 'totalTonnage',
         width: 140,
         align: 'right',
+        className: 'tabular-nums',
         sorter: numericSorter('totalTonnage'),
         render: (_: unknown, row) => formatWeight(row.totalTonnage),
       },
@@ -188,8 +193,7 @@ export function SalesContractTable({
         key: 'remark',
         width: 180,
         ellipsis: true,
-        render: (_: unknown, row) =>
-          asString(row.remark) ? asString(row.remark) : '--',
+        render: (_: unknown, row) => asString(row.remark) || '-',
       },
     ]
   }, [statusMap, t])
@@ -237,6 +241,7 @@ export function SalesContractTable({
       <div ref={shellRef} className="module-table-shell" style={shellStyle}>
         <Table<SalesContractResponse>
           rowKey={(record) => String(record.id)}
+          size="small"
           columns={columns}
           dataSource={records}
           loading={isLoading || isFetching}

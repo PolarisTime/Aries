@@ -179,9 +179,6 @@ export const enUS = {
     greeting: {
       welcome: 'Welcome back, {{name}}',
     },
-    actions: {
-      forceRefresh: 'Force refresh',
-    },
     metrics: {
       pendingGroupTitle: 'Pending',
       monthGroupTitle: 'This month',
@@ -298,9 +295,6 @@ export const enUS = {
     alerts: {
       title: 'Current Focus',
       loadFailed: 'Failed to load dashboard summary. Please try again later.',
-    },
-    fields: {
-      serverTime: 'Server Time',
     },
     values: {
       unconfigured: 'Not configured',
@@ -908,10 +902,10 @@ export const enUS = {
       freightBill: 'Freight Bill',
       salesOrder: 'Sales Order',
       expandMore: 'Expand ({{count}})',
-      noMoreFilters: 'No more filters',
       /* Filter-in-effect hint: counts only conditions differing from defaults. */
       activeFilterCount: '{{count}} filter(s) applied',
       clearActiveFilters: 'Clear filters',
+      clearField: 'Clear {{label}}',
     },
     formField: {
       inputPlaceholder: 'Enter {{label}}',
@@ -2132,6 +2126,23 @@ export const enUS = {
         freightStatement: 'Freight Statements',
         receipt: 'Receipts',
         payment: 'Payments',
+        priceCompare: 'Price Compare',
+        quoteProjectConfig: 'Quote Project Config',
+        supplierPriceList: 'Supplier Price List',
+        steelQuoteSync: 'Steel Quote Sync',
+        materialImport: 'Material Import',
+        userAccount: 'User Account',
+        import: 'Import',
+        manualSync: 'Manual Sync',
+        saveQuotes: 'Save Quotes',
+        addQuoteItem: 'Add Quote Item',
+        editQuoteItem: 'Edit Quote Item',
+        deleteQuoteItem: 'Delete Quote Item',
+        reorderItems: 'Reorder Items',
+        toggleHrb400eFallback: 'Toggle HRB400E Fallback',
+        replaceContent: 'Replace Content',
+        createAttachmentUploadSession: 'Create Attachment Upload Session',
+        resetPassword: 'Reset Password',
       },
       systemCore: {
         keyword: 'Keyword',
@@ -3000,6 +3011,8 @@ export const enUS = {
       staleBrandsHint: 'Brands not updated today: {{details}}',
       collabActiveConflict:
         'This brand price list is currently in live collaboration; REST write stopped, syncing via live collab',
+      versionConflict:
+        '{{name}} price list was updated by another user. Latest data reloaded; please review and retry.',
       clearRulesConfirmTitle: 'Clear base price rules for this brand?',
       clearRulesConfirmDesc:
         'Other specs will no longer auto-fill from the base price; already entered prices are kept.',
@@ -3026,11 +3039,30 @@ export const enUS = {
       shortcutUndo: 'Undo/Redo: Ctrl+Z to undo, Ctrl+Y / Ctrl+Shift+Z to redo',
       shortcutBaseRule:
         'Base price: right-click a brand header to set base & premiums for auto-fill',
+      shortcutOutOfStock:
+        'Out of stock: select priced cells and click "Mark out of stock / Restore in stock" or right-click to keep price while excluding from comparison',
+      markOutOfStock: 'Mark out of stock',
+      restoreInStock: 'Restore in stock',
+      markedOutOfStock: 'Marked {{count}} cell(s) out of stock (prices kept)',
+      restoredInStock: 'Restored {{count}} cell(s) to in stock',
+      outOfStockBadge: 'Out',
+      outOfStockTooltip: 'Out of stock (excluded from quote comparison)',
+      outOfStockAria: 'Out of stock',
+      onlyQuotedToggle: 'Quoted / OOS only',
+      onlyQuotedTooltip:
+        'Hide spec rows with no prices in the current sheet to focus on quoted and out-of-stock specs',
+      onlyQuotedEmpty: 'No quoted or out-of-stock specs in this sheet',
+      showAllRowsAction: 'Show all specs',
+      batchAdjustQuickSteps: 'Quick adjust',
+      batchAdjustPreview:
+        'Will adjust {{count}} cell(s) (e.g. {{before}} → {{after}})',
+      batchAdjustPreviewZero: 'No priced cells to adjust in selection',
+      lowerPeerHint: 'Lowest peer {{price}} ({{diff}} lower)',
     },
     view: {
       title: 'Order Price Comparison',
-      watermark: 'INTERNAL · Order Price Comparison',
       noBatch: 'No batch',
+      projectNoBatch: 'No batches yet for "{{project}}"',
       brandFallbackHint:
         'This project does not restrict brands in its master data; brands from the quote config are used for now (consider filling in allowed brands in Project Master Data).',
       removeSheetConfirmTitle: 'Delete this batch?',
@@ -3082,6 +3114,8 @@ export const enUS = {
       noBatch: ' (no batch yet)',
       newBatch: 'New batch',
       renameCurrentBatch: 'Rename batch…',
+      duplicateCurrentBatch: 'Duplicate current batch',
+      duplicateSuccess: 'Duplicated current batch into a new batch',
       renameTitle: 'Rename batch',
       renameLabel: 'Batch name',
       renamePlaceholder: 'Enter batch name',
@@ -3126,9 +3160,11 @@ export const enUS = {
       contextMenu: {
         rowLabel: 'Actions for the "{{row}}" row',
         brandLabel: 'Actions for the "{{brand}}" brand column',
+        duplicateRow: 'Duplicate row',
         moveRowUp: 'Move up',
         moveRowDown: 'Move down',
         insertRowAbove: 'Insert row above',
+        insertRowBelow: 'Insert row below',
         insertSeparatorBelow: 'Insert separator below',
         deleteRow: 'Delete row…',
         removeRowTitle: 'Delete this row?',
@@ -3141,6 +3177,8 @@ export const enUS = {
       selectProduct: 'Select product',
       /** Spec comes from a saved row but is outside the project's selectable products: display only, not selectable. */
       varietyOutOfScope: 'Not selectable for this project',
+      /** Brand does not cover this row's product category (hatched N/A cell). */
+      brandCategoryNotEnabled: 'Category not offered by this brand',
       spotPricesFailed: 'Spot prices failed to load; showing snapshot',
       spotPricesRetry: 'Retry',
       /** Row-level lock is the same concept as the toolbar "lock spec & quantity", scoped to one row. */
@@ -3161,6 +3199,39 @@ export const enUS = {
       netBetter: 'Market price is better',
       addRow: 'Add row',
       tonTotal: 'Total',
+      brandFreightTag: 'Frt {{freight}}',
+      brandFreightTooltip: 'Freight {{freight}} CNY/t',
+      diffFormulaTooltip:
+        'Net {{net}} - Spot {{spot}} - Freight {{freight}} = {{diff}} CNY/t ({{summary}})',
+      brandSummaryWeightedAvg: 'Weighted avg diff',
+      brandSummarySimpleAvg: 'Avg diff',
+      brandSummaryTooltip:
+        '{{brand}}: {{avgLabel}} {{avg}} CNY/t | Covered {{covered}}/{{total}} row(s)',
+      brandSummaryTooltipWithAmount:
+        '{{brand}}: Total diff {{amount}} CNY | {{avgLabel}} {{avg}} CNY/t | Covered {{covered}}/{{total}} row(s)',
+      brandSummaryIncompleteHint: ' (partial quotes, for reference only)',
+      brandSummaryCoverageTooltip:
+        '{{brand}} covers {{covered}}/{{total}} product row(s)',
+      brandSummaryAmount: '{{amount}} CNY',
+      selectedSummary: '{{count}} selected · {{ton}} t',
+      undoTooltip: 'Undo (Ctrl+Z)',
+      redoTooltip: 'Redo (Ctrl+Y)',
+      copyBestList: 'Copy best list',
+      copyBestListTooltip:
+        'Copy a grouped purchase list using the best-diff visible brand per row',
+      copyBestListEmpty: 'No rows have both valid net and spot prices yet',
+      copyBestListSuccess: 'Copied best purchase list ({{count}} item(s))',
+      copyBestListFailed: 'Copy failed; please check clipboard permissions',
+      bestListHeader: '[{{project}} · {{batch}}] Best Purchase List',
+      bestListRef: ' (Ref {{ref}})',
+      bestListUnspecifiedSupplier: 'Unspecified supplier',
+      bestListRowWithTon:
+        '  - {{product}} × {{ton}}t | Spot {{spot}} | Diff {{diff}}',
+      bestListRowNoTon: '  - {{product}} | Spot {{spot}} | Diff {{diff}}',
+      bestListTied: ' (tied: {{brands}})',
+      bestListGroupSubtotal: '  Subtotal: {{ton}} t',
+      bestListTotalWithTon: 'Total: {{ton}} t ({{count}} item(s))',
+      bestListTotalNoTon: 'Total: {{count}} item(s)',
       columnSettings: 'Columns',
       columnSettingsHidden: 'Columns ({{n}} hidden)',
       columnPanelShowAll: 'Show all',
@@ -3465,7 +3536,6 @@ export const enUS = {
     loadFailed: 'Failed to load cash ledger',
     retryLater: 'Please retry later',
     empty: 'No cash ledger entries',
-    total: '{{count}} total',
     exported: 'Cash ledger exported',
     exportFailed: 'Failed to export cash ledger',
     refreshFailed: 'Failed to refresh cash ledger',

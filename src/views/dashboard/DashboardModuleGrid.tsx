@@ -1,6 +1,7 @@
 import {
   AccountBookOutlined,
   BankOutlined,
+  CalculatorOutlined,
   CarOutlined,
   DatabaseOutlined,
   FileDoneOutlined,
@@ -8,12 +9,16 @@ import {
   InboxOutlined,
   ProfileOutlined,
   ShopOutlined,
+  TagsOutlined,
   TeamOutlined,
 } from '@ant-design/icons'
 import { Button, Card, Modal } from 'antd'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { getPageDefinition } from '@/config/page-registry'
+import { usePermissions } from '@/hooks/usePermission'
 import { useTabOpen } from '@/layouts/tabs/use-tab-open'
+import { hasPermission } from '@/utils/permission'
 import { DashboardFlowCard } from '@/views/dashboard/DashboardFlowCard'
 
 interface ModuleTile {
@@ -32,6 +37,24 @@ interface ModuleTileGroup {
 }
 
 const MODULE_GROUPS: ModuleTileGroup[] = [
+  {
+    key: 'market',
+    titleKey: 'navigation.market',
+    tiles: [
+      {
+        key: 'supplier-quote',
+        titleKey: 'pages.supplier-quote',
+        path: '/supplier-quote',
+        icon: TagsOutlined,
+      },
+      {
+        key: 'price-compare',
+        titleKey: 'pages.price-compare',
+        path: '/price-compare',
+        icon: CalculatorOutlined,
+      },
+    ],
+  },
   {
     key: 'purchase',
     titleKey: 'common.purchaseChain',
@@ -156,6 +179,7 @@ const MODULE_GROUPS: ModuleTileGroup[] = [
 export function DashboardModuleGrid() {
   const { t } = useTranslation()
   const openTab = useTabOpen()
+  const permissions = usePermissions()
   const [flowOpen, setFlowOpen] = useState(false)
 
   return (
@@ -169,57 +193,69 @@ export function DashboardModuleGrid() {
         </Button>
       }
     >
-      {MODULE_GROUPS.map((group) => (
-        <section key={group.key} className="dashboard-module-group">
-          <div className="dashboard-module-group-title">
-            {t(group.titleKey)}
-          </div>
-          <div className="dashboard-module-grid">
-            {group.tiles.map((tile) => {
-              const Icon = tile.icon
-              return (
-                <div key={tile.key} className="dashboard-module-tile-wrap">
-                  {/*
-                   * 2 列紧凑磁贴下文字空间有限（侧栏最窄 280px，单格约 140px），
-                   * 超长模块名会被省略号截断；`title` 让鼠标悬停仍能读到全称。
-                   */}
-                  <button
-                    type="button"
-                    className="dashboard-module-tile"
-                    title={t(tile.titleKey)}
-                    onClick={() => openTab({ pathname: tile.path })}
-                  >
-                    <span className="dashboard-module-tile-icon" aria-hidden>
-                      <Icon />
-                    </span>
-                    <span className="dashboard-module-tile-title">
-                      {t(tile.titleKey)}
-                    </span>
-                  </button>
-                  {tile.create ? (
+      {MODULE_GROUPS.map((group) => {
+        // 权限口径与导航/路由唯一同源：直接读取 page-registry 的 requiredPermission。
+        const visibleTiles = group.tiles.filter((tile) =>
+          hasPermission(
+            permissions,
+            getPageDefinition(tile.key)?.requiredPermission,
+          ),
+        )
+        if (!visibleTiles.length) {
+          return null
+        }
+        return (
+          <section key={group.key} className="dashboard-module-group">
+            <div className="dashboard-module-group-title">
+              {t(group.titleKey)}
+            </div>
+            <div className="dashboard-module-grid">
+              {visibleTiles.map((tile) => {
+                const Icon = tile.icon
+                return (
+                  <div key={tile.key} className="dashboard-module-tile-wrap">
+                    {/*
+                     * 2 列紧凑磁贴下文字空间有限（侧栏最窄 280px，单格约 140px），
+                     * 超长模块名会被省略号截断；`title` 让鼠标悬停仍能读到全称。
+                     */}
                     <button
                       type="button"
-                      className="dashboard-module-tile-create"
-                      title={t('dashboard.modules.create')}
-                      aria-label={`${t('dashboard.modules.create')} ${t(tile.titleKey)}`}
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        openTab({
-                          pathname: tile.path,
-                          search: 'create=1',
-                          forceSearch: true,
-                        })
-                      }}
+                      className="dashboard-module-tile"
+                      title={t(tile.titleKey)}
+                      onClick={() => openTab({ pathname: tile.path })}
                     >
-                      ＋
+                      <span className="dashboard-module-tile-icon" aria-hidden>
+                        <Icon />
+                      </span>
+                      <span className="dashboard-module-tile-title">
+                        {t(tile.titleKey)}
+                      </span>
                     </button>
-                  ) : null}
-                </div>
-              )
-            })}
-          </div>
-        </section>
-      ))}
+                    {tile.create ? (
+                      <button
+                        type="button"
+                        className="dashboard-module-tile-create"
+                        title={t('dashboard.modules.create')}
+                        aria-label={`${t('dashboard.modules.create')} ${t(tile.titleKey)}`}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          openTab({
+                            pathname: tile.path,
+                            search: 'create=1',
+                            forceSearch: true,
+                          })
+                        }}
+                      >
+                        ＋
+                      </button>
+                    ) : null}
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        )
+      })}
 
       {/*
        * 弹窗内直接落链路本身（`bare`）：标题已由 `Modal title` 给出，
