@@ -3562,6 +3562,16 @@ export const enUS = {
     matrixSummaryFull: 'OK',
     matrixNoMissingToday: 'No missing periods in this window',
     exportFailed: 'Export failed, please retry later',
+    importUrl: 'Import by URL',
+    importUrlHint:
+      'Paste a Mysteel article URL directly if an article is missing from the list',
+    importUrlModalTitle: 'Import Mysteel Quote by URL',
+    importUrlModalDesc:
+      'Fallback for unusual titles or misplaced articles; importing an existing URL is idempotent.',
+    importUrlLabel: 'Mysteel article URL',
+    importUrlPlaceholder: 'https://jiancai.mysteel.com/m/26121809/...',
+    importUrlSubmit: 'Import now',
+    importUrlInvalid: 'Enter a valid Mysteel (*.mysteel.com) .html article URL',
   },
   financeDetail: {
     loadOverviewFailed: 'Failed to load finance overview',

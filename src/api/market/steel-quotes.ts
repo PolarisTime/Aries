@@ -159,20 +159,30 @@ export const steelQuoteSchema = z.looseObject({
 })
 export type SteelQuote = z.infer<typeof steelQuoteSchema>
 
-/** 手动触发后端行情同步; periods 为空表示同步当天全部时段。 */
+/** 手动触发后端行情同步; periods 为空表示同步当天全部时段; 传 articleUrl 时按单篇链接直接导入。 */
 export function syncSteelQuotes(
   date?: string,
   periods?: string[],
-  options: { source?: MarketQuoteSource; region?: string } = {},
+  options: {
+    source?: MarketQuoteSource
+    region?: string
+    articleUrl?: string
+  } = {},
 ): Promise<SteelQuoteSyncResult> {
   const body: {
     date?: string
     periods?: string[]
     source?: MarketQuoteSource
     region?: string
+    articleUrl?: string
   } = {}
-  if (date) body.date = date
-  if (periods && periods.length > 0) body.periods = periods
+  const trimmedUrl = options.articleUrl?.trim()
+  if (trimmedUrl) {
+    body.articleUrl = trimmedUrl
+  } else {
+    if (date) body.date = date
+    if (periods && periods.length > 0) body.periods = periods
+  }
   if (options.source) body.source = options.source
   if (options.region) body.region = options.region
   return apiPost(

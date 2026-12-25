@@ -1,4 +1,4 @@
-import { ReloadOutlined, SyncOutlined } from '@ant-design/icons'
+import { LinkOutlined, ReloadOutlined, SyncOutlined } from '@ant-design/icons'
 import { Button, Checkbox, DatePicker, Select, Tooltip, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { useMemo } from 'react'
@@ -120,7 +120,7 @@ const BACKFILL_DAY_OPTIONS = [7, 15, 30, 60] as const
  * 输入与动作混在一起，用户要自己配对；而且「补数」与「补缺失」调的是同一个接口
  * （后端本来就会跳过已入库的日期），等于同一个动作出现两次。现在：</p>
  * <ul>
- *   <li>左：单日同步（日期 + 时段 + 主按钮），是主操作，用 primary 突出；</li>
+ *   <li>左：单日同步（日期 + 时段 + 主按钮，Mysteel 另带「按链接导入」兜底入口）；</li>
  *   <li>右：区间补数（窗口 + 一个按钮），是维护操作，用默认按钮；</li>
  *   <li>数据源/地区上移到页首（见 {@link MarketSyncHeader}）。</li>
  * </ul>
@@ -128,8 +128,10 @@ const BACKFILL_DAY_OPTIONS = [7, 15, 30, 60] as const
 export function MarketSyncToolbar({
   backfillDays,
   backfilling,
+  importingUrl = false,
   onBackfill,
   onBackfillDaysChange,
+  onOpenUrlImport,
   onSingleDateChange,
   onSync,
   onSyncPeriodsChange,
@@ -140,8 +142,10 @@ export function MarketSyncToolbar({
 }: {
   backfillDays: number
   backfilling: boolean
+  importingUrl?: boolean
   onBackfill: () => void
   onBackfillDaysChange: (days: number) => void
+  onOpenUrlImport?: () => void
   onSingleDateChange: (date: string) => void
   onSync: () => void
   onSyncPeriodsChange: (periods: string[]) => void
@@ -205,15 +209,27 @@ export function MarketSyncToolbar({
             </div>
           )}
         </div>
-        <Button
-          className="market-sync-action-submit"
-          type="primary"
-          icon={<SyncOutlined />}
-          loading={syncing}
-          onClick={onSync}
-        >
-          {t('marketSync.sync')}
-        </Button>
+        <div className="market-sync-action-buttons market-sync-action-submit">
+          {source === 'MYSTEEL' && onOpenUrlImport ? (
+            <Tooltip title={t('marketSync.importUrlHint')}>
+              <Button
+                icon={<LinkOutlined />}
+                loading={importingUrl}
+                onClick={onOpenUrlImport}
+              >
+                {t('marketSync.importUrl')}
+              </Button>
+            </Tooltip>
+          ) : null}
+          <Button
+            type="primary"
+            icon={<SyncOutlined />}
+            loading={syncing}
+            onClick={onSync}
+          >
+            {t('marketSync.sync')}
+          </Button>
+        </div>
       </section>
 
       <section className="market-sync-action">

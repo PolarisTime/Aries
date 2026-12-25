@@ -263,6 +263,28 @@
   justify-self: end;
 }
 
+.market-sync-action-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex-wrap: wrap;
+}
+
+.market-sync-url-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.market-sync-url-modal-body .market-sync-url-modal-desc {
+  margin-bottom: 0;
+  font-size: var(--font-size-xs);
+}
+
+.market-sync-url-modal-error {
+  font-size: var(--font-size-xs);
+}
+
 .market-sync-date {
   width: 150px;
 }

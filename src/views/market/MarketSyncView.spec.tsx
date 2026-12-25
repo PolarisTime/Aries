@@ -875,4 +875,67 @@ describe('MarketSyncView（迁移到 TanStack Query）', () => {
     ).length
     expect(colsAfter).toBeLessThan(colsBefore)
   })
+
+  it('支持通过「按链接导入」弹窗直接粘贴我的钢铁网文章链接导入', async () => {
+    const articleUrl =
+      'https://jiancai.mysteel.com/m/26121809/B0F16B99446FE5D5.html'
+    api.fetchSteelQuoteCalendars.mockResolvedValue([])
+    api.fetchSteelQuotes.mockResolvedValue({ rows: [], total: 0 })
+    api.fetchBackfillStatus.mockResolvedValue(idleBackfillStatus)
+    api.syncSteelQuotes.mockResolvedValue({
+      articleId: '100',
+      articleUrl,
+      articleDate: '2026-12-18',
+      articleTime: '0940',
+      period: '上午',
+      periods: ['上午'],
+      rowCount: 544,
+      created: true,
+    })
+
+    renderView()
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    const importBtn = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button'),
+    ).find((button) => button.textContent?.includes('按链接导入'))
+    expect(importBtn).toBeTruthy()
+
+    await act(async () => {
+      importBtn?.click()
+      await Promise.resolve()
+    })
+
+    const input = document.body.querySelector<HTMLInputElement>(
+      'input[aria-label="我的钢铁网文章链接"]',
+    )
+    expect(input).toBeTruthy()
+    const valueDescriptor = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )
+    await act(async () => {
+      valueDescriptor?.set?.call(input, articleUrl)
+      input?.dispatchEvent(new Event('input', { bubbles: true }))
+      await Promise.resolve()
+    })
+
+    const submitBtn = Array.from(
+      document.body.querySelectorAll<HTMLButtonElement>('.ant-modal button'),
+    ).find((button) => button.textContent?.includes('立即导入'))
+    expect(submitBtn).toBeTruthy()
+    await act(async () => {
+      submitBtn?.click()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(api.syncSteelQuotes).toHaveBeenCalledWith(undefined, undefined, {
+      source: 'MYSTEEL',
+      articleUrl,
+    })
+  })
 })

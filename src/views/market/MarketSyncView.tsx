@@ -15,6 +15,7 @@ import {
   MarketSyncNotices,
 } from './market-sync-metrics'
 import { MarketSyncHeader, MarketSyncToolbar } from './market-sync-toolbar'
+import { MarketSyncUrlImportModal } from './market-sync-url-modal'
 import { useMarketSync } from './useMarketSync'
 import './market-sync.css'
 
@@ -48,10 +49,12 @@ export function MarketSyncView() {
     calendars,
     changeSort,
     form,
+    importingUrl,
     matrixDays,
     onBackfill,
     onExport,
     onSync,
+    onSyncByUrl,
     onSyncDate,
     quotePage,
     quoteTotal,
@@ -89,6 +92,7 @@ export function MarketSyncView() {
 
   /** 明细抽屉的显隐: 由矩阵点选驱动, 与 selected 分开以便关闭后保留选择。 */
   const [detailOpen, setDetailOpen] = useState(false)
+  const [urlImportOpen, setUrlImportOpen] = useState(false)
 
   return (
     <AppProPage
@@ -112,7 +116,9 @@ export function MarketSyncView() {
             singleDate={singleDate}
             onSingleDateChange={setSingleDate}
             syncing={syncing}
+            importingUrl={importingUrl}
             onSync={() => void onSync()}
+            onOpenUrlImport={() => setUrlImportOpen(true)}
             syncPeriods={syncPeriods}
             onSyncPeriodsChange={setSyncPeriods}
             backfillDays={backfillDays}
@@ -207,6 +213,13 @@ export function MarketSyncView() {
           quotePage={quotePage}
           onPageChange={setQuotePage}
           pageSize={detailPageSize}
+        />
+
+        <MarketSyncUrlImportModal
+          open={urlImportOpen}
+          importing={importingUrl}
+          onClose={() => setUrlImportOpen(false)}
+          onSubmit={onSyncByUrl}
         />
       </div>
     </AppProPage>

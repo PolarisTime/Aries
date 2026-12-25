@@ -100,4 +100,19 @@ describe('syncSteelQuotes 时段选择', () => {
     const [, , body] = apiPostMock.mock.calls[0]
     expect(body).toEqual({ date: '2026-09-11' })
   })
+
+  it('传 articleUrl 时仅携带归一化链接与数据源，不携带 date/periods', async () => {
+    await syncSteelQuotes('2026-09-11', ['上午'], {
+      source: 'MYSTEEL',
+      articleUrl:
+        ' https://jiancai.mysteel.com/m/26121809/B0F16B99446FE5D5.html ',
+    })
+
+    const [, , body] = apiPostMock.mock.calls[0]
+    expect(body).toEqual({
+      articleUrl:
+        'https://jiancai.mysteel.com/m/26121809/B0F16B99446FE5D5.html',
+      source: 'MYSTEEL',
+    })
+  })
 })

@@ -3532,6 +3532,17 @@ export const zhCN = {
     matrixSummaryFull: '齐',
     matrixNoMissingToday: '本段没有缺失时段',
     exportFailed: '导出失败，请稍后重试',
+    importUrl: '按链接导入',
+    importUrlHint:
+      '当某篇文章未出现在列表页时，可粘贴我的钢铁网文章链接直接导入',
+    importUrlModalTitle: '按链接导入我的钢铁网行情',
+    importUrlModalDesc:
+      '适用于文章标题异常或放错栏目等极端情况；重复导入同一链接会自动幂等跳过。',
+    importUrlLabel: '我的钢铁网文章链接',
+    importUrlPlaceholder: 'https://jiancai.mysteel.com/m/26121809/...',
+    importUrlSubmit: '立即导入',
+    importUrlInvalid:
+      '请输入有效的我的钢铁网（*.mysteel.com）行情文章 .html 链接',
   },
   financeDetail: {
     loadOverviewFailed: '加载财务概览失败',

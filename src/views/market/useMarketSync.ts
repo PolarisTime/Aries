@@ -69,6 +69,7 @@ export function useMarketSync() {
   const [singleDate, setSingleDate] = useState<string>(() => today())
   const [syncPeriods, setSyncPeriods] = useState<string[]>(() => [...PERIODS])
   const [syncing, setSyncing] = useState(false)
+  const [importingUrl, setImportingUrl] = useState(false)
   const [backfillDays, setBackfillDays] = useState<number>(30)
   const [backfilling, setBackfilling] = useState(false)
   const [syncingCell, setSyncingCell] = useState<string | null>(null)
@@ -354,6 +355,40 @@ export function useMarketSync() {
     setSyncing(false)
   }
 
+  /** 按单篇我的钢铁网链接直接导入(极端情况兜底); 成功返回 true 以便关闭弹窗。 */
+  const onSyncByUrl = async (articleUrl: string): Promise<boolean> => {
+    setImportingUrl(true)
+    let succeeded = false
+    try {
+      const result = await syncSteelQuotes(undefined, undefined, {
+        source: 'MYSTEEL',
+        articleUrl,
+      })
+      const synced = result.periods?.length ? result.periods : [result.period]
+      message.success(
+        i18next.t('marketSync.syncDone', {
+          date: formatDate(result.articleDate),
+          periods: synced.join('/'),
+          rows: result.rowCount,
+          exists: result.created ? '' : i18next.t('marketSync.syncDoneExists'),
+        }),
+      )
+      await Promise.all([
+        calendarQuery.refetch(),
+        invalidateMarketQuoteCaches(queryClient),
+      ])
+      selectQuote(result.articleDate, result.period)
+      succeeded = true
+    } catch (error) {
+      logger.error(i18next.t('marketSync.syncFailed'), error)
+      message.error(
+        `${i18next.t('marketSync.syncFailed')}：${error instanceof Error ? error.message : i18next.t('marketSync.retryLater')}`,
+      )
+    }
+    setImportingUrl(false)
+    return succeeded
+  }
+
   const onBackfill = async () => {
     setBackfilling(true)
     try {
@@ -512,6 +547,7 @@ export function useMarketSync() {
     syncPeriods,
     setSyncPeriods,
     syncing,
+    importingUrl,
     backfillDays,
     setBackfillDays,
     backfilling,
@@ -540,6 +576,7 @@ export function useMarketSync() {
     changeSort,
     selectQuote,
     onSync,
+    onSyncByUrl,
     onBackfill,
     onSyncDate,
     onExport,
