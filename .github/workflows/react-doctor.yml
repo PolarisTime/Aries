@@ -4,7 +4,7 @@
 # Docs: https://www.react.doctor/cli
 # Source: https://github.com/millionco/react-doctor
 #
-# 直接调用 react-doctor CLI（固定 0.9.5，与项目依赖一致）并上传 JSON 报告为 artifact，
+# 直接调用 react-doctor CLI（固定 0.9.23，与项目依赖一致）并上传 JSON 报告为 artifact，
 # 使每次扫描的详细 findings（errors/warnings 逐条）可见、可定位修复；
 # 同时发布 commit status 保留分数趋势。
 
@@ -36,14 +36,14 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
 
       - name: Run React Doctor scan
         id: scan
         run: |
           set -euo pipefail
           TOOLCHAIN="$RUNNER_TEMP/react-doctor-toolchain"
-          npm install --prefix "$TOOLCHAIN" --no-save --no-audit --no-fund react-doctor@0.9.5
+          npm install --prefix "$TOOLCHAIN" --no-save --no-audit --no-fund react-doctor@0.9.23
           # react-doctor 返回非零仅表示存在 error 级 findings（advisory），
           # 报告生成成功即视为扫描成功；仅当报告缺失时才判定扫描失败。
           set +e

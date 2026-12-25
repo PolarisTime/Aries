@@ -4,7 +4,7 @@ description: Set up Node.js, pnpm cache, and project dependencies.
 inputs:
   node-version:
     description: Node.js version used by the frontend toolchain.
-    default: "24.16.0"
+    default: "26.15.1"
 
 runs:
   using: composite
@@ -14,9 +14,9 @@ runs:
       with:
         node-version: ${{ inputs.node-version }}
 
-    - name: Install pnpm via corepack
+    - name: Install pnpm from packageManager
       shell: bash
-      run: corepack enable
+      run: npm install --global "$(node -p "require('./package.json').packageManager")"
 
     - name: Resolve pnpm store path
       id: pnpm-store
