@@ -64,23 +64,30 @@ describe('比价页面：字号必须随个人设置缩放', () => {
     )
   })
 
-  it('表格输入框高度随字号缩放（不再写死 24px，大字号下不裁字）', () => {
+  it('表格行高与输入框高度随字号缩放（与供应商报价表同源，大字号下不裁字）', () => {
     const source = readCss('./price-compare.css')
-    const block = source.slice(
+    const tokenBlock = source.slice(
+      source.indexOf('--price-compare-em:'),
+      source.indexOf('}', source.indexOf('--price-compare-em:')),
+    )
+    expect(tokenBlock).toContain('var(--app-font-size')
+    expect(tokenBlock).toContain('--price-compare-row-height: calc(')
+
+    const inputBlock = source.slice(
       source.indexOf('.price-compare-table .ant-table-small .ant-input {'),
     )
-    expect(block.slice(0, 200)).toContain(
-      'height: calc(var(--app-font-size) + 10px)',
+    expect(inputBlock.slice(0, 220)).toContain(
+      'height: var(--price-compare-row-height)',
     )
   })
 
   /*
    * 同一行里「网价 / 现货 / 差价」三个数字是同一组读数。
    *
-   * 曾经：网价 600、差价 600，现货却是 400 —— 同一行里两种字重，被当成"两套字体/两个层级"
-   * （用户实测反馈"这 3 个数字的样式没有一致"）。契约：三者字重一致，差价只保留语义色。
+   * 对齐供应商报价表的清晰等宽数字（14px / 400），由表头品牌名与左侧规格列加粗锚定层级；
+   * 契约：三者字重一致（均为 400），差价只额外保留语义色与最优胶囊高亮。
    */
-  it('网价 / 现货 / 差价三个数字同字重（差价只保留语义色，不靠字重区分）', () => {
+  it('网价 / 现货 / 差价三个数字同字重（对齐供应商报价表常规 400，不靠字重区分）', () => {
     const source = readCss('./price-compare.css')
     const blockOf = (selector: string) => {
       const start = source.indexOf(selector)
@@ -95,7 +102,7 @@ describe('比价页面：字号必须随个人设置缩放', () => {
       '.price-compare-diff',
     ]) {
       expect(blockOf(selector), `${selector} 的字重应与网价一致`).toContain(
-        'font-weight: 600',
+        'font-weight: 400',
       )
     }
   })

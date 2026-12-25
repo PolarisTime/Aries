@@ -425,6 +425,23 @@ export interface SheetPricing {
 }
 
 /**
+ * 品牌是否启用当前商品类别（表格、缺价统计、品牌汇总与最优清单共用此唯一口径）。
+ *
+ * <p>品牌未配置 `categories`（或为空）或行尚未选类别时视为启用；类别别名
+ * （如 `直条` → `螺纹钢`）先经 {@link canonicalCategory} 归一再比对。</p>
+ */
+export function isCategoryEnabled(
+  brand: Pick<Brand, 'categories'>,
+  category: string,
+): boolean {
+  if (!brand.categories || brand.categories.length === 0 || !category) {
+    return true
+  }
+  const canonical = canonicalCategory(category)
+  return brand.categories.some((item) => canonicalCategory(item) === canonical)
+}
+
+/**
  * 批次价格派生 + 缺价统计的**唯一出口**（表格与批次页签角标共用）。
  *
  * <p>为什么必须合并：表格显示的是 `importLowestQuotes` 的**实时派生**结果，而角标此前按
@@ -432,9 +449,10 @@ export interface SheetPricing {
  * 「表格里已经有价、角标却还在报缺价」，尤其是 HRB400E 代取命中的格子。现在两边都走
  * 本函数：一次算出 `inputs` 与 `missingCount`，缺价数直接基于**派生后的** inputs。</p>
  *
- * <p>缺价口径与 {@link netPrice} 的 `undefined` 对齐：只有「该格有网价」才可能缺价，
- * 没有网价的格子（隔断行、未选商品、行情缺该品牌/商品）都不算缺价。加价不影响
- * `undefined` 判定，因此固定传空表 + 0（不引定尺主数据参数，避免调用方以为角标受加价配置影响）。</p>
+ * <p>缺价口径与表格渲染保持 100% 一致：跳过隔断行与品牌未启用的类别
+ * （{@link isCategoryEnabled}），网价使用 {@link netPriceWithFallback}（尊重
+ * `allowHrb400eFallback`）；只有「该格有网价、但派生后没有现货价」才计入缺价。
+ * 加价不影响 `undefined` 判定，因此固定传空表 + 0。</p>
  *
  * <p><b>依赖方向</b>：本函数需要 `importLowestQuotes`，因此 `core.ts` 与
  * `spot-from-price-list.ts` 形成循环导入。两个模块顶层都只有类型/函数声明，
@@ -449,6 +467,7 @@ export function deriveSheetPricing(
   const data = options.data ?? null
   const rows = options.rows ?? sheet.rows
   const brands = options.brands ?? sheet.brands ?? []
+  const allowFallback = options.allowHrb400eFallback ?? false
   const resolved: PriceSheet = {
     ...sheet,
     ...resolveRef(data, sheet),
@@ -456,21 +475,24 @@ export function deriveSheetPricing(
     brands: [...brands],
   }
   const { inputs } = importLowestQuotes(resolved, quotes, {
-    allowHrb400eFallback: options.allowHrb400eFallback ?? false,
+    allowHrb400eFallback: allowFallback,
   })
 
   let missingCount = 0
   for (const row of rows) {
+    if (isSeparatorRow(row)) continue
     for (const brand of brands) {
-      const auto = netPrice(
+      if (!isCategoryEnabled(brand, row.category)) continue
+      const auto = netPriceWithFallback(
         data,
         resolved.refDate,
         resolved.refPeriod,
         brand.name,
         row,
         EMPTY_LENGTH_PREMIUMS,
+        allowFallback,
         0,
-      )
+      ).value
       if (auto === undefined) continue
       if (inputs[`${brand.name}:${row.id}`]?.spot === undefined) {
         missingCount += 1
@@ -558,6 +580,38 @@ export function mergePriceData(base: PriceData, patch: PriceData): PriceData {
   return next
 }
 
+/** 网价缓存分区维度：按取价数据源（MYSTEEL/STEELX）与地区隔离，避免同日同时段串价。 */
+export type PriceDataScope = {
+  quoteSource?: string | null
+  quoteRegion?: string | null
+}
+
+/** 按 `${quoteSource}|${quoteRegion}` 分桶保存的网价表。 */
+export type ScopedPriceData = Record<string, PriceData>
+
+/** 空网价只读占位（同一引用，避免未命中分桶时重复创建空对象触发无效重渲染）。 */
+export const EMPTY_PRICE_DATA: PriceData = {}
+
+/** 构造网价分桶键：未指定时归一为 DEFAULT，保证同口径读写。 */
+export function priceDataScopeKey(scope?: PriceDataScope): string {
+  const source = (scope?.quoteSource ?? '').trim().toUpperCase() || 'DEFAULT'
+  const region = (scope?.quoteRegion ?? '').trim() || 'DEFAULT'
+  return `${source}|${region}`
+}
+
+/** 按数据源/地区分桶合并网价，不同地区或数据源之间严格隔离、互不串用。 */
+export function mergeScopedPriceData(
+  base: ScopedPriceData,
+  scope: PriceDataScope | undefined,
+  patch: PriceData,
+): ScopedPriceData {
+  const key = priceDataScopeKey(scope)
+  return {
+    ...base,
+    [key]: mergePriceData(base[key] ?? EMPTY_PRICE_DATA, patch),
+  }
+}
+
 function makeId(): string {
   return Math.random().toString(36).slice(2, 8)
 }
@@ -588,6 +642,31 @@ export function makeSeparatorRow(): PriceRow {
 /** 是否隔断行(缺省 rowType 视为商品行)。 */
 export function isSeparatorRow(row: Pick<PriceRow, 'rowType'>): boolean {
   return row.rowType === 'SEPARATOR'
+}
+
+/**
+ * 复制单行（商品行或隔断行）：生成新行 id，保留规格、吨位与备注，并清除行级锁定。
+ *
+ * <p>行右键「复制该行」与批次「复制当前批次」共用此唯一实现，保证口径一致。</p>
+ */
+export function cloneRow(row: PriceRow, usedIds?: Set<string>): PriceRow {
+  let id = makeId()
+  while (id === row.id || usedIds?.has(id)) {
+    id = makeId()
+  }
+  usedIds?.add(id)
+  const { locked: _locked, ...rest } = row
+  return { ...rest, id }
+}
+
+/**
+ * 复制整批单据的所有行（保留商品行、隔断行与行备注，重置行级锁定）。
+ * 原批次为空行时回退为默认空行，保证新批次始终可立即录入。
+ */
+export function cloneSheetRows(rows: readonly PriceRow[]): PriceRow[] {
+  if (!rows.length) return defaultSheetRows()
+  const usedIds = new Set(rows.map((row) => row.id))
+  return rows.map((row) => cloneRow(row, usedIds))
 }
 
 /** 报单比价单据默认状态 code（后端 V219 起存英文 code，中文只在展示层）。 */
@@ -883,4 +962,317 @@ export function pickBestDiffBrands(
     }
   }
   return best
+}
+
+/* ----------------------------------------------------------- 吨位/差价/汇总 */
+
+/** 「差价最优」高亮开关的本地偏好存储键。 */
+export const PRICE_COMPARE_BEST_ON_KEY = 'aries:price-compare-best-on'
+
+/** 安全读取「差价最优」开关偏好；无痕模式或存储受限时默认关闭。 */
+export function readBestOnPreference(): boolean {
+  try {
+    return window.localStorage.getItem(PRICE_COMPARE_BEST_ON_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+/** 安全写入「差价最优」开关偏好。 */
+export function writeBestOnPreference(enabled: boolean): void {
+  try {
+    window.localStorage.setItem(PRICE_COMPARE_BEST_ON_KEY, enabled ? '1' : '0')
+  } catch {
+    // 浏览器隐私模式或存储受限时静默忽略
+  }
+}
+
+/** 格式化一组行的吨位合计（表尾总吨位与勾选行吨位小计共用此唯一口径）。 */
+export function formatTonTotal(
+  rows: readonly Pick<PriceRow, 'ton' | 'rowType'>[],
+): string {
+  const total = rows.reduce((sum, row) => {
+    if (isSeparatorRow(row)) return sum
+    const ton = row.ton
+    return ton !== undefined && Number.isFinite(ton) ? sum + ton : sum
+  }, 0)
+  return Number.isFinite(total) ? String(Number(total.toFixed(8))) : '0'
+}
+
+/** 格式化带符号的差价数值（消除浮点尾差，正数带 `+`）。 */
+export function formatSignedDiff(value: number, maxDecimals = 2): string {
+  if (!Number.isFinite(value)) return '0'
+  const factor = 10 ** maxDecimals
+  const rounded = Math.round(value * factor) / factor
+  const normalized = Object.is(rounded, -0) ? 0 : rounded
+  return `${normalized > 0 ? '+' : ''}${normalized}`
+}
+
+/** 格式化带千分位与正负号的差价总额（元）。 */
+export function formatSignedAmount(value: number): string {
+  if (!Number.isFinite(value)) return '0'
+  const rounded = Math.round(value * 100) / 100
+  const normalized = Object.is(rounded, -0) ? 0 : rounded
+  const abs = Math.abs(normalized).toLocaleString('en-US', {
+    maximumFractionDigits: 2,
+  })
+  if (normalized > 0) return `+${abs}`
+  if (normalized < 0) return `-${abs}`
+  return '0'
+}
+
+/** 判断一行是否为已选商品的有效比价行（排除隔断行与未选规格的空行）。 */
+function isPricedProductRow(row: PriceRow): boolean {
+  return !isSeparatorRow(row) && Boolean(dataKeyOf(row)) && row.spec !== null
+}
+
+/** 单品牌在表尾汇总行里的统计结果。 */
+export interface BrandSummary {
+  brandName: string
+  /** 本单已选商品的有效行数（用于判断报价覆盖度，避免缺价品牌虚高误导）。 */
+  totalProductRows: number
+  /** 该品牌同时具备有效网价与现货价的行数。 */
+  coveredRows: number
+  /** 已覆盖且已填正吨位的行吨位之和。 */
+  coveredTon: number
+  /** 已覆盖行的总差价金额 Σ(ton × diff)，仅在存在正吨位时有值。 */
+  totalDiffAmount: number | undefined
+  /** 吨位加权平均差价（元/吨）；尚未填吨位时退化为已覆盖行的算术平均差价。 */
+  weightedAvgDiff: number | undefined
+  /** `true` = 吨位加权平均，`false` = 未填吨位按行算术平均。 */
+  isTonWeighted: boolean
+}
+
+export interface BrandPricingContext {
+  rows: readonly PriceRow[]
+  brands: readonly Brand[]
+  data: PriceData | null
+  refDate: string
+  refPeriod: string
+  lengthPremiums: Readonly<Record<string, number>>
+  lengthPremium: number
+  allowHrb400eFallback: boolean
+  getInput: (brandName: string, rowId: string) => SheetInput | undefined
+}
+
+/**
+ * 按品牌汇总整张报单的差价表现与报价覆盖率（表尾汇总行的唯一计算出口）。
+ *
+ * <p>同时输出总差价金额（`Σ ton × diff`）、吨位加权均差（`Σ(ton × diff) / Σton`，
+ * 未填吨位时回退算术均差）以及覆盖率 `coveredRows / totalProductRows`：
+ * 缺价品牌若只凭 1 行高差价就显得最划算会误导决策，因此覆盖率必须与差价同源算出。</p>
+ */
+export function summarizeBrands(
+  ctx: BrandPricingContext,
+): Map<string, BrandSummary> {
+  const productRows = ctx.rows.filter(isPricedProductRow)
+  const totalProductRows = productRows.length
+  const result = new Map<string, BrandSummary>()
+
+  for (const brand of ctx.brands) {
+    let coveredRows = 0
+    let coveredTon = 0
+    let sumDiff = 0
+    let weightedDiffSum = 0
+
+    for (const row of productRows) {
+      if (!isCategoryEnabled(brand, row.category)) continue
+      const net = netPriceWithFallback(
+        ctx.data,
+        ctx.refDate,
+        ctx.refPeriod,
+        brand.name,
+        row,
+        ctx.lengthPremiums,
+        ctx.allowHrb400eFallback,
+        ctx.lengthPremium,
+      ).value
+      const spot = ctx.getInput(brand.name, row.id)?.spot
+      if (net === undefined || spot === undefined) continue
+
+      const diff = net - spot - brand.freight
+      coveredRows += 1
+      sumDiff += diff
+      if (row.ton !== undefined && Number.isFinite(row.ton) && row.ton > 0) {
+        coveredTon += row.ton
+        weightedDiffSum += row.ton * diff
+      }
+    }
+
+    const isTonWeighted = coveredTon > 0
+    const totalDiffAmount = isTonWeighted
+      ? Math.round(weightedDiffSum * 100) / 100
+      : undefined
+    const weightedAvgDiff = isTonWeighted
+      ? Math.round((weightedDiffSum / coveredTon) * 10) / 10
+      : coveredRows > 0
+        ? Math.round((sumDiff / coveredRows) * 10) / 10
+        : undefined
+
+    result.set(brand.name, {
+      brandName: brand.name,
+      totalProductRows,
+      coveredRows,
+      coveredTon: Number(coveredTon.toFixed(8)),
+      totalDiffAmount,
+      weightedAvgDiff,
+      isTonWeighted,
+    })
+  }
+
+  return result
+}
+
+/** 最优采购清单的单条商品明细。 */
+export interface BestPurchaseEntry {
+  row: PriceRow
+  brandName: string
+  supplierName: string
+  spot: number
+  net: number
+  freight: number
+  diff: number
+  /** 与首推品牌差价并列的其它可见品牌名（不含 `brandName` 本身）。 */
+  tiedBrands: string[]
+}
+
+/** 按「品牌 + 供应商」归组后的最优采购清单分组。 */
+export interface BestPurchaseGroup {
+  brandName: string
+  supplierName: string
+  entries: BestPurchaseEntry[]
+  totalTon: number
+}
+
+/**
+ * 按当前可见品牌计算每行差价最优的采购归属，并按「品牌 + 供应商」归组。
+ *
+ * <p>复用 {@link isCategoryEnabled}、{@link netPriceWithFallback} 与 {@link pickBestDiffBrands}，
+ * 保证与表格「差价最优」高亮口径完全一致（隐藏品牌不参与评选）。</p>
+ */
+export function buildBestPurchaseGroups(
+  ctx: BrandPricingContext & { unspecifiedSupplierLabel: string },
+): BestPurchaseGroup[] {
+  const groups: BestPurchaseGroup[] = []
+  const byGroupKey = new Map<string, BestPurchaseGroup>()
+
+  for (const row of ctx.rows) {
+    if (!isPricedProductRow(row)) continue
+    const candidates: {
+      brand: Brand
+      net: number
+      spot: number
+      diff: number
+      input: SheetInput | undefined
+    }[] = []
+    for (const brand of ctx.brands) {
+      if (!isCategoryEnabled(brand, row.category)) continue
+      const net = netPriceWithFallback(
+        ctx.data,
+        ctx.refDate,
+        ctx.refPeriod,
+        brand.name,
+        row,
+        ctx.lengthPremiums,
+        ctx.allowHrb400eFallback,
+        ctx.lengthPremium,
+      ).value
+      const input = ctx.getInput(brand.name, row.id)
+      const spot = input?.spot
+      if (net === undefined || spot === undefined) continue
+      candidates.push({
+        brand,
+        net,
+        spot,
+        diff: net - spot - brand.freight,
+        input,
+      })
+    }
+
+    const bestNames = pickBestDiffBrands(
+      candidates.map((cand) => ({ brand: cand.brand.name, diff: cand.diff })),
+    )
+    if (!bestNames.length) continue
+    const chosen = candidates.find((cand) => cand.brand.name === bestNames[0])
+    if (!chosen) continue
+
+    const supplierName =
+      chosen.input?.supplierShortName ||
+      chosen.input?.supplierName ||
+      ctx.unspecifiedSupplierLabel
+    const groupKey = `${chosen.brand.name}\u0000${supplierName}`
+    let group = byGroupKey.get(groupKey)
+    if (!group) {
+      group = {
+        brandName: chosen.brand.name,
+        supplierName,
+        entries: [],
+        totalTon: 0,
+      }
+      byGroupKey.set(groupKey, group)
+      groups.push(group)
+    }
+    group.entries.push({
+      row,
+      brandName: chosen.brand.name,
+      supplierName,
+      spot: chosen.spot,
+      net: chosen.net,
+      freight: chosen.brand.freight,
+      diff: chosen.diff,
+      tiedBrands: bestNames.slice(1),
+    })
+    if (row.ton !== undefined && Number.isFinite(row.ton) && row.ton > 0) {
+      group.totalTon = Number((group.totalTon + row.ton).toFixed(8))
+    }
+  }
+
+  return groups
+}
+
+export interface BestPurchaseListFormatter {
+  header: string
+  refSuffix?: string
+  formatRow: (entry: BestPurchaseEntry, productText: string) => string
+  formatGroupSubtotal: (tonText: string) => string
+  formatTotal: (count: number, tonText?: string) => string
+}
+
+/** 将最优采购清单分组格式化为可直接粘贴到微信/钉钉的纯文本。 */
+export function formatBestPurchaseList(
+  groups: readonly BestPurchaseGroup[],
+  formatter: BestPurchaseListFormatter,
+): string {
+  if (!groups.length) return ''
+  const lines: string[] = [`${formatter.header}${formatter.refSuffix ?? ''}`]
+  let totalCount = 0
+  let totalTon = 0
+
+  for (const group of groups) {
+    lines.push(`■ ${group.brandName}（${group.supplierName}）`)
+    for (const entry of group.entries) {
+      const productText = [
+        entry.row.category,
+        entry.row.material,
+        entry.row.spec,
+        entry.row.length === '-' ? '' : entry.row.length,
+      ]
+        .filter((part) => part !== '' && part !== null && part !== undefined)
+        .join(' ')
+      lines.push(formatter.formatRow(entry, productText))
+      totalCount += 1
+    }
+    if (group.totalTon > 0) {
+      lines.push(formatter.formatGroupSubtotal(String(group.totalTon)))
+      totalTon = Number((totalTon + group.totalTon).toFixed(8))
+    }
+  }
+
+  lines.push(
+    formatter.formatTotal(
+      totalCount,
+      totalTon > 0 ? String(totalTon) : undefined,
+    ),
+  )
+  return lines.join('\n')
 }

@@ -4,6 +4,7 @@ import {
   createSheetHistory,
   HISTORY_LIMIT,
   isSpecQuantityLocked,
+  protectLockedSheetsInSnapshot,
   recordHistoryCommit,
   type SheetSnapshot,
   shouldCoalesceHistory,
@@ -150,5 +151,72 @@ describe('撤销/重做历史(sheet-history)', () => {
     expect(
       isSpecQuantityLocked({ sheets: [], activeId: 'x', configs: {} }),
     ).toBe(false)
+  })
+
+  it('protectLockedSheetsInSnapshot 保护非当前已锁批次且仅返回发生变更的未锁批次（B9 Path B）', () => {
+    const lockedNow = makeSheet({
+      id: 'locked-1',
+      specQuantityLocked: true,
+      rows: [
+        {
+          id: 'r1',
+          category: '螺纹钢',
+          material: 'HRB400E',
+          spec: 12,
+          length: '9米',
+          ton: 50,
+        },
+      ],
+    })
+    const unlockedNow = makeSheet({
+      id: 'open-2',
+      name: '新名',
+      specQuantityLocked: false,
+    })
+    const candidate: SheetSnapshot = {
+      sheets: [
+        makeSheet({
+          id: 'locked-1',
+          specQuantityLocked: false,
+          rows: [
+            {
+              id: 'r1',
+              category: '螺纹钢',
+              material: 'HRB400E',
+              spec: 12,
+              length: '9米',
+              ton: 10,
+            },
+          ],
+        }),
+        makeSheet({
+          id: 'open-2',
+          name: '旧名',
+          specQuantityLocked: false,
+        }),
+      ],
+      activeId: 'open-2',
+      configs: {},
+    }
+    const result = protectLockedSheetsInSnapshot(
+      { sheets: [lockedNow, unlockedNow], activeId: 'open-2', configs: {} },
+      candidate,
+    )
+    expect(result.hasEffectiveChange).toBe(true)
+    expect(result.changedSheetIds).toEqual(['open-2'])
+    expect(result.snapshot.sheets[0]?.rows[0]?.ton).toBe(50)
+    expect(result.snapshot.sheets[0]?.specQuantityLocked).toBe(true)
+    expect(result.snapshot.sheets[1]?.name).toBe('旧名')
+
+    // 若候选快照只改了已锁批次，则 hasEffectiveChange 为 false，不触发任何写回
+    const onlyLockedDiff = protectLockedSheetsInSnapshot(
+      { sheets: [lockedNow, unlockedNow], activeId: 'open-2', configs: {} },
+      {
+        ...candidate,
+        sheets: [candidate.sheets[0], unlockedNow],
+      },
+    )
+    expect(onlyLockedDiff.hasEffectiveChange).toBe(false)
+    expect(onlyLockedDiff.changedSheetIds).toEqual([])
   })
 })

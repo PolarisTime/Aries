@@ -23,6 +23,10 @@ export interface TonColumnContext {
   /** 在吨位列内移动焦点; 返回 false 表示已到列首/列尾(调用方应放行默认 Tab)。 */
   moveFocusTon: (rowId: string, delta: number) => boolean
   patchRow: (rowId: string, patch: Partial<PriceRow>) => void
+  /** 最后一个商品行的 id（用于末行回车自动新增行）。 */
+  lastProductRowId?: string
+  /** 末行回车提交有效正吨位后的自动增行回调（只读/锁定规格数量时不传）。 */
+  onEnterAtEnd?: () => void
 }
 
 /** 吨位列的锁定视图: 原因文案由最高命中层级决定。 */
@@ -56,6 +60,7 @@ export function buildTonColumn(ctx: TonColumnContext): ColumnType<GridRow> {
     width: ctx.widths.ton,
     fixed: 'left',
     align: 'center',
+    className: 'price-compare-meta-col price-compare-section-end',
     // 窄列时表头仍可能被裁切: 补 title 展示完整列名(鼠标悬停可见)
     onHeaderCell: () => ({ title: tonColumnTitle }),
     render: (_value, row) => {
@@ -69,6 +74,11 @@ export function buildTonColumn(ctx: TonColumnContext): ColumnType<GridRow> {
           row={row.row}
           rowId={row.rowId}
           onMoveFocus={(delta) => ctx.moveFocusTon(row.rowId, delta)}
+          onEnterAtEnd={
+            ctx.onEnterAtEnd && row.rowId === ctx.lastProductRowId
+              ? ctx.onEnterAtEnd
+              : undefined
+          }
           onTonChange={(value, warnPositive) => {
             if (warnPositive) {
               message.warning(t('priceCompare.sheet.tonPositive'))

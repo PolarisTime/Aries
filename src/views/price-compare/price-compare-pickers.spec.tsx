@@ -419,4 +419,84 @@ describe('报单比价 项目/批次选择控件契约', () => {
     })
     expect(container.querySelector('.ant-badge-count')).toBeNull()
   })
+
+  it('「更多」菜单包含「复制当前批次」，点击回传当前批次 id；无当前批次时禁用', async () => {
+    const duplicateCalls: string[] = []
+    render(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(PriceCompareBatchBar, {
+          activeId: 's1',
+          brands: [],
+          currentGroup: projectGroups[0],
+          data: emptyData,
+          sheets: projectGroups[0].sheets,
+          onSelectSheet: () => {},
+          onAddBatch: () => {},
+          onDuplicateBatch: (id) => duplicateCalls.push(id),
+          onDeleteBatch: () => {},
+          onRenameBatch: () => {},
+        }),
+      ),
+    )
+    await flushQuotes()
+
+    const trigger = container.querySelector(
+      '[aria-label="更多批次操作"]',
+    ) as HTMLElement
+    act(() => {
+      trigger.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      trigger.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    const duplicateItem = Array.from(
+      document.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item'),
+    ).find((node) => node.textContent?.includes('复制当前批次'))
+    expect(duplicateItem).toBeTruthy()
+    expect(duplicateItem?.getAttribute('aria-disabled')).not.toBe('true')
+    act(() => {
+      duplicateItem?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    expect(duplicateCalls).toEqual(['s1'])
+  })
+
+  it('传入 onSelectEmptyProject 时，选中无批次项目仅回调空项目预览而不触发 onAddProject', async () => {
+    const onSelectEmptyProject = vi.fn()
+    const onAddProject = vi.fn()
+    const projectsWithEmpty: ProjectOption[] = [
+      ...projects,
+      { id: 'p-empty', name: '未建项目', abbr: '未建项目' },
+    ]
+    render(
+      createElement(PriceCompareProjectPicker, {
+        projects: projectsWithEmpty,
+        projectGroups,
+        currentGroup: projectGroups[0],
+        onSelectSheet: () => {},
+        onSelectEmptyProject,
+        onAddProject,
+      }),
+    )
+
+    const select = container.querySelector('.ant-select') as HTMLElement
+    await act(async () => {
+      select.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      select.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+    const emptyOption = Array.from(
+      document.body.querySelectorAll<HTMLElement>('.ant-select-item-option'),
+    ).find((node) => node.textContent?.includes('未建项目'))
+    expect(emptyOption).toBeTruthy()
+    await act(async () => {
+      emptyOption?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+    expect(onSelectEmptyProject).toHaveBeenCalledWith({
+      id: 'p-empty',
+      name: '未建项目',
+      abbr: '未建项目',
+    })
+    expect(onAddProject).not.toHaveBeenCalled()
+  })
 })

@@ -1,20 +1,22 @@
 import {
+  CopyOutlined,
   DeleteOutlined,
   InfoCircleOutlined,
   LockOutlined,
   MinusOutlined,
   PlusOutlined,
+  RedoOutlined,
   ReloadOutlined,
   SettingOutlined,
   SwapOutlined,
   TrophyOutlined,
+  UndoOutlined,
   UnlockOutlined,
 } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import {
   Badge,
   Button,
-  Card,
   Checkbox,
   DatePicker,
   Divider,
@@ -29,6 +31,7 @@ import {
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
+import type { TFunction } from 'i18next'
 import {
   type ReactNode,
   useCallback,
@@ -41,23 +44,33 @@ import { useTranslation } from 'react-i18next'
 import { fetchLowestBrandQuotes } from '@/api/market/supplier-price-lists'
 import { isEditableFieldTarget } from '@/components/row-context-menu'
 import { useColumnSettingsSupport } from '@/hooks/useColumnSettingsSupport'
+import { message } from '@/utils/antd-app'
 import { CollabStatusBar } from './collab/CollabStatusBar'
 import { isCollabFeatureEnabled } from './collab/collab-config'
 import type { CollabPeer } from './collab/collab-presence'
 import { CollabCellCursors } from './collab/RemoteCursors'
 import { useQuoteSheetCollab } from './collab/useQuoteSheetCollab'
 import {
+  type BrandSummary,
+  buildBestPurchaseGroups,
   deriveSheetPricing,
   EMPTY_LENGTH_PREMIUMS,
   filterVarieties,
+  formatBestPurchaseList,
+  formatSignedAmount,
+  formatSignedDiff,
+  formatTonTotal,
   isSeparatorRow,
   LOWEST_QUOTES_QUERY_KEY,
   LOWEST_QUOTES_QUERY_OPTIONS,
   moveItem,
   PRICE_COMPARE_COLUMN_SETTINGS_KEY,
   priceCompareColumnSettingsKey,
+  readBestOnPreference,
   resolveRef,
   SHEET_HIDEABLE_COLUMN,
+  summarizeBrands,
+  writeBestOnPreference,
 } from './core'
 import {
   buildSheetColumns,
@@ -105,6 +118,7 @@ type SheetTableProps = {
   base: Omit<ColumnContext, 'rows' | 'toggleAll' | 'attachSpotRef'> & {
     density: 'small' | 'middle' | 'large'
   }
+  brandSummaries: ReadonlyMap<string, BrandSummary>
   onReorderRow: (fromId: string, toId: string, after: boolean) => void
   /** 点击「添加一行」追加空行, 商品由行内可搜索下拉选择。 */
   onAddRow: () => void
@@ -118,6 +132,107 @@ type SheetTableProps = {
   collabPeersOfRow?: (rowId: string) => readonly CollabPeer[]
   /** 协作：焦点进入/离开某一行时上报自己的行光标（`null` = 离开所有行）。 */
   onCollabRowFocus?: (rowId: string | null) => void
+}
+
+/** 生成单品牌汇总提示文案（含总差价、加权/算术均差与报价覆盖度）。 */
+function buildBrandSummaryTooltip(summary: BrandSummary, t: TFunction): string {
+  const avgLabel = summary.isTonWeighted
+    ? t('priceCompare.sheet.brandSummaryWeightedAvg')
+    : t('priceCompare.sheet.brandSummarySimpleAvg')
+  const avg =
+    summary.weightedAvgDiff !== undefined
+      ? formatSignedDiff(summary.weightedAvgDiff, 1)
+      : '0'
+  const baseText =
+    summary.totalDiffAmount !== undefined
+      ? t('priceCompare.sheet.brandSummaryTooltipWithAmount', {
+          brand: summary.brandName,
+          amount: formatSignedAmount(summary.totalDiffAmount),
+          avgLabel,
+          avg,
+          covered: summary.coveredRows,
+          total: summary.totalProductRows,
+        })
+      : t('priceCompare.sheet.brandSummaryTooltip', {
+          brand: summary.brandName,
+          avgLabel,
+          avg,
+          covered: summary.coveredRows,
+          total: summary.totalProductRows,
+        })
+  const incomplete =
+    summary.coveredRows < summary.totalProductRows
+      ? t('priceCompare.sheet.brandSummaryIncompleteHint')
+      : ''
+  return `${baseText}${incomplete}`
+}
+
+/** 渲染表尾汇总行中品牌列的对应格：现货格显覆盖率、差价格显均差、简称格显总差价金额。 */
+function renderBrandSummaryCell(
+  columnKey: string,
+  brandSummaries: ReadonlyMap<string, BrandSummary>,
+  t: TFunction,
+): ReactNode {
+  const sepIndex = columnKey.lastIndexOf(':')
+  if (sepIndex <= 0) return null
+  const brandName = columnKey.slice(0, sepIndex)
+  const field = columnKey.slice(sepIndex + 1)
+  const summary = brandSummaries.get(brandName)
+  if (!summary || summary.totalProductRows === 0) return null
+  const incomplete = summary.coveredRows < summary.totalProductRows
+  const incompleteClass = incomplete ? ' price-compare-summary-incomplete' : ''
+
+  if (field === 'spot') {
+    const coverageLabel = t('priceCompare.sheet.brandSummaryCoverageTooltip', {
+      brand: brandName,
+      covered: summary.coveredRows,
+      total: summary.totalProductRows,
+    })
+    return (
+      <Tooltip title={coverageLabel}>
+        <span
+          className={`price-compare-summary-coverage${incompleteClass}`}
+          data-brand-summary-coverage={brandName}
+        >
+          {summary.coveredRows}/{summary.totalProductRows}
+        </span>
+      </Tooltip>
+    )
+  }
+
+  if (field === 'diff' && summary.weightedAvgDiff !== undefined) {
+    const val = summary.weightedAvgDiff
+    const cls = val > 0 ? 'is-pos' : val < 0 ? 'is-neg' : 'is-zero'
+    return (
+      <Tooltip title={buildBrandSummaryTooltip(summary, t)}>
+        <span
+          className={`price-compare-summary-diff ${cls}${incompleteClass}`}
+          data-brand-summary-diff={brandName}
+        >
+          {formatSignedDiff(val, 1)}
+        </span>
+      </Tooltip>
+    )
+  }
+
+  if (field === 'supplier' && summary.totalDiffAmount !== undefined) {
+    const amount = summary.totalDiffAmount
+    const cls = amount > 0 ? 'is-pos' : amount < 0 ? 'is-neg' : 'is-zero'
+    return (
+      <Tooltip title={buildBrandSummaryTooltip(summary, t)}>
+        <span
+          className={`price-compare-summary-amount ${cls}${incompleteClass}`}
+          data-brand-summary-amount={brandName}
+        >
+          {t('priceCompare.sheet.brandSummaryAmount', {
+            amount: formatSignedAmount(amount),
+          })}
+        </span>
+      </Tooltip>
+    )
+  }
+
+  return null
 }
 
 /**
@@ -159,6 +274,7 @@ function SheetTable(props: SheetTableProps) {
   const {
     rows,
     base,
+    brandSummaries,
     onReorderRow,
     onAddRow,
     onAddSeparator,
@@ -304,18 +420,23 @@ function SheetTable(props: SheetTableProps) {
   })
   /* 协作行光标：只在吨位列上包一层锚点；未开启协作时原样返回 columns */
   const tableColumns = withRowCursors(columns, collabPeersOfRow)
-  /** 报单吨位合计: 与列头口径一致(全部商品行 ton 之和), 现在渲染在表格最后一行。 */
-  const tonTotalText = useMemo(() => {
-    const total = rows.reduce((sum, row) => sum + (row.ton ?? 0), 0)
-    return Number.isFinite(total) ? String(Number(total.toFixed(8))) : '0'
-  }, [rows])
+  /** 展平后的叶列清单：供表尾合计行逐列对齐（品牌分组列有 4 个子列，直接遍历顶层会少列）。 */
+  const summaryLeafColumns = useMemo(
+    () =>
+      tableColumns.flatMap((column) =>
+        'children' in column && column.children ? column.children : [column],
+      ),
+    [tableColumns],
+  )
+  /** 报单吨位合计: 复用 core.formatTonTotal（与勾选行吨位小计同一口径）, 渲染在表格最后一行。 */
+  const tonTotalText = useMemo(() => formatTonTotal(rows), [rows])
   const dataSource = useMemo<GridRow[]>(
     () => rows.map((row) => ({ key: row.id, rowId: row.id, row })),
     [rows],
   )
 
   return (
-    <>
+    <section className="price-compare-sheet-card">
       <Table<GridRow>
         className="price-compare-table"
         // 表格没有可见标题: 用 aria-label 给 <table> 一个可访问名称(rc-table 会透传 aria-*)
@@ -329,22 +450,41 @@ function SheetTable(props: SheetTableProps) {
         columns={tableColumns}
         dataSource={dataSource}
         pagination={false}
-        /* 合计行: 报单吨位合计原先挤在列头里(「报单吨位 合计 260」会把列名截断),
-         现在移到表格最下面单独成行, 只填在吨位列下, 其余列留空。
-         「添加一行 / 添加隔断」不再占表格行, 移到表格下方的操作条(见 Table 之后)。 */
+        /* 合计行: 报单吨位合计 + 各可见品牌汇总渲染在表格最后一行；
+         标签落规格列、总吨位落吨位列、品牌覆盖率/均差/差价总额落在各自品牌列内，
+         并按全部叶列铺齐，保证品牌分组竖线与底色完整延伸到表尾。 */
         summary={() => (
           <Table.Summary.Row className="price-compare-ton-total-row">
-            {tableColumns.map((column, index) => (
-              <Table.Summary.Cell
-                key={column.key ?? index}
-                index={index}
-                align={column.key === 'ton' ? 'center' : undefined}
-              >
-                {column.key === 'ton'
-                  ? `${t('priceCompare.sheet.tonTotal')} ${tonTotalText}`
-                  : null}
-              </Table.Summary.Cell>
-            ))}
+            {summaryLeafColumns.map((column, index) => {
+              const columnKey = String(column.key ?? index)
+              const isSpec =
+                'dataIndex' in column && column.dataIndex === 'base'
+              const isTon = column.key === 'ton'
+              const brandCell =
+                !isSpec && !isTon
+                  ? renderBrandSummaryCell(columnKey, brandSummaries, t)
+                  : null
+              return (
+                <Table.Summary.Cell
+                  key={columnKey}
+                  index={index}
+                  className={column.className}
+                  align={isSpec ? 'right' : 'center'}
+                >
+                  {isSpec ? (
+                    <span className="price-compare-total-label">
+                      {t('priceCompare.sheet.tonTotal')}
+                    </span>
+                  ) : isTon ? (
+                    <span className="price-compare-total-value">
+                      {tonTotalText}
+                    </span>
+                  ) : (
+                    brandCell
+                  )}
+                </Table.Summary.Cell>
+              )
+            })}
           </Table.Summary.Row>
         )}
         rowClassName={(row) => {
@@ -503,7 +643,7 @@ function SheetTable(props: SheetTableProps) {
           </Text>
         ) : null}
       </div>
-    </>
+    </section>
   )
 }
 
@@ -624,7 +764,11 @@ function ColumnSettingsButton({
     >
       <Tooltip title={settingsLabel}>
         <Badge count={hiddenCount} size="small" offset={[-2, 2]}>
-          <Button icon={<SettingOutlined />} aria-label={settingsLabel} />
+          <Button
+            size="small"
+            icon={<SettingOutlined />}
+            aria-label={settingsLabel}
+          />
         </Badge>
       </Tooltip>
     </Popover>
@@ -651,6 +795,7 @@ function LockRefButton({
       }
     >
       <Button
+        size="small"
         aria-pressed={sheet.locked}
         type={sheet.locked ? 'primary' : 'default'}
         icon={sheet.locked ? <LockOutlined /> : <UnlockOutlined />}
@@ -685,6 +830,7 @@ function LockSpecQuantityButton({
       }
     >
       <Button
+        size="small"
         aria-pressed={sheet.specQuantityLocked}
         type={sheet.specQuantityLocked ? 'primary' : 'default'}
         icon={sheet.specQuantityLocked ? <LockOutlined /> : <UnlockOutlined />}
@@ -703,14 +849,16 @@ function LockSpecQuantityButton({
   )
 }
 
-/** 选中行后出现的操作: 删除所选行(手工改价/填供应商入口已随"禁止手动改价"移除)。 */
+/** 选中行后出现的操作: 勾选行吨位小计 + 删除所选行(手工改价/填供应商入口已随"禁止手动改价"移除)。 */
 function SelectedRowActions({
   selectedCount,
+  selectedTonText,
   readOnly,
   specQuantityLocked,
   onRemoveSelected,
 }: {
   selectedCount: number
+  selectedTonText: string
   readOnly: boolean
   specQuantityLocked: boolean
   onRemoveSelected: () => void
@@ -718,6 +866,12 @@ function SelectedRowActions({
   const { t } = useTranslation()
   return (
     <>
+      <Text type="secondary" className="price-compare-selected-summary">
+        {t('priceCompare.sheet.selectedSummary', {
+          count: selectedCount,
+          ton: selectedTonText,
+        })}
+      </Text>
       {readOnly || specQuantityLocked ? (
         <Tooltip
           title={
@@ -727,7 +881,7 @@ function SelectedRowActions({
           }
         >
           <span>
-            <Button danger icon={<DeleteOutlined />} disabled>
+            <Button size="small" danger icon={<DeleteOutlined />} disabled>
               {t('common.delete')}
             </Button>
           </span>
@@ -741,7 +895,7 @@ function SelectedRowActions({
           cancelText={t('common.cancel')}
           onConfirm={onRemoveSelected}
         >
-          <Button danger icon={<DeleteOutlined />}>
+          <Button size="small" danger icon={<DeleteOutlined />}>
             {t('common.delete')}
           </Button>
         </Popconfirm>
@@ -762,7 +916,13 @@ function SheetHeader({
   availability,
   bestOn,
   onToggleBest,
+  onCopyBestList,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
   selectedCount,
+  selectedTonText,
   onRemoveSelected,
   allowHrb400eFallback = false,
   hrb400eFallbackLoading = false,
@@ -785,7 +945,13 @@ function SheetHeader({
   availability: Record<string, string[]>
   bestOn: boolean
   onToggleBest: () => void
+  onCopyBestList: () => void
+  canUndo?: boolean
+  canRedo?: boolean
+  onUndo?: () => void
+  onRedo?: () => void
   selectedCount: number
+  selectedTonText: string
   onRemoveSelected: () => void
   allowHrb400eFallback?: boolean
   hrb400eFallbackLoading?: boolean
@@ -819,11 +985,17 @@ function SheetHeader({
         patchSheet={patchSheet}
         bestOn={bestOn}
         onToggleBest={onToggleBest}
+        onCopyBestList={onCopyBestList}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onUndo={onUndo}
+        onRedo={onRedo}
         refreshing={refreshing}
         onRefresh={onRefresh}
         columnSettingsSlot={columnSettingsSlot}
         onOpenConfig={onOpenConfig}
         selectedCount={selectedCount}
+        selectedTonText={selectedTonText}
         onRemoveSelected={onRemoveSelected}
         spotUpdatedAt={spotUpdatedAt}
         spotPricesFailed={spotPricesFailed}
@@ -867,7 +1039,7 @@ function SheetDateFields({
   return (
     <Flex align="center" wrap="wrap" gap={8}>
       <Flex gap="small" align="center" wrap="wrap">
-        <Text strong>
+        <Text strong className="price-compare-sheet-title">
           {sheet.projectName || t('priceCompare.sheet.unspecifiedProject')}
         </Text>
         <Space size="small">
@@ -1015,6 +1187,7 @@ function Hrb400eFallbackButton({
   return (
     <Tooltip title={t('priceCompare.sheet.hrb400eFallbackHint')}>
       <Button
+        size="small"
         aria-pressed={enabled}
         icon={<SwapOutlined />}
         loading={loading}
@@ -1030,18 +1203,24 @@ function Hrb400eFallbackButton({
   )
 }
 
-/** 表头操作行: 锁定 | 分析与取价 | 列设置与配置 + 选中行批量操作。 */
+/** 表头操作行: 撤销重做 | 锁定 | 分析与取价 | 列设置与配置 + 选中行批量操作。 */
 function SheetActionRow({
   sheet,
   readOnly,
   patchSheet,
   bestOn,
   onToggleBest,
+  onCopyBestList,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
   refreshing,
   onRefresh,
   columnSettingsSlot,
   onOpenConfig,
   selectedCount,
+  selectedTonText,
   onRemoveSelected,
   spotUpdatedAt,
   spotPricesFailed,
@@ -1056,11 +1235,17 @@ function SheetActionRow({
   patchSheet: (id: string, patch: Partial<PriceSheet>) => void
   bestOn: boolean
   onToggleBest: () => void
+  onCopyBestList: () => void
+  canUndo: boolean
+  canRedo: boolean
+  onUndo?: () => void
+  onRedo?: () => void
   refreshing: boolean
   onRefresh: () => void
   columnSettingsSlot: React.ReactNode
   onOpenConfig?: () => void
   selectedCount: number
+  selectedTonText: string
   onRemoveSelected: () => void
   /** 本批现货价里最新的修改时间（供应商价格表条目时间）；缺省表示还没取到。 */
   spotUpdatedAt?: string
@@ -1076,6 +1261,36 @@ function SheetActionRow({
 
   return (
     <Space size={4} wrap className="price-compare-action-row">
+      {onUndo || onRedo ? (
+        <>
+          {onUndo ? (
+            <Tooltip title={t('priceCompare.sheet.undoTooltip')}>
+              <Button
+                size="small"
+                icon={<UndoOutlined />}
+                aria-label={t('priceCompare.sheet.undoTooltip')}
+                disabled={!canUndo}
+                onClick={onUndo}
+              />
+            </Tooltip>
+          ) : null}
+          {onRedo ? (
+            <Tooltip title={t('priceCompare.sheet.redoTooltip')}>
+              <Button
+                size="small"
+                icon={<RedoOutlined />}
+                aria-label={t('priceCompare.sheet.redoTooltip')}
+                disabled={!canRedo}
+                onClick={onRedo}
+              />
+            </Tooltip>
+          ) : null}
+          <Divider
+            className="price-compare-toolbar-divider"
+            orientation="vertical"
+          />
+        </>
+      ) : null}
       <LockRefButton
         sheet={sheet}
         readOnly={readOnly}
@@ -1091,6 +1306,7 @@ function SheetActionRow({
         orientation="vertical"
       />
       <Button
+        size="small"
         aria-pressed={bestOn}
         type={bestOn ? 'primary' : 'default'}
         icon={<TrophyOutlined />}
@@ -1098,7 +1314,13 @@ function SheetActionRow({
       >
         {t('priceCompare.sheet.bestDiff')}
       </Button>
+      <Tooltip title={t('priceCompare.sheet.copyBestListTooltip')}>
+        <Button size="small" icon={<CopyOutlined />} onClick={onCopyBestList}>
+          {t('priceCompare.sheet.copyBestList')}
+        </Button>
+      </Tooltip>
       <Button
+        size="small"
         icon={<ReloadOutlined />}
         loading={refreshing}
         onClick={onRefresh}
@@ -1110,6 +1332,7 @@ function SheetActionRow({
        * 保留一个刷新入口 + 更新时间，让用户知道屏幕上这个价是什么时候的。
        */}
       <Button
+        size="small"
         icon={<ReloadOutlined />}
         loading={refreshingSpotPrices}
         onClick={onRefreshSpotPrices}
@@ -1139,13 +1362,14 @@ function SheetActionRow({
       />
       {columnSettingsSlot}
       {onOpenConfig ? (
-        <Button icon={<SettingOutlined />} onClick={onOpenConfig}>
+        <Button size="small" icon={<SettingOutlined />} onClick={onOpenConfig}>
           {t('priceCompare.sheet.config')}
         </Button>
       ) : null}
       {selectedCount > 0 ? (
         <SelectedRowActions
           selectedCount={selectedCount}
+          selectedTonText={selectedTonText}
           readOnly={readOnly}
           specQuantityLocked={Boolean(sheet.specQuantityLocked)}
           onRemoveSelected={onRemoveSelected}
@@ -1210,6 +1434,11 @@ type Props = {
     coalesceKey?: string,
   ) => void
   setRows: (updater: (rows: PriceRow[]) => PriceRow[]) => void
+  /** 实时协作 ton/remark 写回通道（绕过结构只读锁 readOnlyRef）；缺省时回退 setRows。 */
+  applyCollabRows?: (
+    sheetId: string,
+    updater: (rows: PriceRow[]) => PriceRow[],
+  ) => void
   /** 可选扩展回调：列顺序本身已由 SheetPanel 通过用户列偏好持久化，此回调保留给测试与外层联动。 */
   onReorderBrands?: (from: number, to: number) => void
   periods: string[]
@@ -1232,8 +1461,42 @@ type Props = {
   spotRef: React.RefObject<HTMLSpanElement | null>
   /** 被他人签出编辑时只读(禁用编辑类交互) */
   readOnly?: boolean
+  /** 工具栏撤销/重做按钮状态与回调（未传入时不渲染图标按钮）。 */
+  canUndo?: boolean
+  canRedo?: boolean
+  onUndo?: () => void
+  onRedo?: () => void
   /** 上报实时协作连接态与撤销/重做句柄，供页面级编辑锁横幅和快捷键联动。 */
   onCollabStateChange?: (bridge: SheetCollabBridge | null) => void
+}
+
+/** 未设置过列显隐的新项目默认隐藏备注列（生产使用率 0%，需要时可在列设置里打开并持久化）。 */
+const DEFAULT_HIDDEN_COLUMNS = [SHEET_HIDEABLE_COLUMN.remark]
+
+/** 写入系统剪贴板（优先 Clipboard API，不支持时降级到临时 textarea）。 */
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    // 部分非 HTTPS 或受限环境会拒绝 Clipboard API，走降级路径
+  }
+  try {
+    const textarea = document.createElement('textarea')
+    textarea.value = text
+    textarea.setAttribute('readonly', '')
+    textarea.style.position = 'fixed'
+    textarea.style.opacity = '0'
+    document.body.appendChild(textarea)
+    textarea.select()
+    const ok = document.execCommand('copy')
+    textarea.remove()
+    return ok
+  } catch {
+    return false
+  }
 }
 
 /** 单个报单: 一张扁平表格展示全部行; 现货价与供应商由「从供应商价格表导入」统一写入。 */
@@ -1249,6 +1512,7 @@ export function SheetPanel(props: Props) {
     lengthPremiums = EMPTY_LENGTH_PREMIUMS,
     patchSheet,
     setRows,
+    applyCollabRows,
     onReorderBrands,
     periods,
     onRefresh,
@@ -1262,24 +1526,35 @@ export function SheetPanel(props: Props) {
     chrome = true,
     spotRef,
     readOnly: readOnlyProp = false,
+    canUndo = false,
+    canRedo = false,
+    onUndo,
+    onRedo,
     onCollabStateChange,
   } = props
   const { t } = useTranslation()
   const [selectedIds, setSelectedIds] = useState<string[]>([])
-  const [bestOn, setBestOn] = useState(false)
-  /** 仅临时(不持久化)的列显隐: 备注列与整组品牌列。 */
+  const [bestOn, setBestOn] = useState<boolean>(() => readBestOnPreference())
+  const handleToggleBest = () => {
+    setBestOn((current) => {
+      const next = !current
+      writeBestOnPreference(next)
+      return next
+    })
+  }
   /**
    * 列显隐(备注 / 整组品牌)走统一的用户偏好持久化: 本地立即写入 + 云端漫游同步,
    * 刷新与换设备都保留。
    *
    * <p>此前是纯内存 state(注释自称"仅临时列显隐"), 用户隐藏列后一刷新就复位 ——
    * 这正是本次要修的缺陷。key 统一来自 {@link SHEET_HIDEABLE_COLUMN}, 避免列设置弹层、
-   * 品牌列头菜单与持久化各写一套字符串。</p>
+   * 品牌列头菜单与持久化各写一套字符串。未显式配置过列显隐时默认隐藏备注列，
+   * 已保存过显式 `true`/`false` 偏好时完整保留用户选择。</p>
    */
   const columnSettings = useColumnSettingsSupport(
     // 按项目分别保存：不同项目参与比价的品牌不同，共用一套显隐会互相误伤
     priceCompareColumnSettingsKey(sheet.projectId),
-    [],
+    DEFAULT_HIDDEN_COLUMNS,
     /* 分母是表格的**总列数**(勾选+拖拽/备注/类别/规格/报单吨位 + 每个品牌 4 列) ——
        它是 hook 判定「隐藏比例异常」的基数。传「可显隐列数」会把正常操作误判成脏数据:
        例如 3 个品牌时隐藏备注与两个品牌组就是 3/5, 直接触发静默重置。 */
@@ -1308,15 +1583,22 @@ export function SheetPanel(props: Props) {
       [key]: visible,
     }))
   const hideRemark = columnVisibility[SHEET_HIDEABLE_COLUMN.remark] === false
-  const hiddenBrands = orderedBrands
-    .filter(
-      (brand) =>
-        columnVisibility[SHEET_HIDEABLE_COLUMN.brand(brand.name)] === false,
-    )
-    .map((brand) => brand.name)
+  const hiddenBrands = useMemo(
+    () =>
+      orderedBrands
+        .filter(
+          (brand) =>
+            columnVisibility[SHEET_HIDEABLE_COLUMN.brand(brand.name)] === false,
+        )
+        .map((brand) => brand.name),
+    [columnVisibility, orderedBrands],
+  )
+  const visibleBrands = useMemo(() => {
+    const hiddenSet = new Set(hiddenBrands)
+    return orderedBrands.filter((brand) => !hiddenSet.has(brand.name))
+  }, [hiddenBrands, orderedBrands])
   /** 行操作菜单当前打开的行: 右键行内区域与「更多」按钮共用一个受控开关。 */
   const [contextMenuRowId, setContextMenuRowId] = useState<string | null>(null)
-  const hiddenBrandSet = new Set(hiddenBrands)
   const toggleBrandVisible = (brandName: string, visible: boolean) =>
     setColumnVisible(SHEET_HIDEABLE_COLUMN.brand(brandName), visible)
   const { refDate, refPeriod } = resolveRef(data, sheet)
@@ -1432,6 +1714,17 @@ export function SheetPanel(props: Props) {
     sheet: sheetWithLivePrices,
   })
 
+  const setCollabRows = useCallback(
+    (updater: (rows: PriceRow[]) => PriceRow[]) => {
+      if (applyCollabRows) {
+        applyCollabRows(sheet.id, updater)
+        return
+      }
+      setRows(updater)
+    },
+    [applyCollabRows, setRows, sheet.id],
+  )
+
   /*
    * 报单比价实时协作（只协作「报单吨位 + 行备注」）。
    *
@@ -1441,7 +1734,7 @@ export function SheetPanel(props: Props) {
   const quoteSheetCollab = useQuoteSheetCollab({
     enabled: isCollabFeatureEnabled(),
     rows,
-    setRows,
+    setRows: setCollabRows,
     sheetId: sheet.serverId,
     specQuantityLocked: Boolean(sheet.specQuantityLocked),
   })
@@ -1537,7 +1830,7 @@ export function SheetPanel(props: Props) {
         : current.filter((id) => id !== rowId),
     )
 
-  /** 整行增删/排序(含右键菜单的上移/下移/插入/删除)统一来自该 hook。 */
+  /** 整行增删/排序(含右键菜单的上移/下移/插入/复制/删除)统一来自该 hook。 */
   const {
     removeSelected,
     reorderRow,
@@ -1545,6 +1838,7 @@ export function SheetPanel(props: Props) {
     addSeparator,
     moveRow,
     insertRowAt,
+    duplicateRow,
     deleteRow,
   } = useSheetRowOperations({
     rows,
@@ -1574,6 +1868,118 @@ export function SheetPanel(props: Props) {
   }, [latestRowId])
 
   const columnWidths = useSheetColumnWidths()
+  const brandSummaries = useMemo(
+    () =>
+      summarizeBrands({
+        rows,
+        brands: visibleBrands,
+        data,
+        refDate,
+        refPeriod,
+        lengthPremiums,
+        lengthPremium,
+        allowHrb400eFallback,
+        getInput,
+      }),
+    [
+      allowHrb400eFallback,
+      data,
+      getInput,
+      lengthPremium,
+      lengthPremiums,
+      refDate,
+      refPeriod,
+      rows,
+      visibleBrands,
+    ],
+  )
+  const selectedRows = useMemo(() => {
+    if (!selectedIds.length) return []
+    const idSet = new Set(selectedIds)
+    return rows.filter((row) => idSet.has(row.id))
+  }, [rows, selectedIds])
+  const selectedTonText = useMemo(
+    () => formatTonTotal(selectedRows),
+    [selectedRows],
+  )
+
+  const handleCopyBestList = async () => {
+    const groups = buildBestPurchaseGroups({
+      rows,
+      brands: visibleBrands,
+      data,
+      refDate,
+      refPeriod,
+      lengthPremiums,
+      lengthPremium,
+      allowHrb400eFallback,
+      getInput,
+      unspecifiedSupplierLabel: t(
+        'priceCompare.sheet.bestListUnspecifiedSupplier',
+      ),
+    })
+    if (!groups.length) {
+      message.info(t('priceCompare.sheet.copyBestListEmpty'))
+      return
+    }
+    const refText = [refDate, refPeriod].filter(Boolean).join(' ')
+    const text = formatBestPurchaseList(groups, {
+      header: t('priceCompare.sheet.bestListHeader', {
+        project:
+          sheet.projectName || t('priceCompare.sheet.unspecifiedProject'),
+        batch: sheet.name,
+      }),
+      refSuffix: refText
+        ? t('priceCompare.sheet.bestListRef', { ref: refText })
+        : '',
+      formatRow: (entry, productText) => {
+        const diffText = formatSignedDiff(entry.diff)
+        const tiedSuffix = entry.tiedBrands.length
+          ? t('priceCompare.sheet.bestListTied', {
+              brands: entry.tiedBrands.join(' / '),
+            })
+          : ''
+        const hasTon =
+          entry.row.ton !== undefined &&
+          Number.isFinite(entry.row.ton) &&
+          entry.row.ton > 0
+        const baseLine = hasTon
+          ? t('priceCompare.sheet.bestListRowWithTon', {
+              product: productText,
+              ton: entry.row.ton,
+              spot: entry.spot,
+              diff: diffText,
+            })
+          : t('priceCompare.sheet.bestListRowNoTon', {
+              product: productText,
+              spot: entry.spot,
+              diff: diffText,
+            })
+        return `${baseLine}${tiedSuffix}`
+      },
+      formatGroupSubtotal: (tonText) =>
+        t('priceCompare.sheet.bestListGroupSubtotal', { ton: tonText }),
+      formatTotal: (count, tonText) =>
+        tonText
+          ? t('priceCompare.sheet.bestListTotalWithTon', {
+              ton: tonText,
+              count,
+            })
+          : t('priceCompare.sheet.bestListTotalNoTon', { count }),
+    })
+    const totalCount = groups.reduce(
+      (sum, group) => sum + group.entries.length,
+      0,
+    )
+    const copied = await copyTextToClipboard(text)
+    if (copied) {
+      message.success(
+        t('priceCompare.sheet.copyBestListSuccess', { count: totalCount }),
+      )
+    } else {
+      message.error(t('priceCompare.sheet.copyBestListFailed'))
+    }
+  }
 
   const base = {
     sheet: sheetWithLivePrices,
@@ -1598,6 +2004,8 @@ export function SheetPanel(props: Props) {
     onContextMenuRowChange: setContextMenuRowId,
     moveRow,
     insertRowAt,
+    duplicateRow,
+    onAddRowAtEnd: handleAddRow,
     deleteRow,
     selectedIds,
     toggleSelect,
@@ -1614,10 +2022,7 @@ export function SheetPanel(props: Props) {
       orderedBrands,
       allowedProducts,
     ),
-    visibleBrandCount: orderedBrands.reduce(
-      (count, brand) => (hiddenBrandSet.has(brand.name) ? count : count + 1),
-      0,
-    ),
+    visibleBrandCount: visibleBrands.length,
   }
 
   const content = (
@@ -1633,8 +2038,16 @@ export function SheetPanel(props: Props) {
         onOpenConfig={onOpenConfig}
         availability={availability}
         bestOn={bestOn}
-        onToggleBest={() => setBestOn((value) => !value)}
-        selectedCount={selectedIds.length}
+        onToggleBest={handleToggleBest}
+        onCopyBestList={() => {
+          void handleCopyBestList()
+        }}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onUndo={onUndo}
+        onRedo={onRedo}
+        selectedCount={selectedRows.length}
+        selectedTonText={selectedTonText}
         onRemoveSelected={removeSelected}
         allowHrb400eFallback={allowHrb400eFallback}
         hrb400eFallbackLoading={hrb400eFallbackLoading}
@@ -1678,6 +2091,7 @@ export function SheetPanel(props: Props) {
           ...base,
           moveFocusTon: moveFocusTon(rows),
         }}
+        brandSummaries={brandSummaries}
         collabPeersOfRow={
           collabActive ? quoteSheetCollab.peersOfRow : undefined
         }
@@ -1690,17 +2104,9 @@ export function SheetPanel(props: Props) {
   )
 
   if (!chrome) return content
-  return (
-    <Card
-      className="price-compare-sheet-card"
-      size="small"
-      /*
-       * 卡片不再给整块内容统一内边距：工具区单独留白，表格直接贴到卡片左右边缘
-       * （与供应商报价表的「表格即卡片」一致）；否则表格四周一圈白边会显得像后台里的嵌入表格。
-       */
-      styles={{ body: { padding: 0 } }}
-    >
-      {content}
-    </Card>
-  )
+  /*
+   * 工具栏落在浅灰画布上，表格本体（SheetTable 内的 section.price-compare-sheet-card）
+   * 独立成圆角白卡并紧贴列宽收束，与「供应商报价表」保持一致的表格软件质感。
+   */
+  return <div className="price-compare-sheet-shell">{content}</div>
 }

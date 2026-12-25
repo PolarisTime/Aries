@@ -224,12 +224,21 @@ describe('useQuoteSheetCollab', () => {
     containerB.remove()
   })
 
-  it('只读票据：writable=false，patchItem 被忽略', async () => {
+  it('只读票据：writable=false，不写入 meta/seed 且 patchItem 被忽略，首次建连复用初始 token（C11）', async () => {
     const network = createFakeCollabNetwork()
+    const requestSession = vi.fn(() => Promise.resolve(sessionOutcome(false)))
+    const captured: Array<{
+      token: string | (() => Promise<string | null>)
+    }> = []
     const probe = mount(
       baseOptions({
-        requestSession: () => Promise.resolve(sessionOutcome(false)),
-        transportFactory: network.createTransport,
+        requestSession,
+        transportFactory: (opts) => {
+          expect(opts.doc.getMap('meta').size).toBe(0)
+          expect(opts.doc.getMap('items').size).toBe(0)
+          captured.push(opts)
+          return network.createTransport(opts)
+        },
       }),
     )
     await flush()
@@ -237,6 +246,16 @@ describe('useQuoteSheetCollab', () => {
     expect(collabOf(probe).writable).toBe(false)
     act(() => collabOf(probe).patchItem('r1', { ton: 99 }))
     expect(probe.rows[0]?.ton).toBe(12.5)
+
+    // 首次取 token 复用首票，重连（第二次）才重新调用 requestSession
+    const resolver = captured[0]?.token
+    expect(typeof resolver).toBe('function')
+    if (typeof resolver === 'function') {
+      expect(await resolver()).toBe('fake-token')
+      expect(requestSession).toHaveBeenCalledTimes(1)
+      expect(await resolver()).toBe('fake-token')
+      expect(requestSession).toHaveBeenCalledTimes(2)
+    }
   })
 
   it('行光标按 80ms 节流上报，远端 peersOfRow 能定位到行', async () => {

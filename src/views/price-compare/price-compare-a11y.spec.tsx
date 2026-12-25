@@ -54,6 +54,7 @@ describe('SheetPanel 无障碍契约', () => {
   const PRODUCT = '螺纹钢 HRB400E 12 9米'
 
   beforeEach(async () => {
+    window.localStorage.clear()
     await i18n.changeLanguage('zh-CN')
     if (!window.matchMedia) {
       window.matchMedia = (query: string) => ({
@@ -93,6 +94,7 @@ describe('SheetPanel 无障碍契约', () => {
       })
     })
     container.remove()
+    window.localStorage.clear()
   })
 
   function render(overrides?: {
@@ -161,6 +163,11 @@ describe('SheetPanel 无障碍契约', () => {
   })
 
   it('单元格编辑器按「列名，行名」命名', () => {
+    // 备注列默认隐藏：显式开启备注列以覆盖其无障碍标签
+    window.localStorage.setItem(
+      'aries-list-column-settings:anonymous:price-compare-sheet:p1',
+      JSON.stringify({ orderedKeys: [], hiddenKeys: [] }),
+    )
     render()
     // 吨位
     expect(labelOf('input.price-compare-ton')).toBe(`报单吨位，${PRODUCT}`)
@@ -211,6 +218,10 @@ describe('SheetPanel 无障碍契约', () => {
   })
 
   it('被裁切的表头提供 title 完整文案', () => {
+    window.localStorage.setItem(
+      'aries-list-column-settings:anonymous:price-compare-sheet:p1',
+      JSON.stringify({ orderedKeys: [], hiddenKeys: [] }),
+    )
     render()
     expect(headerTitle('备注')).toBe('备注')
     expect(headerTitle('类别')).toBe('类别')

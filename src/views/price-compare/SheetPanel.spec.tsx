@@ -7,6 +7,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/i18n'
 import { bindAntdAppApi } from '@/utils/antd-app'
+import { PRICE_COMPARE_BEST_ON_KEY } from './core'
 import { SheetPanel } from './SheetPanel'
 import type { PriceRow, PriceSheet, Variety } from './types'
 
@@ -56,10 +57,13 @@ function makeSheet(): PriceSheet {
 const COLUMN_SETTINGS_KEY =
   'aries-list-column-settings:anonymous:price-compare-sheet:p1'
 
-/** 清掉本页所有项目的列设置（含旧版全局 key），用例之间才互不影响。 */
+/** 清掉本页所有项目的列设置（含旧版全局 key）与差价最优偏好，用例之间才互不影响。 */
 function clearColumnSettings() {
   for (const key of Object.keys(window.localStorage)) {
-    if (key.includes('price-compare-sheet')) {
+    if (
+      key.includes('price-compare-sheet') ||
+      key === PRICE_COMPARE_BEST_ON_KEY
+    ) {
       window.localStorage.removeItem(key)
     }
   }
@@ -543,7 +547,19 @@ describe('SheetPanel 指定品牌展示', () => {
     expect(addRow?.disabled).toBe(false)
   })
 
-  it('在类别列之前渲染行备注列, 且备注显示到输入框', () => {
+  it('默认隐藏备注列，开启后在类别列之前渲染且备注显示到输入框', () => {
+    // 默认无存储偏好时备注列隐藏，列设置徽标准确反映 1 列已隐藏
+    renderStateful({ ...makeSheet() }, [{ ...baseRow, remark: '急单' }])
+    expect(container.querySelector('input.price-compare-row-remark')).toBeNull()
+    expect(
+      container.querySelector('[aria-label="列显示（已隐藏 1 列）"]'),
+    ).not.toBeNull()
+
+    // 显式开启备注列（hiddenKeys: []）后在类别列之前渲染
+    window.localStorage.setItem(
+      COLUMN_SETTINGS_KEY,
+      JSON.stringify({ orderedKeys: [], hiddenKeys: [] }),
+    )
     renderStateful({ ...makeSheet() }, [{ ...baseRow, remark: '急单' }])
 
     const headerRow =
@@ -558,7 +574,11 @@ describe('SheetPanel 指定品牌展示', () => {
     expect(remarkInput?.value).toBe('急单')
   })
 
-  it('编辑行备注后持久化到行数据', () => {
+  it('编辑行备注后持久化到行数据，且回车提交不重挂载、不丢失焦点', () => {
+    window.localStorage.setItem(
+      COLUMN_SETTINGS_KEY,
+      JSON.stringify({ orderedKeys: [], hiddenKeys: [] }),
+    )
     const observed = renderStateful({ ...makeSheet() }, [{ ...baseRow }])
 
     const remarkInput = container.querySelector<HTMLInputElement>(
@@ -566,23 +586,44 @@ describe('SheetPanel 指定品牌展示', () => {
     )
     expect(remarkInput).not.toBeNull()
     act(() => {
+      remarkInput?.focus()
       const setValue = Object.getOwnPropertyDescriptor(
         window.HTMLInputElement.prototype,
         'value',
       )?.set?.bind(remarkInput)
       setValue?.('甲方指定')
       remarkInput?.dispatchEvent(new Event('input', { bubbles: true }))
-      remarkInput?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+      remarkInput?.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
     })
 
     expect(observed.rows[0].remark).toBe('甲方指定')
+    // 受控草稿模式：回车后 DOM 节点不重挂载，焦点停留在原备注输入框
+    const afterEnter = container.querySelector<HTMLInputElement>(
+      'input.price-compare-row-remark',
+    )
+    expect(afterEnter).toBe(remarkInput)
+    expect(document.activeElement).toBe(remarkInput)
   })
 
   it('报单吨位合计放在表格最后一行的合计行里, 不再挤在列头', () => {
-    renderStateful({ ...makeSheet() }, [
-      { ...baseRow, id: 'r1', ton: 1.5 },
-      { ...baseRow, id: 'r2', ton: 2.25 },
-    ])
+    const testBrands = [
+      { name: '中天', freight: 30 },
+      { name: '沙钢', freight: 25 },
+    ]
+    renderStateful(
+      { ...makeSheet() },
+      [
+        { ...baseRow, id: 'r1', ton: 1.5 },
+        { ...baseRow, id: 'r2', ton: 2.25 },
+      ],
+      testBrands,
+    )
 
     // 列头只留列名: 早先「报单吨位 合计 260」两段挤一行, 列名被省略号截成「报..合计 260」
     const headerRow =
@@ -590,15 +631,28 @@ describe('SheetPanel 指定品牌展示', () => {
     expect(headerRow).toContain('报单吨位')
     expect(headerRow).not.toContain('合计')
 
-    // 合计行是表格最后一行(summary 的第二个 Row), 数值填在吨位列下
+    // 合计行是表格最后一行，按全部叶列铺齐（默认隐藏备注列 = 4 个固定列 + 每品牌 4 子列），标签落规格列、数值落吨位列
     const summaryRows = container.querySelectorAll('.ant-table-summary tr')
     const totalRow = summaryRows[summaryRows.length - 1]
     expect(totalRow?.className).toContain('price-compare-ton-total-row')
+    expect(totalRow?.querySelectorAll('td').length).toBe(
+      4 + testBrands.length * 4,
+    )
     expect(totalRow?.textContent).toContain('合计')
     expect(totalRow?.textContent).toContain('3.75')
+    expect(
+      totalRow?.querySelector('.price-compare-total-label')?.textContent,
+    ).toBe('合计')
+    expect(
+      totalRow?.querySelector('.price-compare-total-value')?.textContent,
+    ).toBe('3.75')
   })
 
   it('隔断行不渲染备注输入', () => {
+    window.localStorage.setItem(
+      COLUMN_SETTINGS_KEY,
+      JSON.stringify({ orderedKeys: [], hiddenKeys: [] }),
+    )
     renderStateful({ ...makeSheet() }, [
       { ...baseRow },
       {
@@ -628,12 +682,10 @@ describe('SheetPanel 指定品牌展示', () => {
     })
   }
 
-  it('列显示可隐藏备注列', async () => {
+  it('列显示默认隐藏备注列，可切换开启后再隐藏', async () => {
     renderStateful({ ...makeSheet() }, [{ ...baseRow }])
 
-    expect(
-      container.querySelector('input.price-compare-row-remark'),
-    ).not.toBeNull()
+    expect(container.querySelector('input.price-compare-row-remark')).toBeNull()
 
     await openColumnSettings()
     const remarkToggle = Array.from(
@@ -648,7 +700,16 @@ describe('SheetPanel 指定品牌展示', () => {
         ?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
+    expect(
+      container.querySelector('input.price-compare-row-remark'),
+    ).not.toBeNull()
 
+    await act(async () => {
+      remarkToggle
+        ?.querySelector('input')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
     expect(container.querySelector('input.price-compare-row-remark')).toBeNull()
   })
 
@@ -685,7 +746,7 @@ describe('SheetPanel 指定品牌展示', () => {
     expect(headerText).not.toContain('沙钢')
   })
 
-  it('列显示可隐藏备注列, 且隐藏结果写入用户偏好(本地存储)', async () => {
+  it('列显示开启/隐藏备注列写入用户偏好(本地存储)，且重开保留显式偏好', async () => {
     renderStateful(
       { ...makeSheet() },
       [{ ...baseRow }],
@@ -693,8 +754,8 @@ describe('SheetPanel 指定品牌展示', () => {
     )
     const headerTextOf = () =>
       container.querySelector('.ant-table-thead')?.textContent ?? ''
-    expect(headerTextOf()).toContain('备注')
-    // 报单吨位列是必填列, 不参与显隐
+    // 默认隐藏备注列，报单吨位列是必填列不参与显隐
+    expect(headerTextOf()).not.toContain('备注')
     expect(headerTextOf()).toContain('报单吨位')
 
     await openColumnSettings()
@@ -704,24 +765,37 @@ describe('SheetPanel 指定品牌展示', () => {
       ),
     ).find((el) => el.textContent?.trim() === '备注')
     expect(toggle).toBeTruthy()
+    // 勾选开启备注列 → 写入 hiddenKeys: []
     await act(async () => {
       toggle
         ?.querySelector('input')
         ?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
+    expect(headerTextOf()).toContain('备注')
+    const storedShown = JSON.parse(
+      window.localStorage.getItem(COLUMN_SETTINGS_KEY) ?? '{}',
+    )
+    expect(storedShown.hiddenKeys).toEqual([])
 
+    // 再次取消勾选 → 写入 hiddenKeys: ['remark']
+    await act(async () => {
+      toggle
+        ?.querySelector('input')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
     expect(headerTextOf()).not.toContain('备注')
     expect(headerTextOf()).toContain('报单吨位')
 
-    const stored = JSON.parse(
+    const storedHidden = JSON.parse(
       window.localStorage.getItem(COLUMN_SETTINGS_KEY) ?? '{}',
     )
-    expect(stored.hiddenKeys).toEqual(expect.arrayContaining(['remark']))
+    expect(storedHidden.hiddenKeys).toEqual(expect.arrayContaining(['remark']))
     window.localStorage.removeItem(COLUMN_SETTINGS_KEY)
   })
 
-  it('本地已有隐藏记录时, 重新打开页面默认就是隐藏的(刷新不再复位)', () => {
+  it('本地已有显式记录时，重新打开页面完整保留用户偏好(隐藏或显示都不复位)', () => {
     window.localStorage.setItem(
       COLUMN_SETTINGS_KEY,
       JSON.stringify({ orderedKeys: [], hiddenKeys: ['remark'] }),
@@ -737,10 +811,28 @@ describe('SheetPanel 指定品牌展示', () => {
     expect(headerText).not.toContain('备注')
     expect(headerText).toContain('报单吨位')
 
+    // 显式开启偏好（hiddenKeys: []）同样保留，不会被默认值覆盖
+    window.localStorage.setItem(
+      COLUMN_SETTINGS_KEY,
+      JSON.stringify({ orderedKeys: [], hiddenKeys: [] }),
+    )
+    renderStateful(
+      { ...makeSheet() },
+      [{ ...baseRow }],
+      [{ name: '中天', freight: 30 }],
+    )
+    expect(
+      container.querySelector('.ant-table-thead')?.textContent ?? '',
+    ).toContain('备注')
+
     window.localStorage.removeItem(COLUMN_SETTINGS_KEY)
   })
 
   it('列显示开关的文案与它控制的列同名(勾选框标签 = 列头文案)', async () => {
+    window.localStorage.setItem(
+      COLUMN_SETTINGS_KEY,
+      JSON.stringify({ orderedKeys: [], hiddenKeys: [] }),
+    )
     renderStateful(
       { ...makeSheet() },
       [{ ...baseRow }],
@@ -1405,5 +1497,347 @@ describe('SheetPanel 现货价实时派生', () => {
       await new Promise((resolve) => setTimeout(resolve, 40))
     })
     expect(container.querySelector('.price-compare-spot-updated-at')).toBeNull()
+  })
+})
+
+describe('SheetPanel 报单比价高频交互与汇总升级', () => {
+  let container: HTMLDivElement
+  let root: Root
+  let queryClient: QueryClient
+  let messageApi: {
+    success: ReturnType<typeof vi.fn>
+    info: ReturnType<typeof vi.fn>
+    error: ReturnType<typeof vi.fn>
+    warning: ReturnType<typeof vi.fn>
+  }
+
+  beforeEach(async () => {
+    clearColumnSettings()
+    lowestQuotesMock.mockReset()
+    lowestQuotesMock.mockResolvedValue([])
+    await i18n.changeLanguage('zh-CN')
+    messageApi = {
+      success: vi.fn(),
+      info: vi.fn(),
+      error: vi.fn(),
+      warning: vi.fn(),
+    }
+    bindAntdAppApi({
+      message: messageApi,
+    } as unknown as Parameters<typeof bindAntdAppApi>[0])
+    if (!window.matchMedia) {
+      window.matchMedia = (query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      })
+    }
+    if (!globalThis.ResizeObserver) {
+      globalThis.ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    }
+    ;(
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    })
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(async () => {
+    bindAntdAppApi(null)
+    clearColumnSettings()
+    act(() => root.unmount())
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    })
+    container.remove()
+  })
+
+  const row1: PriceRow = {
+    id: 'r1',
+    category: '螺纹钢',
+    material: 'HRB400E',
+    spec: 12,
+    length: '9米',
+    ton: 10,
+  }
+  const row2: PriceRow = {
+    id: 'r2',
+    category: '螺纹钢',
+    material: 'HRB400E',
+    spec: 14,
+    length: '9米',
+    ton: 15.5,
+  }
+
+  const priceData = {
+    '2026-09-10': {
+      '9:30 上午': {
+        中天: { '螺纹钢|HRB400E': { '12': 3400, '14': 3380 } },
+        沙钢: { '螺纹钢|HRB400E': { '12': 3400, '14': 3380 } },
+      },
+    },
+  }
+
+  const renderPanel = (options?: {
+    rows?: PriceRow[]
+    sheet?: Partial<PriceSheet>
+    brands?: { name: string; freight: number }[]
+    data?: typeof priceData | null
+  }) => {
+    const initialRows = options?.rows ?? [row1, row2]
+    const observed = { rows: initialRows }
+    const sheet: PriceSheet = {
+      ...makeSheet(),
+      ...(options?.sheet ?? {}),
+      rows: initialRows,
+    }
+    function Harness() {
+      const [rows, setRows] = useState(initialRows)
+      observed.rows = rows
+      return createElement(SheetPanel, {
+        sheet,
+        data: options?.data === undefined ? priceData : options.data,
+        varieties: [variety],
+        brands: options?.brands ?? [
+          { name: '中天', freight: 30 },
+          { name: '沙钢', freight: 20 },
+        ],
+        rows,
+        density: 'small',
+        lengthPremium: 0,
+        patchSheet: () => {},
+        setRows: (updater) => setRows((prev) => updater(prev)),
+        periods: ['9:30 上午'],
+        onRefresh: () => {},
+        chrome: false,
+        spotRef: { current: null },
+      })
+    }
+    act(() => {
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(Harness),
+        ),
+      )
+    })
+    return observed
+  }
+
+  it('勾选多行后在删除按钮旁显示「已选 N 行 · 共 X 吨」小计', async () => {
+    renderPanel()
+    const checkboxes = container.querySelectorAll<HTMLInputElement>(
+      '.ant-table-row input[type="checkbox"]',
+    )
+    expect(checkboxes.length).toBe(2)
+    await act(async () => {
+      checkboxes[0]?.click()
+      checkboxes[1]?.click()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    const summary = container.querySelector('.price-compare-selected-summary')
+    expect(summary?.textContent).toBe('已选 2 行 · 共 25.5 吨')
+  })
+
+  it('表尾按可见品牌汇总覆盖率、加权均差与总差价金额', async () => {
+    lowestQuotesMock.mockResolvedValue([
+      {
+        brandName: '中天',
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: 12,
+        length: '9米',
+        price: 3320, // diff = 3400 - 3320 - 30 = +50 (10t -> +500)
+        priceListId: '1',
+        supplierId: 's1',
+        supplierName: '中天钢贸有限公司',
+        supplierShortName: '中天钢贸',
+      },
+      {
+        brandName: '中天',
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: 14,
+        length: '9米',
+        price: 3250, // diff = 3380 - 3250 - 30 = +100 (15.5t -> +1550)
+        priceListId: '1',
+        supplierId: 's1',
+        supplierName: '中天钢贸有限公司',
+        supplierShortName: '中天钢贸',
+      },
+      {
+        brandName: '沙钢',
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: 12,
+        length: '9米',
+        price: 3340, // diff = 3400 - 3340 - 20 = +40 (10t -> +400); r2 缺价
+        priceListId: '2',
+        supplierId: 's2',
+        supplierName: '沙钢直销',
+        supplierShortName: '沙钢直销',
+      },
+    ])
+    renderPanel()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    })
+
+    expect(
+      container.querySelector('[data-brand-summary-coverage="中天"]')
+        ?.textContent,
+    ).toBe('2/2')
+    // (500 + 1550) / 25.5 = 80.39 -> +80.4
+    expect(
+      container.querySelector('[data-brand-summary-diff="中天"]')?.textContent,
+    ).toBe('+80.4')
+    expect(
+      container.querySelector('[data-brand-summary-amount="中天"]')
+        ?.textContent,
+    ).toBe('+2,050元')
+
+    const shagangCov = container.querySelector(
+      '[data-brand-summary-coverage="沙钢"]',
+    )
+    expect(shagangCov?.textContent).toBe('1/2')
+    expect(shagangCov?.className).toContain('price-compare-summary-incomplete')
+    expect(
+      container.querySelector('[data-brand-summary-diff="沙钢"]')?.textContent,
+    ).toBe('+40')
+    expect(
+      container.querySelector('[data-brand-summary-amount="沙钢"]')
+        ?.textContent,
+    ).toBe('+400元')
+  })
+
+  it('末行吨位输入有效正数按回车自动追加新行并聚焦其规格下拉；锁定时不追加', async () => {
+    const observed = renderPanel({ rows: [{ ...row1, ton: undefined }] })
+    const tonInput = container.querySelector<HTMLInputElement>(
+      'input[data-ton="r1"]',
+    )
+    expect(tonInput).not.toBeNull()
+
+    await act(async () => {
+      const setValue = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        'value',
+      )?.set?.bind(tonInput)
+      setValue?.('12')
+      tonInput?.dispatchEvent(new Event('input', { bubbles: true }))
+      tonInput?.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+    expect(observed.rows).toHaveLength(2)
+    expect(observed.rows[0]?.ton).toBe(12)
+    const newRowId = observed.rows[1]?.id
+    const newVarietyInput = container.querySelector<HTMLInputElement>(
+      `[data-variety-row="${newRowId}"] input`,
+    )
+    expect(document.activeElement).toBe(newVarietyInput)
+  })
+
+  it('「差价最优」开关状态持久化到 localStorage，且重挂载后恢复', () => {
+    renderPanel()
+    const bestBtn = Array.from(container.querySelectorAll('button')).find(
+      (btn) => btn.textContent?.includes('差价最优'),
+    )
+    expect(bestBtn?.getAttribute('aria-pressed')).toBe('false')
+    act(() => bestBtn?.click())
+    expect(bestBtn?.getAttribute('aria-pressed')).toBe('true')
+    expect(window.localStorage.getItem(PRICE_COMPARE_BEST_ON_KEY)).toBe('1')
+
+    // 重新挂载应保持开启
+    act(() => root.unmount())
+    root = createRoot(container)
+    renderPanel()
+    const remountedBestBtn = Array.from(
+      container.querySelectorAll('button'),
+    ).find((btn) => btn.textContent?.includes('差价最优'))
+    expect(remountedBestBtn?.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('点击「复制最优清单」按可见品牌汇总复制并提示成功；无有效价格时给出温和提示', async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>(() =>
+      Promise.resolve(),
+    )
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+
+    // 1. 无有效报价时弹出 info 提示，不写入剪贴板
+    renderPanel({ data: null })
+    const copyBtnEmpty = Array.from(container.querySelectorAll('button')).find(
+      (btn) => btn.textContent?.includes('复制最优清单'),
+    )
+    await act(async () => {
+      copyBtnEmpty?.click()
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
+    expect(writeText).not.toHaveBeenCalled()
+    expect(messageApi.info).toHaveBeenCalledWith(
+      '当前没有包含有效网价和现货价的商品行，无法生成最优采购清单',
+    )
+
+    // 2. 有有效报价时分组格式化并写入剪贴板
+    queryClient.clear()
+    lowestQuotesMock.mockResolvedValue([
+      {
+        brandName: '中天',
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: 12,
+        length: '9米',
+        price: 3320,
+        priceListId: '1',
+        supplierId: 's1',
+        supplierName: '中天钢贸有限公司',
+        supplierShortName: '中天钢贸',
+      },
+    ])
+    act(() => root.unmount())
+    root = createRoot(container)
+    renderPanel({ rows: [row1] })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    })
+    const copyBtn = Array.from(container.querySelectorAll('button')).find(
+      (btn) => btn.textContent?.includes('复制最优清单'),
+    )
+    await act(async () => {
+      copyBtn?.click()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(writeText).toHaveBeenCalledTimes(1)
+    const copiedText = String(writeText.mock.calls[0]?.[0] ?? '')
+    expect(copiedText).toContain('■ 中天（中天钢贸）')
+    expect(copiedText).toContain(
+      '螺纹钢 HRB400E 12 9米 × 10吨｜现货 3320｜差价 +50',
+    )
+    expect(copiedText).toContain('合计：10 吨（共 1 项）')
+    expect(messageApi.success).toHaveBeenCalledWith(
+      '已复制最优采购清单（共 1 项）',
+    )
   })
 })

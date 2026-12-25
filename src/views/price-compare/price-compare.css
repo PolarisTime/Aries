@@ -19,9 +19,10 @@
 }
 
 .price-compare-page {
-  padding: var(--space-sm);
+  /* 页内留白与供应商报价表一致：左右 16px、顶 12px、底 24px */
+  padding: var(--space-sm, 12px) var(--space-md, 16px) var(--space-lg, 24px);
   /*
-   * 表格配色对齐「供应商报价表」的工作台风格（浅灰表头、细网格、浅色行标签列）。
+   * 表格配色对齐「供应商报价表」的工作台风格（浅灰表头、极浅蓝斜纹、细网格、浅色行标签列）。
    * 集中成局部变量，避免色值散落；带回退值，变量缺失时仍是可读的中性色。
    */
   --price-compare-grid: #e3e7ee;
@@ -30,9 +31,12 @@
   --price-compare-corner-bg: #f4f7fb;
   --price-compare-spec-bg: #fbfcfe;
   --price-compare-row-hover: #f1f5fb;
-  --price-compare-head-text: #48505e;
+  --price-compare-head-text: #2b3444;
   --price-compare-head-muted: #6b7482;
   --price-compare-spec-text: #3c4553;
+  --price-compare-na-bg-a: #fbfcfe;
+  --price-compare-na-bg-b: #f3f6fa;
+  --price-compare-na-text: #cbd3df;
 }
 
 [data-theme="dark"] .price-compare-page {
@@ -45,6 +49,31 @@
   --price-compare-head-text: rgb(255 255 255 / 88%);
   --price-compare-head-muted: rgb(255 255 255 / 62%);
   --price-compare-spec-text: rgb(255 255 255 / 85%);
+  --price-compare-na-bg-a: #1a1e26;
+  --price-compare-na-bg-b: #222731;
+  --price-compare-na-text: rgb(255 255 255 / 28%);
+}
+
+/* 单据区外壳：工具栏在表格白卡外上方，表格卡片紧贴列宽左对齐悬浮在浅灰底上 */
+.price-compare-sheet-shell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs, 8px);
+  min-width: 0;
+}
+
+.price-compare-toolbar {
+  width: 100%;
+  min-width: 0;
+}
+
+/* 项目名标题：与供应商报价表品类标题同一字号字重 */
+.price-compare-sheet-title {
+  font-size: var(--app-font-size);
+  font-weight: 650;
+  letter-spacing: 0.3px;
+  color: var(--ant-color-text);
 }
 
 .price-compare-toolbar-divider {
@@ -172,8 +201,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * 网价 / 现货 / 差价三个数字对齐供应商报价表的清晰常规等宽数字（14px / 400），
+ * 由表头品牌名与左侧规格列加粗锚定结构层级，避免数据区全行加粗显得发闷；
+ * 三者字号与字重保持完全一致，差价仅额外保留正绿/负红语义色及最优蓝色胶囊。
+ */
 .price-compare-net {
-  font-weight: 600;
+  font-weight: 400;
   white-space: nowrap;
 }
 
@@ -182,7 +216,7 @@
   min-width: 34px;
   padding: 0 var(--space-xxs);
   border-radius: var(--ant-border-radius, 6px);
-  font-weight: 600;
+  font-weight: 400;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -199,10 +233,11 @@
   color: var(--text-secondary);
 }
 
+/* 品牌列头标题：与供应商报价表 `.supplier-price-brand-head-title` 同字号字重与深色 */
 .price-compare-brand-name {
-  font-size: var(--app-font-size-sm);
-  font-weight: 600;
-  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+  font-size: var(--app-font-size-xs);
+  font-weight: 650;
+  color: var(--price-compare-head-text, #2b3444);
 }
 
 /*
@@ -238,9 +273,9 @@
   font-size: var(--app-font-size-xs);
 }
 
-/* 备注栏下方: 操作按钮组 */
+/* 备注栏下方: 操作按钮组（紧凑，不增加多余垂直占位） */
 .price-compare-action-row {
-  padding: var(--space-2) 0;
+  padding: 0;
 }
 
 .price-compare-meta-input input,
@@ -293,10 +328,9 @@
 /*
  * 现货价格: 只读文本(唯一来源是供应商价格表), 不再有输入框。
  *
- * <p>`font-weight: 600` 与 {@link .price-compare-net}（网价）、{@link .price-compare-diff}
- * （差价）保持一致：同一行里三个数字是"同一组读数"，字重不同（网价 600 / 现货 400）会被看成
- * 两套字体、两个层级。差价只额外保留语义色（正绿/负红，且都带 tooltip 说明，不靠颜色单打独斗），
- * 字号/字重/等宽数字三者完全一致。</p>
+ * <p>`font-weight: 400` 与 {@link .price-compare-net}（网价）、{@link .price-compare-diff}
+ * （差价）保持一致：同一行里三个数字是"同一组读数"，字号/字重/等宽数字三者完全一致，
+ * 对齐供应商报价表的清晰数字质感；差价只额外保留语义色（正绿/负红，带 tooltip 说明）。</p>
  *
  * <p>`display: block` 不能改回 `inline-block`：现货格的 DOM 是
  * `td > span(spotRef) > span.price-compare-spot`，多一层行内包装后 inline-block 的基线要让位给
@@ -309,18 +343,20 @@
   width: 100%;
   text-align: right;
   padding-inline: var(--space-xxs);
-  font-weight: 600;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* 供应商简称列: 只读文本, 与现货价同源(价格表导入时一起写入) */
+/* 供应商简称列: 只读文本, 与现货价同源；弱一级字号与次要前景色，让核心价格读数更聚焦 */
 .price-compare-table .price-compare-supplier {
   display: inline-block;
   width: 100%;
   padding-inline: var(--space-2);
+  font-size: var(--app-font-size-xs);
+  color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -370,23 +406,46 @@
   background: var(--price-compare-corner-bg, #f4f7fb) !important;
 }
 
-/* 紧凑表格: 减小单元格留白与行高 */
+/*
+ * 行高与单元格留白变量：与供应商报价表（supplier-price.css）完全同源，随个人设置 `--app-font-size` 缩放。
+ * 14px 字号下行高 = 28px、内边距 0.1em / 0.3em，整体约 31px 一行；字号调大到 16/18px 时同步长高。
+ */
+.price-compare-table {
+  --price-compare-em: var(--app-font-size, 14px);
+  --price-compare-row-height: calc(var(--price-compare-em) * 2);
+  --price-compare-cell-pad-block: calc(var(--price-compare-em) * 0.1);
+  --price-compare-cell-pad-inline: calc(var(--price-compare-em) * 0.3);
+}
+
+/*
+ * 取消 rc-table 的 `min-width: 100%`：让表宽严格等于列宽之和，配合
+ * `.price-compare-sheet-card` 的 `width: fit-content`，宽屏下右侧自然留白，
+ * 窄屏时由卡片横向滚动承接 —— 与供应商报价表的电子表格观感完全一致。
+ */
+.price-compare-table table {
+  min-width: 0 !important;
+}
+
+/* 紧凑表格: 单元格留白与垂直居中对齐供应商报价表 */
 .price-compare-table .ant-table-small .ant-table-tbody > tr > td,
-.price-compare-table .ant-table-small .ant-table-thead > tr > th {
-  /* 与供应商报价表一致：行高 = 字号 × 2、内边距 0.1em / 0.3em，整体约 28px 一行 */
-  padding: 0.1em 0.3em !important;
+.price-compare-table .ant-table-small .ant-table-thead > tr > th,
+.price-compare-table .ant-table-small .ant-table-summary > tr > td {
+  padding: var(--price-compare-cell-pad-block)
+    var(--price-compare-cell-pad-inline) !important;
+  vertical-align: middle;
   line-height: 1.45;
 }
 
 .price-compare-table .ant-table-small .ant-select-single,
 .price-compare-table .ant-table-small .ant-input-number,
 .price-compare-table .ant-table-small .ant-input {
-  /* 输入框高度随字号走：14px 字号 = 24px（原写死值），字号调大时同步变高，不裁字 */
-  height: calc(var(--app-font-size) + 10px);
+  /* 输入框高度与行高共用同一变量：随字号等比缩放，大字号下不裁字 */
+  height: var(--price-compare-row-height);
+  line-height: var(--price-compare-row-height);
 }
 
 .price-compare-table .ant-table-small .ant-select-single .ant-select-selector {
-  height: calc(var(--app-font-size) + 10px) !important;
+  height: var(--price-compare-row-height) !important;
 }
 
 .price-compare-table .ant-table-medium .ant-table-tbody > tr > td,
@@ -400,40 +459,38 @@
 }
 
 .price-compare-table .ant-table-tbody > tr > td {
-  /* 与报价表一致：数据行 32px，比默认紧凑表更"展示"一些 */
-  height: 32px;
+  /* 与供应商报价表一致：行高随字号缩放、正文保持 14px 清晰等宽数字 */
+  height: var(--price-compare-row-height);
   line-height: 1.45;
-  /* 报价表数据格统一 12px；14px 会让本来就多列的价格区显得比报价表更"重" */
-  font-size: var(--app-font-size-xs);
+  font-size: inherit;
+  vertical-align: middle;
 }
 
 .price-compare-table .ant-table-thead > tr > th {
   background: var(--price-compare-header-bg, #f8fafc) !important;
-  color: var(--price-compare-head-text, #48505e);
+  color: var(--price-compare-head-text, #2b3444);
+  font-size: var(--app-font-size-xs);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 /*
- * 两级表头：与供应商报价表保持同一层级关系 —— 品牌名（分组行）是主角，深色加粗；
- * 「网价 / 现货 / 差价 / 简称」是子列，弱化成 11px 灰色。报价表里正是
- * 「武钢汉钢（粗黑）/ 9米（小灰）」这样的父子关系，反过来会让表头比数据还花。
+ * 两级表头：与供应商报价表保持同一层级关系 —— 品牌名（分组行）深色加粗锚定结构；
+ * 「网价 / 现货 / 差价 / 简称」是子列，弱化成 11px 中性灰，与报价表的「品牌 / 定尺」同款。
  */
 .price-compare-table .ant-table-thead > tr > th[scope="colgroup"] {
-  padding-block: 1.4px !important;
   background: var(--price-compare-header-bg, #f8fafc) !important;
-  color: var(--price-compare-head-text, #48505e);
-  font-size: var(--app-font-size);
-  font-weight: 600;
-  line-height: 20.3px;
+  color: var(--price-compare-head-text, #2b3444);
+  font-size: var(--app-font-size-xs);
+  font-weight: 650;
+  line-height: 1.45;
 }
 
 .price-compare-table .ant-table-thead > tr:nth-child(2) > th {
-  /* 子列表头：11px 灰色 + 比品牌行略松的上下留白，与报价表的定尺行同高（26px） */
-  padding-block: 5px !important;
   color: var(--price-compare-head-muted, #6b7482);
   font-size: var(--app-font-size-2xs);
   font-weight: 500;
-  line-height: 15.95px;
+  line-height: 1.35;
 }
 
 /* 整行可拖: 行上给出抓取光标作为提示; 落在输入控件上时恢复常规光标,
@@ -454,10 +511,6 @@
     button
   ) {
   cursor: auto;
-}
-
-.price-compare-table .ant-table-tbody > tr:hover > td {
-  background: var(--price-compare-row-hover, #f1f5fb) !important;
 }
 
 /* 表格框线: 清晰的纵横实线网格(统一 1px, 对齐报价表的浅灰网格) */
@@ -481,6 +534,14 @@
   > table
   > tbody
   > tr
+  > td,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-content
+  > table
+  > tfoot
+  > tr
   > td {
   border-inline-end: 1px solid var(--price-compare-grid, #e3e7ee) !important;
   border-bottom: 1px solid var(--price-compare-grid, #e3e7ee) !important;
@@ -488,6 +549,89 @@
 
 .price-compare-table .ant-table-thead > tr > th {
   border-bottom: 1px solid var(--price-compare-grid, #e3e7ee) !important;
+}
+
+/*
+ * 竖向骨架线：左侧冻结区（基础信息）与右侧品牌比价区之间、以及相邻品牌列组之间
+ * 使用略深一档的 `--price-compare-grid-strong`，让多品牌横向扫读边界清晰。
+ */
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-content
+  > table
+  > thead
+  > tr
+  > th.price-compare-section-end,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-content
+  > table
+  > tbody
+  > tr
+  > td.price-compare-section-end,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-content
+  > table
+  > tfoot
+  > tr
+  > td.price-compare-section-end,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-content
+  > table
+  > thead
+  > tr
+  > th.price-compare-brand-end,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-content
+  > table
+  > tbody
+  > tr
+  > td.price-compare-brand-end,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-content
+  > table
+  > tfoot
+  > tr
+  > td.price-compare-brand-end {
+  border-inline-end-color: var(--price-compare-grid-strong, #d3d9e3) !important;
+}
+
+/* 卡片右缘已有 1px 边框：末列去掉右边框，避免出现 2px 双线 */
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-content
+  > table
+  > thead
+  > tr
+  > th:last-child,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-content
+  > table
+  > tbody
+  > tr
+  > td:last-child,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-content
+  > table
+  > tfoot
+  > tr
+  > td:last-child {
+  border-inline-end: 0 !important;
 }
 
 /*
@@ -650,42 +794,50 @@
 /* 报单吨位输入: AntD 将 className 落在 input 本身, 选择器需命中 .price-compare-ton 自身 */
 .price-compare-ton,
 .price-compare-ton input {
+  width: 100%;
+  height: var(--price-compare-row-height);
+  line-height: var(--price-compare-row-height);
   text-align: center;
-  padding-inline: var(--space-xxs) !important;
+  padding-block: 0;
+  padding-inline: 0.25em !important;
+  font-size: inherit;
   font-variant-numeric: tabular-nums;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 /*
- * 报单吨位单元格: 输入框与锁定原因包装层单行居中, 与同表其它单元格等高。
+ * 报单吨位单元格: 铺满单元格宽高，像供应商报价表的价格格一样贴合网格。
  */
 .price-compare-ton-cell {
   display: flex;
   flex-direction: row;
   flex-wrap: nowrap;
-  gap: var(--space-xxs);
   align-items: center;
-  /* 内容居中: 与居中的表头对齐 */
   justify-content: center;
+  width: 100%;
+  height: var(--price-compare-row-height);
   min-width: 0;
 }
 
-/* 报单吨位输入: 固定宽度(em 随字号缩放), 内部数字右对齐同行扫读 */
 .price-compare-ton-value {
   display: flex;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
-  justify-content: flex-end;
+  justify-content: center;
 }
 
 /*
- * 吨位输入宽度: 4.75em 在 14px 下约 66px, 扣掉 antd small 输入框左右各 7px 内边距后
- * 仍有约 52px, 足够显示 `32.768` 这类三位小数吨位; 用 em 而不是 px 以便随字号等比放大。
+ * 吨位输入下限宽度: 4.75em 足以显示 `32.768` 这类三位小数吨位，默认铺满整格。
  */
 .price-compare-ton-cell .price-compare-ton,
 .price-compare-ton-cell .price-compare-ton input {
-  width: 4.75em;
+  width: 100%;
   min-width: 4.75em;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   /* 数字居中: 与居中的表头对齐 */
   text-align: center;
 }
@@ -702,12 +854,12 @@
   min-width: 0;
 }
 
-/* 吨位输入被锁定时: 包装层顶替输入占满自身宽度, 保持右对齐 */
+/* 吨位输入被锁定时: 包装层顶替输入占满整格宽度 */
 .price-compare-ton-cell .price-compare-ton-lock-reason {
   display: inline-flex;
-  flex: 0 0 auto;
-  justify-content: flex-end;
-  width: 4.75em;
+  flex: 1 1 auto;
+  justify-content: center;
+  width: 100%;
   min-width: 0;
 }
 
@@ -750,7 +902,7 @@
   padding: 0;
   transform: translate(-50%, -50%);
   background: var(--ant-color-bg-elevated, #fff);
-  border-radius: var(--radius-xs, 4px);
+  border-radius: var(--ant-border-radius-sm, 4px);
   box-shadow: var(--ant-box-shadow-secondary, 0 2px 8px rgba(0, 0, 0, 0.15));
   outline: 2px solid var(--ant-color-primary, #1677ff);
   outline-offset: 2px;
@@ -799,11 +951,20 @@
   --ant-tooltip-arrow-background-color: var(--theme-overlay-surface, #ffffff);
 }
 
-/* 行备注输入 */
+/* 行备注输入：平铺铺满整格，保持次要小字号 */
 .price-compare-row-remark,
 .price-compare-row-remark input {
+  width: 100%;
+  height: var(--price-compare-row-height);
+  line-height: var(--price-compare-row-height);
   text-align: left;
-  padding-inline: var(--space-xxs) !important;
+  padding-block: 0;
+  padding-inline: 0.25em !important;
+  font-size: var(--app-font-size-xs);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 /* 参照网价日历: 上/中/下午点位 */
@@ -849,22 +1010,47 @@
   white-space: nowrap;
 }
 
-/* 差价最优: 最优使用 antd 蓝色高亮 */
+/* 差价最优: 最优使用 antd 蓝色胶囊高亮并加粗，与常规 400 数字形成清晰焦点 */
 .price-compare-diff.is-best,
 .price-compare-diff.is-best.is-pos,
 .price-compare-diff.is-best.is-neg,
 .price-compare-diff.is-best.is-zero {
+  font-weight: 600;
   background: var(--ant-color-primary-bg, #e6f4ff) !important;
   color: var(--ant-color-primary-active, #0958d9) !important;
   box-shadow: inset 0 0 0 1px var(--ant-color-primary, #1677ff);
 }
 
-/* 规格列: 商品选择 + 可选的长度切换按钮(9米↔12米) */
+/* 规格列: 商品选择铺满单元格宽高 */
 .price-compare-variety-cell {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   width: 100%;
+  height: var(--price-compare-row-height);
+}
+
+/*
+ * 品牌不经营该类别的占位格：与供应商报价表 `.supplier-price-cell-na` 同款斜纹 + 「—」。
+ * 原因同时写在 title / aria-label 里，区分「该品牌不做此类别」与「暂缺报价」。
+ */
+.price-compare-cell-na {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--price-compare-row-height);
+  color: var(--price-compare-na-text, #cbd3df);
+  font-size: var(--app-font-size-2xs);
+  text-align: center;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--price-compare-na-bg-a, #fbfcfe),
+    var(--price-compare-na-bg-a, #fbfcfe) 5px,
+    var(--price-compare-na-bg-b, #f3f6fa) 5px,
+    var(--price-compare-na-bg-b, #f3f6fa) 10px
+  );
+  cursor: not-allowed;
 }
 
 /*
@@ -890,29 +1076,56 @@
 }
 
 /*
- * 表格观感对齐「供应商报价表」工作台（2026-11-14 用户要求：报价表样式很好看，替换掉报单比价）。
+ * 表格观感对齐「供应商报价表」工作台。
  *
- * 复用的设计语言：浅灰表头 / 极浅行标签列 / 细网格 / 紧凑行高 / 卡片化外框。
- * 只作用于报单比价表格，不改其它页面。
+ * 复用的设计语言：浅灰表头 / 统一左侧行头区 / 品牌分组骨架线 / 极浅斜纹占位 /
+ * Excel 式贴格聚焦框 / 紧贴列宽的独立圆角白卡。只作用于报单比价表格，不改其它页面。
  */
 .price-compare-table .ant-table-css-var {
   --ant-table-border-color: var(--price-compare-grid, #e3e7ee);
 }
 
-/* 勾选列与拖拽列在表头里相当于报价表的「左上角」，用比表头再浅一档的底色 */
-.price-compare-table .ant-table-thead > tr:first-child > th:first-child,
-.price-compare-table .ant-table-thead > tr:first-child > th:nth-child(2) {
+/* 左侧固定基础信息表头（勾选/备注/类别/规格/吨位）：统一为角标浅灰底色 */
+.price-compare-table .ant-table-thead > tr > th.price-compare-meta-col {
   background: var(--price-compare-corner-bg, #f4f7fb) !important;
 }
 
-/* 行标签列（备注 / 类别 / 材质·规格·长度）：极浅底色，像报价表的规格列 */
-.price-compare-table .ant-table-tbody > tr > td:has(.price-compare-row-remark),
-.price-compare-table .ant-table-tbody > tr > td:has(.price-compare-category),
+/* 左侧固定基础信息数据列：统一极浅底色（显式盖过 antd 固定列的白底） */
+.price-compare-table .ant-table-tbody > tr > td.price-compare-meta-col {
+  background: var(--price-compare-spec-bg, #fbfcfe) !important;
+}
+
+/* 整行悬停统一高亮（位于 meta-col 之后，确保左侧固定列同步跟随行高亮） */
+.price-compare-table .ant-table-tbody > tr:hover > td,
+.price-compare-table .ant-table-tbody > tr:hover > td.price-compare-meta-col {
+  background: var(--price-compare-row-hover, #f1f5fb) !important;
+}
+
+/*
+ * Excel 式单元格编辑聚焦框：备注、规格下拉、报单吨位聚焦时，
+ * 整个单元格切为纯白底并贴边画 2px 主色内描边（与供应商报价表聚焦手感一致）。
+ */
+.price-compare-table .ant-input.price-compare-row-remark:focus,
+.price-compare-table .ant-input.price-compare-ton:focus,
+.price-compare-table .price-compare-variety-cell .ant-select-focused {
+  outline: none;
+  box-shadow: none;
+}
+
 .price-compare-table
   .ant-table-tbody
   > tr
-  > td:has(.price-compare-variety-cell) {
-  background: var(--price-compare-spec-bg, #fbfcfe);
+  > td:has(
+    .price-compare-row-remark:not(:disabled):focus,
+    .price-compare-ton:not(:disabled):focus,
+    .price-compare-variety-cell
+      .ant-select:not(.ant-select-disabled):is(
+        .ant-select-focused,
+        .ant-select-open
+      )
+  ) {
+  background: var(--ant-color-bg-container, #fff) !important;
+  box-shadow: inset 0 0 0 2px var(--ant-color-primary, #1677ff);
 }
 
 /* 行标签文字跟报价表规格列一致：小一号、加粗、深色 */
@@ -979,8 +1192,8 @@
 }
 
 /*
- * 数值与列头统一居中：报价表的价格格是居中的，比价表若右对齐会显得是另一种表格。
- * 保留 tabular-nums 便于纵向对齐。
+ * 数值与列头统一居中：报价表的价格格是居中的，比价表保持同一对齐风格。
+ * 保留 tabular-nums 便于纵向扫读。
  */
 .price-compare-table .ant-table-thead > tr > th {
   text-align: center;
@@ -1001,36 +1214,55 @@
   text-align: center;
 }
 
-/* 表尾的合计行：与表头同色，合计值加粗 */
+/* 表尾合计行：与表头同浅灰底、顶边略加浓，标签在规格列、数值在吨位列 */
 .price-compare-table .ant-table-summary > tr.price-compare-ton-total-row > td {
-  background: var(--price-compare-header-bg, #f8fafc);
-  color: var(--price-compare-head-text, #48505e);
-  font-weight: 600;
+  height: var(--price-compare-row-height);
+  background: var(--price-compare-header-bg, #f8fafc) !important;
+  color: var(--price-compare-head-text, #2b3444);
+  border-top: 1px solid var(--price-compare-grid-strong, #d3d9e3) !important;
 }
 
-/* 固定列分隔阴影在浅色网格里显得脏，去掉（边框已足够表达固定边界） */
+.price-compare-total-label {
+  padding-inline: var(--space-xxs);
+  font-size: var(--app-font-size-xs);
+  font-weight: 600;
+  color: var(--price-compare-head-muted, #6b7482);
+}
+
+.price-compare-total-value {
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--price-compare-head-text, #2b3444);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 固定列分隔阴影在浅色网格里显得脏，去掉（加浓竖线已足够表达固定边界） */
 .price-compare-table .ant-table-cell-fix-start::after,
 .price-compare-table .ant-table-cell-fix-end::after {
   box-shadow: none;
 }
 
-/* 表格卡片：对齐报价表的圆角 + 细边 + 轻投影；表格自带外框归零，避免双线 */
+/*
+ * 独立表格卡片：完全对齐供应商报价表 `.supplier-price-sheet-material` ——
+ * 紧贴列宽（fit-content）、圆角 8px、1px 细边与双层轻投影；表格自带外框归零，避免双线。
+ */
 .price-compare-sheet-card {
+  display: inline-flex;
+  flex-direction: column;
+  width: fit-content;
+  max-width: 100%;
   overflow: hidden;
-  border-color: var(--price-compare-grid, #e3e7ee);
+  background: var(--ant-color-bg-container, #fff);
+  border: 1px solid var(--price-compare-grid, #e3e7ee);
   border-radius: 8px;
   box-shadow:
     0 1px 2px rgb(16 24 40 / 4%),
     0 4px 14px rgb(16 24 40 / 5%);
 }
 
-/* 卡片 body 归零内边距：工具区自己留白，表格贴到卡片左右/下边缘（表格即卡片） */
-.price-compare-sheet-card > .ant-card-body {
-  padding: 0;
-}
-
-.price-compare-sheet-card .price-compare-toolbar {
-  padding: var(--space-sm) var(--space-sm) var(--space-xs);
+.price-compare-sheet-card > .price-compare-table {
+  max-width: 100%;
+  min-width: 0;
 }
 
 .price-compare-sheet-card
@@ -1038,6 +1270,7 @@
   .ant-table.ant-table-bordered
   > .ant-table-container {
   border: 0;
+  border-radius: 0;
 }
 
 /*
@@ -1065,24 +1298,21 @@
 }
 
 /*
- * 表尾操作条：添加行 / 添加隔断不再作为表格 summary 行，改为卡片底栏。
- *
- * 放在表格下方既不会长得像一条数据行，也不会挤占「合计」行的位置；
- * 两个动作仍然常驻可见（键盘/触屏都能点），只把低频的「添加隔断」在配色上弱化。
+ * 表尾操作条：收在独立表格卡片底边，浅底微区分，保持紧凑克制。
  */
 .price-compare-table-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xs);
-  /* 表格贴卡片边缘后，底栏自己留白；表格末行的下边框已承担分隔线 */
-  padding: var(--space-xs) var(--space-sm);
+  padding: var(--space-2, 6px) var(--space-xs, 8px);
+  background: var(--price-compare-spec-bg, #fbfcfe);
 }
 
 .price-compare-table-footer .price-compare-add-row,
 .price-compare-table-footer .price-compare-add-separator {
   padding-inline: var(--space-xs);
-  font-size: var(--app-font-size-sm);
+  font-size: var(--app-font-size-xs);
 }
 
 /* 列显示设置面板：分组 + 品牌两列网格 + 一键全部显示 */
@@ -1119,4 +1349,105 @@
 
 .price-compare-column-panel-divider {
   margin: var(--space-xxs) 0;
+}
+
+/* 品牌列头：品牌名 + 配置了运费时的克制小标签 */
+.price-compare-brand-head {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xxs);
+  max-width: 100%;
+}
+
+.price-compare-brand-freight {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-xxs);
+  border: 1px solid var(--price-compare-grid, #e3e7ee);
+  border-radius: 4px;
+  background: var(--price-compare-corner-bg, #f4f7fb);
+  color: var(--text-secondary);
+  font-size: var(--app-font-size-3xs);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 表尾品牌汇总格：覆盖率、均差、差价总额（保持等宽数字与轻视觉层级） */
+.price-compare-summary-coverage {
+  display: inline-block;
+  font-size: var(--app-font-size-xs);
+  font-weight: 500;
+  color: var(--price-compare-head-muted, #6b7482);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.price-compare-summary-diff {
+  display: inline-block;
+  font-size: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.price-compare-summary-diff.is-pos {
+  color: var(--color-success-active, #389e0d);
+}
+
+.price-compare-summary-diff.is-neg {
+  color: var(--color-danger-active, #cf1322);
+}
+
+.price-compare-summary-diff.is-zero {
+  color: var(--text-secondary);
+}
+
+.price-compare-summary-amount {
+  display: inline-block;
+  max-width: 100%;
+  font-size: var(--app-font-size-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.price-compare-summary-amount.is-pos {
+  color: var(--color-success-active, #389e0d);
+}
+
+.price-compare-summary-amount.is-neg {
+  color: var(--color-danger-active, #cf1322);
+}
+
+.price-compare-summary-amount.is-zero {
+  color: var(--text-secondary);
+}
+
+/* 部分商品行缺价的品牌汇总：用虚线下划线与警示色温和提示覆盖不完整 */
+.price-compare-summary-coverage.price-compare-summary-incomplete {
+  color: var(--color-warning-active, #d48806);
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+.price-compare-summary-diff.price-compare-summary-incomplete,
+.price-compare-summary-amount.price-compare-summary-incomplete {
+  opacity: 0.78;
+}
+
+/* 勾选行吨位小计：紧邻删除按钮，使用次要等宽小字 */
+.price-compare-selected-summary {
+  font-size: var(--app-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 未建批次项目的空态区域 */
+.price-compare-empty-state {
+  width: 100%;
 }

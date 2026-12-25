@@ -32,6 +32,8 @@ export function usePriceCompareReferenceSync({
   matchesData,
   mergeMatches,
   patchSheet,
+  quoteRegion,
+  quoteSource,
   resolvedRefPeriod,
 }: {
   active: ActiveSheet
@@ -44,6 +46,8 @@ export function usePriceCompareReferenceSync({
     | undefined
   mergeMatches: ReturnType<typeof usePriceCompareData>['mergeMatches']
   patchSheet: SheetsStore['patchSheet']
+  quoteRegion?: string
+  quoteSource?: 'MYSTEEL' | 'STEELX'
   resolvedRefPeriod: string
 }) {
   const patchSheetRef = useRef(patchSheet)
@@ -68,8 +72,9 @@ export function usePriceCompareReferenceSync({
   useEffect(() => {
     const matches = matchesData
     if (!activeSheetId || !matches?.length) return
-    // 参照锁定仅固定参照日期/时段, 网价仍需随刷新合并; 否则锁定后刷新会丢失网价
-    mergeMatches(matches)
+    // 参照锁定仅固定参照日期/时段, 网价仍需随刷新合并; 否则锁定后刷新会丢失网价。
+    // 按当前项目的数据源/地区写入对应分桶，避免切项目时污染其它地区的网价缓存。
+    mergeMatches(matches, { quoteSource, quoteRegion })
     // 参照锁定期间不得程序化改写 refDate/refPeriod: 绕过锁定会被后端 422 拒绝
     if (active?.locked) return
     if (isLatestRef) {
@@ -87,5 +92,7 @@ export function usePriceCompareReferenceSync({
     isLatestRef,
     matchesData,
     mergeMatches,
+    quoteRegion,
+    quoteSource,
   ])
 }

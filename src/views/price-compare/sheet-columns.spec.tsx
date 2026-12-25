@@ -108,27 +108,37 @@ function columnsOf(overrides: Partial<ColumnContext> = {}): RenderableColumn[] {
 }
 
 describe('比价表格列定义(sheet-columns)', () => {
-  it('列顺序与列宽由 ctx 驱动: 选择+拖拽/备注/品类/规格/报单吨位/品牌组/填充列', () => {
+  it('列顺序与列宽由 ctx 驱动: 选择+拖拽/备注/品类/规格/报单吨位/品牌组（无空白填充列）', () => {
     const ctx = makeContext()
     const columns = columnsOf()
 
-    // 勾选与拖拽手柄共用一列(40), 固定在左侧
-    expect(columns[0]).toMatchObject({ width: 40, fixed: 'left' })
+    // 勾选与拖拽手柄共用一列(40), 固定在左侧并归属左侧行头区
+    expect(columns[0]).toMatchObject({
+      width: 40,
+      fixed: 'left',
+      className: 'price-compare-select-column price-compare-meta-col',
+    })
     // 备注列宽度来自宽度表
     expect(columns[1]).toMatchObject({
       dataIndex: 'remark',
       width: ctx.widths.remark,
+      className: 'price-compare-meta-col',
     })
     expect(columns[2]).toMatchObject({
       dataIndex: 'category',
       width: ctx.widths.category,
+      className: 'price-compare-meta-col',
     })
     expect(columns[3]).toMatchObject({
       dataIndex: 'base',
       width: ctx.widths.spec,
+      className: 'price-compare-meta-col',
     })
-    // 报单吨位列(唯一的吨位列, 已开/未开两列随采购解耦移除)
-    expect(columns[4]).toMatchObject({ width: ctx.widths.ton })
+    // 报单吨位列(唯一的吨位列，作为左侧固定区末列带加浓分隔线类名)
+    expect(columns[4]).toMatchObject({
+      width: ctx.widths.ton,
+      className: 'price-compare-meta-col price-compare-section-end',
+    })
     // 品牌组: 每个品牌一组 4 个子列(网价/现货/差价/简称), 宽度同样取宽度表
     const brandGroups = columns.filter((column) => column.children)
     expect(brandGroups).toHaveLength(brands.length)
@@ -138,8 +148,11 @@ describe('比价表格列定义(sheet-columns)', () => {
       ctx.widths.diff,
       ctx.widths.supplier,
     ])
-    // 填充列有意保留, 且恒在最后
-    expect(columns.at(-1)).toMatchObject({ key: '__filler__' })
+    expect(brandGroups[0].children?.[3]).toMatchObject({
+      className: 'price-compare-brand-end',
+    })
+    // 表格卡片紧贴列宽收束，不再挂末尾 __filler__ 空白列
+    expect(columns.some((column) => column.key === '__filler__')).toBe(false)
   })
 
   it('吨位列只有一列: 不再有已开/未开两列', () => {
@@ -148,8 +161,8 @@ describe('比价表格列定义(sheet-columns)', () => {
     expect(columns.filter((column) => column.width === tonWidth)).toHaveLength(
       1,
     )
-    // 5 个前置列(选择+拖拽/备注/品类/规格/吨位) + 品牌组 + 填充列
-    expect(columns).toHaveLength(5 + brands.length + 1)
+    // 5 个前置列(选择+拖拽/备注/品类/规格/吨位) + 品牌组（无空白填充列）
+    expect(columns).toHaveLength(5 + brands.length)
   })
 
   it('隐藏备注列只移除备注列, 其余列顺序不变', () => {
@@ -472,5 +485,120 @@ describe('范围外规格文案 key 迁移', () => {
     )
     expect('varietyOutOfScope' in zhCN.priceCompare.supplierPrice).toBe(false)
     expect('varietyOutOfScope' in enUS.priceCompare.supplierPrice).toBe(false)
+  })
+})
+
+describe('品牌不经营该类别的斜纹占位格', () => {
+  it('品牌未启用当前行类别时，网价/现货/差价/简称 4 格均渲染斜纹占位与可读提示', () => {
+    const childCols = brandChildColumns({
+      brands: [{ name: '中天', freight: 30, categories: ['盘螺'] }],
+    })
+    const htmls = childCols.map((column) =>
+      cellHtml(column, { category: '螺纹钢' }),
+    )
+    for (const html of htmls) {
+      expect(html).toContain('price-compare-cell-na')
+      expect(html).toContain('—')
+      expect(html).toContain(
+        'aria-label="priceCompare.sheet.brandCategoryNotEnabled"',
+      )
+      expect(html).toContain(
+        'title="priceCompare.sheet.brandCategoryNotEnabled"',
+      )
+    }
+    expect(htmls[1]).toContain('data-spot="中天:r1"')
+    expect(zhCN.priceCompare.sheet.brandCategoryNotEnabled).toBe(
+      '该品牌不经营此类别',
+    )
+    expect(enUS.priceCompare.sheet.brandCategoryNotEnabled).toBe(
+      'Category not offered by this brand',
+    )
+  })
+})
+
+describe('品牌列头运费、差价算式 Tooltip 与隐藏品牌排除', () => {
+  it('配置正运费时列头显示克制运费角标且保持 .price-compare-brand-name 文本纯粹；运费为 0 时不渲染角标', () => {
+    const groups = columnsOf({
+      brands: [
+        { name: '中天', freight: 30 },
+        { name: '沙钢', freight: 0 },
+      ],
+    }).filter((column) => column.children)
+    const zhongtianHtml = renderToStaticMarkup(
+      <div>{groups[0]?.title as React.ReactNode}</div>,
+    )
+    const shagangHtml = renderToStaticMarkup(
+      <div>{groups[1]?.title as React.ReactNode}</div>,
+    )
+    expect(zhongtianHtml).toContain('price-compare-brand-freight')
+    expect(zhongtianHtml).toContain('priceCompare.sheet.brandFreightTag')
+    expect(zhongtianHtml).toContain('>中天</span>')
+    expect(shagangHtml).not.toContain('price-compare-brand-freight')
+  })
+
+  it('差价格 Tooltip 使用完整算式文案 key（含网价、现货、运费与差价）', () => {
+    const recordedCalls: Array<{
+      key: string
+      params?: Record<string, unknown>
+    }> = []
+    const recordingT = ((key: string, params?: Record<string, unknown>) => {
+      recordedCalls.push({ key, params })
+      return key
+    }) as unknown as TFunction
+    const childCols = brandChildColumns({
+      t: recordingT,
+      brands: [{ name: '中天', freight: 30 }],
+      data: {
+        '2026-10-31': {
+          上午: {
+            中天: { '螺纹钢|HRB400E': { '12': 3400 } },
+          },
+        },
+      },
+      getSpot: () => 3320,
+    })
+    const html = cellHtml(childCols[2])
+    expect(html).toContain('+50')
+    const formulaCall = recordedCalls.find(
+      (call) => call.key === 'priceCompare.sheet.diffFormulaTooltip',
+    )
+    expect(formulaCall?.params).toMatchObject({
+      net: 3400,
+      spot: 3320,
+      freight: 30,
+      diff: '+50',
+      summary: 'priceCompare.sheet.spotBetter',
+    })
+  })
+
+  it('bestOf 排除隐藏品牌：隐藏最高差价品牌后，次优可见品牌标为 is-best 而不被淡出', () => {
+    const data = {
+      '2026-10-31': {
+        上午: {
+          中天: { '螺纹钢|HRB400E': { '12': 3500 } },
+          沙钢: { '螺纹钢|HRB400E': { '12': 3400 } },
+          永钢: { '螺纹钢|HRB400E': { '12': 3360 } },
+        },
+      },
+    }
+    const groups = columnsOf({
+      brands: [
+        { name: '中天', freight: 0 },
+        { name: '沙钢', freight: 0 },
+        { name: '永钢', freight: 0 },
+      ],
+      hiddenBrands: ['中天'],
+      bestOn: true,
+      data,
+      getSpot: () => 3300,
+    }).filter((column) => column.children)
+    // 中天（+200）已隐藏；可见的沙钢（+100）应成为最优，永钢（+60）淡出
+    expect(groups).toHaveLength(2)
+    const shagangDiffHtml = cellHtml(groups[0].children![2])
+    const yonggangDiffHtml = cellHtml(groups[1].children![2])
+    expect(shagangDiffHtml).toContain('is-best')
+    expect(shagangDiffHtml).not.toContain('price-compare-dim')
+    expect(yonggangDiffHtml).not.toContain('is-best')
+    expect(yonggangDiffHtml).toContain('price-compare-dim')
   })
 })

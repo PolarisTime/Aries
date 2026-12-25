@@ -67,27 +67,45 @@ describe('usePriceComparePricing 数据源联动', () => {
   function Harness({
     source,
     region,
+    data = {},
+    quoteConfigReady = true,
   }: {
     source?: 'MYSTEEL' | 'STEELX'
     region?: string
+    data?: Record<
+      string,
+      Record<string, Record<string, Record<string, Record<string, number>>>>
+    >
+    quoteConfigReady?: boolean
   }) {
     usePriceComparePricing({
       active: sheet,
-      data: {},
+      data,
       isAuthenticated: true,
       quoteSource: source,
       quoteRegion: region,
+      quoteConfigReady,
     })
     return null
   }
 
-  async function render(source?: 'MYSTEEL' | 'STEELX', region?: string) {
+  async function render(
+    source?: 'MYSTEEL' | 'STEELX',
+    region?: string,
+    extra?: {
+      data?: Record<
+        string,
+        Record<string, Record<string, Record<string, Record<string, number>>>>
+      >
+      quoteConfigReady?: boolean
+    },
+  ) {
     await act(async () => {
       root.render(
         createElement(
           QueryClientProvider,
           { client: queryClient },
-          createElement(Harness, { source, region }),
+          createElement(Harness, { source, region, ...extra }),
         ),
       )
       await Promise.resolve()
@@ -113,5 +131,48 @@ describe('usePriceComparePricing 数据源联动', () => {
     const calls = api.fetchMaterialPriceMatches.mock.calls
     // 至少一次请求携带 period=上午
     expect(calls.some((c) => c[1] === '上午')).toBe(true)
+  })
+
+  it('同日同时段跨地区/跨数据源切换必须发起新地区网价请求，绝不因其它分桶已有数据跳过（B8）', async () => {
+    const hangzhouData = {
+      '2026-09-22': {
+        上午: { 中天: { '螺纹钢|HRB400E': { '12': 3300 } } },
+      },
+    }
+    await render('MYSTEEL', '杭州', { data: hangzhouData })
+    expect(
+      api.fetchMaterialPriceMatches.mock.calls.some(
+        (c) => c[2]?.source === 'MYSTEEL' && c[2]?.region === '杭州',
+      ),
+    ).toBe(true)
+
+    api.fetchMaterialPriceMatches.mockClear()
+    await render('MYSTEEL', '上海', { data: hangzhouData })
+    expect(
+      api.fetchMaterialPriceMatches.mock.calls.some(
+        (c) => c[2]?.source === 'MYSTEEL' && c[2]?.region === '上海',
+      ),
+    ).toBe(true)
+
+    api.fetchMaterialPriceMatches.mockClear()
+    await render('STEELX', '杭州', { data: hangzhouData })
+    expect(
+      api.fetchMaterialPriceMatches.mock.calls.some(
+        (c) => c[2]?.source === 'STEELX' && c[2]?.region === '杭州',
+      ),
+    ).toBe(true)
+  })
+
+  it('项目取价配置未就绪（quoteConfigReady=false）时不提前用默认地区发请求（B8）', async () => {
+    await render(undefined, undefined, { quoteConfigReady: false })
+    expect(api.fetchSteelQuoteCalendars).not.toHaveBeenCalled()
+    expect(api.fetchMaterialPriceMatches).not.toHaveBeenCalled()
+
+    await render('MYSTEEL', '上海', { quoteConfigReady: true })
+    expect(
+      api.fetchMaterialPriceMatches.mock.calls.some(
+        (c) => c[2]?.source === 'MYSTEEL' && c[2]?.region === '上海',
+      ),
+    ).toBe(true)
   })
 })

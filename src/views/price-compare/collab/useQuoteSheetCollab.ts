@@ -246,11 +246,18 @@ export function useQuoteSheetCollab(
         options.enableOfflinePersistence !== false
           ? attachIndexedDbPersistence(outcome.session.room, doc)
           : null
-      writeQuoteSheetMeta(doc, { sheetId })
+      // 只读会话不得写入 Y.Doc（否则客户端会向边车推送非法本地更新）
+      if (outcome.session.writable) {
+        writeQuoteSheetMeta(doc, { sheetId })
+      }
       const transport = factory({
         doc,
         room: outcome.session.room,
-        token: createSessionRefresher(sheetId, requestSessionRef.current),
+        token: createSessionRefresher(
+          sheetId,
+          requestSessionRef.current,
+          outcome.session.token,
+        ),
         url: outcome.session.url,
       })
       const itemsMap = doc.getMap('items')
@@ -280,7 +287,7 @@ export function useQuoteSheetCollab(
       }
 
       const seedIfNeeded = () => {
-        if (!isQuoteSheetDocEmpty(doc)) return
+        if (!created.writable || !isQuoteSheetDocEmpty(doc)) return
         const entries = rowsRef.current.map(
           (row) => [row.id, itemValueOf(row)] as const,
         )
@@ -341,7 +348,7 @@ export function useQuoteSheetCollab(
   // biome-ignore lint/correctness/useExhaustiveDependencies: rowIdsKey 就是「行集合变了」的信号，effect 体内读的是 rowsRef 里的最新值
   useEffect(() => {
     const current = roomRef.current
-    if (!current || current.state === 'connecting') return
+    if (!current || !current.writable || current.state === 'connecting') return
     if (!options.rows.length) return
     seedMissingQuoteSheetItems(
       current.doc,

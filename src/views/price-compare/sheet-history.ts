@@ -120,3 +120,127 @@ export function isSpecQuantityLocked(snapshot: SheetSnapshot): boolean {
   )
   return Boolean(activeSheet?.specQuantityLocked)
 }
+
+/** 比较两张单据的内容是否相同（按结构、表头、行与配置字段，忽略保存时间/版本号）。 */
+function isSheetContentEqual(a: PriceSheet, b: PriceSheet): boolean {
+  if (a === b) return true
+  if (
+    a.name !== b.name ||
+    a.projectId !== b.projectId ||
+    a.projectName !== b.projectName ||
+    a.orderDate !== b.orderDate ||
+    a.refDate !== b.refDate ||
+    a.refPeriod !== b.refPeriod ||
+    a.remark !== b.remark ||
+    a.locked !== b.locked ||
+    a.specQuantityLocked !== b.specQuantityLocked ||
+    a.rows.length !== b.rows.length
+  ) {
+    return false
+  }
+  for (let i = 0; i < a.rows.length; i += 1) {
+    const left = a.rows[i]
+    const right = b.rows[i]
+    if (
+      left.id !== right.id ||
+      left.rowType !== right.rowType ||
+      left.category !== right.category ||
+      left.material !== right.material ||
+      left.spec !== right.spec ||
+      left.length !== right.length ||
+      left.ton !== right.ton ||
+      left.remark !== right.remark ||
+      left.locked !== right.locked
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
+/**
+ * 撤销/重做保护锁态单据：
+ * <ul>
+ *   <li>任意单据当前处于 `specQuantityLocked=true` 时，整张单据原样保留当前版本（不回滚其行/规格/吨位），
+ *       避免跨批次撤销/重做在非当前已锁批次上触发后端 422；</li>
+ *   <li>未锁单据仍保留当前的并发锁字段（`locked` / `specQuantityLocked`），避免历史回滚覆盖锁开关。</li>
+ * </ul>
+ */
+export function protectLockedSheetsInSnapshot(
+  current: SheetSnapshot,
+  candidate: SheetSnapshot,
+): {
+  snapshot: SheetSnapshot
+  changedSheetIds: string[]
+  changedConfigProjectIds: string[]
+  hasEffectiveChange: boolean
+} {
+  const currentById = new Map(current.sheets.map((sheet) => [sheet.id, sheet]))
+  const protectedSheets: PriceSheet[] = candidate.sheets.map((sheet) => {
+    const cur = currentById.get(sheet.id)
+    if (!cur) return sheet
+    if (cur.specQuantityLocked) {
+      // 该单据已被规格数量锁定：跨批次撤销/重做绝不允许回滚其行数据
+      return cur
+    }
+    return {
+      ...sheet,
+      locked: cur.locked,
+      specQuantityLocked: cur.specQuantityLocked,
+    }
+  })
+
+  // 如果某张已锁单据在候选历史里不存在（例如跨批次撤销新建），同样必须保留，防止被撤销删掉
+  const candidateIds = new Set(candidate.sheets.map((sheet) => sheet.id))
+  for (const cur of current.sheets) {
+    if (cur.specQuantityLocked && !candidateIds.has(cur.id)) {
+      protectedSheets.push(cur)
+    }
+  }
+
+  const changedSheetIds: string[] = []
+  for (const nextSheet of protectedSheets) {
+    if (nextSheet.specQuantityLocked) continue
+    const cur = currentById.get(nextSheet.id)
+    if (!cur || !isSheetContentEqual(cur, nextSheet)) {
+      changedSheetIds.push(nextSheet.id)
+    }
+  }
+
+  const changedConfigProjectIds: string[] = []
+  const projectIds = new Set([
+    ...Object.keys(current.configs),
+    ...Object.keys(candidate.configs),
+  ])
+  for (const projectId of projectIds) {
+    if (current.configs[projectId] !== candidate.configs[projectId]) {
+      changedConfigProjectIds.push(projectId)
+    }
+  }
+
+  const protectedIds = new Set(protectedSheets.map((sheet) => sheet.id))
+  const removedUnlockedSheet = current.sheets.some(
+    (sheet) => !sheet.specQuantityLocked && !protectedIds.has(sheet.id),
+  )
+  const hasEffectiveChange =
+    changedSheetIds.length > 0 ||
+    changedConfigProjectIds.length > 0 ||
+    removedUnlockedSheet
+
+  const nextActiveId = protectedIds.has(candidate.activeId)
+    ? candidate.activeId
+    : protectedIds.has(current.activeId)
+      ? current.activeId
+      : (protectedSheets[0]?.id ?? '')
+
+  return {
+    snapshot: {
+      ...candidate,
+      sheets: protectedSheets,
+      activeId: nextActiveId,
+    },
+    changedSheetIds,
+    changedConfigProjectIds,
+    hasEffectiveChange,
+  }
+}

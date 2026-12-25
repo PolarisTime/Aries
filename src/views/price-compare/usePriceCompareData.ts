@@ -14,9 +14,13 @@ import { STALE_STATIC } from '@/constants/query-policies'
 import { useAuthStore } from '@/stores/authStore'
 import {
   canonicalCategory,
+  EMPTY_PRICE_DATA,
   lengthRank,
   matchesToData,
-  mergePriceData,
+  mergeScopedPriceData,
+  type PriceDataScope,
+  priceDataScopeKey,
+  type ScopedPriceData,
 } from './core'
 import varieties from './data/varieties.json'
 import { categoryRankOf, materialRankOf } from './supplier-quote-grid'
@@ -85,25 +89,37 @@ export function specRowsToVarieties(
 }
 
 export type PriceCompareData = {
+  /** 默认分桶网价（兼容未指定数据源/地区的调用方）。 */
   data: PriceData
+  /** 按数据源与地区读取对应分桶的网价表，避免跨地区/跨数据源串价。 */
+  priceDataOf: (scope?: PriceDataScope) => PriceData
   varieties: Variety[]
   /** 当前启用项目（来自后端，随项目资料变更实时生效）。 */
   projects: ProjectOption[]
   /** 项目清单是否仍在加载（此时 `projects` 为空，调用方不要据此判定"没有项目"）。 */
   projectsLoading: boolean
-  /** 合并后端商品行情匹配结果(网价完全来自后端) */
-  mergeMatches: (matches: MaterialPriceMatch[]) => void
+  /** 合并后端商品行情匹配结果（按 `${quoteSource}|${quoteRegion}` 分桶，网价完全来自后端）。 */
+  mergeMatches: (matches: MaterialPriceMatch[], scope?: PriceDataScope) => void
 }
 
 /** 比价页数据: 网价、项目清单与商品规格来自后端主数据（加载中/离线回退随包静态清单）。 */
 export function usePriceCompareData(): PriceCompareData {
-  const [data, setData] = useState<PriceData>({})
+  const [dataByScope, setDataByScope] = useState<ScopedPriceData>({})
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
 
-  const mergeMatches = useCallback((matches: MaterialPriceMatch[]) => {
-    const patch = matchesToData(matches)
-    setData((current) => mergePriceData(current, patch))
-  }, [])
+  const mergeMatches = useCallback(
+    (matches: MaterialPriceMatch[], scope?: PriceDataScope) => {
+      const patch = matchesToData(matches)
+      setDataByScope((current) => mergeScopedPriceData(current, scope, patch))
+    },
+    [],
+  )
+
+  const priceDataOf = useCallback(
+    (scope?: PriceDataScope): PriceData =>
+      dataByScope[priceDataScopeKey(scope)] ?? EMPTY_PRICE_DATA,
+    [dataByScope],
+  )
 
   /*
    * 项目清单走后端而不是随包 JSON：项目资料里新建的项目要能立刻在本页选中。
@@ -134,7 +150,8 @@ export function usePriceCompareData(): PriceCompareData {
   }, [varietiesQuery.data])
 
   return {
-    data,
+    data: dataByScope[priceDataScopeKey()] ?? EMPTY_PRICE_DATA,
+    priceDataOf,
     varieties: resolvedVarieties,
     projects,
     projectsLoading: projectsQuery.isPending,
@@ -149,12 +166,20 @@ export function usePriceCompareData(): PriceCompareData {
 export function useActiveProjectQuoteConfig(
   projectId: string | undefined,
   enabled: boolean,
-): { quoteSource?: 'MYSTEEL' | 'STEELX'; quoteRegion?: string } {
-  const { data } = useQuery({
+): {
+  quoteSource?: 'MYSTEEL' | 'STEELX'
+  quoteRegion?: string
+  loading: boolean
+} {
+  const queryEnabled = enabled && Boolean(projectId)
+  const { data, isPending } = useQuery({
     queryKey: QUERY_KEYS.priceCompare.projectQuoteConfig(projectId ?? ''),
     queryFn: ({ signal }) => fetchProjectQuoteConfig(projectId ?? '', signal),
-    enabled: enabled && Boolean(projectId),
+    enabled: queryEnabled,
     staleTime: STALE_STATIC,
   })
-  return data ?? {}
+  return {
+    ...(data ?? {}),
+    loading: queryEnabled && isPending,
+  }
 }

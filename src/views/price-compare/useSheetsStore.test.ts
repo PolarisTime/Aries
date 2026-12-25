@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import dayjs from 'dayjs'
-import { act, createElement } from 'react'
+import { Activity, act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { STORAGE_KEYS } from '@/constants/storage'
@@ -195,22 +195,46 @@ describe('useSheetsStore 服务端数据源', () => {
     vi.useRealTimers()
   })
 
-  function renderStore(routeActive = true) {
+  function renderStore(routeActive = true, suspendLock = false) {
     let result!: SheetsStore
-    function Probe({ active }: { active: boolean }) {
-      result = useSheetsStore({ routeActive: active })
+    let currentRoute = routeActive
+    let currentSuspend = suspendLock
+    function Probe({ active, suspend }: { active: boolean; suspend: boolean }) {
+      result = useSheetsStore({ routeActive: active, suspendLock: suspend })
       return null
     }
     act(() => {
-      root.render(createElement(Probe, { active: routeActive }))
+      root.render(
+        createElement(Probe, {
+          active: currentRoute,
+          suspend: currentSuspend,
+        }),
+      )
     })
     return {
       get current() {
         return result
       },
       setRouteActive(next: boolean) {
+        currentRoute = next
         act(() => {
-          root.render(createElement(Probe, { active: next }))
+          root.render(
+            createElement(Probe, {
+              active: currentRoute,
+              suspend: currentSuspend,
+            }),
+          )
+        })
+      },
+      setSuspendLock(next: boolean) {
+        currentSuspend = next
+        act(() => {
+          root.render(
+            createElement(Probe, {
+              active: currentRoute,
+              suspend: currentSuspend,
+            }),
+          )
         })
       },
     }
@@ -2652,6 +2676,441 @@ describe('useSheetsStore 服务端数据源', () => {
     await hydrate(store)
 
     expect(store.current.active.projectId).toBe('100')
+    expect(store.current.activeId).toBe('9001')
+  })
+
+  it('B9 Path A：800ms 防抖窗口内「解锁 → 改吨位 → 再上锁」按序落库，不折叠触发 422', async () => {
+    api.fetchQuoteSheets.mockResolvedValue([
+      sheetRecord({ specQuantityLocked: true }),
+    ])
+    const store = renderStore()
+    await hydrate(store)
+    api.updateQuoteSheetHeader.mockClear()
+    api.updateQuoteSheetItem.mockClear()
+
+    let serverLocked = true
+    const callOrder: string[] = []
+    api.updateQuoteSheetHeader.mockImplementation(
+      (_id: string, payload: { specQuantityLocked?: boolean }) => {
+        serverLocked = Boolean(payload.specQuantityLocked)
+        callOrder.push(`header:${serverLocked}`)
+        return Promise.resolve({
+          version: String(callOrder.length + 1),
+          updatedAt: '2026-12-25T05:00:00Z',
+        })
+      },
+    )
+    api.updateQuoteSheetItem.mockImplementation(() => {
+      callOrder.push('item')
+      if (serverLocked) {
+        return Promise.reject(
+          Object.assign(new Error('报单规格和数量已锁定'), { status: 422 }),
+        )
+      }
+      return Promise.resolve({
+        item: {
+          id: '7001',
+          category: '螺纹钢',
+          material: 'HRB400E',
+          spec: 12,
+          length: '9米',
+          ton: 35,
+          prices: [],
+        },
+        version: String(callOrder.length + 1),
+      })
+    })
+
+    act(() => {
+      store.current.patchSheet(store.current.activeId, {
+        specQuantityLocked: false,
+      })
+      store.current.setRows((rows) =>
+        rows.map((row, idx) => (idx === 0 ? { ...row, ton: 35 } : row)),
+      )
+      store.current.patchSheet(store.current.activeId, {
+        specQuantityLocked: true,
+      })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000)
+    })
+
+    expect(callOrder).toEqual(['header:false', 'item', 'header:true'])
+    expect(store.current.saveStatus).toBe('saved')
+  })
+
+  it('B9 Path A：命中终态 422 后停止 30s 轮询自动重试，手动 retrySave 可重新提交', async () => {
+    const store = renderStore()
+    await hydrate(store)
+    api.updateQuoteSheetItem.mockReset()
+    api.updateQuoteSheetItem.mockRejectedValue(
+      Object.assign(new Error('报单规格和数量已锁定'), { status: 422 }),
+    )
+
+    act(() => {
+      store.current.setRows((rows) =>
+        rows.map((row, idx) => (idx === 0 ? { ...row, ton: 42 } : row)),
+      )
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+    expect(api.updateQuoteSheetItem).toHaveBeenCalledTimes(1)
+    expect(store.current.saveStatus).toBe('error')
+
+    // 推进多个 30s 轮询周期与聚焦事件，422 不得自动重放
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+      await vi.advanceTimersByTimeAsync(95_000)
+    })
+    expect(api.updateQuoteSheetItem).toHaveBeenCalledTimes(1)
+
+    // 用户手动点击重试则恢复提交
+    api.updateQuoteSheetItem.mockResolvedValueOnce({
+      item: {
+        id: '7001',
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: 12,
+        length: '9米',
+        ton: 42,
+        prices: [],
+      },
+      version: '2',
+    })
+    await act(async () => {
+      store.current.retrySave()
+      await vi.advanceTimersByTimeAsync(100)
+    })
+    expect(api.updateQuoteSheetItem).toHaveBeenCalledTimes(2)
+    expect(store.current.saveStatus).toBe('saved')
+  })
+
+  it('B9 Path B：跨批次撤销不修改也不保存其它已规格锁定的批次', async () => {
+    api.fetchQuoteSheets.mockResolvedValue([
+      sheetRecord({ id: '9001', name: '批次 1' }),
+      sheetRecord({ id: '9002', name: '批次 2' }),
+    ])
+    const store = renderStore()
+    await hydrate(store)
+
+    // 先改批次 1 吨位并锁定规格数量
+    act(() => {
+      store.current.setRows((rows) =>
+        rows.map((row, idx) => (idx === 0 ? { ...row, ton: 88 } : row)),
+      )
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+    act(() => {
+      store.current.patchSheet('9001', { specQuantityLocked: true })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+
+    // 切到未锁定的批次 2，改备注再撤销两次
+    act(() => store.current.setActiveId('9002'))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100)
+    })
+    api.updateQuoteSheetItem.mockClear()
+    api.updateQuoteSheetHeader.mockClear()
+
+    act(() => {
+      store.current.patchSheet('9002', { remark: '临时备注' })
+    })
+    act(() => {
+      store.current.undo()
+    })
+    // 第二次撤销试图跨回已锁定的 9001：必须被拦截
+    act(() => {
+      store.current.undo()
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000)
+    })
+
+    // 9001 仍保持锁后吨位 88，且绝不对 9001 发任何写请求
+    const sheet1 = store.current.sheets.find((s) => s.id === '9001')
+    expect(sheet1?.rows[0]?.ton).toBe(88)
+    expect(
+      api.updateQuoteSheetItem.mock.calls.some((call) => call[0] === '9001'),
+    ).toBe(false)
+    expect(
+      api.updateQuoteSheetHeader.mock.calls.some((call) => call[0] === '9001'),
+    ).toBe(false)
+  })
+
+  it('B9 Path C：版本冲突选择「以我的覆盖」时对已锁定单据先解锁 → 整单 PUT → 再上锁', async () => {
+    const store = renderStore()
+    await hydrate(store)
+    act(() => {
+      store.current.patchSheet('9001', { specQuantityLocked: true })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+
+    // 模拟下次表头修改触发 412 版本冲突（服务端也是已锁状态）
+    const calls: string[] = []
+    api.updateQuoteSheetHeader.mockReset()
+    api.updateQuoteSheetHeader
+      .mockRejectedValueOnce(
+        Object.assign(new Error('版本冲突'), { status: 412 }),
+      )
+      .mockImplementation(
+        (_id: string, payload: { specQuantityLocked?: boolean }) => {
+          calls.push(`header:${Boolean(payload.specQuantityLocked)}`)
+          return Promise.resolve({
+            version: String(calls.length + 5),
+            updatedAt: '2026-12-25T05:10:00Z',
+          })
+        },
+      )
+    api.fetchQuoteSheet.mockResolvedValue(
+      sheetRecord({ version: '5', specQuantityLocked: true }),
+    )
+    api.updateQuoteSheet.mockImplementation(
+      (_id: string, payload: { specQuantityLocked?: boolean }) => {
+        calls.push(`replace:${Boolean(payload.specQuantityLocked)}`)
+        return Promise.resolve(
+          sheetRecord({ version: '7', specQuantityLocked: false }),
+        )
+      },
+    )
+
+    vi.mocked(modal.confirm).mockClear()
+    act(() => {
+      store.current.patchSheet('9001', { remark: '新备注' })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+    expect(vi.mocked(modal.confirm)).toHaveBeenCalled()
+    const config = vi.mocked(modal.confirm).mock.calls.at(-1)?.[0] as {
+      onOk?: () => Promise<void>
+    }
+    await act(async () => {
+      await config?.onOk?.()
+    })
+
+    expect(calls).toEqual(['header:false', 'replace:false', 'header:true'])
+  })
+
+  it('B10：React 19 <Activity> 隐藏再显示后复位 disposedRef，重新签出编辑锁不再瘫痪', async () => {
+    const ActivityContainer = Activity as unknown as React.ComponentType<{
+      mode: 'visible' | 'hidden'
+      children?: React.ReactNode
+    }>
+    let latest!: SheetsStore
+    function ActivityProbe() {
+      latest = useSheetsStore({ routeActive: true })
+      return null
+    }
+    act(() => {
+      root.render(
+        createElement(
+          ActivityContainer,
+          { mode: 'visible' },
+          createElement(ActivityProbe),
+        ),
+      )
+    })
+    await hydrate({
+      get current() {
+        return latest
+      },
+    })
+    expect(latest.editLock?.mine).toBe(true)
+
+    // 在保存请求在途期间切到 hidden 再立刻切回 visible：
+    // 必须严格串行「在途保存 → DELETE → 新 POST」，不能让旧 DELETE 误删恢复后的新锁
+    const lockOrder: string[] = []
+    let resolveInFlightSave!: (value: unknown) => void
+    api.updateQuoteSheetHeader.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveInFlightSave = resolve
+        }),
+    )
+    api.releaseQuoteSheetEditLock.mockClear()
+    api.releaseQuoteSheetEditLock.mockImplementationOnce(() => {
+      lockOrder.push('release')
+      return Promise.resolve(undefined)
+    })
+    api.acquireQuoteSheetEditLock.mockClear()
+    api.acquireQuoteSheetEditLock.mockImplementationOnce(() => {
+      lockOrder.push('acquire')
+      return Promise.resolve({
+        sheetId: '9001',
+        locked: true,
+        mine: true,
+        ttlSeconds: 120,
+      })
+    })
+
+    // 触发待保存变更（处于防抖/在途期间），立刻隐藏再恢复 <Activity>
+    act(() => {
+      latest.patchSheet('9001', { remark: '切走前编辑' })
+    })
+    act(() => {
+      root.render(
+        createElement(
+          ActivityContainer,
+          { mode: 'hidden' },
+          createElement(ActivityProbe),
+        ),
+      )
+    })
+    act(() => {
+      root.render(
+        createElement(
+          ActivityContainer,
+          { mode: 'visible' },
+          createElement(ActivityProbe),
+        ),
+      )
+    })
+
+    // 在途保存尚未完成前，release 与新的 acquire 都必须排队等待保存落库
+    expect(lockOrder).toEqual([])
+    await act(async () => {
+      resolveInFlightSave({
+        version: '2',
+        updatedAt: '2026-12-25T05:30:00Z',
+      })
+      for (let i = 0; i < 10; i += 1) {
+        await Promise.resolve()
+      }
+      await vi.advanceTimersByTimeAsync(100)
+    })
+
+    expect(lockOrder).toEqual(['release', 'acquire'])
+    expect(latest.editLock?.mine).toBe(true)
+    expect(latest.readOnly).toBe(false)
+  })
+
+  it('B10：pagehide 事件使用 keepalive fetch 释放编辑锁，suspendLock 释放并在恢复后重签', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 204 }))
+    const store = renderStore()
+    await hydrate(store)
+    expect(store.current.editLock?.mine).toBe(true)
+
+    // 预览空项目：suspendLock=true 释放隐藏批次锁
+    api.releaseQuoteSheetEditLock.mockClear()
+    api.acquireQuoteSheetEditLock.mockClear()
+    await act(async () => {
+      store.setSuspendLock(true)
+      await vi.advanceTimersByTimeAsync(50)
+    })
+    expect(api.releaseQuoteSheetEditLock).toHaveBeenCalledWith('9001')
+
+    // 离开空项目预览：suspendLock=false 自动重新签出
+    await act(async () => {
+      store.setSuspendLock(false)
+      await vi.advanceTimersByTimeAsync(50)
+    })
+    expect(api.acquireQuoteSheetEditLock).toHaveBeenCalledWith(
+      '9001',
+      undefined,
+    )
+
+    // 关闭/刷新页面触发 pagehide：发出 keepalive DELETE
+    fetchSpy.mockClear()
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'))
+    })
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining('/quote-sheets/9001/edit-locks'),
+      expect.objectContaining({
+        method: 'DELETE',
+        keepalive: true,
+        credentials: 'include',
+        headers: expect.objectContaining({ Authorization: 'Bearer token' }),
+      }),
+    )
+    fetchSpy.mockRestore()
+  })
+
+  it('B11：非持锁者只读态下 applyCollabRows 绕过 readOnlyRef 更新 ton/remark 且不触发 REST 保存或本地撤销栈', async () => {
+    api.acquireQuoteSheetEditLock.mockRejectedValue({ status: 409, code: 4090 })
+    api.fetchQuoteSheetEditLock.mockResolvedValue({
+      sheetId: '9001',
+      locked: true,
+      mine: false,
+      ownerName: '李四',
+      ttlSeconds: 120,
+    })
+    const store = renderStore()
+    await hydrate(store)
+    expect(store.current.readOnly).toBe(true)
+
+    api.updateQuoteSheetItem.mockClear()
+    // 普通 setRows 在只读态被拦截
+    act(() => {
+      store.current.setRows((rows) =>
+        rows.map((r) => ({ ...r, ton: 99, remark: 'blocked' })),
+      )
+    })
+    expect(store.current.rows[0]?.ton).not.toBe(99)
+
+    // 实时协作通道 applyCollabRows 成功写回 rows，不走 REST 保存、不入撤销栈
+    act(() => {
+      store.current.applyCollabRows('9001', (rows) =>
+        rows.map((r) => ({ ...r, ton: 55.5, remark: '协作备注' })),
+      )
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000)
+    })
+
+    expect(store.current.rows[0]?.ton).toBe(55.5)
+    expect(store.current.rows[0]?.remark).toBe('协作备注')
+    expect(api.updateQuoteSheetItem).not.toHaveBeenCalled()
+    expect(store.current.canUndo).toBe(false)
+  })
+
+  it('P2：addSheet 携带 initial rows/remark 一次提交，单次 undo 即可撤销复制', async () => {
+    const store = renderStore()
+    await hydrate(store)
+    expect(store.current.sheets).toHaveLength(1)
+
+    act(() => {
+      store.current.addSheet(
+        '100',
+        '云潮筝鸣府',
+        '2026-12-25',
+        '2026-12-25',
+        '上午',
+        {
+          rows: [
+            {
+              id: 'copy-r1',
+              category: '螺纹钢',
+              material: 'HRB400E',
+              spec: 14,
+              length: '9米',
+              ton: 20,
+            },
+          ],
+          remark: '复制备注',
+        },
+      )
+    })
+    expect(store.current.sheets).toHaveLength(2)
+    expect(store.current.active.remark).toBe('复制备注')
+    expect(store.current.active.rows[0]?.spec).toBe(14)
+
+    // 单次撤销直接回到原单据，不再需要按两次撤销
+    act(() => {
+      store.current.undo()
+    })
+    expect(store.current.sheets).toHaveLength(1)
     expect(store.current.activeId).toBe('9001')
   })
 })

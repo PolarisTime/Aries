@@ -76,12 +76,15 @@ export function usePriceComparePricing({
   isAuthenticated,
   quoteSource,
   quoteRegion,
+  quoteConfigReady = true,
 }: {
   active: PriceSheet | undefined
   data: PriceData
   isAuthenticated: boolean
   quoteSource?: 'MYSTEEL' | 'STEELX'
   quoteRegion?: string
+  /** 项目取价配置（数据源/地区）是否已就绪；加载中暂不发网价请求，避免先拉错默认地区。 */
+  quoteConfigReady?: boolean
 }) {
   const { t } = useTranslation()
   const [refreshing, setRefreshing] = useState(false)
@@ -104,7 +107,7 @@ export function usePriceComparePricing({
         quoteSource,
         quoteRegion,
       ),
-    enabled: isAuthenticated,
+    enabled: isAuthenticated && quoteConfigReady,
     staleTime: STALE_STATIC,
     retry: 1,
   })
@@ -131,11 +134,6 @@ export function usePriceComparePricing({
     activeRefPeriod,
     calendarPeriods,
   )
-  const hasResolvedPriceData = Boolean(
-    activeRefDate &&
-      resolvedRefPeriod &&
-      Object.keys(data[activeRefDate]?.[resolvedRefPeriod] ?? {}).length,
-  )
 
   const matchesQuery = useQuery({
     queryKey: QUERY_KEYS.priceCompare.materialPriceMatches(
@@ -151,10 +149,13 @@ export function usePriceComparePricing({
         { source: quoteSource, region: quoteRegion },
         signal,
       ),
+    // 不再拿全局 data[date][period] 跳过查询：缓存与去重直接交给按 (date, period, source, region)
+    // 分桶的 React Query key，彻底杜绝跨地区/跨数据源切项目时串用旧网价，且支持缓存失效刷新。
     enabled:
       isAuthenticated &&
+      quoteConfigReady &&
       Boolean(activeSheetId) &&
-      (isLatestRef || (Boolean(resolvedRefPeriod) && !hasResolvedPriceData)),
+      (isLatestRef || Boolean(resolvedRefPeriod)),
     staleTime: STALE_STATIC,
     retry: 1,
   })

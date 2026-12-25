@@ -150,6 +150,10 @@ describe('SheetPanel 品牌列排序持久化与协作/编辑锁协同', () => {
     onCollabStateChange?: (bridge: SheetCollabBridge | null) => void
     hrb400eFallbackLoading?: boolean
     onToggleHrb400eFallback?: () => void
+    canUndo?: boolean
+    canRedo?: boolean
+    onUndo?: () => void
+    onRedo?: () => void
   }) => {
     function Harness() {
       const [rows, setRows] = useState<PriceRow[]>([{ ...ROW }])
@@ -171,6 +175,10 @@ describe('SheetPanel 品牌列排序持久化与协作/编辑锁协同', () => {
         onCollabStateChange: options?.onCollabStateChange,
         hrb400eFallbackLoading: options?.hrb400eFallbackLoading,
         onToggleHrb400eFallback: options?.onToggleHrb400eFallback,
+        canUndo: options?.canUndo,
+        canRedo: options?.canRedo,
+        onUndo: options?.onUndo,
+        onRedo: options?.onRedo,
       })
     }
     act(() => {
@@ -233,15 +241,39 @@ describe('SheetPanel 品牌列排序持久化与协作/编辑锁协同', () => {
     )
   })
 
-  it('3 品牌表头右键菜单提供左移/右移一列，且工具栏不渲染撤销/重做按钮，支持 HRB400E loading 与新增行自动聚焦', async () => {
+  it('3 品牌表头右键菜单提供左移/右移一列，支持工具栏撤销/重做按钮、HRB400E loading 与新增行自动聚焦', async () => {
+    const onUndo = vi.fn()
+    const onRedo = vi.fn()
     renderPanel({
       hrb400eFallbackLoading: true,
       onToggleHrb400eFallback: vi.fn(),
     })
 
-    // 工具栏不再渲染撤销/重做图标按钮
+    // 未传入 onUndo/onRedo 时不渲染无效图标按钮
     expect(container.querySelector('.anticon-undo')).toBeNull()
     expect(container.querySelector('.anticon-redo')).toBeNull()
+
+    // 传入 onUndo/onRedo 时渲染工具栏撤销/重做按钮并受 canUndo/canRedo 控制
+    renderPanel({
+      hrb400eFallbackLoading: true,
+      onToggleHrb400eFallback: vi.fn(),
+      canUndo: true,
+      canRedo: false,
+      onUndo,
+      onRedo,
+    })
+    const undoBtn = container
+      .querySelector('.anticon-undo')
+      ?.closest<HTMLButtonElement>('button')
+    const redoBtn = container
+      .querySelector('.anticon-redo')
+      ?.closest<HTMLButtonElement>('button')
+    expect(undoBtn?.disabled).toBe(false)
+    expect(redoBtn?.disabled).toBe(true)
+    act(() => {
+      undoBtn?.click()
+    })
+    expect(onUndo).toHaveBeenCalledTimes(1)
 
     // HRB400E 按钮处于 loading 状态
     const hrbBtn = Array.from(container.querySelectorAll('button')).find(
@@ -290,6 +322,11 @@ describe('SheetPanel 品牌列排序持久化与协作/编辑锁协同', () => {
   })
 
   it('他人持编辑锁(readOnly=true)但实时协作可写时，吨位与备注仍可协同编辑，结构操作保持禁用', () => {
+    // 备注列默认隐藏：显式开启备注列以验证其协同编辑
+    window.localStorage.setItem(
+      'aries-list-column-settings:anonymous:price-compare-sheet:p-order',
+      JSON.stringify({ orderedKeys: [], hiddenKeys: [] }),
+    )
     const patchItem = vi.fn()
     collabMockState.current = {
       mode: 'collab',

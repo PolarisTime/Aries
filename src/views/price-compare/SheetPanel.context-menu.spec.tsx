@@ -318,7 +318,7 @@ describe('SheetPanel 右键菜单', () => {
     expect(confirmOptions).toBeNull()
   })
 
-  it('点击「在上方插入行」/「在下方插入隔断」按位置插入', async () => {
+  it('点击「在上方插入行」/「在下方插入行」/「在下方插入隔断」按位置插入', async () => {
     const observed = renderPanel()
     await rightClick(rowActionTrigger(1))
     await clickTopMenuItem('在上方插入行')
@@ -328,16 +328,47 @@ describe('SheetPanel 右键菜单', () => {
     expect(observed.rows[1]?.rowType).not.toBe('SEPARATOR')
 
     await rightClick(rowActionTrigger(0))
+    await clickTopMenuItem('在下方插入行')
+    expect(observed.rows).toHaveLength(4)
+    expect(observed.rows[1]?.rowType).toBe('PRODUCT')
+    expect(observed.rows[1]?.material).toBe('')
+
+    await rightClick(rowActionTrigger(0))
     await clickTopMenuItem('在下方插入隔断')
     expect(observed.rows.map((row) => row.rowType)).toEqual([
       undefined,
       'SEPARATOR',
       'PRODUCT',
+      'PRODUCT',
       undefined,
     ])
   })
 
+  it('点击「复制该行」在下方生成同规格/吨位/备注的未锁定副本', async () => {
+    const observed = renderPanel({
+      rows: [
+        { ...twoRows()[0], ton: 18, remark: '优先发货', locked: true },
+        twoRows()[1],
+      ],
+    })
+    await rightClick(rowActionTrigger(0))
+    await clickTopMenuItem('复制该行')
+    expect(observed.rows).toHaveLength(3)
+    const copy = observed.rows[1]
+    expect(copy?.id).not.toBe('r1')
+    expect(copy?.material).toBe('HRB400E')
+    expect(copy?.spec).toBe(12)
+    expect(copy?.ton).toBe(18)
+    expect(copy?.remark).toBe('优先发货')
+    expect(copy?.locked).toBeUndefined()
+    expect(observed.rows[2]?.id).toBe('r2')
+  })
+
   it('右键可编辑输入控件时放行原生菜单, 不打开行菜单', async () => {
+    window.localStorage.setItem(
+      'aries-list-column-settings:anonymous:price-compare-sheet:p1',
+      JSON.stringify({ orderedKeys: [], hiddenKeys: [] }),
+    )
     renderPanel()
     const remark = container.querySelector<HTMLInputElement>(
       '.price-compare-row-remark',
@@ -498,8 +529,13 @@ describe('SheetPanel 右键菜单', () => {
   })
 
   it('可编辑输入控件上不劫持长按(保留文本选择)', async () => {
+    window.localStorage.setItem(
+      'aries-list-column-settings:anonymous:price-compare-sheet:p1',
+      JSON.stringify({ orderedKeys: [], hiddenKeys: [] }),
+    )
     renderPanel()
     const remark = container.querySelector('.price-compare-row-remark')
+    expect(remark).not.toBeNull()
     act(() => {
       const event = new Event('touchstart', { bubbles: true, cancelable: true })
       Object.defineProperty(event, 'touches', {

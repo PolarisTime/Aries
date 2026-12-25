@@ -206,13 +206,35 @@ describe('报单比价表格皮肤契约', () => {
     ).toContain('var(--price-compare-spec-text')
   })
 
-  it('网格线用比 antd 默认更清晰的浅灰，表格外框由卡片承担', () => {
+  it('网格线用比 antd 默认更清晰的浅灰，独立表格卡片紧贴列宽收束', () => {
     expect(
       blockOf(pageCss, '.price-compare-table .ant-table-css-var'),
     ).toContain('--ant-table-border-color: var(--price-compare-grid')
+    expect(blockOf(pageCss, '.price-compare-table table')).toContain(
+      'min-width: 0 !important',
+    )
     const card = blockOf(pageCss, '.price-compare-sheet-card {')
+    expect(card).toContain('width: fit-content')
     expect(card).toMatch(/border-radius:\s*8px/)
     expect(card).toContain('box-shadow')
+  })
+
+  it('左侧行头区、品牌组加浓竖线、Excel 聚焦蓝框与不可用品类斜纹占位齐备', () => {
+    expect(
+      blockOf(
+        pageCss,
+        '.price-compare-table .ant-table-tbody > tr > td.price-compare-meta-col',
+      ),
+    ).toContain('var(--price-compare-spec-bg')
+    expect(blockOf(pageCss, 'th.price-compare-section-end')).toContain(
+      'var(--price-compare-grid-strong',
+    )
+    const na = blockOf(pageCss, '.price-compare-cell-na {')
+    expect(na).toContain('repeating-linear-gradient')
+    expect(na).toContain('cursor: not-allowed')
+    expect(pageCss).toContain(
+      'box-shadow: inset 0 0 0 2px var(--ant-color-primary',
+    )
   })
 
   it('规格列下拉箭头默认隐藏，只在悬停 / 聚焦 / 展开时显示', () => {

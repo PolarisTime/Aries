@@ -8,11 +8,13 @@
 import {
   ArrowDownOutlined,
   ArrowUpOutlined,
+  CopyOutlined,
   DeleteOutlined,
   HolderOutlined,
   InsertRowAboveOutlined,
   InsertRowBelowOutlined,
   LockOutlined,
+  MinusOutlined,
   MoreOutlined,
   UnlockOutlined,
 } from '@ant-design/icons'
@@ -20,6 +22,7 @@ import { Button, Checkbox, Input, Select, Tooltip } from 'antd'
 import type { MenuProps } from 'antd/es/menu'
 import type { ColumnsType } from 'antd/es/table'
 import type { TFunction } from 'i18next'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ColumnHeaderMenu } from '@/components/ColumnHeaderMenu'
 import { ContextMenu } from '@/components/ContextMenu'
@@ -29,6 +32,8 @@ import {
   buildVarietyOptions,
   fallbackBadgeMaterial,
   filterVarieties,
+  formatSignedDiff,
+  isCategoryEnabled,
   isSeparatorRow,
   LOCK_REASON_KEYS,
   netPriceWithFallback,
@@ -125,6 +130,10 @@ export type ColumnContext = {
     kind: 'PRODUCT' | 'SEPARATOR',
     position: 'above' | 'below',
   ) => void
+  /** 复制指定行并紧插在下方（保留商品规格、吨位与备注，重置行级锁定）。 */
+  duplicateRow?: (rowId: string) => void
+  /** 末行吨位回车提交有效正吨位后自动追加新行并聚焦其规格下拉。 */
+  onAddRowAtEnd?: () => void
   /** 删除单行(连带清理该行各品牌的现货/供应商输入)。 */
   deleteRow: (rowId: string) => void
   selectedIds: string[]
@@ -178,10 +187,13 @@ const cellOf = (
   title: React.ReactNode,
   width: number,
   render: (value: unknown, row: GridRow) => React.ReactNode,
+  options?: { key?: string; className?: string },
 ) => ({
+  key: options?.key,
   title,
   width,
   align: 'center' as const,
+  className: options?.className,
   // 列宽固定且字号小, 表头文案会被裁切: 补 title 让鼠标用户能看到完整列名
   onHeaderCell: () =>
     typeof title === 'string' ? { title } : ({} as { title?: string }),
@@ -215,9 +227,11 @@ type RowActionsCellProps = {
   canMoveUp: boolean
   canMoveDown: boolean
   onToggleLock: () => void
+  onDuplicateRow?: () => void
   onMoveUp: () => void
   onMoveDown: () => void
   onInsertRowAbove: () => void
+  onInsertRowBelow: () => void
   onInsertSeparatorBelow: () => void
   onDelete: () => void
 }
@@ -236,7 +250,7 @@ type RowActionsCellProps = {
  *   <li>`rowLocked` 与 `specQuantityLocked` 是同一套「锁定规格和数量」的两种范围(行 / 整单):
  *       入口图标与状态文案都按**有效锁定**取, 行级锁不影响打开菜单;</li>
  *   <li>`specQuantityLocked`(全局锁): 菜单**仍可打开**, 但会改动规格/数量的项
- *       (行级锁定开关、上移/下移、插入行/隔断、删除该行)逐项禁用, 并在菜单顶部
+ *       (行级锁定开关、复制该行、上移/下移、插入行/隔断、删除该行)逐项禁用, 并在菜单顶部
  *       说明原因 —— 用户点得开、看得见为什么点不动;</li>
  *   <li>行级锁 `row.locked`: 只影响图标与文案(状态可见), 解锁入口保持可用。</li>
  * </ul>
@@ -254,9 +268,11 @@ function RowActionsCell({
   canMoveUp,
   canMoveDown,
   onToggleLock,
+  onDuplicateRow,
   onMoveUp,
   onMoveDown,
   onInsertRowAbove,
+  onInsertRowBelow,
   onInsertSeparatorBelow,
   onDelete,
 }: RowActionsCellProps) {
@@ -312,6 +328,16 @@ function RowActionsCell({
       label: lockLabel,
       disabled: toggleDisabled,
     },
+    ...(onDuplicateRow
+      ? [
+          {
+            key: 'duplicate-row',
+            icon: <CopyOutlined />,
+            label: t('priceCompare.sheet.contextMenu.duplicateRow'),
+            disabled: mutationDisabled,
+          },
+        ]
+      : []),
     { type: 'divider' },
     {
       key: 'move-row-up',
@@ -333,8 +359,14 @@ function RowActionsCell({
       disabled: mutationDisabled,
     },
     {
-      key: 'insert-separator-below',
+      key: 'insert-row-below',
       icon: <InsertRowBelowOutlined />,
+      label: t('priceCompare.sheet.contextMenu.insertRowBelow'),
+      disabled: mutationDisabled,
+    },
+    {
+      key: 'insert-separator-below',
+      icon: <MinusOutlined />,
       label: t('priceCompare.sheet.contextMenu.insertSeparatorBelow'),
       disabled: mutationDisabled,
     },
@@ -353,6 +385,9 @@ function RowActionsCell({
       case 'toggle-row-lock':
         onToggleLock()
         break
+      case 'duplicate-row':
+        onDuplicateRow?.()
+        break
       case 'move-row-up':
         onMoveUp()
         break
@@ -361,6 +396,9 @@ function RowActionsCell({
         break
       case 'insert-row-above':
         onInsertRowAbove()
+        break
+      case 'insert-row-below':
+        onInsertRowBelow()
         break
       case 'insert-separator-below':
         onInsertSeparatorBelow()
@@ -464,6 +502,69 @@ function formatSpotUpdatedAt(value: string): string {
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
+/**
+ * 行备注受控草稿单元格（与 {@link TonCell} 同款模式）。
+ *
+ * <p>旧实现把 `row.remark` 拼进 `key` 并使用 `defaultValue`：回车或远端协同回写时整个 Input 会被
+ * 卸载重挂载，导致光标直接掉到 `body`。改为稳定 `key` + 受控草稿后，回车与回写均保持焦点不丢失，
+ * 同时通过 `lastCommittedRef` 避免回车后紧接着失焦重复提交同一值。</p>
+ */
+function RemarkCell({
+  rowId,
+  value,
+  ariaLabel,
+  disabled,
+  onCommit,
+}: {
+  rowId: string
+  value: string | undefined
+  ariaLabel: string
+  disabled: boolean
+  onCommit: (next: string | undefined) => void
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const committedText = value ?? ''
+  const displayText = draft ?? committedText
+  const lastCommittedRef = useRef<{ value: string | undefined } | null>(null)
+
+  const commit = (raw: string) => {
+    setDraft(null)
+    const normalized = raw || undefined
+    if (
+      lastCommittedRef.current &&
+      lastCommittedRef.current.value === normalized
+    ) {
+      return
+    }
+    lastCommittedRef.current = { value: normalized }
+    if (normalized === value) return
+    onCommit(normalized)
+  }
+
+  return (
+    <Input
+      key={`remark:${rowId}`}
+      aria-label={ariaLabel}
+      className="price-compare-row-remark"
+      size="small"
+      variant="borderless"
+      disabled={disabled}
+      maxLength={255}
+      value={displayText}
+      onChange={(event) => {
+        lastCommittedRef.current = null
+        setDraft(event.target.value)
+      }}
+      onBlur={(event) => {
+        commit(event.target.value)
+      }}
+      onPressEnter={(event) => {
+        commit((event.target as HTMLInputElement).value)
+      }}
+    />
+  )
+}
+
 export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
   const {
     refDate,
@@ -527,6 +628,13 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
   )
   /** 报单吨位列的构建上下文(列宽取整张宽度表, 不另设参数)。 */
   const collabFieldsReadOnly = ctx.collabFieldsReadOnly ?? readOnly
+  let lastProductRowId: string | undefined
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    if (!isSeparatorRow(rows[index])) {
+      lastProductRowId = rows[index].id
+      break
+    }
+  }
   const tonColumnCtx = {
     t,
     sheetSpecQuantityLocked: Boolean(sheet.specQuantityLocked),
@@ -535,12 +643,17 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
     quantityLockClass,
     moveFocusTon: ctx.moveFocusTon,
     patchRow,
+    lastProductRowId,
+    onEnterAtEnd: !rowInteractionLocked ? ctx.onAddRowAtEnd : undefined,
   }
   /*
    * 每行"差价最优"的品牌集合(并列时可能多家)。
    *
    * 返回 Set 而不是单个名字: 差价完全相同的多家都是最优报价, 旧实现用 `diff > bestVal`
    * 只留住了遍历到的第一个, 用户看到"明明一样便宜却只有一家标蓝"。
+   *
+   * 必须排除隐藏品牌：若最优品牌已被隐藏仍参与比较，`best` 里只有隐藏品牌，会导致
+   * 所有可见品牌全部被 `isDimmed` 淡出。
    */
   const bestCache = new Map<string, ReadonlySet<string>>()
   const EMPTY_BEST: ReadonlySet<string> = new Set()
@@ -550,6 +663,7 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
     if (cached) return cached
     const cands: { brand: string; diff: number | undefined }[] = []
     for (const brand of brands) {
+      if (hiddenBrandSet.has(brand.name)) continue
       const price = isCategoryEnabled(brand, row.row.category)
         ? netPriceWithFallback(
             data,
@@ -579,11 +693,6 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
     return best.size > 0 && !best.has(brandName)
   }
 
-  const isCategoryEnabled = (brand: Brand, category: string) =>
-    !brand.categories ||
-    brand.categories.length === 0 ||
-    !category ||
-    brand.categories.includes(category)
   /** 行可访问名称: 商品信息文本, 空行回退为「空行」, 供单元格与选择框拼装 aria-label。 */
   const rowLabelOf = (row: GridRow) =>
     [row.row.category, row.row.material, row.row.spec, row.row.length]
@@ -632,9 +741,13 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
         onToggleLock={() =>
           patchRow(row.rowId, applyRowLock(row.row, !rowLocked))
         }
+        onDuplicateRow={
+          ctx.duplicateRow ? () => ctx.duplicateRow?.(row.rowId) : undefined
+        }
         onMoveUp={() => ctx.moveRow(row.rowId, -1)}
         onMoveDown={() => ctx.moveRow(row.rowId, 1)}
         onInsertRowAbove={() => ctx.insertRowAt(row.rowId, 'PRODUCT', 'above')}
+        onInsertRowBelow={() => ctx.insertRowAt(row.rowId, 'PRODUCT', 'below')}
         onInsertSeparatorBelow={() =>
           ctx.insertRowAt(row.rowId, 'SEPARATOR', 'below')
         }
@@ -643,8 +756,22 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
     )
   }
 
+  const categoryNaLabel = t('priceCompare.sheet.brandCategoryNotEnabled')
+  const renderCategoryNaCell = (dataSpot?: string) => (
+    <span
+      aria-label={categoryNaLabel}
+      className="price-compare-cell-na"
+      data-spot={dataSpot}
+      role="img"
+      title={categoryNaLabel}
+    >
+      —
+    </span>
+  )
+
   return [
     {
+      key: 'select',
       title: (
         <Checkbox
           aria-label={t('priceCompare.sheet.a11y.selectAllRows')}
@@ -657,7 +784,7 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
       width: 40,
       fixed: 'left',
       align: 'center',
-      className: 'price-compare-select-column',
+      className: 'price-compare-select-column price-compare-meta-col',
       render: (_, row) => (
         <span className="price-compare-row-select">
           <Checkbox
@@ -692,6 +819,7 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
       ? []
       : [
           {
+            key: 'remark',
             title: t('priceCompare.sheet.columns.remark'),
             dataIndex: 'remark',
             width: widths.remark,
@@ -701,42 +829,31 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
             }),
             fixed: 'left' as const,
             align: 'center' as const,
+            className: 'price-compare-meta-col',
             render: (_: unknown, row: GridRow) =>
               isSeparatorRow(row.row) ? null : (
-                <Input
-                  key={`remark:${row.rowId}:${row.row.remark ?? ''}`}
-                  aria-label={cellLabel(
+                <RemarkCell
+                  rowId={row.rowId}
+                  value={row.row.remark}
+                  ariaLabel={cellLabel(
                     t('priceCompare.sheet.columns.remark'),
                     row,
                   )}
-                  className="price-compare-row-remark"
-                  size="small"
-                  variant="borderless"
                   disabled={collabFieldsReadOnly}
-                  maxLength={255}
-                  defaultValue={row.row.remark ?? ''}
-                  onBlur={(event) =>
-                    patchRow(row.rowId, {
-                      remark: event.target.value || undefined,
-                    })
-                  }
-                  onPressEnter={(event) => {
-                    patchRow(row.rowId, {
-                      remark:
-                        (event.target as HTMLInputElement).value || undefined,
-                    })
-                  }}
+                  onCommit={(remark) => patchRow(row.rowId, { remark })}
                 />
               ),
           },
         ]),
     {
+      key: 'category',
       title: t('priceCompare.sheet.columns.category'),
       dataIndex: 'category',
       width: widths.category,
       onHeaderCell: () => ({ title: t('priceCompare.sheet.columns.category') }),
       fixed: 'left',
       align: 'center',
+      className: 'price-compare-meta-col',
       render: (_, row) =>
         isSeparatorRow(row.row) ? null : (
           <span className="price-compare-category" title={row.row.category}>
@@ -745,11 +862,13 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
         ),
     },
     {
+      key: 'base',
       title: t('priceCompare.sheet.columns.variety'),
       dataIndex: 'base',
       width: widths.spec,
       onHeaderCell: () => ({ title: t('priceCompare.sheet.columns.variety') }),
       fixed: 'left',
+      className: 'price-compare-meta-col',
       render: (_, row) => {
         const current = row.row
         if (isSeparatorRow(current)) return null
@@ -798,7 +917,7 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
                 className={quantityLockClass}
                 disabled={selectDisabled}
                 status={outOfScope ? 'warning' : undefined}
-                style={{ width: widths.spec }}
+                style={{ width: '100%' }}
                 placeholder={t('priceCompare.sheet.selectProduct')}
                 /*
                  * 下拉不能与选择器同宽: 选择器宽度受「规格」列宽约束(60~160px 量级),
@@ -897,98 +1016,125 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
       const showStepMove = visibleBrandNames.length > 2
       return [
         {
+          key: `brand:${brand.name}`,
+          className: 'price-compare-brand-group-head price-compare-brand-end',
           title: (
             // 表头标题节点: 保留原有拖拽换序, 菜单本身复用共享列头基元
             // (隐藏该列 / 移到最前 / 3+ 品牌时左移右移 / 移到最后)。
-            <ColumnHeaderMenu
-              ariaLabel={t('priceCompare.sheet.contextMenu.brandLabel', {
-                brand: brand.name,
-              })}
-              columnTitle={brand.name}
-              isFirst={brand.name === visibleBrandNames[0]}
-              isLast={brand.name === visibleBrandNames.at(-1)}
-              onHide={() => ctx.onToggleBrand(brand.name, false)}
-              onMoveFirst={() =>
-                onReorderBrands(
-                  brandIndex,
-                  brands.findIndex(
-                    (item) => item.name === visibleBrandNames[0],
-                  ),
-                )
-              }
-              onMoveLeft={
-                showStepMove
-                  ? () => {
-                      if (!prevVisibleBrand) return
-                      const targetIndex = brands.findIndex(
-                        (item) => item.name === prevVisibleBrand,
-                      )
-                      if (targetIndex >= 0) {
-                        onReorderBrands(brandIndex, targetIndex)
+            // 运费角标放为同级节点，保持 `.column-header-menu-trigger > .price-compare-brand-name` 结构与纯品牌名文本不变。
+            <span className="price-compare-brand-head">
+              <ColumnHeaderMenu
+                ariaLabel={t('priceCompare.sheet.contextMenu.brandLabel', {
+                  brand: brand.name,
+                })}
+                columnTitle={brand.name}
+                isFirst={brand.name === visibleBrandNames[0]}
+                isLast={brand.name === visibleBrandNames.at(-1)}
+                onHide={() => ctx.onToggleBrand(brand.name, false)}
+                onMoveFirst={() =>
+                  onReorderBrands(
+                    brandIndex,
+                    brands.findIndex(
+                      (item) => item.name === visibleBrandNames[0],
+                    ),
+                  )
+                }
+                onMoveLeft={
+                  showStepMove
+                    ? () => {
+                        if (!prevVisibleBrand) return
+                        const targetIndex = brands.findIndex(
+                          (item) => item.name === prevVisibleBrand,
+                        )
+                        if (targetIndex >= 0) {
+                          onReorderBrands(brandIndex, targetIndex)
+                        }
                       }
-                    }
-                  : undefined
-              }
-              onMoveRight={
-                showStepMove
-                  ? () => {
-                      if (!nextVisibleBrand) return
-                      const targetIndex = brands.findIndex(
-                        (item) => item.name === nextVisibleBrand,
-                      )
-                      if (targetIndex >= 0) {
-                        onReorderBrands(brandIndex, targetIndex)
+                    : undefined
+                }
+                onMoveRight={
+                  showStepMove
+                    ? () => {
+                        if (!nextVisibleBrand) return
+                        const targetIndex = brands.findIndex(
+                          (item) => item.name === nextVisibleBrand,
+                        )
+                        if (targetIndex >= 0) {
+                          onReorderBrands(brandIndex, targetIndex)
+                        }
                       }
-                    }
-                  : undefined
-              }
-              onMoveLast={() =>
-                onReorderBrands(
-                  brandIndex,
-                  brands.findIndex(
-                    (item) =>
-                      item.name ===
-                      visibleBrandNames[visibleBrandNames.length - 1],
-                  ),
-                )
-              }
-            >
-              <span
-                className="price-compare-brand-name price-compare-drag"
-                draggable
-                title={t('priceCompare.sheet.dragBrand')}
-                onDragStart={(event) => {
-                  event.dataTransfer.effectAllowed = 'move'
-                  event.dataTransfer.setData('text/plain', String(brandIndex))
-                }}
-                onDragOver={(event) => event.preventDefault()}
-                onDrop={(event) => {
-                  event.preventDefault()
-                  const from = Number(event.dataTransfer.getData('text/plain'))
-                  if (!Number.isNaN(from)) onReorderBrands(from, brandIndex)
-                }}
+                    : undefined
+                }
+                onMoveLast={() =>
+                  onReorderBrands(
+                    brandIndex,
+                    brands.findIndex(
+                      (item) =>
+                        item.name ===
+                        visibleBrandNames[visibleBrandNames.length - 1],
+                    ),
+                  )
+                }
               >
-                {brand.name}
-              </span>
-            </ColumnHeaderMenu>
+                <span
+                  className="price-compare-brand-name price-compare-drag"
+                  draggable
+                  title={t('priceCompare.sheet.dragBrand')}
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = 'move'
+                    event.dataTransfer.setData('text/plain', String(brandIndex))
+                  }}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={(event) => {
+                    event.preventDefault()
+                    const from = Number(
+                      event.dataTransfer.getData('text/plain'),
+                    )
+                    if (!Number.isNaN(from)) onReorderBrands(from, brandIndex)
+                  }}
+                >
+                  {brand.name}
+                </span>
+              </ColumnHeaderMenu>
+              {Number.isFinite(brand.freight) && brand.freight > 0 ? (
+                <Tooltip
+                  title={t('priceCompare.sheet.brandFreightTooltip', {
+                    freight: brand.freight,
+                  })}
+                >
+                  <span
+                    className="price-compare-brand-freight"
+                    role="img"
+                    aria-label={t('priceCompare.sheet.brandFreightTooltip', {
+                      freight: brand.freight,
+                    })}
+                  >
+                    {t('priceCompare.sheet.brandFreightTag', {
+                      freight: brand.freight,
+                    })}
+                  </span>
+                </Tooltip>
+              ) : null}
+            </span>
           ),
           children: [
             cellOf(
               t('priceCompare.sheet.columns.net'),
               widths.net,
               (_, row) => {
-                const resolved = isCategoryEnabled(brand, row.row.category)
-                  ? netPriceWithFallback(
-                      data,
-                      refDate,
-                      refPeriod,
-                      brand.name,
-                      row.row,
-                      lengthPremiums,
-                      allowHrb400eFallback,
-                      lengthPremium,
-                    )
-                  : { value: undefined, fallback: false }
+                if (!isCategoryEnabled(brand, row.row.category)) {
+                  return renderCategoryNaCell()
+                }
+                const resolved = netPriceWithFallback(
+                  data,
+                  refDate,
+                  refPeriod,
+                  brand.name,
+                  row.row,
+                  lengthPremiums,
+                  allowHrb400eFallback,
+                  lengthPremium,
+                )
                 const price = resolved.value
                 return price === undefined ? null : (
                   <div
@@ -1013,17 +1159,28 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
                   </div>
                 )
               },
+              { key: `${brand.name}:net` },
             ),
             cellOf(
               t('priceCompare.sheet.columns.spot'),
               widths.spot,
               (_, row) => {
                 const current = row.row
-                const spot = getSpot(brand.name, current.id)
                 const isFirst =
                   attachSpotRef &&
                   brandIndex === 0 &&
                   current.id === rows[0]?.id
+                if (!isCategoryEnabled(brand, current.category)) {
+                  const naNode = renderCategoryNaCell(
+                    `${brand.name}:${current.id}`,
+                  )
+                  return isFirst ? (
+                    <span ref={ctx.spotRef}>{naNode}</span>
+                  ) : (
+                    naNode
+                  )
+                }
+                const spot = getSpot(brand.name, current.id)
                 const spotInput = getInput(brand.name, current.id)
                 // 代取来源的唯一判据出口（导入写入、重开回显）；手工改价已禁止，
                 // 因此不再有"会话内行级开关"这条来源（见 core.resolveSpotSourceMaterial）。
@@ -1039,7 +1196,7 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
                 /*
                  * 现货价只读：唯一来源是**供应商价格表实时派生**，格子里不接受任何
                  * 手工输入（默认禁止手动改价，无例外）。`data-spot` 保留在原位置，
-                 * 供 e2e 与测试按「品牌:行」定位；空格子显示「—」。
+                 * 供 e2e 与测试按「品牌:行」定位；空格子保持空白。
                  *
                  * 悬停提示 = 价格 ｜ 供应商 ｜ 该价最后修改时间：实时派生后价格不再是
                  * "我导入时的快照"，用户必须能判断这个价是供应商什么时候报的。
@@ -1079,53 +1236,64 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
                   spotNode
                 )
               },
+              { key: `${brand.name}:spot` },
             ),
             cellOf(
               t('priceCompare.sheet.columns.diff'),
               widths.diff,
               (_, row) => {
-                const price = isCategoryEnabled(brand, row.row.category)
-                  ? netPriceWithFallback(
-                      data,
-                      refDate,
-                      refPeriod,
-                      brand.name,
-                      row.row,
-                      lengthPremiums,
-                      allowHrb400eFallback,
-                      lengthPremium,
-                    ).value
-                  : undefined
+                if (!isCategoryEnabled(brand, row.row.category)) {
+                  return renderCategoryNaCell()
+                }
+                const price = netPriceWithFallback(
+                  data,
+                  refDate,
+                  refPeriod,
+                  brand.name,
+                  row.row,
+                  lengthPremiums,
+                  allowHrb400eFallback,
+                  lengthPremium,
+                ).value
                 const spot = getSpot(brand.name, row.row.id)
                 if (price === undefined || spot === undefined) {
                   return null
                 }
                 const diff = price - spot - brand.freight
+                const signedDiff = formatSignedDiff(diff)
                 const cls =
                   diff > 0 ? 'is-pos' : diff < 0 ? 'is-neg' : 'is-zero'
                 const best = bestOf(row)
+                const summary =
+                  diff >= 0
+                    ? t('priceCompare.sheet.spotBetter')
+                    : t('priceCompare.sheet.netBetter')
+                const diffTooltip = t('priceCompare.sheet.diffFormulaTooltip', {
+                  net: price,
+                  spot,
+                  freight: brand.freight,
+                  diff: signedDiff,
+                  summary,
+                })
                 return (
-                  <Tooltip
-                    title={
-                      diff >= 0
-                        ? t('priceCompare.sheet.spotBetter')
-                        : t('priceCompare.sheet.netBetter')
-                    }
-                  >
+                  <Tooltip title={diffTooltip}>
                     <span
                       className={`price-compare-diff ${cls}${best.has(brand.name) ? ' is-best' : ''}${isDimmed(row, brand.name) ? ' price-compare-dim' : ''}`}
                     >
-                      {diff > 0 ? '+' : ''}
-                      {diff}
+                      {signedDiff}
                     </span>
                   </Tooltip>
                 )
               },
+              { key: `${brand.name}:diff` },
             ),
             cellOf(
               t('priceCompare.sheet.columns.supplierShort'),
               widths.supplier,
               (_, row) => {
+                if (!isCategoryEnabled(brand, row.row.category)) {
+                  return renderCategoryNaCell()
+                }
                 /*
                  * 供应商只读：与现货价同源（供应商价格表实时派生），格子里不提供下拉。
                  *
@@ -1145,27 +1313,14 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
                   </span>
                 )
               },
+              {
+                key: `${brand.name}:supplier`,
+                className: 'price-compare-brand-end',
+              },
             ),
           ],
         },
       ]
     }),
-    {
-      /*
-       * 填充列 —— **有意保留, 不是残留**(审查报告 P2-8 说的「409px 空表头 + 空单元格」即此列,
-       * 实测宽 409px)。作用: 宽窗口下吸收表格右侧的剩余宽度, 不让最后一个品牌组被拉伸变形。
-       *
-       * 为什么不直接去掉: 窄窗口时它的宽度本就是 0 看不出来; 一旦窗口拉宽而没有这一列,
-       * 品牌列(网价/现货/差价/简称)会各自变宽, 列对齐关系随窗口大小漂移。
-       *
-       * 已知代价: 表头与单元格都是空白, 读屏表格导航会经过一个无名单元格。不用 `aria-hidden`
-       * 隐藏它 —— 那会让 rc-table 的列对齐计算与实际渲染脱节; 保持空文本即可, 空单元格
-       * 不会打断读屏的表格导航。
-       */
-      key: '__filler__',
-      title: '',
-      align: 'left',
-      render: () => null,
-    },
   ]
 }

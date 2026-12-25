@@ -32,6 +32,8 @@ export interface TonCellProps {
   onTonChange: (value: number | undefined, warnPositive: boolean) => void
   /** 在同一吨位列内移动焦点; 返回 false 表示已到边界。 */
   onMoveFocus: (delta: number) => boolean
+  /** 末行输入有效正吨位按回车且下方无其它可聚焦行时触发（用于自动新增一行）。 */
+  onEnterAtEnd?: () => void
 }
 
 /** 吨位输入的可访问名: 列名 + 该行的商品文案(空行给占位说明)。 */
@@ -81,6 +83,7 @@ export function TonCell({
   lockedClassName,
   onTonChange,
   onMoveFocus,
+  onEnterAtEnd,
 }: TonCellProps) {
   const { t } = useTranslation()
   /** 单据不可编辑或该行已锁定: 吨位输入只读(与规格同一锁定口径)。 */
@@ -121,20 +124,24 @@ export function TonCell({
    * <p>曾经回车路径写死 `warnPositive: false`，等于跳过校验：回车能把 -3 提交上去，
    * 而失焦又会拦下来 —— 同一个值两条路径两种结果。校验必须只在这里做一次。</p>
    *
-   * @returns 是否合法：非法值已还原显示并通知列层，调用方不应移动焦点。
+   * @returns `valid` 是否合法；`hasPositiveValue` 是否提交了有效正吨位（空串不算）。
    */
-  const commitTonInput = (raw: string): boolean => {
+  const commitTonInput = (
+    raw: string,
+  ): { valid: boolean; hasPositiveValue: boolean } => {
     const parsed = parseTonInput(raw)
     // 先收掉草稿：无论提交成功还是回滚，显示值都回到 row.ton（或空），
     // 不让用户敲的临时串（尤其 "-3"）粘在格子里。
     setDraft(null)
+    const hasPositiveValue =
+      !parsed.warnPositive && parsed.value !== undefined && parsed.value > 0
     const last = lastCommittedRef.current
     if (
       last &&
       last.value === parsed.value &&
       last.warnPositive === parsed.warnPositive
     ) {
-      return !parsed.warnPositive
+      return { valid: !parsed.warnPositive, hasPositiveValue }
     }
     lastCommittedRef.current = {
       value: parsed.value,
@@ -142,12 +149,14 @@ export function TonCell({
     }
     if (parsed.warnPositive) {
       onTonChange(undefined, true)
-      return false
+      return { valid: false, hasPositiveValue: false }
     }
     // 幂等：值没变就不写回，避免失焦重复提交触发重复保存 / 重复历史。
-    if (parsed.value === row.ton) return true
+    if (parsed.value === row.ton) {
+      return { valid: true, hasPositiveValue }
+    }
     onTonChange(parsed.value, false)
-    return true
+    return { valid: true, hasPositiveValue }
   }
 
   const tonInput = (
@@ -174,12 +183,15 @@ export function TonCell({
         commitTonInput(event.target.value)
       }}
       onPressEnter={(event) => {
-        const valid = commitTonInput((event.target as HTMLInputElement).value)
+        const result = commitTonInput((event.target as HTMLInputElement).value)
         // 非法值：显示值已还原，焦点必须停在本格（与供应商报价表一致），不把用户推到下一行。
-        if (!valid) return
-        // 合法值：回车 = 提交并下移一行；列尾返回 false 时焦点留在本格。
+        if (!result.valid) return
+        // 合法值：回车 = 提交并下移一行；列尾且有有效正吨位时通知外层自动追加新行。
         // key 不再包含 row.ton，本格不会被重挂载，焦点不会掉到 body。
-        onMoveFocus(1)
+        const moved = onMoveFocus(1)
+        if (!moved && result.hasPositiveValue) {
+          onEnterAtEnd?.()
+        }
       }}
       onKeyDown={(event) => {
         if (event.key !== 'Tab') return

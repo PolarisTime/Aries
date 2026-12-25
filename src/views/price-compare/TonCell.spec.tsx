@@ -90,6 +90,7 @@ describe('TonCell 报单吨位输入', () => {
           lockedClassName: merged.lockedClassName,
           onTonChange: merged.onTonChange,
           onMoveFocus: merged.onMoveFocus,
+          onEnterAtEnd: merged.onEnterAtEnd,
         }),
       )
     })
@@ -491,5 +492,65 @@ describe('TonCell 报单吨位输入', () => {
     expect(props.onTonChange).toHaveBeenCalledWith(8, false)
     expect(document.activeElement).toBe(nextInput)
     nextInput.remove()
+  })
+
+  it('末行提交有效正吨位按回车且下方无下一行时触发 onEnterAtEnd；空串/非法值或已下移时不触发', () => {
+    const pressEnter = (el: HTMLInputElement) => {
+      el.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+      el.dispatchEvent(
+        new KeyboardEvent('keyup', {
+          key: 'Enter',
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+    }
+    const onEnterAtEnd = vi.fn()
+    render({
+      row: { ...baseRow, ton: undefined },
+      onMoveFocus: vi.fn(() => false),
+      onEnterAtEnd,
+    })
+    const input = tonInput() as HTMLInputElement
+
+    // 空串回车：合法但无有效吨位，不自动新增行
+    act(() => {
+      typeTon(input, '')
+      pressEnter(input)
+    })
+    expect(onEnterAtEnd).not.toHaveBeenCalled()
+
+    // 非法值回车：不触发 onEnterAtEnd
+    act(() => {
+      typeTon(input, '-5')
+      pressEnter(input)
+    })
+    expect(onEnterAtEnd).not.toHaveBeenCalled()
+
+    // 有效正吨位回车且位于列尾：触发 onEnterAtEnd
+    act(() => {
+      typeTon(input, '12.5')
+      pressEnter(input)
+    })
+    expect(onEnterAtEnd).toHaveBeenCalledTimes(1)
+
+    // 若不是列尾（onMoveFocus 返回 true），不触发 onEnterAtEnd
+    const onEnterNotAtEnd = vi.fn()
+    render({
+      onMoveFocus: vi.fn(() => true),
+      onEnterAtEnd: onEnterNotAtEnd,
+    })
+    const input2 = tonInput() as HTMLInputElement
+    act(() => {
+      typeTon(input2, '9')
+      pressEnter(input2)
+    })
+    expect(onEnterNotAtEnd).not.toHaveBeenCalled()
   })
 })

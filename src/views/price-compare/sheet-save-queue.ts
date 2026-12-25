@@ -37,12 +37,14 @@ export async function runSerializedTask(
   }
   inflight.add(key)
   try {
-    await task()
+    // 循环排空 pending 补跑：确保外层 await（如 flushPendingSaves / 释放编辑锁前收尾）
+    // 真正等待所有排队的补跑保存全部落库后才返回。
+    do {
+      pending.delete(key)
+      await task()
+    } while (pending.has(key))
   } finally {
     inflight.delete(key)
-    if (pending.delete(key)) {
-      void runSerializedTask(inflight, pending, key, task)
-    }
   }
 }
 

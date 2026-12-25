@@ -2,27 +2,38 @@ import { describe, expect, it } from 'vitest'
 import type { BrandLowestQuote } from '@/api/market/supplier-price-lists'
 import {
   applyRowLock,
+  buildBestPurchaseGroups,
   buildVarietyOptions,
   canonicalCategory,
   categoriesOf,
+  cloneRow,
+  cloneSheetRows,
   dataKeyOf,
   deriveSheetPricing,
   filterVarieties,
+  formatBestPurchaseList,
+  formatSignedAmount,
+  formatSignedDiff,
+  formatTonTotal,
+  isCategoryEnabled,
   isSeparatorRow,
   LOCK_REASON_KEYS,
   makeRow,
   makeSeparatorRow,
   matchesToData,
   mergePriceData,
+  mergeScopedPriceData,
   moveItem,
   netPrice,
   netPriceWithFallback,
   pickBestDiffBrands,
+  priceDataScopeKey,
   resolveLock,
   SHEET_COLUMN_WIDTH,
   SHEET_WIDTH_BASE_FONT_SIZE,
   scaleSheetColumnWidth,
   sheetColumnWidths,
+  summarizeBrands,
   TON_INPUT_WIDTH_EM,
   varietyKeyOf,
   withStoredVarieties,
@@ -1123,5 +1134,315 @@ describe('withStoredVarieties：已保存的规格必须有 label', () => {
       option.label.startsWith('HRB400E '),
     )
     expect(allowedHrb400e[0]?.disabled).toBeUndefined()
+  })
+})
+
+describe('isCategoryEnabled 与 deriveSheetPricing 缺价口径一致', () => {
+  it('isCategoryEnabled 支持缺省全启用与 直条/螺纹钢 同义归一', () => {
+    expect(isCategoryEnabled({ categories: undefined }, '螺纹钢')).toBe(true)
+    expect(isCategoryEnabled({ categories: [] }, '盘螺')).toBe(true)
+    expect(isCategoryEnabled({ categories: ['螺纹钢'] }, '直条')).toBe(true)
+    expect(isCategoryEnabled({ categories: ['直条'] }, '螺纹钢')).toBe(true)
+    expect(isCategoryEnabled({ categories: ['盘螺'] }, '螺纹钢')).toBe(false)
+  })
+
+  it('deriveSheetPricing 跳过品牌未启用类别，且按 allowHrb400eFallback 走 netPriceWithFallback', () => {
+    const fallbackOnlyData: PriceData = {
+      '2026-09-10': {
+        '9:30 上午': {
+          中天: {
+            '螺纹钢|HRB400E': { '12': 3320 },
+          },
+          沙钢: {
+            '螺纹钢|HRB400E': { '12': 3350 },
+          },
+        },
+      },
+    }
+    const hrb400Row: PriceRow = { ...row12, id: 'h1', material: 'HRB400' }
+    const sheet: PriceSheet = {
+      id: 's1',
+      name: 's',
+      projectId: '',
+      projectName: '',
+      orderDate: '2026-09-09',
+      refDate: '2026-09-10',
+      refPeriod: '9:30 上午',
+      lengthPremium: 30,
+      status: 'QUOTING',
+      rows: [hrb400Row, makeSeparatorRow()],
+      inputs: {},
+    }
+    const testBrands: Brand[] = [
+      { name: '中天', freight: 0, categories: ['螺纹钢'] },
+      // 沙钢未启用螺纹钢：即使行情表里有网价，表格渲染为斜纹占位，也不应计入缺价
+      { name: '沙钢', freight: 0, categories: ['盘螺'] },
+    ]
+
+    // 关闭代取时，HRB400 无直接网价 → 0 缺价
+    const strict = deriveSheetPricing(sheet, [], {
+      allowHrb400eFallback: false,
+      brands: testBrands,
+      data: fallbackOnlyData,
+    })
+    expect(strict.missingCount).toBe(0)
+
+    // 打开代取时，中天按 HRB400E 兜底网价有值但缺现货 → 1 缺价；沙钢未启用螺纹钢不计缺价
+    const withFallback = deriveSheetPricing(sheet, [], {
+      allowHrb400eFallback: true,
+      brands: testBrands,
+      data: fallbackOnlyData,
+    })
+    expect(withFallback.missingCount).toBe(1)
+  })
+})
+
+describe('cloneRow / cloneSheetRows / 格式化工具', () => {
+  it('cloneRow 与 cloneSheetRows 保留规格、吨位、备注与隔断行，生成新 id 并重置行锁', () => {
+    const lockedProduct: PriceRow = {
+      ...row12,
+      ton: 20,
+      remark: '急单',
+      locked: true,
+    }
+    const sep = makeSeparatorRow()
+    const copiedSingle = cloneRow(lockedProduct)
+    expect(copiedSingle.id).not.toBe(lockedProduct.id)
+    expect(copiedSingle.ton).toBe(20)
+    expect(copiedSingle.remark).toBe('急单')
+    expect(copiedSingle.locked).toBeUndefined()
+
+    const clonedAll = cloneSheetRows([lockedProduct, sep])
+    expect(clonedAll).toHaveLength(2)
+    expect(new Set(clonedAll.map((r) => r.id)).size).toBe(2)
+    expect(clonedAll[0]?.id).not.toBe(lockedProduct.id)
+    expect(clonedAll[0]?.remark).toBe('急单')
+    expect(clonedAll[0]?.locked).toBeUndefined()
+    expect(isSeparatorRow(clonedAll[1])).toBe(true)
+
+    expect(cloneSheetRows([])).toHaveLength(1)
+  })
+
+  it('formatTonTotal / formatSignedDiff / formatSignedAmount 消除浮点误差', () => {
+    expect(
+      formatTonTotal([
+        { ton: 0.1 },
+        { ton: 0.2 },
+        { rowType: 'SEPARATOR', ton: 99 },
+      ]),
+    ).toBe('0.3')
+    expect(formatSignedDiff(50)).toBe('+50')
+    expect(formatSignedDiff(-12.345, 1)).toBe('-12.3')
+    expect(formatSignedDiff(-0)).toBe('0')
+    expect(formatSignedAmount(12500.5)).toBe('+12,500.5')
+    expect(formatSignedAmount(-800)).toBe('-800')
+    expect(formatSignedAmount(0)).toBe('0')
+  })
+})
+
+describe('summarizeBrands 与 buildBestPurchaseGroups / formatBestPurchaseList', () => {
+  const pricingData: PriceData = {
+    '2026-09-10': {
+      '9:30 上午': {
+        中天: { '螺纹钢|HRB400E': { '12': 3400, '16': 3380 } },
+        沙钢: { '螺纹钢|HRB400E': { '12': 3400, '16': 3380 } },
+      },
+    },
+  }
+  const r1: PriceRow = {
+    id: 'r1',
+    category: '螺纹钢',
+    material: 'HRB400E',
+    spec: 12,
+    length: '9米',
+    ton: 10,
+  }
+  const r2: PriceRow = {
+    id: 'r2',
+    category: '螺纹钢',
+    material: 'HRB400E',
+    spec: 16,
+    length: '9米',
+    ton: 30,
+  }
+  const testBrands: Brand[] = [
+    { name: '中天', freight: 30 },
+    { name: '沙钢', freight: 20 },
+  ]
+  const inputs: Record<
+    string,
+    { spot?: number; supplierShortName?: string; supplierName?: string }
+  > = {
+    // 中天 r1: 3400 - 3320 - 30 = +50 (10t -> +500)
+    '中天:r1': { spot: 3320, supplierShortName: '华东钢贸' },
+    // 中天 r2: 3380 - 3260 - 30 = +90 (30t -> +2700), 加权均差 = 3200/40 = +80
+    '中天:r2': { spot: 3260, supplierShortName: '华东钢贸' },
+    // 沙钢 r1: 3400 - 3330 - 20 = +50 (与中天并列最优); r2 缺现货（覆盖 1/2）
+    '沙钢:r1': { spot: 3330, supplierName: '沙钢直销' },
+  }
+
+  it('summarizeBrands 计算加权均差、总差价金额与覆盖率（隔断与空白行不污染分母）', () => {
+    const summaries = summarizeBrands({
+      rows: [r1, makeSeparatorRow(), r2, makeRow()],
+      brands: testBrands,
+      data: pricingData,
+      refDate: '2026-09-10',
+      refPeriod: '9:30 上午',
+      lengthPremiums: {},
+      lengthPremium: 0,
+      allowHrb400eFallback: false,
+      getInput: (brand, rowId) => inputs[`${brand}:${rowId}`],
+    })
+    expect(summaries.get('中天')).toEqual({
+      brandName: '中天',
+      totalProductRows: 2,
+      coveredRows: 2,
+      coveredTon: 40,
+      totalDiffAmount: 3200,
+      weightedAvgDiff: 80,
+      isTonWeighted: true,
+    })
+    expect(summaries.get('沙钢')).toEqual({
+      brandName: '沙钢',
+      totalProductRows: 2,
+      coveredRows: 1,
+      coveredTon: 10,
+      totalDiffAmount: 500,
+      weightedAvgDiff: 50,
+      isTonWeighted: true,
+    })
+
+    // 未填吨位时回退算术平均，不输出误导性的总金额
+    const noTon = summarizeBrands({
+      rows: [
+        { ...r1, ton: undefined },
+        { ...r2, ton: undefined },
+      ],
+      brands: [testBrands[0]],
+      data: pricingData,
+      refDate: '2026-09-10',
+      refPeriod: '9:30 上午',
+      lengthPremiums: {},
+      lengthPremium: 0,
+      allowHrb400eFallback: false,
+      getInput: (brand, rowId) => inputs[`${brand}:${rowId}`],
+    })
+    expect(noTon.get('中天')).toMatchObject({
+      coveredRows: 2,
+      totalDiffAmount: undefined,
+      weightedAvgDiff: 70,
+      isTonWeighted: false,
+    })
+  })
+
+  it('buildBestPurchaseGroups 按品牌+供应商归组并记录并列品牌，formatBestPurchaseList 输出清晰清单', () => {
+    const groups = buildBestPurchaseGroups({
+      rows: [r1, r2],
+      brands: testBrands,
+      data: pricingData,
+      refDate: '2026-09-10',
+      refPeriod: '9:30 上午',
+      lengthPremiums: {},
+      lengthPremium: 0,
+      allowHrb400eFallback: false,
+      getInput: (brand, rowId) => inputs[`${brand}:${rowId}`],
+      unspecifiedSupplierLabel: '未指定供应商',
+    })
+    expect(groups).toHaveLength(1)
+    expect(groups[0]?.brandName).toBe('中天')
+    expect(groups[0]?.supplierName).toBe('华东钢贸')
+    expect(groups[0]?.totalTon).toBe(40)
+    expect(groups[0]?.entries[0]?.tiedBrands).toEqual(['沙钢'])
+    expect(groups[0]?.entries[1]?.tiedBrands).toEqual([])
+
+    const text = formatBestPurchaseList(groups, {
+      header: '【项目A · 批次 1】最优采购清单',
+      refSuffix: '（参照 2026-09-10 9:30 上午）',
+      formatRow: (entry, productText) =>
+        `  - ${productText} × ${entry.row.ton}吨｜现货 ${entry.spot}｜差价 ${formatSignedDiff(entry.diff)}${entry.tiedBrands.length ? `（并列：${entry.tiedBrands.join(' / ')}）` : ''}`,
+      formatGroupSubtotal: (ton) => `  小计：${ton} 吨`,
+      formatTotal: (count, ton) => `合计：${ton} 吨（共 ${count} 项）`,
+    })
+    expect(text).toContain('■ 中天（华东钢贸）')
+    expect(text).toContain(
+      '螺纹钢 HRB400E 12 9米 × 10吨｜现货 3320｜差价 +50（并列：沙钢）',
+    )
+    expect(text).toContain('小计：40 吨')
+    expect(text).toContain('合计：40 吨（共 2 项）')
+  })
+})
+
+describe('priceDataScopeKey / mergeScopedPriceData（B8 跨地区/跨数据源分桶隔离）', () => {
+  it('同日同时段不同地区或不同数据源严格隔离，互不串用网价', () => {
+    const hzPatch = matchesToData([
+      {
+        brand: '中天',
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: '12',
+        status: '匹配',
+        quoteDate: '2026-12-25',
+        period: '上午',
+        basePrice: 3320,
+      },
+    ])
+    const shPatch = matchesToData([
+      {
+        brand: '中天',
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: '12',
+        status: '匹配',
+        quoteDate: '2026-12-25',
+        period: '上午',
+        basePrice: 3450,
+      },
+    ])
+    const sxPatch = matchesToData([
+      {
+        brand: '基准价',
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: '12',
+        status: '匹配',
+        quoteDate: '2026-12-25',
+        period: '上午',
+        basePrice: 3380,
+      },
+    ])
+    let scoped = mergeScopedPriceData(
+      {},
+      { quoteSource: 'MYSTEEL', quoteRegion: '杭州' },
+      hzPatch,
+    )
+    scoped = mergeScopedPriceData(
+      scoped,
+      { quoteSource: 'MYSTEEL', quoteRegion: '上海' },
+      shPatch,
+    )
+    scoped = mergeScopedPriceData(
+      scoped,
+      { quoteSource: 'STEELX', quoteRegion: '杭州' },
+      sxPatch,
+    )
+
+    expect(
+      scoped[
+        priceDataScopeKey({ quoteSource: 'MYSTEEL', quoteRegion: '杭州' })
+      ]?.['2026-12-25']?.上午?.中天?.['螺纹钢|HRB400E']?.['12'],
+    ).toBe(3320)
+    expect(
+      scoped[
+        priceDataScopeKey({ quoteSource: 'MYSTEEL', quoteRegion: '上海' })
+      ]?.['2026-12-25']?.上午?.中天?.['螺纹钢|HRB400E']?.['12'],
+    ).toBe(3450)
+    expect(
+      scoped[
+        priceDataScopeKey({ quoteSource: 'STEELX', quoteRegion: '杭州' })
+      ]?.['2026-12-25']?.上午?.基准价?.['螺纹钢|HRB400E']?.['12'],
+    ).toBe(3380)
+    expect(
+      scoped[priceDataScopeKey({ quoteSource: 'STEELX', quoteRegion: '上海' })],
+    ).toBeUndefined()
   })
 })

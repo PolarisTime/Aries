@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react'
-import { makeRow, makeSeparatorRow, moveItem } from './core'
+import { cloneRow, makeRow, makeSeparatorRow, moveItem } from './core'
 import type { Brand, PriceRow, PriceSheet } from './types'
 
 interface SheetRowOperationsParams {
@@ -35,7 +35,7 @@ function withoutRowInputs(
  * 报单比价的整行增删与排序操作。
  *
  * <p>从 SheetPanel 里抽出来有两个原因: 一是这个超长组件不能再继续膨胀(react-doctor 的
- * `no-giant-component`), 二是「删除所选行」「拖拽重排」「右键菜单的上移/下移/插入/删除」
+ * `no-giant-component`), 二是「删除所选行」「拖拽重排」「右键菜单的上移/下移/插入/复制/删除」
  * 必须共用同一份 rows 与 inputs 清理口径, 避免两套实现慢慢漂移。</p>
  */
 export function useSheetRowOperations({
@@ -103,6 +103,18 @@ export function useSheetRowOperations({
       return next
     })
 
+  /** 复制指定行并紧插在下方（保留商品规格、吨位与备注，重置行级锁定）。 */
+  const duplicateRow = (rowId: string) =>
+    setRows((list) => {
+      const index = list.findIndex((row) => row.id === rowId)
+      if (index < 0) return list
+      const usedIds = new Set(list.map((row) => row.id))
+      const copy = cloneRow(list[index], usedIds)
+      const next = [...list]
+      next.splice(index + 1, 0, copy)
+      return next
+    })
+
   /** 删除单行: 与「删除所选行」同一口径, 连带清理该行各品牌的现货/供应商输入。 */
   const deleteRow = (rowId: string) => {
     setRows((list) => list.filter((row) => row.id !== rowId))
@@ -117,6 +129,7 @@ export function useSheetRowOperations({
     addSeparator,
     moveRow,
     insertRowAt,
+    duplicateRow,
     deleteRow,
   }
 }
