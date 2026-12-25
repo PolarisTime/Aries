@@ -844,14 +844,14 @@
 .module-detail-card--items .module-detail-table .ant-table-thead > tr > th {
   padding: var(--space-xs) var(--space-sm) !important;
   border: none !important;
-  border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0) !important;
-  background: var(--ant-color-fill-quaternary, #fafafa) !important;
-  color: var(--ant-color-text-secondary, rgb(0 0 0 / 65%)) !important;
-  font-size: var(--app-font-size-xs);
+  border-bottom: 1px solid var(--theme-table-grid, #e3e7ee) !important;
+  background: var(--theme-table-header-bg) !important;
+  color: var(--theme-table-header-text, #2b3444) !important;
+  font-size: var(--app-font-size-sm, 12px);
   font-weight: 600;
 }
 
-/* 表头/单元格的默认居中来自 pages.css 的 !important，这里按列类型放开 */
+/* 表头/单元格的默认居中已从 pages.css 移出，这里按列类型保持文本左对齐 */
 .module-detail-card--items
   .module-detail-table
   .ant-table-thead
@@ -871,7 +871,7 @@
 .module-detail-card--items .module-detail-table .ant-table-tbody > tr > td {
   padding: var(--space-xs) var(--space-sm) !important;
   border: none !important;
-  border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0) !important;
+  border-bottom: 1px solid var(--theme-table-grid, #e3e7ee) !important;
   background: transparent !important;
 }
 
@@ -897,7 +897,7 @@
   .ant-table-tbody
   > tr.ant-table-row:hover
   > td {
-  background: var(--ant-color-fill-quaternary, #fafafa) !important;
+  background: var(--theme-table-row-hover, #f1f5fb) !important;
 }
 
 .module-detail-card--items
@@ -907,9 +907,9 @@
   > td {
   padding: var(--space-xs) var(--space-sm) !important;
   border: none !important;
-  border-top: 1px solid var(--ant-color-border-secondary, #f0f0f0) !important;
+  border-top: 1px solid var(--theme-table-grid, #e3e7ee) !important;
   border-bottom: none !important;
-  background: var(--ant-color-fill-quaternary, #fafafa) !important;
+  background: var(--theme-table-header-bg) !important;
   font-weight: 600;
 }
 

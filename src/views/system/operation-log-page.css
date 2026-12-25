@@ -14,14 +14,18 @@
   scrollbar-gutter: stable;
 }
 
-/* 白卡：工具栏自带左右内边距，因此这里不再叠一层 padding。 */
+/* 白卡：高度随内容自然伸展，由外层 .oplog-page 承担唯一纵向滚动，避免双滚动条。 */
 .oplog-panel {
+  flex: 0 0 auto;
   min-width: 0;
 }
 
-.oplog-panel-body {
+.surface-panel__body.oplog-panel-body {
+  flex: 0 0 auto;
   gap: var(--space-sm);
   padding: var(--space-sm) var(--space-md) var(--space-md);
+  overflow: visible;
+  scrollbar-gutter: auto;
 }
 
 /* ── 筛选条 ─────────────────────────────────────────────────────── */

@@ -90,38 +90,39 @@
   --app-editor-label-width: 8.5em;
   --app-border-radius: var(--ant-border-radius-lg, 8px);
 
-  --theme-primary: var(--ant-color-primary, #1677ff);
+  --theme-primary: var(--ant-color-primary, #0958d9);
   /*
-   * 正文级主色文字：`--theme-primary`(#1677ff) 对白底只有 4.1:1，低于 AA 4.5:1，
-   * 用作菜单选中项/页签激活标签/链接文字时不可读。这里用 antd 的同色系深一档
-   * 「active」档（#0958d9，白底 6.16:1）专供**文字**；背景、边框、焦点环继续用
-   * `--theme-primary`，保持视觉主色不变。这与 price-compare 页面既有的
-   * `--color-info-active` 修法同一口径，避免两套写法。
+   * 全站统一主色：浅色主色收口到 #0958d9（对白底与白字对底均为 6.16:1，满足 WCAG AA 4.5:1），
+   * 按钮、链接、页签、复选框、品牌徽标、头像共用同一主蓝，不再出现 #1677ff 与 #0958d9 双蓝打架。
    */
-  --theme-primary-text: var(--ant-color-primary-active, #0958d9);
-  /* 主按钮实心底（白字 ≥4.5:1）；见 layout-shell.css 末段说明 */
-  --btn-primary-bg: #0958d9;
+  --theme-primary-text: var(--ant-color-primary, #0958d9);
+  /* 主按钮实心底（白字 ≥4.5:1）；与 --theme-primary 同源，见 layout-shell.css 末段说明 */
+  --btn-primary-bg: var(--theme-primary, #0958d9);
   --btn-primary-bg-hover: #0d63d6;
   --btn-primary-bg-active: #003eb3;
-  --theme-primary-hover: var(--ant-color-primary-hover, #4096ff);
+  --theme-primary-hover: var(--ant-color-primary-hover, #0d63d6);
   --theme-primary-soft: var(--ant-color-primary-bg, #e6f4ff);
   --theme-primary-soft-strong: var(--ant-color-primary-bg-hover, #bae0ff);
-  --theme-primary-deep: var(--ant-color-primary-active, #0958d9);
+  --theme-primary-deep: var(--ant-color-primary-active, #003eb3);
   --theme-shell-bg: var(--ant-color-bg-layout, #f5f5f5);
   --theme-sider-surface: var(--ant-color-bg-container, #ffffff);
   --theme-sider-hover: var(--ant-color-fill-quaternary, #f5f5f5);
   --theme-sider-text: var(--ant-color-text, rgba(0, 0, 0, 0.88));
-  --theme-sider-muted: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+  --theme-sider-muted: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.72));
   --theme-header-bg: var(--ant-color-bg-container, #ffffff);
   --theme-header-text: var(--ant-color-text, rgba(0, 0, 0, 0.88));
-  --theme-header-muted: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+  --theme-header-muted: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.72));
   --theme-card-border: var(--ant-color-border-secondary, #f0f0f0);
   --theme-card-bg: var(--theme-surface);
   --theme-text: var(--text-primary);
   --text-primary: var(--ant-color-text, rgba(0, 0, 0, 0.88));
-  --text-secondary: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.7));
-  --text-placeholder: var(--ant-color-text-placeholder, rgba(0, 0, 0, 0.45));
-  --theme-table-header-bg: var(--ant-color-bg-container, #fafafa);
+  --text-secondary: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.72));
+  --text-placeholder: var(--ant-color-text-placeholder, rgba(0, 0, 0, 0.46));
+  /* 全局表格冷灰面板色系（与 supplier-price.css 统一）：表头、网格细线与行悬停保持清晰层级 */
+  --theme-table-header-bg: #f8fafc;
+  --theme-table-header-text: #2b3444;
+  --theme-table-grid: #e3e7ee;
+  --theme-table-row-hover: #f1f5fb;
   --theme-surface: var(--ant-color-bg-container, #ffffff);
   --theme-surface-elevated: var(--ant-color-bg-elevated, #ffffff);
   --theme-surface-hover: var(--ant-color-fill-quaternary, #f5f5f5);
@@ -134,7 +135,7 @@
    */
   --theme-overlay-surface: #ffffff;
   --theme-overlay-text: rgba(0, 0, 0, 0.88);
-  --theme-overlay-text-muted: rgba(0, 0, 0, 0.65);
+  --theme-overlay-text-muted: rgba(0, 0, 0, 0.72);
   --theme-border-subtle: var(--ant-color-border-secondary, #f0f0f0);
   --theme-border-light: var(--ant-color-border-secondary, #f0f0f0);
   --theme-shadow-sm: var(--ant-box-shadow, 0 1px 2px rgba(0, 0, 0, 0.03));
@@ -152,13 +153,12 @@
   --theme-disabled: var(--ant-color-text-disabled, rgba(0, 0, 0, 0.25));
   --theme-accent-bg: var(--ant-color-bg-container, #ffffff);
   --theme-accent-border: var(--ant-color-border-secondary, #f0f0f0);
-  --theme-text-muted: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+  --theme-text-muted: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.72));
   /*
-   * 三级/说明性文字：antd 默认 colorTextTertiary = 0.45 alpha，白底仅 3.36:1，低于 AA 4.5:1。
-   * 提到 0.65（白底 5.74:1）。与 antd-theme.ts 的 colorTextTertiary/Description 同源，
-   * 直接用本变量的组件（统计卡标题、分组标题、面包屑）随之达标。
+   * 三级/说明性文字：与二级文字（0.72）拉开视觉层次，同时 0.58 alpha 对白底约 5.33:1，
+   * 稳守 WCAG 1.4.3 AA（≥4.5:1），与 antd-theme.ts 的 colorTextTertiary/Description 同源。
    */
-  --theme-text-muted-light: var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.65));
+  --theme-text-muted-light: var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.58));
   /*
    * 状态标签文字色：对各自 filled 底色实测 ≥4.5:1（WCAG 1.4.3 AA）。
    * 不要改回 var(--ant-color-*-text)：antd 6 把该 token 映射到 base 色本身
@@ -203,43 +203,46 @@ a {
 }
 
 [data-theme="dark"] {
-  --theme-primary: #4f8eff;
-  /* 深色底上用更亮的一档文字主色保证对比度（#4f8eff 对 #1a1f25 约 4.3:1，偏紧） */
+  /* 深色统一实心主蓝：白字对 #1f6feb 达 4.63:1（AA），按钮/徽标/头像/复选框同源 */
+  --theme-primary: #1f6feb;
+  /* 深色底上用更亮的一档文字主色保证对比度（#85b3ff 对 #1a1f25 达 7.81:1） */
   --theme-primary-text: #85b3ff;
-  /* 深色主题主按钮：更亮一档才能让深底/白字同时达标 */
-  --btn-primary-bg: #1f6feb;
+  --btn-primary-bg: var(--theme-primary, #1f6feb);
   --btn-primary-bg-hover: #2f81f7;
   --btn-primary-bg-active: #1158c7;
-  --theme-primary-hover: #6ba3ff;
+  --theme-primary-hover: #2f81f7;
   --theme-primary-soft: #1e3a5f;
   --theme-primary-soft-strong: #2a4a6f;
-  --theme-primary-deep: #6ba3ff;
+  --theme-primary-deep: #85b3ff;
   --theme-shell-bg: #0f1419;
   --theme-sider-surface: #1a1f25;
   --theme-sider-hover: #252b33;
   --theme-sider-text: #e2e8f0;
-  --theme-sider-muted: #9aabbc;
+  --theme-sider-muted: #a8b6c7;
   --theme-header-bg: #1a1f25;
   --theme-header-text: #e2e8f0;
-  --theme-header-muted: #9aabbc;
+  --theme-header-muted: #a8b6c7;
   --theme-card-border: #2d3748;
   --theme-card-bg: var(--theme-surface);
   --theme-text: var(--text-primary);
   --text-primary: #e2e8f0;
-  --text-secondary: #a0aec0;
-  --text-placeholder: #8090a2;
-  --theme-table-header-bg: #1a1f25;
+  --text-secondary: #a8b6c7;
+  --text-placeholder: #6c7b8e;
+  --theme-table-header-bg: #1d222b;
+  --theme-table-header-text: #e2e8f0;
+  --theme-table-grid: #30363d;
+  --theme-table-row-hover: #222936;
   --theme-surface: #1a1f25;
   --theme-surface-elevated: rgba(26, 31, 37, 0.88);
   --theme-surface-hover: rgba(79, 142, 255, 0.12);
   /* 深色浮层气泡: 取不透明深面 + 浅色文字, 不能沿用 0.88 透明的 elevated(仍会透底) */
   --theme-overlay-surface: #1a1f25;
   --theme-overlay-text: #e2e8f0;
-  --theme-overlay-text-muted: #9aabbc;
+  --theme-overlay-text-muted: #a8b6c7;
   --theme-border-subtle: rgba(45, 55, 72, 0.92);
   --theme-border-light: rgba(45, 55, 72, 0.96);
-  --theme-shadow-sm: rgba(0, 0, 0, 0.2);
-  --theme-shadow-md: rgba(0, 0, 0, 0.3);
+  --theme-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.32);
+  --theme-shadow-md: 0 6px 16px rgba(0, 0, 0, 0.48);
   --theme-highlight-bg: #1a2744;
   --theme-highlight-border: #2a4a6f;
   --theme-skeleton-from: #252b33;
@@ -247,8 +250,8 @@ a {
   --theme-disabled: #7f8fa3;
   --theme-accent-bg: #1a2030;
   --theme-accent-border: #2d3748;
-  --theme-text-muted: #a0aec0;
-  --theme-text-muted-light: #8494a8;
+  --theme-text-muted: #a8b6c7;
+  --theme-text-muted-light: #8896a8;
   /* 深色主题：底色为深色，标签文字反向提亮（与 antd-theme.ts 的暗色映射一致） */
   --status-tag-gold-text: #ffc53d;
   --status-tag-green-text: #73d13d;

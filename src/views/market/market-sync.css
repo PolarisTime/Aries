@@ -128,7 +128,7 @@
   font-weight: 600;
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
-  color: var(--theme-text-primary);
+  color: var(--text-primary);
 }
 
 .market-sync-metric.is-danger .market-sync-metric-value {
@@ -228,7 +228,7 @@
 .market-sync-action-title {
   font-size: var(--font-size-sm);
   font-weight: 600;
-  color: var(--theme-text-primary);
+  color: var(--text-primary);
   white-space: nowrap;
 }
 
@@ -663,7 +663,7 @@
 .market-sync-gaps-title {
   font-size: var(--font-size-sm);
   font-weight: 600;
-  color: var(--theme-text-primary);
+  color: var(--text-primary);
 }
 
 .market-sync-gaps-count {

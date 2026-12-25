@@ -83,26 +83,101 @@ describe('状态标签文字色对比度', () => {
   })
 })
 
+/** 把 `rgba(0, 0, 0, a)` 合成到白底 `#ffffff` 上，便于按 WCAG 公式测算对比度。 */
+function blackAlphaOnWhiteHex(rgba: string): string {
+  const match = /^rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*([\d.]+)\s*\)$/.exec(rgba)
+  if (!match) {
+    throw new Error(`Unexpected rgba string: ${rgba}`)
+  }
+  const alpha = Number(match[1])
+  const channel = Math.round(255 * (1 - alpha))
+    .toString(16)
+    .padStart(2, '0')
+  return `#${channel}${channel}${channel}`
+}
+
 describe('正文级文字色对比度', () => {
-  it('链接色对白底 ≥4.5:1（原 #1677ff 只有 4.1:1）', () => {
+  it('统一主色与链接色对白底 ≥4.5:1（消除 #1677ff 与 #0958d9 双蓝冲突）', () => {
     const theme = buildAntdTheme({ borderRadius: 6, fontSize: 14 })
+    const primaryColor = theme.token?.colorPrimary
     const linkColor = theme.token?.colorLink
+    expect(primaryColor).toBe('#0958d9')
+    expect(theme.token?.colorInfo).toBe('#0958d9')
     expect(linkColor).toBe('#0958d9')
+    expect(contrastRatio(primaryColor!, '#ffffff')).toBeGreaterThanOrEqual(
+      AA_NORMAL_TEXT,
+    )
     expect(contrastRatio(linkColor!, '#ffffff')).toBeGreaterThanOrEqual(
       AA_NORMAL_TEXT,
     )
+
+    const darkTheme = buildAntdTheme({
+      borderRadius: 6,
+      fontSize: 14,
+      darkMode: true,
+    })
+    expect(darkTheme.token?.colorPrimary).toBe('#1f6feb')
+    expect(
+      contrastRatio(darkTheme.token!.colorPrimary!, '#ffffff'),
+    ).toBeGreaterThanOrEqual(AA_NORMAL_TEXT)
+    expect(
+      contrastRatio(darkTheme.token!.colorLink!, '#1a1f25'),
+    ).toBeGreaterThanOrEqual(AA_NORMAL_TEXT)
   })
 
-  it('三级/说明性文字不再是 antd 默认的 0.45 alpha（白底 3.36:1）', () => {
+  it('二级/三级/说明性文字满足 AA ≥4.5:1，且与占位符清晰分层', () => {
     const theme = buildAntdTheme({ borderRadius: 6, fontSize: 14 })
-    // 0.65 alpha 黑对白底约 5.74:1；0.45 只有 3.36:1
-    expect(theme.token?.colorTextTertiary).toBe('rgba(0, 0, 0, 0.65)')
-    expect(theme.token?.colorTextDescription).toBe('rgba(0, 0, 0, 0.65)')
+    const secondary = theme.token!.colorTextSecondary!
+    const tertiary = theme.token!.colorTextTertiary!
+    const description = theme.token!.colorTextDescription!
+    const placeholder = theme.token!.colorTextPlaceholder!
+
+    expect(secondary).toBe('rgba(0, 0, 0, 0.72)')
+    expect(tertiary).toBe('rgba(0, 0, 0, 0.58)')
+    expect(description).toBe('rgba(0, 0, 0, 0.58)')
+    expect(placeholder).toBe('rgba(0, 0, 0, 0.46)')
+
+    const secondaryCr = contrastRatio(
+      blackAlphaOnWhiteHex(secondary),
+      '#ffffff',
+    )
+    const tertiaryCr = contrastRatio(blackAlphaOnWhiteHex(tertiary), '#ffffff')
+    const placeholderCr = contrastRatio(
+      blackAlphaOnWhiteHex(placeholder),
+      '#ffffff',
+    )
+
+    expect(secondaryCr).toBeGreaterThanOrEqual(AA_NORMAL_TEXT)
+    expect(tertiaryCr).toBeGreaterThanOrEqual(AA_NORMAL_TEXT)
+    expect(placeholderCr).toBeGreaterThanOrEqual(3.0)
+    // 清晰视觉阶梯：二级 > 三级/说明 > 占位符（占位符不再读起来像已填正文）
+    expect(secondaryCr).toBeGreaterThan(tertiaryCr)
+    expect(tertiaryCr).toBeGreaterThan(placeholderCr)
   })
 
-  it('占位符不再是 0.45 alpha（表单说明职责要求可读）', () => {
-    const theme = buildAntdTheme({ borderRadius: 6, fontSize: 14 })
-    expect(theme.token?.colorTextPlaceholder).toBe('rgba(0, 0, 0, 0.55)')
+  it('深色主题灰阶同样清晰分层，二级/三级稳守 AA ≥4.5:1', () => {
+    const darkTheme = buildAntdTheme({
+      borderRadius: 6,
+      fontSize: 14,
+      darkMode: true,
+    })
+    const secondaryCr = contrastRatio(
+      darkTheme.token!.colorTextSecondary!,
+      '#1a1f25',
+    )
+    const tertiaryCr = contrastRatio(
+      darkTheme.token!.colorTextTertiary!,
+      '#1a1f25',
+    )
+    const placeholderCr = contrastRatio(
+      darkTheme.token!.colorTextPlaceholder!,
+      '#1a1f25',
+    )
+    expect(secondaryCr).toBeGreaterThanOrEqual(AA_NORMAL_TEXT)
+    expect(tertiaryCr).toBeGreaterThanOrEqual(AA_NORMAL_TEXT)
+    expect(placeholderCr).toBeGreaterThanOrEqual(3.0)
+    expect(secondaryCr).toBeGreaterThan(tertiaryCr)
+    expect(tertiaryCr).toBeGreaterThan(placeholderCr)
   })
 
   it('页签/菜单选中文字对白底 ≥4.5:1（antd 默认取 colorPrimary = 4.1:1）', () => {

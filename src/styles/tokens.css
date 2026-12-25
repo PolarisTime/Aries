@@ -20,9 +20,9 @@
   --color-warning-bg: var(--ant-color-warning-bg, #fffbe6);
   --color-warning-border: var(--ant-color-warning-border, #ffe58f);
 
-  --color-info: var(--ant-color-info, #1677ff);
-  --color-info-hover: var(--ant-color-info-hover, #4096ff);
-  --color-info-active: var(--ant-color-info-active, #0958d9);
+  --color-info: var(--ant-color-info, #0958d9);
+  --color-info-hover: var(--ant-color-info-hover, #0d63d6);
+  --color-info-active: var(--ant-color-info-active, #003eb3);
   --color-info-bg: var(--ant-color-info-bg, #e6f4ff);
   --color-info-border: var(--ant-color-info-border, #91caff);
 
@@ -53,8 +53,39 @@
   /* 焦点环：统一键盘可见焦点样式，供 focus.css 与组件级 :focus-visible 复用 */
   --focus-ring-color: var(
     --theme-highlight-border,
-    var(--theme-primary, #1677ff)
+    var(--theme-primary, #0958d9)
   );
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
+}
+
+/*
+ * 深色主题语义令牌：antd cssVar 仅注册在 .leo-antd-app 子树内，:root 下 var(--ant-*, 浅色兜底)
+ * 恒落浅色值，导致深色模式下徽标/缺口格/提示条闪出刺眼白底。此处显式给出暗色实值，
+ * 与 antd darkAlgorithm 表面色和 WCAG AA 暗色高对比文字色对齐。
+ */
+[data-theme="dark"] {
+  --color-danger: #ff7875;
+  --color-danger-hover: #ffa39e;
+  --color-danger-active: #ff7875;
+  --color-danger-bg: #2c1618;
+  --color-danger-border: #5b2526;
+
+  --color-success: #73d13d;
+  --color-success-hover: #95de64;
+  --color-success-active: #73d13d;
+  --color-success-bg: #162312;
+  --color-success-border: #274916;
+
+  --color-warning: #ffc53d;
+  --color-warning-hover: #ffd666;
+  --color-warning-active: #ffc53d;
+  --color-warning-bg: #2b2111;
+  --color-warning-border: #594214;
+
+  --color-info: #4f8eff;
+  --color-info-hover: #69b1ff;
+  --color-info-active: #69b1ff;
+  --color-info-bg: #121929;
+  --color-info-border: #172f55;
 }

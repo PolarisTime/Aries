@@ -48,7 +48,7 @@ export function buildClockDisplay(value: {
 }): AppLayoutClockDisplay {
   return {
     dateText: value.format(DISPLAY_DATE_FORMAT),
-    timeText: value.format('HH时mm分ss秒'),
+    timeText: value.format('HH:mm'),
   }
 }
 

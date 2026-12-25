@@ -1,9 +1,26 @@
 .module-table-shell {
-  --module-table-border-color: var(--theme-border-subtle);
+  --module-table-border-color: var(--theme-table-grid, #e3e7ee);
 
   border: 1px solid var(--module-table-border-color);
   border-radius: var(--ant-border-radius-lg, 8px);
   background: var(--theme-card-bg);
+}
+
+/*
+ * 贴边满铺业务工作区（骨架 A）：直接子级表格外壳去掉外框与 8px 圆角接缝；
+ * 财务/库存等带内边距子容器内的 .module-table-shell 非直接子项，仍保留独立边框与圆角。
+ */
+.module-grid-workspace > .module-table-shell {
+  border: 0;
+  border-radius: 0;
+}
+
+/* 将冷灰表格色系同步到 antd 6 组件级变量，保证固定列与排序表头观感一致 */
+.module-table-shell .ant-table-css-var {
+  --ant-table-header-bg: var(--theme-table-header-bg);
+  --ant-table-header-color: var(--theme-table-header-text);
+  --ant-table-row-hover-bg: var(--theme-table-row-hover);
+  --ant-table-border-color: var(--theme-table-grid, #e3e7ee);
 }
 
 /* 虚拟滚动行菜单降级说明: 常驻可见, 不参与表格滚动区高度计算 */
@@ -46,7 +63,7 @@
 }
 
 /*
- * 业务列表网格（`bordered`）：把列分隔线加回来，并把线色提到 `--ant-color-border`。
+ * 业务列表网格（`bordered`）：把列分隔线加回来，并统一到冷灰细网格线 `--theme-table-grid`。
  *
  * 基础规则对所有 module 表统一取消了 `border-inline-end`（把 antd 默认的列边线压掉，
  * 只留行分隔线），所以单开 `bordered` 只会得到"更密的浅灰"。这里按 `.ant-table-bordered`
@@ -55,8 +72,8 @@
  */
 .module-table-shell .ant-table-bordered .ant-table-thead > tr > th,
 .module-table-shell .ant-table-bordered .ant-table-tbody > tr > td {
-  border-inline-end: 1px solid var(--ant-color-border, #d9d9d9) !important;
-  border-bottom: 1px solid var(--ant-color-border, #d9d9d9) !important;
+  border-inline-end: 1px solid var(--theme-table-grid, #e3e7ee) !important;
+  border-bottom: 1px solid var(--theme-table-grid, #e3e7ee) !important;
 }
 
 .module-table-shell .ant-table-tbody .ant-table-row {
@@ -154,7 +171,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--theme-text-secondary, inherit);
+  color: var(--text-secondary, inherit);
   cursor: pointer;
 }
 
@@ -163,7 +180,7 @@
 }
 
 .table-detail-toggle-btn.is-active {
-  color: var(--ant-color-primary, #1677ff);
+  color: var(--theme-primary);
 }
 
 .module-table-expand-button {
@@ -173,7 +190,7 @@
   width: 24px;
   height: 24px;
   padding: 0;
-  color: var(--theme-text-secondary, inherit);
+  color: var(--text-secondary, inherit);
   cursor: pointer;
   background: transparent;
   border: 0;
@@ -635,7 +652,7 @@
   border-bottom: none;
   border-radius: 8px 8px 0 0;
   background: var(--ant-color-fill-quaternary);
-  transition: background-color 0.2s var(--ease-out, ease);
+  transition: background-color 0.2s var(--motion-ease-out, ease);
 }
 
 .editor-items-tabs .ant-tabs-tab:hover {
@@ -1058,32 +1075,6 @@
     padding-left: 0;
     border-left: 0;
   }
-}
-
-.overlay-action-button.ant-btn {
-  color: var(--theme-primary-deep);
-  border-color: var(--theme-primary-soft-strong);
-  background: var(--theme-primary-soft);
-}
-
-.overlay-action-button.ant-btn:hover,
-.overlay-action-button.ant-btn:focus {
-  color: var(--theme-primary-hover);
-  border-color: var(--theme-primary-hover);
-  background: var(--theme-primary-soft);
-}
-
-.overlay-action-button.ant-btn.ant-btn-primary {
-  color: var(--ant-color-text-light-solid, #fff);
-  border-color: var(--theme-primary);
-  background: var(--theme-primary);
-}
-
-.overlay-action-button.ant-btn.ant-btn-primary:hover,
-.overlay-action-button.ant-btn.ant-btn-primary:focus {
-  color: var(--ant-color-text-light-solid, #fff);
-  border-color: var(--theme-primary-hover);
-  background: var(--theme-primary-hover);
 }
 
 /* ── 业务列表页骨架屏（BusinessGridPageSkeleton）────────────────────────────

@@ -58,39 +58,36 @@
 .module-detail-table .ant-table-thead > tr > th,
 .module-detail-table .ant-table-thead .ant-table-cell {
   padding: var(--space-xs) var(--space-sm);
-  font-size: var(--app-font-size);
+  font-size: var(--app-font-size-sm, 12px);
   font-weight: 600;
-  color: var(--text-secondary);
-  text-align: center !important;
+  color: var(--theme-table-header-text, #2b3444);
   vertical-align: middle !important;
   white-space: nowrap;
-  background: var(--theme-sider-surface);
-  border: 1px solid var(--theme-border-subtle);
+  background: var(--theme-table-header-bg);
+  border: 1px solid var(--theme-table-grid, #e3e7ee);
 }
 
 /*
  * 明细表网格线由虚线改实线。
  *
  * <p>背景：`1px dashed` 在长明细表里会形成连续的视觉噪点，看起来像「未完成 / 占位」而不是数据边界；
- * 与业务列表统一成实线后，只看线的深浅就能读出层级，不必再靠线型区分。</p>
+ * 与业务列表统一成冷灰实线后，只看线的深浅就能读出层级，不必再靠线型区分。</p>
  */
 .module-detail-table tbody > tr > td,
 .module-detail-table .ant-table-tbody > tr > td,
 .module-detail-table .ant-table-tbody .ant-table-cell {
   padding: var(--space-xs) var(--space-sm);
   font-size: var(--app-font-size);
-  text-align: center !important;
   vertical-align: middle !important;
   white-space: nowrap;
-  border: 1px solid var(--theme-border-subtle);
+  border: 1px solid var(--theme-table-grid, #e3e7ee);
 }
 
 .module-detail-table .ant-table-tbody .ant-table-cell > * {
   vertical-align: middle;
 }
 
-/* 数值列右对齐：详情表默认由上面的 !important 把整表居中，金额/重量/件数
-   居中会让小数点与量级对不齐；列上带标记类时覆盖为右对齐并启用等宽数字。 */
+/* 数值列右对齐：金额/重量/件数列带标记类时统一右对齐并启用等宽数字，小数点与量级对齐。 */
 .module-detail-table
   .ant-table-thead
   > tr
@@ -134,8 +131,9 @@
   white-space: nowrap;
 }
 
-.module-detail-table tbody > tr:hover > td {
-  background: var(--theme-sider-surface);
+.module-detail-table tbody > tr:hover > td,
+.module-detail-table .ant-table-tbody > tr.ant-table-row:hover > td {
+  background: var(--theme-table-row-hover, #f1f5fb);
 }
 
 .personal-setting-panel {
@@ -282,8 +280,9 @@
     ),
     linear-gradient(
       145deg,
-      var(--theme-sider-bg) 0%,
-      color-mix(in srgb, var(--theme-sider-bg) 88%, var(--theme-primary)) 100%
+      var(--theme-sider-surface) 0%,
+      color-mix(in srgb, var(--theme-sider-surface) 88%, var(--theme-primary))
+        100%
     );
 }
 
@@ -356,7 +355,7 @@
   letter-spacing: 0;
   background: color-mix(in srgb, var(--theme-primary) 82%, white);
   border-radius: 8px;
-  box-shadow: 0 1px 2px 0 var(--theme-shadow-sm);
+  box-shadow: var(--theme-shadow-sm);
 }
 
 .auth-page-product-label.ant-typography {

@@ -752,8 +752,8 @@ button,
   align-items: center;
   gap: var(--space-xs);
   min-width: 0;
-  height: 36px;
-  padding: 0 14px 0 var(--space-10);
+  height: var(--app-control-height);
+  padding: 0 var(--space-sm) 0 var(--space-xs);
   color: var(--theme-header-text);
   cursor: pointer;
   background: var(--theme-surface);
@@ -766,8 +766,8 @@ button,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   color: var(--ant-color-text-light-solid, #fff);
   font-size: var(--app-font-size-xs);
   font-weight: 600;
@@ -781,7 +781,7 @@ button,
   min-width: 0;
   flex-direction: column;
   align-items: flex-start;
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
 .app-top-user-copy strong,
@@ -794,14 +794,14 @@ button,
 
 .app-top-user-copy strong {
   color: var(--theme-header-text);
-  font-size: var(--app-font-size);
+  font-size: var(--app-font-size-sm);
   font-weight: 600;
 }
 
 .app-top-user-copy small {
-  margin-top: 2px;
+  margin-top: 1px;
   color: var(--theme-header-muted);
-  font-size: var(--app-font-size-xs);
+  font-size: var(--app-font-size-2xs);
 }
 
 .app-top-user-caret {
@@ -1497,12 +1497,14 @@ button,
 .finance-overview-metric .ant-statistic-content {
   overflow: hidden;
   font-size: var(--app-font-size-xl);
+  font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .finance-overview-outstanding-value {
   color: var(--ant-color-error, #cf1322);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 
@@ -1511,7 +1513,7 @@ button,
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
-  padding: 0 var(--space-md) var(--space-md);
+  padding: var(--space-sm) var(--space-md) var(--space-md);
   overflow: hidden;
 }
 
@@ -1522,7 +1524,7 @@ button,
 .cash-ledger-table {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 0 var(--space-md) var(--space-md);
+  padding: var(--space-sm) var(--space-md) var(--space-md);
   overflow: hidden;
 }
 
@@ -1583,7 +1585,7 @@ button,
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
-  padding: 0 var(--space-md) var(--space-md);
+  padding: var(--space-sm) var(--space-md) var(--space-md);
   overflow: hidden;
 }
 
@@ -1830,7 +1832,7 @@ button,
 }
 
 .dashboard-greeting-avatar {
-  color: var(--theme-header-text);
+  color: var(--ant-color-text-light-solid, #fff);
   background: var(--theme-primary);
   flex: 0 0 auto;
 }
@@ -1964,6 +1966,7 @@ button,
 .dashboard-metric-copy .ant-statistic-content {
   color: var(--text-primary);
   font-size: calc(var(--app-font-size) + 8px);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   line-height: 30px;
 }
@@ -2034,6 +2037,7 @@ button,
   overflow: hidden;
   color: var(--theme-primary-text);
   font-size: var(--app-font-size-sm);
+  font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2055,12 +2059,14 @@ button,
 .dashboard-recent-figure strong {
   color: var(--text-primary);
   font-size: var(--app-font-size-sm);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 
 .dashboard-recent-figure small {
   color: var(--theme-text-muted-light);
   font-size: var(--app-font-size-2xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .dashboard-recent-badge {
@@ -2072,21 +2078,18 @@ button,
 }
 
 /*
- * 徽标文字用高对比语义色。
- *
- * <p>原来 pending 用 `--ant-color-warning`（#faad14，浅橙）压在 `warning-bg`（#fff7e6，浅米）
- * 上，对比度约 1.9:1，远达不到 WCAG AA 的 4.5:1 —— 浅橙字在浅米底上几乎糊成一团；
- * done 同理（`--ant-color-success` #52c41a 压 #f6ffed 约 2.4:1）。改用同色系里更深的
- * `-active` 档（#d48806 / #389e0d），对比度分别升到约 4.6:1 / 4.9:1，色相不变、语义不变。</p>
+ * 徽标文字与底色统一使用 WCAG AA 高对比语义令牌：
+ * 浅色待处理 `#874d00` / `#fffbe6`（6.53:1），已完成 `#237804` / `#f6ffed`（5.44:1）；
+ * 深色走暗面底 + 提亮文字（≥8:1），避免原 `--color-warning-active`（#d48806）对比度仅 2.76:1。
  */
 .dashboard-recent-badge.is-pending {
-  color: var(--color-warning-active);
-  background: var(--ant-color-warning-bg, #fff7e6);
+  color: var(--status-tag-gold-text);
+  background: var(--color-warning-bg);
 }
 
 .dashboard-recent-badge.is-done {
-  color: var(--color-success-active);
-  background: var(--ant-color-success-bg, #f6ffed);
+  color: var(--status-tag-green-text);
+  background: var(--color-success-bg);
 }
 
 .dashboard-recent-badge.is-active {
@@ -2127,6 +2130,10 @@ button,
 .dashboard-module-tile-wrap {
   position: relative;
   min-width: 0;
+}
+
+.dashboard-module-grid > .dashboard-module-tile-wrap:nth-child(odd):last-child {
+  grid-column: 1 / -1;
 }
 
 .dashboard-module-tile {
@@ -3182,7 +3189,7 @@ button,
 .module-table-shell
   .module-row-identity
   .ant-btn.table-detail-toggle-btn.is-active {
-  color: var(--ant-color-primary, #1677ff);
+  color: var(--theme-primary);
 }
 
 .module-table-shell .module-row-identity .ant-btn::before {
@@ -3195,13 +3202,13 @@ button,
 .module-table-shell .ant-table-thead .ant-table-cell {
   padding-top: var(--app-table-th-padding-y);
   padding-bottom: var(--app-table-th-padding-y);
-  color: var(--text-secondary);
-  font-size: var(--app-font-size);
+  color: var(--theme-table-header-text, #2b3444);
+  font-size: var(--app-font-size-sm, 12px);
   font-weight: 600;
   vertical-align: middle !important;
   white-space: nowrap;
   background: var(--theme-table-header-bg);
-  border-bottom: 1px solid var(--theme-card-border) !important;
+  border-bottom: 1px solid var(--theme-table-grid, #e3e7ee) !important;
 }
 
 .module-table-pagination {

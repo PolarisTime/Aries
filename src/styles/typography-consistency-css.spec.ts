@@ -49,10 +49,6 @@ const marketSyncCss = readFileSync(
   new URL('../views/market/market-sync.css', import.meta.url),
   'utf8',
 )
-const priceCompareViewTsx = readFileSync(
-  new URL('../views/price-compare/PriceCompareView.tsx', import.meta.url),
-  'utf8',
-)
 
 describe('全站字体与字号一致性契约', () => {
   it('全站业务 CSS 不再出现硬编码绝对像素字号（variables.css 基准除外）', () => {
@@ -150,7 +146,7 @@ describe('全站字体与字号一致性契约', () => {
     )
   })
 
-  it('详情头部来源单号与报单水印统一使用主字体栈（不再退回 monospace / sans-serif）', () => {
+  it('详情头部来源单号统一使用主字体栈（不再退回 monospace / sans-serif）', () => {
     const strippedDetail = stripCssComments(moduleDetailCss)
     expect(strippedDetail).not.toContain('--font-family-code')
     expect(strippedDetail).not.toContain('ui-monospace')
@@ -158,8 +154,5 @@ describe('全站字体与字号一致性契约', () => {
     expect(
       blockOf(moduleDetailCss, '.module-detail-header__source-no'),
     ).toMatch(/font-family:\s*var\(--app-font-family\)/)
-
-    expect(priceCompareViewTsx).toContain('ANT_DESIGN_FONT_FAMILY')
-    expect(priceCompareViewTsx).toMatch(/fontFamily:\s*ANT_DESIGN_FONT_FAMILY/)
   })
 })

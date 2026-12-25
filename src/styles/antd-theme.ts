@@ -93,7 +93,12 @@ export function buildAntdTheme(options: BuildAntdThemeOptions): ThemeConfig {
     ...(options.cssVarKey ? { cssVar: { key: options.cssVarKey } } : {}),
     algorithm: options.darkMode ? theme.darkAlgorithm : theme.defaultAlgorithm,
     token: {
-      colorPrimary: '#1677ff',
+      /*
+       * 统一主色：浅色直接采用满足 WCAG 1.4.3 AA 的 #0958d9（白底/白字均 6.16:1），
+       * 深色采用 #1f6feb（白字 4.63:1），消除 #1677ff 与 #0958d9 双蓝割裂。
+       */
+      colorPrimary: options.darkMode ? '#1f6feb' : '#0958d9',
+      colorInfo: options.darkMode ? '#1f6feb' : '#0958d9',
       borderRadius: options.borderRadius,
       fontSize: options.fontSize,
       fontFamily: ANT_DESIGN_FONT_FAMILY,
@@ -105,34 +110,30 @@ export function buildAntdTheme(options: BuildAntdThemeOptions): ThemeConfig {
        */
       motionDurationFast: '0.08s',
       motionDurationMid: '0.12s',
-      // 对比度需满足 WCAG 1.4.3 AA；暗色取值与 variables.css 的暗色变量保持一致。
-      // 0.65 的次要文字对白底为 5.74:1（原 0.45 的三级文字只有 3.36:1，不达 AA）。
-      colorTextSecondary: options.darkMode ? '#a0aec0' : 'rgba(0, 0, 0, 0.65)',
       /*
-       * 占位符也要满足 WCAG 1.4.3 AA（表单里占位符承担"该填什么"的说明职责）。
-       * antd 默认 0.45 alpha 对白底仅 3.36:1；提到 0.55（4.74:1），
-       * 仍明显浅于正文 0.88，视觉层级不变。
+       * 文本灰阶清晰分层（与 variables.css 同源）：
+       *   正文 0.88 (16.48:1) > 二级 0.72 (9.29:1) > 三级/说明 0.58 (5.33:1, AA ≥4.5:1) > 占位符 0.46 (3.47:1)。
+       * 避免原 0.65/0.65/0.65/0.55 挤在同一档导致空输入框占位符读起来像已填值。
        */
+      colorTextSecondary: options.darkMode ? '#a8b6c7' : 'rgba(0, 0, 0, 0.72)',
       colorTextPlaceholder: options.darkMode
-        ? '#8090a2'
-        : 'rgba(0, 0, 0, 0.55)',
+        ? '#6c7b8e'
+        : 'rgba(0, 0, 0, 0.46)',
       /*
-       * 链接色：antd 的 `colorLink` 取 `colorInfo` 调色板的 `colors[5]`，即 #1677ff
-       * （白底 4.1:1，不达 AA）。显式降到同色系深一档 #0958d9（6.16:1）。
+       * 链接色与主色同源：浅色 #0958d9（6.16:1），深色 #85b3ff（7.81:1）。
        * 页签激活态、`Typography.Link`、表格单号链接都经过这个 token。
        */
       colorLink: options.darkMode ? '#85b3ff' : '#0958d9',
       colorLinkHover: options.darkMode ? '#a8c8ff' : '#0d63d6',
       colorLinkActive: options.darkMode ? '#6ba3ff' : '#003eb3',
       /*
-       * 三级/描述性文字：antd 默认 0.45 alpha（白底 3.36:1）低于 AA 4.5:1。
-       * 统计卡标题、面包屑可点项、说明文字都用这两档，因此一并提到 0.65（5.74:1）。
-       * 这是全局 token，覆盖后无需逐组件补丁。
+       * 三级/描述性文字：0.58 alpha（白底 5.33:1，满足 WCAG 1.4.3 AA ≥4.5:1），
+       * 与二级文字（0.72）及占位符（0.46）都拉开清晰视觉阶梯。
        */
-      colorTextTertiary: options.darkMode ? '#8f9bab' : 'rgba(0, 0, 0, 0.65)',
+      colorTextTertiary: options.darkMode ? '#8896a8' : 'rgba(0, 0, 0, 0.58)',
       colorTextDescription: options.darkMode
-        ? '#8f9bab'
-        : 'rgba(0, 0, 0, 0.65)',
+        ? '#8896a8'
+        : 'rgba(0, 0, 0, 0.58)',
       ...statusTextColors,
       ...getPersonalControlHeights(options.fontSize),
     },

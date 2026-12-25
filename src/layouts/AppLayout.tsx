@@ -1,7 +1,7 @@
 import { useLocation, useNavigate } from '@tanstack/react-router'
 import { Layout, Menu } from 'antd'
 import type { MenuProps } from 'antd/es/menu'
-import { useEffect, useState } from 'react'
+import { type ComponentProps, memo, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DocumentFlowModal } from '@/components/DocumentFlowModal'
 import { getPageDefinition, getPageRoutePath } from '@/config/page-registry'
@@ -166,6 +166,24 @@ function PersonalSettingsHost({
   )
 }
 
+const MemoAppLayoutHeaderArea = memo(AppLayoutHeaderArea)
+
+/**
+ * 顶栏时钟隔离壳：将时钟订阅下沉到顶栏叶组件，并仅在分钟文案变化时刷新
+ * `clockDisplay` 引用，避免 AppLayout 及其下整棵业务页面树每秒重渲染。
+ */
+function AppLayoutHeaderWithClock(
+  props: Omit<ComponentProps<typeof AppLayoutHeaderArea>, 'clockDisplay'>,
+) {
+  const clock = useAppLayoutClock()
+  const { dateText, timeText } = buildClockDisplay(clock)
+  const clockDisplay = useMemo(
+    () => ({ dateText, timeText }),
+    [dateText, timeText],
+  )
+  return <MemoAppLayoutHeaderArea {...props} clockDisplay={clockDisplay} />
+}
+
 export function AppLayout() {
   useAuthAppSync()
 
@@ -181,7 +199,6 @@ export function AppLayout() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [flowDocumentNo, setFlowDocumentNo] = useState('')
   const [flowOpen, setFlowOpen] = useState(false)
-  const clock = useAppLayoutClock()
 
   const routePageContext = resolveRoutePageContext(location.pathname, t)
   const { backendOnline } = useBackendStatus(token)
@@ -349,7 +366,6 @@ export function AppLayout() {
     t,
     user,
   )
-  const clockDisplay = buildClockDisplay(clock)
   const {
     fixedWidthStyle,
     headerClassName,
@@ -408,9 +424,8 @@ export function AppLayout() {
         className={`leo-main${isTopNavigationLayout ? ' leo-main-top-nav' : ''}`}
         style={mainStyle}
       >
-        <AppLayoutHeaderArea
+        <AppLayoutHeaderWithClock
           backendOnline={backendOnline}
-          clockDisplay={clockDisplay}
           collapsed={collapsed}
           currentUserLoginName={currentUserLoginName}
           currentUserName={currentUserName}

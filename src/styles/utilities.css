@@ -1,547 +1,255 @@
-/* CSS Utility Classes - Replaces inline styles */
+/*
+ * 项目历史像素工具类与设计令牌桥接层（放入 @layer utilities，避免未分层规则强压 Tailwind v4）。
+ *
+ * <p>注意：Tailwind v4 中 `-4` 代表 1rem (16px)，原先未分层的 `.mt-4`/`.mb-4`/`.py-4`/`.gap-4`
+ * 会把 Tailwind 的 16px 静默压扁成 4px，且与标准布局/弹性/定位工具类重复。此处已移除所有
+ * `-4` 与标准 Tailwind 内置类，仅保留历史像素刻度（如 `mt-12`/`mt-16`/`mt-96`/`mb-8`/`gap-8`/
+ * `py-64`/`w-160`）、随个人设置缩放的字号类（`.text-xs`..`.text-4xl`）及 antd 语义色辅助类。</p>
+ */
+@layer utilities {
+  /* Legacy pixel-scale margin utilities */
+  .mt-8 {
+    margin-top: var(--space-xs);
+  }
+  .mt-12 {
+    margin-top: var(--space-sm);
+  }
+  .mt-16 {
+    margin-top: var(--space-md);
+  }
+  .mt-20 {
+    margin-top: var(--space-lg);
+  }
+  .mt-24 {
+    margin-top: var(--space-xl);
+  }
+  .mt-32 {
+    margin-top: var(--space-2xl);
+  }
+  .mt-64 {
+    margin-top: 64px;
+  }
+  .mt-96 {
+    margin-top: 96px;
+  }
+  .mt-120 {
+    margin-top: 120px;
+  }
 
-/* Margin utilities */
-.mt-0 {
-  margin-top: 0;
-}
-.mt-4 {
-  margin-top: var(--space-xxs);
-}
-.mt-8 {
-  margin-top: var(--space-xs);
-}
-.mt-12 {
-  margin-top: var(--space-sm);
-}
-.mt-16 {
-  margin-top: var(--space-md);
-}
-.mt-20 {
-  margin-top: var(--space-lg);
-}
-.mt-24 {
-  margin-top: var(--space-xl);
-}
-.mt-32 {
-  margin-top: var(--space-2xl);
-}
-.mt-64 {
-  margin-top: 64px;
-}
-.mt-96 {
-  margin-top: 96px;
-}
-.mt-120 {
-  margin-top: 120px;
-}
+  .mb-8 {
+    margin-bottom: var(--space-xs);
+  }
+  .mb-12 {
+    margin-bottom: var(--space-sm);
+  }
+  .mb-16 {
+    margin-bottom: var(--space-md);
+  }
+  .mb-24 {
+    margin-bottom: var(--space-xl);
+  }
 
-.mb-0 {
-  margin-bottom: 0;
-}
-.mb-4 {
-  margin-bottom: var(--space-xxs);
-}
-.mb-8 {
-  margin-bottom: var(--space-xs);
-}
-.mb-12 {
-  margin-bottom: var(--space-sm);
-}
-.mb-16 {
-  margin-bottom: var(--space-md);
-}
-.mb-24 {
-  margin-bottom: var(--space-xl);
-}
+  .ml-8 {
+    margin-left: var(--space-xs);
+  }
+  .ml-12 {
+    margin-left: var(--space-sm);
+  }
+  .ml-16 {
+    margin-left: var(--space-md);
+  }
 
-.ml-0 {
-  margin-left: 0;
-}
-.ml-4 {
-  margin-left: var(--space-xxs);
-}
-.ml-8 {
-  margin-left: var(--space-xs);
-}
-.ml-12 {
-  margin-left: var(--space-sm);
-}
-.ml-16 {
-  margin-left: var(--space-md);
-}
+  .mr-6 {
+    margin-right: var(--space-6);
+  }
+  .mr-8 {
+    margin-right: var(--space-xs);
+  }
+  .mr-12 {
+    margin-right: var(--space-sm);
+  }
+  .mr-16 {
+    margin-right: var(--space-md);
+  }
 
-.mr-0 {
-  margin-right: 0;
-}
-.mr-4 {
-  margin-right: var(--space-xxs);
-}
-.mr-6 {
-  margin-right: var(--space-6);
-}
-.mr-8 {
-  margin-right: var(--space-xs);
-}
-.mr-12 {
-  margin-right: var(--space-sm);
-}
-.mr-16 {
-  margin-right: var(--space-md);
-}
+  /* Legacy pixel-scale padding utilities */
+  .pt-8 {
+    padding-top: var(--space-xs);
+  }
+  .pt-12 {
+    padding-top: var(--space-sm);
+  }
+  .pt-16 {
+    padding-top: var(--space-md);
+  }
 
-/* Padding utilities */
-.pt-0 {
-  padding-top: 0;
-}
-.pt-4 {
-  padding-top: var(--space-xxs);
-}
-.pt-8 {
-  padding-top: var(--space-xs);
-}
-.pt-12 {
-  padding-top: var(--space-sm);
-}
-.pt-16 {
-  padding-top: var(--space-md);
-}
+  .pb-8 {
+    padding-bottom: var(--space-xs);
+  }
+  .pb-12 {
+    padding-bottom: var(--space-sm);
+  }
+  .pb-16 {
+    padding-bottom: var(--space-md);
+  }
 
-.pb-0 {
-  padding-bottom: 0;
-}
-.pb-4 {
-  padding-bottom: var(--space-xxs);
-}
-.pb-8 {
-  padding-bottom: var(--space-xs);
-}
-.pb-12 {
-  padding-bottom: var(--space-sm);
-}
-.pb-16 {
-  padding-bottom: var(--space-md);
-}
+  .pl-8 {
+    padding-left: var(--space-xs);
+  }
+  .pl-12 {
+    padding-left: var(--space-sm);
+  }
+  .pl-16 {
+    padding-left: var(--space-md);
+  }
 
-.pl-0 {
-  padding-left: 0;
-}
-.pl-4 {
-  padding-left: var(--space-xxs);
-}
-.pl-8 {
-  padding-left: var(--space-xs);
-}
-.pl-12 {
-  padding-left: var(--space-sm);
-}
-.pl-16 {
-  padding-left: var(--space-md);
-}
+  .pr-8 {
+    padding-right: var(--space-xs);
+  }
+  .pr-12 {
+    padding-right: var(--space-sm);
+  }
+  .pr-16 {
+    padding-right: var(--space-md);
+  }
 
-.pr-0 {
-  padding-right: 0;
-}
-.pr-4 {
-  padding-right: var(--space-xxs);
-}
-.pr-8 {
-  padding-right: var(--space-xs);
-}
-.pr-12 {
-  padding-right: var(--space-sm);
-}
-.pr-16 {
-  padding-right: var(--space-md);
-}
+  .px-8 {
+    padding-left: var(--space-xs);
+    padding-right: var(--space-xs);
+  }
+  .px-12 {
+    padding-left: var(--space-sm);
+    padding-right: var(--space-sm);
+  }
+  .px-16 {
+    padding-left: var(--space-md);
+    padding-right: var(--space-md);
+  }
 
-.px-0 {
-  padding-left: 0;
-  padding-right: 0;
-}
-.px-4 {
-  padding-left: var(--space-xxs);
-  padding-right: var(--space-xxs);
-}
-.px-8 {
-  padding-left: var(--space-xs);
-  padding-right: var(--space-xs);
-}
-.px-12 {
-  padding-left: var(--space-sm);
-  padding-right: var(--space-sm);
-}
-.px-16 {
-  padding-left: var(--space-md);
-  padding-right: var(--space-md);
-}
+  .py-8 {
+    padding-top: var(--space-xs);
+    padding-bottom: var(--space-xs);
+  }
+  .py-12 {
+    padding-top: var(--space-sm);
+    padding-bottom: var(--space-sm);
+  }
+  .py-16 {
+    padding-top: var(--space-md);
+    padding-bottom: var(--space-md);
+  }
+  .py-64 {
+    padding-top: 64px;
+    padding-bottom: 64px;
+  }
 
-.py-0 {
-  padding-top: 0;
-  padding-bottom: 0;
-}
-.py-4 {
-  padding-top: var(--space-xxs);
-  padding-bottom: var(--space-xxs);
-}
-.py-8 {
-  padding-top: var(--space-xs);
-  padding-bottom: var(--space-xs);
-}
-.py-12 {
-  padding-top: var(--space-sm);
-  padding-bottom: var(--space-sm);
-}
-.py-16 {
-  padding-top: var(--space-md);
-  padding-bottom: var(--space-md);
-}
-.py-64 {
-  padding-top: 64px;
-  padding-bottom: 64px;
-}
+  /* Legacy pixel-scale width utilities */
+  .w-100 {
+    width: 100px;
+  }
+  .w-120 {
+    width: 120px;
+  }
+  .w-140 {
+    width: 140px;
+  }
+  .w-150 {
+    width: 150px;
+  }
+  .w-160 {
+    width: 160px;
+  }
+  .w-200 {
+    width: 200px;
+  }
+  .w-240 {
+    width: 240px;
+  }
+  .w-260 {
+    width: 260px;
+  }
+  .w-280 {
+    width: 280px;
+  }
+  .w-300 {
+    width: 300px;
+  }
 
-/* Width utilities */
-.w-100 {
-  width: 100px;
-}
-.w-120 {
-  width: 120px;
-}
-.w-140 {
-  width: 140px;
-}
-.w-150 {
-  width: 150px;
-}
-.w-160 {
-  width: 160px;
-}
-.w-200 {
-  width: 200px;
-}
-.w-240 {
-  width: 240px;
-}
-.w-260 {
-  width: 260px;
-}
-.w-280 {
-  width: 280px;
-}
-.w-300 {
-  width: 300px;
-}
-.w-full {
-  width: 100%;
-}
+  /* Legacy pixel-scale gap utilities */
+  .gap-8 {
+    gap: var(--space-xs);
+  }
+  .gap-12 {
+    gap: var(--space-sm);
+  }
+  .gap-16 {
+    gap: var(--space-md);
+  }
+  .gap-24 {
+    gap: var(--space-xl);
+  }
 
-/* Height utilities */
-.h-full {
-  height: 100%;
-}
+  /* Font size utilities（取值由 tokens.css 字号阶梯统一管理，随个人设置缩放） */
+  .text-xs {
+    font-size: var(--font-size-xs);
+  }
+  .text-sm {
+    font-size: var(--font-size-sm);
+  }
+  .text-base {
+    font-size: var(--font-size-base);
+  }
+  .text-lg {
+    font-size: var(--font-size-lg);
+  }
+  .text-xl {
+    font-size: var(--font-size-xl);
+  }
+  .text-2xl {
+    font-size: var(--font-size-2xl);
+  }
+  .text-3xl {
+    font-size: var(--font-size-3xl);
+  }
+  .text-4xl {
+    font-size: calc(var(--app-font-size) + 22px);
+  }
 
-/* Display utilities */
-.flex {
-  display: flex;
-}
-.inline-flex {
-  display: inline-flex;
-}
-.block {
-  display: block;
-}
-.inline-block {
-  display: inline-block;
-}
-.hidden {
-  display: none;
-}
+  /* Antd token semantic helpers */
+  .text-primary {
+    color: var(--ant-color-primary);
+  }
+  .text-secondary {
+    color: var(--ant-color-text-secondary);
+  }
+  .text-success {
+    color: var(--ant-color-success);
+  }
+  .text-warning {
+    color: var(--ant-color-warning);
+  }
+  .text-error {
+    color: var(--ant-color-error);
+  }
+  .text-disabled {
+    color: var(--ant-color-text-disabled);
+  }
 
-/* Flex utilities */
-.flex-row {
-  flex-direction: row;
-}
-.flex-col {
-  flex-direction: column;
-}
-.flex-wrap {
-  flex-wrap: wrap;
-}
-.flex-1 {
-  flex: 1;
-}
-.flex-shrink-0 {
-  flex-shrink: 0;
-}
-.items-center {
-  align-items: center;
-}
-.items-start {
-  align-items: flex-start;
-}
-.items-end {
-  align-items: flex-end;
-}
-.justify-center {
-  justify-content: center;
-}
-.justify-start {
-  justify-content: flex-start;
-}
-.justify-end {
-  justify-content: flex-end;
-}
-.justify-between {
-  justify-content: space-between;
-}
-.justify-around {
-  justify-content: space-around;
-}
+  .bg-primary {
+    background-color: var(--ant-color-primary);
+  }
+  .bg-default {
+    background-color: var(--ant-color-bg-container);
+  }
+  .bg-secondary {
+    background-color: var(--ant-color-bg-elevated);
+  }
 
-/* Gap utilities */
-.gap-0 {
-  gap: 0;
-}
-.gap-4 {
-  gap: var(--space-xxs);
-}
-.gap-8 {
-  gap: var(--space-xs);
-}
-.gap-12 {
-  gap: var(--space-sm);
-}
-.gap-16 {
-  gap: var(--space-md);
-}
-.gap-24 {
-  gap: var(--space-xl);
-}
+  .rounded {
+    border-radius: var(--ant-border-radius);
+  }
 
-/* Text utilities */
-.text-center {
-  text-align: center;
-}
-.text-left {
-  text-align: left;
-}
-.text-right {
-  text-align: right;
-}
-
-/* Font size utilities（取值由 tokens.css 字号阶梯统一管理） */
-.text-xs {
-  font-size: var(--font-size-xs);
-}
-.text-sm {
-  font-size: var(--font-size-sm);
-}
-.text-base {
-  font-size: var(--font-size-base);
-}
-.text-lg {
-  font-size: var(--font-size-lg);
-}
-.text-xl {
-  font-size: var(--font-size-xl);
-}
-.text-2xl {
-  font-size: var(--font-size-2xl);
-}
-.text-3xl {
-  font-size: var(--font-size-3xl);
-}
-.text-4xl {
-  font-size: calc(var(--app-font-size) + 22px);
-}
-
-/* Font weight utilities */
-.font-normal {
-  font-weight: normal;
-}
-.font-medium {
-  font-weight: 500;
-}
-.font-semibold {
-  font-weight: 600;
-}
-.font-bold {
-  font-weight: bold;
-}
-
-/* Color utilities */
-.text-primary {
-  color: var(--ant-color-primary);
-}
-.text-secondary {
-  color: var(--ant-color-text-secondary);
-}
-.text-success {
-  color: var(--ant-color-success);
-}
-.text-warning {
-  color: var(--ant-color-warning);
-}
-.text-error {
-  color: var(--ant-color-error);
-}
-.text-disabled {
-  color: var(--ant-color-text-disabled);
-}
-
-/* Background utilities */
-.bg-primary {
-  background-color: var(--ant-color-primary);
-}
-.bg-default {
-  background-color: var(--ant-color-bg-container);
-}
-.bg-secondary {
-  background-color: var(--ant-color-bg-elevated);
-}
-
-/* Border utilities */
-.rounded {
-  border-radius: var(--ant-border-radius);
-}
-.rounded-lg {
-  border-radius: 12px;
-}
-.rounded-full {
-  border-radius: 9999px;
-}
-
-/* Cursor utilities */
-.cursor-grab {
-  cursor: grab;
-}
-.cursor-pointer {
-  cursor: pointer;
-}
-.cursor-not-allowed {
-  cursor: not-allowed;
-}
-
-/* Opacity utilities */
-.opacity-45 {
-  opacity: 0.45;
-}
-.opacity-50 {
-  opacity: 0.5;
-}
-.opacity-75 {
-  opacity: 0.75;
-}
-
-/* Overflow utilities */
-.overflow-hidden {
-  overflow: hidden;
-}
-.overflow-auto {
-  overflow: auto;
-}
-.overflow-scroll {
-  overflow: scroll;
-}
-
-/* Position utilities */
-.relative {
-  position: relative;
-}
-.absolute {
-  position: absolute;
-}
-.fixed {
-  position: fixed;
-}
-.sticky {
-  position: sticky;
-}
-
-/* Z-index utilities */
-.z-10 {
-  z-index: 10;
-}
-.z-20 {
-  z-index: 20;
-}
-.z-30 {
-  z-index: 30;
-}
-.z-40 {
-  z-index: 40;
-}
-.z-50 {
-  z-index: 50;
-}
-
-/* Shadow utilities */
-.shadow {
-  box-shadow: var(--ant-box-shadow);
-}
-.shadow-lg {
-  box-shadow: var(--ant-box-shadow-secondary);
-}
-
-/* Transition utilities */
-.transition {
-  transition: all var(--motion-duration-slow) var(--motion-ease-in-out);
-}
-.transition-fast {
-  transition: all var(--motion-duration-fast) var(--motion-ease-out);
-}
-
-/* Pointer events utilities */
-.pointer-events-none {
-  pointer-events: none;
-}
-.pointer-events-auto {
-  pointer-events: auto;
-}
-
-/* User select utilities */
-.select-none {
-  user-select: none;
-}
-.select-text {
-  user-select: text;
-}
-.select-all {
-  user-select: all;
-}
-
-/* Visibility utilities */
-.visible {
-  visibility: visible;
-}
-.invisible {
-  visibility: hidden;
-}
-
-/* Overflow text utilities */
-.truncate {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.line-clamp-1 {
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.line-clamp-2 {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.line-clamp-3 {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  .transition-fast {
+    transition: all var(--motion-duration-fast) var(--motion-ease-out);
+  }
 }
