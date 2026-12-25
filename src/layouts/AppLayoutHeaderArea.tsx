@@ -61,6 +61,7 @@ export function AppLayoutHeaderArea({
       {isTopNavigationLayout ? (
         <AppLayoutHeader
           kind="top"
+          backendOnline={backendOnline}
           selectedKeys={selectedKeys}
           topMenuItems={topMenuItems}
           onMenuClick={onMenuClick}

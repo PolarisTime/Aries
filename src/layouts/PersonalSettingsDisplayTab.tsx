@@ -60,6 +60,7 @@ export function PersonalSettingsDisplayTab({
         </span>
         <Select
           value={fontSize}
+          aria-label={t('layouts.settings.fontSize')}
           className="w-160"
           onChange={onFontSizeChange}
           options={fontSizeOptions.map((value) => ({
@@ -69,37 +70,41 @@ export function PersonalSettingsDisplayTab({
           }))}
         />
       </div>
-      <div className="personal-setting-row personal-setting-layout-row">
-        <span className="personal-setting-label">
-          {t('layouts.settings.navLayout')}
-        </span>
-        <Radio.Group
-          className="personal-layout-mode-group"
-          optionType="button"
-          buttonStyle="solid"
-          value={layoutMode}
-          onChange={(event) =>
-            onLayoutModeChange(event.target.value as LayoutMode)
+      <div className="personal-setting-block">
+        <div className="personal-setting-row personal-setting-layout-row">
+          <span className="personal-setting-label">
+            {t('layouts.settings.navLayout')}
+          </span>
+          <Radio.Group
+            className="personal-layout-mode-group"
+            aria-label={t('layouts.settings.navLayout')}
+            optionType="button"
+            buttonStyle="solid"
+            value={layoutMode}
+            onChange={(event) =>
+              onLayoutModeChange(event.target.value as LayoutMode)
+            }
+          >
+            {layoutModeOptions.map((item) => (
+              <Radio.Button key={item.value} value={item.value}>
+                {item.label}
+              </Radio.Button>
+            ))}
+          </Radio.Group>
+        </div>
+        <div className="personal-layout-mode-desc">
+          {
+            layoutModeOptions.find((item) => item.value === layoutMode)
+              ?.description
           }
-        >
-          {layoutModeOptions.map((item) => (
-            <Radio.Button key={item.value} value={item.value}>
-              {item.label}
-            </Radio.Button>
-          ))}
-        </Radio.Group>
-      </div>
-      <div className="personal-layout-mode-desc">
-        {
-          layoutModeOptions.find((item) => item.value === layoutMode)
-            ?.description
-        }
+        </div>
       </div>
       <div className="personal-setting-row">
         <span className="personal-setting-label">
           {t('layouts.settings.themeMode')}
         </span>
         <Radio.Group
+          aria-label={t('layouts.settings.themeMode')}
           optionType="button"
           buttonStyle="solid"
           value={themeMode}
@@ -114,33 +119,36 @@ export function PersonalSettingsDisplayTab({
           ))}
         </Radio.Group>
       </div>
-      <div className="personal-setting-row">
-        <span className="personal-setting-label">
-          {t('layouts.settings.editorActions.label')}
-        </span>
-        <Radio.Group
-          optionType="button"
-          buttonStyle="solid"
-          value={editorActionPlacement}
-          onChange={(event) =>
-            onEditorActionPlacementChange(
-              event.target.value as EditorActionPlacement,
-            )
+      <div className="personal-setting-block">
+        <div className="personal-setting-row">
+          <span className="personal-setting-label">
+            {t('layouts.settings.editorActions.label')}
+          </span>
+          <Radio.Group
+            aria-label={t('layouts.settings.editorActions.label')}
+            optionType="button"
+            buttonStyle="solid"
+            value={editorActionPlacement}
+            onChange={(event) =>
+              onEditorActionPlacementChange(
+                event.target.value as EditorActionPlacement,
+              )
+            }
+          >
+            {editorActionPlacementOptions.map((item) => (
+              <Radio.Button key={item.value} value={item.value}>
+                {item.label}
+              </Radio.Button>
+            ))}
+          </Radio.Group>
+        </div>
+        <div className="personal-layout-mode-desc">
+          {
+            editorActionPlacementOptions.find(
+              (item) => item.value === editorActionPlacement,
+            )?.description
           }
-        >
-          {editorActionPlacementOptions.map((item) => (
-            <Radio.Button key={item.value} value={item.value}>
-              {item.label}
-            </Radio.Button>
-          ))}
-        </Radio.Group>
-      </div>
-      <div className="personal-layout-mode-desc">
-        {
-          editorActionPlacementOptions.find(
-            (item) => item.value === editorActionPlacement,
-          )?.description
-        }
+        </div>
       </div>
       <div className="personal-setting-block">
         <div className="personal-setting-row">

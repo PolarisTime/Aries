@@ -18,7 +18,7 @@
 }
 
 /* 2 级卡片：圆角与阴影比 1 级更"浮"一点，替代靠尺寸区分的做法 */
-.app-dialog--level-2 .ant-modal-content {
+.app-dialog--level-2 .ant-modal-container {
   border-radius: var(--ant-border-radius-lg, 8px);
   box-shadow: 0 20px 48px rgb(15 23 42 / 22%);
 }
@@ -40,7 +40,7 @@
   overflow: hidden;
 }
 
-.app-dialog--level-3 .ant-modal-content {
+.app-dialog--level-3 .ant-modal-container {
   border-radius: var(--ant-border-radius-lg, 8px);
   box-shadow: 0 24px 64px rgb(15 23 42 / 28%);
 }

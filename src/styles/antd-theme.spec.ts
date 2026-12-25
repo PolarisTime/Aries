@@ -18,4 +18,17 @@ describe('antd 主题动效', () => {
     expect(theme.token?.motionDurationMid).toBe('0.12s')
     expect(theme.token?.motionDurationSlow).toBeUndefined()
   })
+
+  it('深色主题表面与次级边框色对齐 Aries 蓝灰暗色体系', () => {
+    const darkTheme = buildAntdTheme({
+      borderRadius: 6,
+      fontSize: 14,
+      darkMode: true,
+    })
+
+    expect(darkTheme.token?.colorBgLayout).toBe('#0f1419')
+    expect(darkTheme.token?.colorBgContainer).toBe('#1a1f25')
+    expect(darkTheme.token?.colorBgElevated).toBe('#1f2630')
+    expect(darkTheme.token?.colorBorderSecondary).toBe('#2d3748')
+  })
 })

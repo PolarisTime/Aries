@@ -54,7 +54,7 @@ describe('showBatchFailureNotification', () => {
   /** 读出上一条警告的入参，并把 description 渲染成纯文本，便于断言清单内容。 */
   function readLastNotice() {
     const options = warningMock.mock.calls.at(-1)?.[0] as {
-      message: string
+      title: string
       duration?: number
       description: ReactElement
     }
@@ -71,7 +71,7 @@ describe('showBatchFailureNotification', () => {
 
     expect(warningMock).toHaveBeenCalledTimes(1)
     const { options } = readLastNotice()
-    expect(options.message).toBe('审核完成：成功 3 条，失败 2 条')
+    expect(options.title).toBe('审核完成：成功 3 条，失败 2 条')
     // 缺省 8 秒：够读完清单，也和「点完即走」的 toast 区分开
     expect(options.duration).toBe(8)
   })

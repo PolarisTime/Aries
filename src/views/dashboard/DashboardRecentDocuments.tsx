@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Card, Empty, Spin, Tabs } from 'antd'
+import { Button, Card, Empty, Spin, Tabs } from 'antd'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -69,7 +69,7 @@ export function DashboardRecentDocuments() {
   const { t } = useTranslation()
   const openTab = useTabOpen()
   const [tab, setTab] = useState<DashboardRecentTab>('purchase-order')
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: QUERY_KEYS.dashboardRecentTab(tab),
     queryFn: () => fetchDashboardRecentDocuments(tab),
     staleTime: 60_000,
@@ -98,7 +98,15 @@ export function DashboardRecentDocuments() {
       />
       {isError ? (
         <div className="dashboard-todo-feedback">
-          {t('dashboard.recent.loadFailed')}
+          <span>{t('dashboard.recent.loadFailed')}</span>
+          <Button
+            size="small"
+            onClick={() => {
+              void refetch()
+            }}
+          >
+            {t('common.retry')}
+          </Button>
         </div>
       ) : (
         <div className="dashboard-recent-list">

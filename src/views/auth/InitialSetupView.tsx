@@ -3,6 +3,7 @@ import { Card, Flex, Form, Input, Space, Spin, Typography } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { AppResult } from '@/components/AppResult'
 import { appTitle } from '@/utils/env'
+import { focusFirstInvalidField } from '@/utils/form-control-a11y'
 import { AuthPageShell } from '@/views/auth/AuthPageShell'
 import { InitialSetupAccountForm } from '@/views/auth/InitialSetupAccountForm'
 import {
@@ -57,6 +58,12 @@ export function InitialSetupView() {
             initialValues={{
               accountUserName: t('auth.initialsetup.defaultAccountUserName'),
             }}
+            onFinish={() => {
+              void handleSubmitAccount()
+            }}
+            onFinishFailed={({ errorFields }) => {
+              focusFirstInvalidField(form, errorFields)
+            }}
           >
             <Form.Item
               name="setupToken"
@@ -76,14 +83,10 @@ export function InitialSetupView() {
                 prefix={<KeyOutlined />}
                 placeholder={t('auth.initialsetup.setupTokenPlaceholder')}
                 autoComplete="off"
+                autoFocus
               />
             </Form.Item>
-            <InitialSetupAccountForm
-              loadingAccount={loadingAccount}
-              onSubmitAccount={() => {
-                void handleSubmitAccount()
-              }}
-            />
+            <InitialSetupAccountForm loadingAccount={loadingAccount} />
           </Form>
         </Space>
       </Card>

@@ -33,7 +33,7 @@ export function showBatchFailureNotification(options: {
 }): void {
   const { failures, title, duration = 8 } = options
   notification.warning({
-    message: title,
+    title,
     duration,
     description: (
       <div

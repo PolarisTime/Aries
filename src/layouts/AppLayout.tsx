@@ -362,6 +362,11 @@ export function AppLayout() {
     message.success(t('common.displaySettingsSaved'))
   }
 
+  const handleSaveContextMenu = () => {
+    save()
+    message.success(t('common.saveSuccess'))
+  }
+
   const { currentUserLoginName, currentUserName } = buildAppLayoutUserInfo(
     t,
     user,
@@ -397,7 +402,6 @@ export function AppLayout() {
 
   const layoutShell = (
     <Layout className={rootClassName} style={shellFontStyle}>
-      <div className="leo-page-loader" />
       {/*
        * Skip link（WCAG 2.4.1 Bypass Blocks）：此前从页眉到正文要按 7 次 Tab
        * （品牌按钮 → 顶栏菜单 → 刷新 → 搜索框 → 搜索按钮 → 用户菜单 → 页签）。
@@ -466,7 +470,7 @@ export function AppLayout() {
         onToggleContextMenuAction={toggleContextMenuAction}
         onContextMenuGroupVisibleChange={setContextMenuGroupVisible}
         onResetContextMenu={reset}
-        onSaveContextMenu={save}
+        onSaveContextMenu={handleSaveContextMenu}
       />
 
       <DocumentFlowModal

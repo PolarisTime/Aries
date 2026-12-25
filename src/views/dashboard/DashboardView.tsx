@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Alert } from 'antd'
+import { Alert, Button } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { getDashboardSummary } from '@/api/system/dashboard'
 import { QUERY_KEYS } from '@/constants/query-keys'
@@ -16,7 +16,11 @@ import { useDashboardServerTime } from '@/views/dashboard/useDashboardServerTime
 export function DashboardView() {
   const { t } = useTranslation()
   const isPageVisible = usePageVisibility()
-  const { data: summary, isError: summaryIsError } = useQuery({
+  const {
+    data: summary,
+    isError: summaryIsError,
+    refetch: refetchSummary,
+  } = useQuery({
     queryKey: QUERY_KEYS.dashboardSummary,
     queryFn: getDashboardSummary,
     refetchInterval: isPageVisible ? 120000 : false,
@@ -30,6 +34,16 @@ export function DashboardView() {
           type="error"
           showIcon
           title={t('dashboard.alerts.loadFailed')}
+          action={
+            <Button
+              size="small"
+              onClick={() => {
+                void refetchSummary()
+              }}
+            >
+              {t('common.retry')}
+            </Button>
+          }
           className="mb-4"
         />
       ) : null}
@@ -45,10 +59,10 @@ export function DashboardView() {
 
       <section className="dashboard-command-center">
         <div className="dashboard-workplace-layout">
-          <main className="dashboard-workplace-main dashboard-primary-region">
+          <div className="dashboard-workplace-main dashboard-primary-region">
             <DashboardTodoPanel />
             <DashboardRecentDocuments />
-          </main>
+          </div>
 
           <aside className="dashboard-workplace-sidebar dashboard-context-region">
             <DashboardModuleGrid />

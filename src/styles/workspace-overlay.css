@@ -444,7 +444,8 @@
 
 .workspace-overlay .ant-table-tbody .ant-table-row:focus-visible,
 .workspace-overlay .ant-table-tbody .ant-table-row:focus-within {
-  outline: 2px solid var(--theme-highlight-border, var(--theme-primary));
+  outline: var(--focus-ring-width, 2px) solid
+    var(--focus-ring-color, var(--theme-primary, #0958d9));
   outline-offset: -2px;
 }
 
@@ -505,8 +506,9 @@
 .workspace-overlay-panel:focus-visible,
 .workspace-overlay-close:focus-visible,
 .parent-selector-selected-chip-remove:focus-visible {
-  outline: 2px solid var(--theme-highlight-border, var(--theme-primary));
-  outline-offset: 2px;
+  outline: var(--focus-ring-width, 2px) solid
+    var(--focus-ring-color, var(--theme-primary, #0958d9));
+  outline-offset: var(--focus-ring-offset, 2px);
 }
 
 .workspace-overlay-body {
@@ -519,7 +521,7 @@
 
 .workspace-overlay-panel--fit-content {
   height: auto;
-  max-height: 90vh;
+  max-height: calc(100% - 24px);
 }
 
 .workspace-overlay-footer {

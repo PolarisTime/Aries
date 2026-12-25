@@ -10,9 +10,16 @@ import { useAuthStore } from '@/stores/authStore'
 
 const mocks = vi.hoisted(() => ({
   openTab: vi.fn(),
+  refetchWorkspace: vi.fn(),
+  workspaceIsError: false,
   workspaceData: {
     todoItems: [] as DashboardTodoItem[],
-    pendingMetrics: [],
+    pendingMetrics: [] as Array<{
+      key: 'purchase-audit' | 'outbound-task' | 'statement-confirm'
+      count: number
+      severity: 'danger' | 'warning' | 'info'
+      amount?: number | null
+    }>,
   },
 }))
 
@@ -24,12 +31,15 @@ vi.mock('./useDashboardWorkspaceQuery', () => ({
   useDashboardWorkspaceQuery: () => ({
     data: mocks.workspaceData,
     isLoading: false,
-    isError: false,
+    isError: mocks.workspaceIsError,
+    refetch: mocks.refetchWorkspace,
   }),
 }))
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { DashboardGreetingHeader } from './DashboardGreetingHeader'
 import { DashboardModuleGrid } from './DashboardModuleGrid'
+import { DashboardPendingMetrics } from './DashboardPendingMetrics'
 import { DashboardTodoPanel } from './DashboardTodoPanel'
 
 function makeTodoItem(index: number): DashboardTodoItem {
@@ -74,6 +84,8 @@ describe('Dashboard Wave 2 组件一致性与高频入口', () => {
       globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = true
     mocks.openTab.mockReset()
+    mocks.refetchWorkspace.mockReset()
+    mocks.workspaceIsError = false
     mocks.workspaceData = { todoItems: [], pendingMetrics: [] }
     useAuthStore.setState({
       user: {
@@ -190,5 +202,61 @@ describe('Dashboard Wave 2 组件一致性与高频入口', () => {
     expect(
       container.querySelectorAll('tbody td.tabular-nums').length,
     ).toBeGreaterThanOrEqual(15)
+  })
+
+  it('DashboardTodoPanel 查询失败时提供重试按钮并触发 refetch', () => {
+    mocks.workspaceIsError = true
+
+    act(() => {
+      root.render(createElement(DashboardTodoPanel))
+    })
+
+    const retryButton = container.querySelector<HTMLButtonElement>(
+      '.dashboard-todo-feedback button',
+    )
+    expect(retryButton?.textContent?.replace(/\s+/g, '')).toBe('重试')
+
+    act(() => {
+      retryButton?.click()
+    })
+    expect(mocks.refetchWorkspace).toHaveBeenCalledTimes(1)
+  })
+
+  it('DashboardPendingMetrics 指标卡支持键盘聚焦与 Enter/Space 激活', () => {
+    mocks.workspaceData = {
+      todoItems: [],
+      pendingMetrics: [{ key: 'purchase-audit', count: 3, severity: 'danger' }],
+    }
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, enabled: false } },
+    })
+
+    act(() => {
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(DashboardPendingMetrics),
+        ),
+      )
+    })
+
+    const cards = container.querySelectorAll<HTMLElement>(
+      '.dashboard-metric-card',
+    )
+    expect(cards.length).toBeGreaterThan(0)
+    const firstCard = cards[0]
+    expect(firstCard.getAttribute('role')).toBe('button')
+    expect(firstCard.getAttribute('tabindex')).toBe('0')
+
+    act(() => {
+      firstCard.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      )
+      firstCard.dispatchEvent(
+        new KeyboardEvent('keydown', { key: ' ', bubbles: true }),
+      )
+    })
+    expect(mocks.openTab).toHaveBeenCalledTimes(2)
   })
 })

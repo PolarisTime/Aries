@@ -3104,6 +3104,10 @@ export const zhCN = {
       renameSuccess: '批次已重命名为「{{name}}」',
       deleteCurrentBatch: '删除当前批次',
       missingSpotBadgeHint: '本批次有 {{count}} 格缺少现货价',
+      openedAllBadgeHint:
+        '全部已开完：已开 {{opened}} / {{total}} 吨 · 已完成 {{full}}/{{count}} 行',
+      openedPartialBadgeHint:
+        '部分已开：已开 {{opened}} / {{total}} 吨 · 已完成 {{full}}/{{count}} 行',
       a11y: {
         project: '项目切换',
         batchList: '批次页签',
@@ -3129,6 +3133,7 @@ export const zhCN = {
         category: '类别',
         variety: '材质 / 规格 / 长度',
         ton: '报单吨位',
+        opened: '已开货',
         net: '网价',
         spot: '现货',
         diff: '差价',
@@ -3138,6 +3143,8 @@ export const zhCN = {
       contextMenu: {
         rowLabel: '「{{row}}」行操作菜单',
         brandLabel: '「{{brand}}」品牌列操作菜单',
+        markOpenedFull: '标记全部已开（{{ton}} 吨）',
+        clearOpened: '取消已开标记',
         duplicateRow: '复制该行',
         moveRowUp: '上移',
         moveRowDown: '下移',
@@ -3151,6 +3158,63 @@ export const zhCN = {
         hideBrand: '隐藏该列',
         moveBrandFirst: '移到最前',
         moveBrandLast: '移到最后',
+      },
+      opened: {
+        unopened: '未开',
+        full: '已开完',
+        partialValue: '已开 {{opened}}',
+        overOpenedValue: '已开 {{opened}}',
+        tooltipUnopened: '点击标记已开货并选择已开吨位',
+        tooltipPartial:
+          '报单 {{ton}} 吨 · 已开 {{opened}} 吨 · 剩余 {{remaining}} 吨（点击调整）',
+        tooltipPartialNoTon: '已开 {{opened}} 吨 · 尚未填报单吨位（点击调整）',
+        tooltipFull:
+          '已全部开完：报单 {{ton}} 吨 · 已开 {{opened}} 吨（点击调整）',
+        popoverTitle: '已开货吨位',
+        popoverSummaryWithTon:
+          '报单 {{ton}} 吨 · 已开 {{opened}} 吨 · 剩 {{remaining}} 吨',
+        popoverSummaryNoTon: '尚未填写报单吨位 · 当前已开 {{opened}} 吨',
+        markAllButton: '全部已开 ({{ton}})',
+        markAllNoTonTooltip:
+          '请先填写报单吨位后再一键全开，也可下方直接输入已开吨位',
+        fillRemainingButton: '+补齐剩余 ({{remaining}})',
+        fillRemainingTooltip:
+          '补齐剩余 {{remaining}} 吨，标记为全部已开（共 {{ton}} 吨）',
+        alreadyFullTooltip: '当前行已全部开完',
+        clearButton: '标为未开',
+        quickPickLabel: '快捷选择',
+        quickAddLabel: '累加',
+        customInputLabel: '精确吨位',
+        customInputPlaceholder: '输入已开吨位',
+        applyButton: '确定',
+        applyButtonWithValue: '确定 ({{value}})',
+        tonNonNegative: '已开吨位不能为负数',
+        onlyUnopened: '仅看未开完',
+        onlyUnopenedCount: '仅看未开完 ({{count}})',
+        onlyUnopenedTooltip: '隐藏已全部开完的商品行，聚焦仍需开货的规格',
+        onlyUnopenedDragDisabled: '「仅看未开完」筛选中暂不支持拖拽排序',
+        onlyUnopenedAddSeparatorDisabled:
+          '「仅看未开完」筛选中暂不可添加隔断（筛选会自动隐藏末尾空隔断）',
+        onlyUnopenedEmpty: '当前批次全部商品行均已开完',
+        showAllRows: '显示全部行',
+        batchMarkFull: '标记已开完',
+        batchClearOpened: '取消已开',
+        batchMarkFullSuccess: '已将 {{count}} 行标记为全部已开',
+        batchMarkFullPartialSkipped:
+          '已标记 {{marked}} 行为全部已开（{{skipped}} 行未填报单吨位已跳过）',
+        batchMarkFullNoTon: '所选商品行均未填写报单吨位，无法一键标全开',
+        batchClearOpenedSuccess: '已取消 {{count}} 行的已开货标记',
+        footerWithRemaining: '开 {{opened}} / 剩 {{remaining}}',
+        footerOpenedLine: '开 {{opened}}',
+        footerRemainingLine: '剩 {{remaining}}',
+        footerOpenedOnly: '已开 {{opened}}',
+        footerTooltip:
+          '报单 {{total}} 吨｜已开 {{opened}} 吨｜剩余未开 {{remaining}} 吨｜已完成 {{full}}/{{count}} 行',
+        footerTooltipFiltered:
+          '当前显示：已开 {{opened}} 吨 / 剩 {{remaining}} 吨｜整单：报单 {{sheetTotal}} 吨 / 已开 {{sheetOpened}} 吨 / 剩 {{sheetRemaining}} 吨（已完成 {{full}}/{{count}} 行）',
+        headerProgressPill: '已开 {{opened}} / {{total}} 吨',
+        selectedWithRemaining:
+          '已选 {{count}} 行 · 共 {{ton}} 吨（剩 {{remaining}} 吨未开）',
       },
       tonTotal: '合计',
       brandFreightTag: '运{{freight}}',
@@ -3168,13 +3232,17 @@ export const zhCN = {
         '{{brand}} 已覆盖 {{covered}}/{{total}} 个商品行',
       brandSummaryAmount: '{{amount}}元',
       selectedSummary: '已选 {{count}} 行 · 共 {{ton}} 吨',
+      clearSelection: '取消选择',
+      selectionBarAria: '已选行批量操作栏',
       undoTooltip: '撤销 (Ctrl+Z)',
       redoTooltip: '重做 (Ctrl+Y)',
       copyBestList: '复制最优清单',
       copyBestListTooltip:
-        '按当前可见品牌的差价最优结果，汇总生成可粘贴的采购清单',
+        '按当前可见品牌的差价最优结果与剩余未开吨位，汇总生成可粘贴的采购清单（自动跳过已开完行）',
       copyBestListEmpty:
-        '当前没有包含有效网价和现货价的商品行，无法生成最优采购清单',
+        '当前没有包含有效网价和现货价的未开完商品行，无法生成最优采购清单',
+      copyBestListAllOpened:
+        '当前具备有效报价的商品行均已全部开完，无需复制采购清单',
       copyBestListSuccess: '已复制最优采购清单（共 {{count}} 项）',
       copyBestListFailed: '复制失败，请检查浏览器剪贴板权限',
       bestListHeader: '【{{project}} · {{batch}}】最优采购清单',
@@ -3182,6 +3250,7 @@ export const zhCN = {
       bestListUnspecifiedSupplier: '未指定供应商',
       bestListRowWithTon:
         '  - {{product}} × {{ton}}吨｜现货 {{spot}}｜差价 {{diff}}',
+      bestListRowPartialSuffix: '（原{{total}}吨/已开{{opened}}吨）',
       bestListRowNoTon: '  - {{product}}｜现货 {{spot}}｜差价 {{diff}}',
       bestListTied: '（并列：{{brands}}）',
       bestListGroupSubtotal: '  小计：{{ton}} 吨',

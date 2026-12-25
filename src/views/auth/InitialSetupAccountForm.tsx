@@ -5,13 +5,9 @@ import { AccessibleFormItem } from '@/components/AccessibleFormItem'
 
 interface Props {
   loadingAccount: boolean
-  onSubmitAccount: () => void
 }
 
-export function InitialSetupAccountForm({
-  loadingAccount,
-  onSubmitAccount,
-}: Props) {
+export function InitialSetupAccountForm({ loadingAccount }: Props) {
   const { t } = useTranslation()
 
   return (
@@ -29,7 +25,6 @@ export function InitialSetupAccountForm({
         <Input
           prefix={<UserOutlined />}
           placeholder={t('auth.initialsetup.account.loginNamePlaceholder')}
-          autoFocus
         />
       </AccessibleFormItem>
       <AccessibleFormItem
@@ -76,8 +71,8 @@ export function InitialSetupAccountForm({
       </AccessibleFormItem>
       <Button
         type="primary"
+        htmlType="submit"
         loading={loadingAccount}
-        onClick={onSubmitAccount}
         block
         size="large"
       >

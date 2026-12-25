@@ -5,6 +5,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { readRequestError } from '@/api/core/request-errors'
 import { AppResult } from '@/components/AppResult'
 import { captureFrontendException } from '@/observability/sentry'
+import { message } from '@/utils/antd-app'
 import {
   resolveErrorPresentation,
   summarizeErrorMessage,
@@ -53,7 +54,7 @@ export class AppErrorBoundary extends Component<Props, State> {
   private async handleCopy(text: string) {
     const copied = await copyText(text)
     if (!copied) {
-      window.alert(
+      message.warning(
         i18next.t('errorBoundary.copyFailed', {
           defaultValue: '复制失败，请手动复制',
         }),
@@ -89,7 +90,7 @@ export class AppErrorBoundary extends Component<Props, State> {
               ) : null}
               <div>{presentation.hint}</div>
               {copyValue ? (
-                <div className="mt-1 flex items-center gap-2">
+                <div className="mt-1 flex items-center justify-center gap-2">
                   <Typography.Text
                     type="secondary"
                     className="font-mono"

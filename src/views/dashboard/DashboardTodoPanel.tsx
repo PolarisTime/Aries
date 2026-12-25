@@ -36,7 +36,7 @@ export function DashboardTodoPanel() {
   const { t } = useTranslation()
   const openTab = useTabOpen()
   const [category, setCategory] = useState<DashboardTodoCategory>('all')
-  const { data, isLoading, isError } = useDashboardWorkspaceQuery()
+  const { data, isLoading, isError, refetch } = useDashboardWorkspaceQuery()
 
   const rows = (data?.todoItems ?? [])
     .filter((item) => category === 'all' || item.category === category)
@@ -127,7 +127,15 @@ export function DashboardTodoPanel() {
       />
       {isError ? (
         <div className="dashboard-todo-feedback">
-          {t('dashboard.todo.loadFailed')}
+          <span>{t('dashboard.todo.loadFailed')}</span>
+          <Button
+            size="small"
+            onClick={() => {
+              void refetch()
+            }}
+          >
+            {t('common.retry')}
+          </Button>
         </div>
       ) : (
         <Table

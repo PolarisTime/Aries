@@ -50,11 +50,8 @@
   --font-size-2xl: var(--app-font-size-2xl);
   --font-size-3xl: var(--app-font-size-3xl);
 
-  /* 焦点环：统一键盘可见焦点样式，供 focus.css 与组件级 :focus-visible 复用 */
-  --focus-ring-color: var(
-    --theme-highlight-border,
-    var(--theme-primary, #0958d9)
-  );
+  /* 焦点环：统一键盘可见焦点样式，浅/深色均满足 WCAG 1.4.11（非文本对比度 ≥3:1） */
+  --focus-ring-color: var(--theme-primary, #0958d9);
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
 }
@@ -88,4 +85,7 @@
   --color-info-active: #69b1ff;
   --color-info-bg: #121929;
   --color-info-border: #172f55;
+
+  /* 暗底焦点环：#58a6ff 对 #1a1f25 达 6.38:1、对 #1f2630 达 5.82:1（≥3:1） */
+  --focus-ring-color: #58a6ff;
 }

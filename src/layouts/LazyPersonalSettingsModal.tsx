@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { RouteLoadingFallback } from '@/components/RouteLoadingFallback'
 import type {
   AppliedContextMenuSettings,
@@ -39,14 +39,20 @@ interface Props {
 }
 
 export function LazyPersonalSettingsModal(props: Props) {
-  if (!props.open) {
+  const [hasOpened, setHasOpened] = useState(props.open)
+
+  if (props.open && !hasOpened) {
+    setHasOpened(true)
+  }
+
+  if (!hasOpened) {
     return null
   }
 
   return (
     <Suspense
       fallback={
-        // 有意静默：设置弹窗加载极快且关闭时不渲染，使用 blank 占位等价于 null。
+        // 有意静默：设置弹窗加载极快，使用 blank 占位等价于 null。
         <RouteLoadingFallback variant="blank" />
       }
     >

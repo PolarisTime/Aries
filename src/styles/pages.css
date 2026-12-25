@@ -43,6 +43,7 @@
 }
 
 .module-detail-table .ant-table-wrapper,
+.module-detail-table .ant-spin,
 .module-detail-table .ant-spin-nested-loading,
 .module-detail-table .ant-spin-container,
 .module-detail-table .ant-table-container,
@@ -254,13 +255,16 @@
 }
 
 .auth-page-shell {
+  height: 100%;
   min-height: 100dvh;
+  overflow-y: auto;
   background: var(--theme-card-bg);
 }
 
 .auth-page-grid {
   display: grid;
   grid-template-columns: minmax(360px, 0.9fr) minmax(480px, 1.1fr);
+  height: 100%;
   min-height: 100dvh;
 }
 
@@ -268,7 +272,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  min-height: 100dvh;
+  min-height: 100%;
   padding: 64px;
   overflow: hidden;
   color: var(--theme-header-text);
@@ -316,6 +320,8 @@
 
 .auth-page-main {
   min-width: 0;
+  height: 100%;
+  overflow-y: auto;
   background:
     linear-gradient(var(--theme-border-subtle) 1px, transparent 1px),
     linear-gradient(90deg, var(--theme-border-subtle) 1px, transparent 1px),
@@ -324,12 +330,13 @@
 }
 
 .auth-page-content {
-  min-height: 100dvh;
+  min-height: 100%;
   padding: var(--space-3xl);
 }
 
 .auth-page-panel {
   width: min(100%, 720px);
+  margin-block: auto;
 }
 
 .auth-page-brand {
@@ -498,12 +505,13 @@
   border-radius: 6px;
 }
 
-.modal-top-20 .ant-modal {
+.ant-modal.modal-top-20 {
   top: 20px;
 }
 
 .pdf-preview-iframe {
-  height: 80vh;
+  height: calc(100dvh - 210px);
+  max-height: 100%;
 }
 
 /* ── 打印模板工作台：单张白卡（顶部统一工具栏 + 左列表 + 右详情）─────────── */

@@ -134,6 +134,15 @@ export function buildAntdTheme(options: BuildAntdThemeOptions): ThemeConfig {
       colorTextDescription: options.darkMode
         ? '#8896a8'
         : 'rgba(0, 0, 0, 0.58)',
+      /* 深色表面与边框对齐 Aries 蓝灰暗色体系（与 variables.css 同源），消除 Card/Table/Modal 偏纯黑的割裂感 */
+      ...(options.darkMode
+        ? {
+            colorBgLayout: '#0f1419',
+            colorBgContainer: '#1a1f25',
+            colorBgElevated: '#1f2630',
+            colorBorderSecondary: '#2d3748',
+          }
+        : {}),
       ...statusTextColors,
       ...getPersonalControlHeights(options.fontSize),
     },

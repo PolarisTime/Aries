@@ -29,42 +29,53 @@ export function TableActions({ items, maxVisible }: Props) {
 
   return (
     <div className="table-action-group">
-      {displayItems.map((item, index) => (
-        <span key={item.key}>
-          {index > 0 && <Divider vertical />}
-          {item.confirm ? (
-            <Popconfirm
-              title={item.confirm}
-              onConfirm={item.onClick}
-              okText={t('common.ok')}
-              cancelText={t('common.cancel')}
-            >
+      {displayItems.map((item, index) => {
+        const buttonClassName = [
+          'table-action-btn',
+          item.danger ? 'table-action-danger' : '',
+          item.disabled ? 'table-action-disabled' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')
+
+        return (
+          <span key={item.key}>
+            {index > 0 && <Divider vertical />}
+            {item.confirm ? (
+              <Popconfirm
+                title={item.confirm}
+                disabled={item.disabled}
+                onConfirm={item.onClick}
+                okText={t('common.ok')}
+                cancelText={t('common.cancel')}
+              >
+                <Button
+                  type="link"
+                  danger={item.danger}
+                  disabled={item.disabled}
+                  icon={item.icon}
+                  className={buttonClassName}
+                  size="small"
+                >
+                  {item.label}
+                </Button>
+              </Popconfirm>
+            ) : (
               <Button
                 type="link"
                 danger={item.danger}
                 disabled={item.disabled}
                 icon={item.icon}
-                className="table-action-btn"
+                onClick={item.onClick}
+                className={buttonClassName}
                 size="small"
               >
                 {item.label}
               </Button>
-            </Popconfirm>
-          ) : (
-            <Button
-              type="link"
-              danger={item.danger}
-              disabled={item.disabled}
-              icon={item.icon}
-              onClick={item.onClick}
-              className={`table-action-btn ${item.danger ? 'table-action-danger' : ''} ${item.disabled ? 'table-action-disabled' : ''}`}
-              size="small"
-            >
-              {item.label}
-            </Button>
-          )}
-        </span>
-      ))}
+            )}
+          </span>
+        )
+      })}
     </div>
   )
 }

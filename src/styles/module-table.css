@@ -35,8 +35,12 @@
   border-bottom: 1px solid var(--theme-border-subtle);
 }
 
-.module-table-shell .ant-table-cell-fix-left-last::after,
-.module-table-shell .ant-table-cell-fix-right-first::after {
+.module-table-shell .ant-table-cell-fix-start-shadow-show::after,
+.module-table-shell .ant-table-cell-fix-end-shadow-show::after,
+.module-table-shell
+  .ant-table-fix-start-shadow-show
+  .ant-table-container::before,
+.module-table-shell .ant-table-fix-end-shadow-show .ant-table-container::after {
   box-shadow: none !important;
 }
 
@@ -138,12 +142,14 @@
 
 .module-table-shell .ant-table-tbody .ant-table-row:focus-visible,
 .module-table-shell .ant-table-tbody .ant-table-row:focus-within {
-  outline: 2px solid var(--theme-highlight-border, var(--theme-primary));
+  outline: var(--focus-ring-width, 2px) solid
+    var(--focus-ring-color, var(--theme-primary, #0958d9));
   outline-offset: -2px;
 }
 
 .module-table-shell .ant-table-body:focus-visible {
-  outline: 2px solid var(--theme-highlight-border, var(--theme-primary));
+  outline: var(--focus-ring-width, 2px) solid
+    var(--focus-ring-color, var(--theme-primary, #0958d9));
   outline-offset: -2px;
 }
 
@@ -201,13 +207,15 @@
 }
 
 .module-table-expand-button:focus-visible {
-  outline: 2px solid var(--theme-highlight-border, var(--theme-primary));
+  outline: var(--focus-ring-width, 2px) solid
+    var(--focus-ring-color, var(--theme-primary, #0958d9));
   outline-offset: 1px;
 }
 
 .table-action-btn:focus-visible,
 .table-detail-toggle-btn:focus-visible {
-  outline: 2px solid var(--theme-highlight-border, var(--theme-primary));
+  outline: var(--focus-ring-width, 2px) solid
+    var(--focus-ring-color, var(--theme-primary, #0958d9));
   outline-offset: 1px;
 }
 
@@ -587,9 +595,13 @@
 
 .editor-form-shell .ant-input,
 .editor-form-shell .ant-picker,
-.editor-form-shell .ant-select-selector,
+.editor-form-shell .ant-select,
 .editor-form-shell .ant-input-number-input {
   font-size: var(--app-font-size);
+}
+
+.editor-form-shell .ant-select {
+  --ant-select-font-size: var(--app-font-size);
 }
 
 .editor-form-shell .ant-input-number,
@@ -1427,7 +1439,9 @@
   margin: var(--space-sm) 0 var(--space-xs);
 }
 
-.editor-form-section .master-section-divider.ant-divider::before,
-.editor-form-section .master-section-divider.ant-divider::after {
+.editor-form-section
+  .master-section-divider.ant-divider
+  .ant-divider-rail-start,
+.editor-form-section .master-section-divider.ant-divider .ant-divider-rail-end {
   border-block-start-color: transparent;
 }

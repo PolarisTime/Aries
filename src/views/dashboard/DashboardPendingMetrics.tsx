@@ -91,8 +91,16 @@ function MetricCard({
     <Card
       hoverable
       size="small"
+      role="button"
+      tabIndex={0}
       className={`dashboard-metric-card severity-${severity}`}
       onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          onOpen()
+        }
+      }}
     >
       <span className="dashboard-metric-icon" aria-hidden>
         <Icon />

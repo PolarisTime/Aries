@@ -47,6 +47,7 @@
 }
 
 :root {
+  color-scheme: light;
   --app-desktop-min-width: 1200px;
   /*
    * 字体栈: 首选应用内捆绑的苹方(见上面的 @font-face, 含 Regular / Medium / Semibold 三个字面),
@@ -203,6 +204,7 @@ a {
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
   /* 深色统一实心主蓝：白字对 #1f6feb 达 4.63:1（AA），按钮/徽标/头像/复选框同源 */
   --theme-primary: #1f6feb;
   /* 深色底上用更亮的一档文字主色保证对比度（#85b3ff 对 #1a1f25 达 7.81:1） */
@@ -247,6 +249,9 @@ a {
   --theme-highlight-border: #2a4a6f;
   --theme-skeleton-from: #252b33;
   --theme-skeleton-to: #1a1f25;
+  --theme-error: #ff7875;
+  --theme-error-hover: #ffa39e;
+  --theme-success: #73d13d;
   --theme-disabled: #7f8fa3;
   --theme-accent-bg: #1a2030;
   --theme-accent-border: #2d3748;

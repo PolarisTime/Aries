@@ -25,9 +25,9 @@
   border-radius: 6px;
   background: linear-gradient(
     90deg,
-    var(--theme-primary-soft, #e6f4ff) 25%,
-    var(--theme-primary-soft-strong, #bae0ff) 37%,
-    var(--theme-primary-soft, #e6f4ff) 63%
+    var(--theme-skeleton-from, #f5f5f5) 25%,
+    var(--theme-skeleton-to, #f0f0f0) 37%,
+    var(--theme-skeleton-from, #f5f5f5) 63%
   );
   background-size: 400% 100%;
   animation: aries-skeleton-shimmer 1.4s ease infinite;
@@ -142,8 +142,9 @@
   clip: auto;
   clip-path: none;
   white-space: normal;
-  outline: 2px solid var(--ant-color-primary, #1677ff);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width, 2px) solid
+    var(--focus-ring-color, var(--theme-primary, #0958d9));
+  outline-offset: var(--focus-ring-offset, 2px);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -153,11 +154,11 @@
   }
 
   .aries-skeleton-block {
-    background: var(--theme-primary-soft, #e6f4ff);
+    background: var(--theme-skeleton-from, #f5f5f5);
   }
 
   .aries-global-loading-bar {
-    background: var(--theme-primary, #1677ff);
+    background: var(--theme-primary, #0958d9);
     transition: none;
   }
 }

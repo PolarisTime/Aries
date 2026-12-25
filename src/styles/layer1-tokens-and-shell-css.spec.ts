@@ -98,7 +98,23 @@ describe('Wave 2 Layer 1 全局令牌与壳层样式契约', () => {
 
   it('顶栏触发器、主数据宿主页签、操作日志单滚动条与工作台样式到位', () => {
     expect(layoutShellCss).toMatch(
-      /\.app-top-user-trigger\s*\{[^}]*height:\s*var\(--app-control-height\)/,
+      /\.app-top-user-trigger\s*\{[^}]*min-height:\s*var\(--app-control-height\)/,
+    )
+    expect(variablesCss).toMatch(/:root\s*\{[^}]*color-scheme:\s*light;/)
+    expect(variablesCss).toMatch(
+      /\[data-theme="dark"\]\s*\{[^}]*color-scheme:\s*dark;/,
+    )
+    expect(variablesCss).toMatch(
+      /\[data-theme="dark"\]\s*\{[^}]*--theme-error:\s*#/,
+    )
+    expect(variablesCss).toMatch(
+      /\[data-theme="dark"\]\s*\{[^}]*--theme-success:\s*#/,
+    )
+    expect(tokensCss).toMatch(
+      /--focus-ring-color:\s*var\(--theme-primary,\s*#0958d9\);/,
+    )
+    expect(tokensCss).toMatch(
+      /\[data-theme="dark"\]\s*\{[^}]*--focus-ring-color:\s*#58a6ff;/,
     )
     expect(layoutShellCss).toMatch(
       /\.dashboard-greeting-avatar\s*\{[^}]*color:\s*var\(--ant-color-text-light-solid,\s*#fff\)/,

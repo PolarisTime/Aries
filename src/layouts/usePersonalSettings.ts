@@ -77,7 +77,10 @@ function normalizePersonalSettings(
   }
 }
 
-function applyPersonalFontSize(fontSize: number, cssVarName: string) {
+export function applyPersonalFontSize(
+  fontSize: number,
+  cssVarName = '--app-font-size',
+) {
   if (typeof document === 'undefined') {
     return
   }

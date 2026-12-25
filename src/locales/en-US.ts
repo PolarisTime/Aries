@@ -3126,6 +3126,10 @@ export const enUS = {
       deleteCurrentBatch: 'Delete current batch',
       missingSpotBadgeHint:
         '{{count}} cell(s) missing spot price in this batch',
+      openedAllBadgeHint:
+        'All opened: {{opened}} / {{total}} t · {{full}}/{{count}} row(s) completed',
+      openedPartialBadgeHint:
+        'Partially opened: {{opened}} / {{total}} t · {{full}}/{{count}} row(s) completed',
       a11y: {
         project: 'Project switch',
         batchList: 'Batch tabs',
@@ -3151,6 +3155,7 @@ export const enUS = {
         category: 'Category',
         variety: 'Material / Spec / Length',
         ton: 'Order Tonnage',
+        opened: 'Opened',
         net: 'Market Price',
         spot: 'Spot Price',
         diff: 'Difference',
@@ -3160,6 +3165,8 @@ export const enUS = {
       contextMenu: {
         rowLabel: 'Actions for the "{{row}}" row',
         brandLabel: 'Actions for the "{{brand}}" brand column',
+        markOpenedFull: 'Mark fully opened ({{ton}} t)',
+        clearOpened: 'Clear opened mark',
         duplicateRow: 'Duplicate row',
         moveRowUp: 'Move up',
         moveRowDown: 'Move down',
@@ -3173,6 +3180,66 @@ export const enUS = {
         hideBrand: 'Hide column',
         moveBrandFirst: 'Move to first',
         moveBrandLast: 'Move to last',
+      },
+      opened: {
+        unopened: 'Unopened',
+        full: 'Opened',
+        partialValue: 'Open {{opened}}',
+        overOpenedValue: 'Open {{opened}}',
+        tooltipUnopened: 'Click to mark opened goods and choose opened tonnage',
+        tooltipPartial:
+          'Order {{ton}} t · Opened {{opened}} t · Remaining {{remaining}} t (click to edit)',
+        tooltipPartialNoTon:
+          'Opened {{opened}} t · Order tonnage not set (click to edit)',
+        tooltipFull:
+          'Fully opened: Order {{ton}} t · Opened {{opened}} t (click to edit)',
+        popoverTitle: 'Opened Tonnage',
+        popoverSummaryWithTon:
+          'Order {{ton}} t · Opened {{opened}} t · Rem {{remaining}} t',
+        popoverSummaryNoTon: 'Order tonnage not set · Opened {{opened}} t',
+        markAllButton: 'Open all ({{ton}})',
+        markAllNoTonTooltip:
+          'Enter order tonnage first to open all, or enter opened tonnage below',
+        fillRemainingButton: '+Fill remaining ({{remaining}})',
+        fillRemainingTooltip:
+          'Add remaining {{remaining}} t to mark fully opened ({{ton}} t total)',
+        alreadyFullTooltip: 'This row is already fully opened',
+        clearButton: 'Mark unopened',
+        quickPickLabel: 'Quick select',
+        quickAddLabel: 'Add',
+        customInputLabel: 'Exact tons',
+        customInputPlaceholder: 'Enter opened tons',
+        applyButton: 'Apply',
+        applyButtonWithValue: 'Apply ({{value}})',
+        tonNonNegative: 'Opened tonnage cannot be negative',
+        onlyUnopened: 'Unopened only',
+        onlyUnopenedCount: 'Unopened only ({{count}})',
+        onlyUnopenedTooltip:
+          'Hide fully opened rows to focus on remaining goods',
+        onlyUnopenedDragDisabled:
+          'Drag reordering is paused while filtering unopened rows',
+        onlyUnopenedAddSeparatorDisabled:
+          'Cannot add separators while filtering unopened rows (trailing empty separators are hidden)',
+        onlyUnopenedEmpty: 'All product rows in this batch are fully opened',
+        showAllRows: 'Show all rows',
+        batchMarkFull: 'Mark fully opened',
+        batchClearOpened: 'Clear opened',
+        batchMarkFullSuccess: 'Marked {{count}} row(s) as fully opened',
+        batchMarkFullPartialSkipped:
+          'Marked {{marked}} row(s) fully opened ({{skipped}} row(s) without order tonnage skipped)',
+        batchMarkFullNoTon: 'None of the selected rows have order tonnage set',
+        batchClearOpenedSuccess: 'Cleared opened mark on {{count}} row(s)',
+        footerWithRemaining: 'Open {{opened}} / Rem {{remaining}}',
+        footerOpenedLine: 'Open {{opened}}',
+        footerRemainingLine: 'Rem {{remaining}}',
+        footerOpenedOnly: 'Open {{opened}}',
+        footerTooltip:
+          'Order {{total}} t | Opened {{opened}} t | Remaining {{remaining}} t | Completed {{full}}/{{count}} row(s)',
+        footerTooltipFiltered:
+          'Visible: Opened {{opened}} t / Rem {{remaining}} t | Sheet: Order {{sheetTotal}} t / Opened {{sheetOpened}} t / Rem {{sheetRemaining}} t ({{full}}/{{count}} completed)',
+        headerProgressPill: 'Opened {{opened}} / {{total}} t',
+        selectedWithRemaining:
+          '{{count}} selected · {{ton}} t ({{remaining}} t remaining)',
       },
       selectProduct: 'Select product',
       /** Spec comes from a saved row but is outside the project's selectable products: display only, not selectable. */
@@ -3214,12 +3281,17 @@ export const enUS = {
         '{{brand}} covers {{covered}}/{{total}} product row(s)',
       brandSummaryAmount: '{{amount}} CNY',
       selectedSummary: '{{count}} selected · {{ton}} t',
+      clearSelection: 'Clear selection',
+      selectionBarAria: 'Selected rows batch actions',
       undoTooltip: 'Undo (Ctrl+Z)',
       redoTooltip: 'Redo (Ctrl+Y)',
       copyBestList: 'Copy best list',
       copyBestListTooltip:
-        'Copy a grouped purchase list using the best-diff visible brand per row',
-      copyBestListEmpty: 'No rows have both valid net and spot prices yet',
+        'Copy a grouped purchase list using remaining unopened tons and the best-diff visible brand per row (skips fully opened rows)',
+      copyBestListEmpty:
+        'No remaining rows have both valid net and spot prices yet',
+      copyBestListAllOpened:
+        'All priced rows are already fully opened; no purchase list to copy',
       copyBestListSuccess: 'Copied best purchase list ({{count}} item(s))',
       copyBestListFailed: 'Copy failed; please check clipboard permissions',
       bestListHeader: '[{{project}} · {{batch}}] Best Purchase List',
@@ -3227,6 +3299,7 @@ export const enUS = {
       bestListUnspecifiedSupplier: 'Unspecified supplier',
       bestListRowWithTon:
         '  - {{product}} × {{ton}}t | Spot {{spot}} | Diff {{diff}}',
+      bestListRowPartialSuffix: ' (orig {{total}}t / opened {{opened}}t)',
       bestListRowNoTon: '  - {{product}} | Spot {{spot}} | Diff {{diff}}',
       bestListTied: ' (tied: {{brands}})',
       bestListGroupSubtotal: '  Subtotal: {{ton}} t',

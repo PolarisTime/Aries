@@ -14,6 +14,7 @@ import { preloadMenuTarget } from '@/layouts/layout-menu-items'
 type LayoutHeaderSearchProps = Omit<LazyAppHeaderSearchProps, 'className'>
 
 interface Props {
+  backendOnline: boolean
   clockDisplay: AppLayoutClockDisplay
   currentUserLoginName: string
   currentUserName: string
@@ -28,6 +29,7 @@ interface Props {
 }
 
 export function AppTopNavigationHeader({
+  backendOnline,
   clockDisplay,
   currentUserLoginName,
   currentUserName,
@@ -44,7 +46,7 @@ export function AppTopNavigationHeader({
   const devTimeString = new Date().toLocaleTimeString()
 
   return (
-    <header className="app-header-bar app-header-bar-top">
+    <div className="app-header-bar app-header-bar-top">
       <div className="app-top-nav-left">
         <button
           type="button"
@@ -98,6 +100,7 @@ export function AppTopNavigationHeader({
         />
 
         <AppHeaderUserCapsule
+          backendOnline={backendOnline}
           className="user-wrapper-top"
           clockDisplay={clockDisplay}
           currentUserLoginName={currentUserLoginName}
@@ -106,6 +109,6 @@ export function AppTopNavigationHeader({
           userMenu={userMenu}
         />
       </div>
-    </header>
+    </div>
   )
 }

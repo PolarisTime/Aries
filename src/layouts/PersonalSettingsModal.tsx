@@ -63,12 +63,12 @@ export function PersonalSettingsModal({
 
   return (
     <Modal
-      key={String(open)}
       title={t('layouts.personalSettings.title')}
       open={open}
       onCancel={onClose}
       footer={null}
       width={760}
+      destroyOnHidden
       mask={{ closable: false }}
     >
       <Tabs

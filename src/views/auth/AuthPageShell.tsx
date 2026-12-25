@@ -42,12 +42,7 @@ export function AuthPageShell({ children, hero }: Props) {
           <div className="auth-page-visual-content">{hero || defaultHero}</div>
         </aside>
         <main className="auth-page-main">
-          <Flex
-            vertical
-            align="center"
-            justify="center"
-            className="auth-page-content"
-          >
+          <Flex vertical align="center" className="auth-page-content">
             <div className="auth-page-panel">{children}</div>
           </Flex>
         </main>

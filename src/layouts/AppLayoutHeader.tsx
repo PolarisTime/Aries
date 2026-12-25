@@ -11,6 +11,8 @@ import type { AppLayoutClockDisplay } from '@/layouts/app-layout-utils'
 type LayoutHeaderSearchProps = Omit<AppHeaderSearchProps, 'className'>
 
 interface SharedHeaderProps {
+  /** 后端连通性：顶部导航与侧边导航的用户胶囊统一展示极简状态圆点。 */
+  backendOnline: boolean
   /** 当前登录账号：两种导航布局的用户胶囊都要展示，故上提到共享属性。 */
   currentUserLoginName: string
   currentUserName: string
@@ -31,7 +33,6 @@ interface TopNavigationHeaderProps extends SharedHeaderProps {
 }
 
 interface SideNavigationHeaderProps extends SharedHeaderProps {
-  backendOnline: boolean
   clockDisplay: AppLayoutClockDisplay
   collapsed: boolean
   kind: 'side'

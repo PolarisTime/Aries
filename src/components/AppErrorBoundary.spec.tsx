@@ -156,8 +156,10 @@ describe('AppErrorBoundary', () => {
     expect(writeText).toHaveBeenCalledWith('trace-123')
   })
 
-  it('剪贴板失败时降级 alert', async () => {
-    const alertMock = vi.spyOn(window, 'alert').mockImplementation(() => {})
+  it('剪贴板失败时使用非阻塞 message.warning 提示且复制行居中', async () => {
+    const warningMock = vi
+      .spyOn((await import('@/utils/antd-app')).message, 'warning')
+      .mockImplementation(() => undefined)
     Object.defineProperty(navigator, 'clipboard', {
       value: {
         writeText: vi.fn().mockRejectedValue(new Error('denied')),
@@ -170,9 +172,12 @@ describe('AppErrorBoundary', () => {
     }
     renderBoundary(createElement(RuntimeChild))
 
-    await click(query('[data-testid="app-error-boundary-copy"]'))
+    const copyBtn = query('[data-testid="app-error-boundary-copy"]')
+    expect(copyBtn?.parentElement?.className).toContain('justify-center')
 
-    expect(alertMock).toHaveBeenCalled()
+    await click(copyBtn)
+
+    expect(warningMock).toHaveBeenCalled()
   })
 
   it('点击重试后清除错误并重新渲染子树', async () => {

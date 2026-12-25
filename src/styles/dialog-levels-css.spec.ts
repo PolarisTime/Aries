@@ -51,6 +51,16 @@ describe('嵌套弹窗层级契约', () => {
     expect(block).toMatch(/overflow-y:\s*auto/)
   })
 
+  it('2 级 / 3 级弹窗卡片使用 antd v6 的 .ant-modal-container（不再使用已失效的 .ant-modal-content）', () => {
+    expect(blockOf('.app-dialog--level-2 .ant-modal-container')).toContain(
+      'border-radius:',
+    )
+    expect(blockOf('.app-dialog--level-3 .ant-modal-container')).toContain(
+      'border-radius:',
+    )
+    expect(css).not.toContain('.ant-modal-content')
+  })
+
   it('层级 class 由一处生成，且能合并组件自带类名', () => {
     const level2 = dialogLevelProps(2)
     expect(level2.className).toContain('app-dialog--level-2')
