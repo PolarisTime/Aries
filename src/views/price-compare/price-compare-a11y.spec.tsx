@@ -195,13 +195,13 @@ describe('SheetPanel 无障碍契约', () => {
     expect(periodLabel).toContain('参照时段')
   })
 
-  it('四个开关暴露 aria-pressed，两个日期控件有关联标签', () => {
+  it('五个开关暴露 aria-pressed，两个日期控件有关联标签', () => {
     render({
       sheet: { locked: true, specQuantityLocked: true },
       allowHrb400eFallback: true,
     })
     const pressed = [...container.querySelectorAll('button[aria-pressed]')]
-    expect(pressed.length).toBe(4)
+    expect(pressed.length).toBe(5)
     expect(
       pressed.filter(
         (button) => button.getAttribute('aria-pressed') === 'true',
@@ -227,6 +227,7 @@ describe('SheetPanel 无障碍契约', () => {
     expect(headerTitle('类别')).toBe('类别')
     expect(headerTitle('材质 / 规格 / 长度')).toBe('材质 / 规格 / 长度')
     expect(headerTitle('报单吨位')).toContain('报单吨位')
+    expect(headerTitle('已开货')).toBe('已开货')
   })
 
   /*

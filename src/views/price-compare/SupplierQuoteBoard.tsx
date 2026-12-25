@@ -3349,12 +3349,12 @@ export function SupplierQuoteBoard() {
     }
     notification.error({
       key: SAVE_FAILED_NOTIFICATION_KEY,
-      message: t('common.saveFailed'),
+      title: t('common.saveFailed'),
       description: t('priceCompare.supplierPrice.saveFailedNames', {
         names: failedNames,
       }),
       duration: 0,
-      btn: (
+      actions: (
         <Button
           size="small"
           onClick={() => {
@@ -3391,9 +3391,9 @@ export function SupplierQuoteBoard() {
     }
     notification.warning({
       key: DRAFTS_RESTORED_NOTIFICATION_KEY,
-      message: t('priceCompare.supplierPrice.draftsRestored'),
+      title: t('priceCompare.supplierPrice.draftsRestored'),
       duration: 0,
-      btn: (
+      actions: (
         <Button size="small" onClick={() => discardDraftsRef.current()}>
           {t('priceCompare.supplierPrice.discardDrafts')}
         </Button>
@@ -3409,9 +3409,9 @@ export function SupplierQuoteBoard() {
     }
     notification.error({
       key: SPECS_FAILED_NOTIFICATION_KEY,
-      message: t('priceCompare.supplierPrice.specsLoadFailed'),
+      title: t('priceCompare.supplierPrice.specsLoadFailed'),
       duration: 0,
-      btn: (
+      actions: (
         <Button size="small" onClick={() => void specsQuery.refetch()}>
           {t('priceCompare.supplierPrice.retry')}
         </Button>

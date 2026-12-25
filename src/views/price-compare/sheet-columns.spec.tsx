@@ -108,7 +108,7 @@ function columnsOf(overrides: Partial<ColumnContext> = {}): RenderableColumn[] {
 }
 
 describe('比价表格列定义(sheet-columns)', () => {
-  it('列顺序与列宽由 ctx 驱动: 选择+拖拽/备注/品类/规格/报单吨位/品牌组（无空白填充列）', () => {
+  it('列顺序与列宽由 ctx 驱动: 选择+拖拽/备注/品类/规格/报单吨位/已开货/品牌组（无空白填充列）', () => {
     const ctx = makeContext()
     const columns = columnsOf()
 
@@ -134,10 +134,19 @@ describe('比价表格列定义(sheet-columns)', () => {
       width: ctx.widths.spec,
       className: 'price-compare-meta-col',
     })
-    // 报单吨位列(唯一的吨位列，作为左侧固定区末列带加浓分隔线类名)
+    // 报单吨位列紧随规格列
     expect(columns[4]).toMatchObject({
+      key: 'ton',
       width: ctx.widths.ton,
-      className: 'price-compare-meta-col price-compare-section-end',
+      className: 'price-compare-meta-col',
+    })
+    // 已开货列紧邻报单吨位右侧，作为左侧固定信息区末列带加浓分隔线类名
+    expect(columns[5]).toMatchObject({
+      key: 'opened',
+      width: ctx.widths.opened,
+      fixed: 'left',
+      className:
+        'price-compare-meta-col price-compare-opened-col price-compare-section-end',
     })
     // 品牌组: 每个品牌一组 4 个子列(网价/现货/差价/简称), 宽度同样取宽度表
     const brandGroups = columns.filter((column) => column.children)
@@ -155,14 +164,18 @@ describe('比价表格列定义(sheet-columns)', () => {
     expect(columns.some((column) => column.key === '__filler__')).toBe(false)
   })
 
-  it('吨位列只有一列: 不再有已开/未开两列', () => {
+  it('前置固定区含 6 列（选择+拖拽/备注/品类/规格/报单吨位/已开货）+ 品牌组', () => {
     const columns = columnsOf()
     const tonWidth = makeContext().widths.ton
+    const openedWidth = makeContext().widths.opened
     expect(columns.filter((column) => column.width === tonWidth)).toHaveLength(
       1,
     )
-    // 5 个前置列(选择+拖拽/备注/品类/规格/吨位) + 品牌组（无空白填充列）
-    expect(columns).toHaveLength(5 + brands.length)
+    expect(
+      columns.filter((column) => column.width === openedWidth),
+    ).toHaveLength(1)
+    // 6 个前置列(选择+拖拽/备注/品类/规格/吨位/已开货) + 品牌组（无空白填充列）
+    expect(columns).toHaveLength(6 + brands.length)
   })
 
   it('隐藏备注列只移除备注列, 其余列顺序不变', () => {
@@ -187,13 +200,29 @@ describe('比价表格列定义(sheet-columns)', () => {
     expect(visibleOnly).toHaveLength(brands.length)
   })
 
+  it('隐藏已开货列只移除已开货列, 并将左侧固定区分隔竖线转移到报单吨位列', () => {
+    const shown = columnsOf({ hideOpened: false })
+    const hidden = columnsOf({ hideOpened: true })
+
+    expect(hidden).toHaveLength(shown.length - 1)
+    expect(hidden.some((column) => column.key === 'opened')).toBe(false)
+    const tonCol = hidden.find((column) => column.key === 'ton')
+    expect(tonCol).toMatchObject({
+      key: 'ton',
+      className: 'price-compare-meta-col price-compare-section-end',
+    })
+  })
+
   it('可显隐列的 key 与偏好登记表同源', () => {
-    // 备注列 key 使用 SHEET_HIDEABLE_COLUMN.remark（列设置弹层读写同一 key）
+    // 备注列与已开货列 key 来自 SHEET_HIDEABLE_COLUMN（列设置弹层读写同一 key）
     const columns = columnsOf()
     const remark = columns.find((column) => column.dataIndex === 'remark')
+    const opened = columns.find((column) => column.key === 'opened')
     expect(remark).toBeDefined()
+    expect(opened).toBeDefined()
     expect(SHEET_HIDEABLE_COLUMN.remark).toBe('remark')
-    // 已开/未开两列的 key 随采购解耦一并移除, 偏好登记表只保留备注与品牌
+    expect(SHEET_HIDEABLE_COLUMN.opened).toBe('opened')
+    // 采购订单派生的已开/未开两列 key 已移除
     expect(SHEET_HIDEABLE_COLUMN).not.toHaveProperty('issuedTon')
     expect(SHEET_HIDEABLE_COLUMN).not.toHaveProperty('unopenedTon')
   })

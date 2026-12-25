@@ -499,4 +499,43 @@ describe('报单比价 项目/批次选择控件契约', () => {
     })
     expect(onAddProject).not.toHaveBeenCalled()
   })
+
+  it('批次页签按已开货汇总展示全部已开完绿色徽标与部分已开进度点', async () => {
+    const fullSheet: PriceSheet = {
+      ...sheetOf('s-full', 'p1', '已开完批次'),
+      rows: [
+        { ...hrb400Row, id: 'r1', ton: 10, openedTon: 10 },
+        { ...hrb400Row, id: 'r2', ton: 20, openedTon: 20 },
+      ],
+    }
+    const partialSheet: PriceSheet = {
+      ...sheetOf('s-partial', 'p1', '部分已开批次'),
+      rows: [
+        { ...hrb400Row, id: 'r3', ton: 10, openedTon: 4 },
+        { ...hrb400Row, id: 'r4', ton: 20 },
+      ],
+    }
+    const untouchedSheet: PriceSheet = {
+      ...sheetOf('s-none', 'p1', '未开批次'),
+      rows: [{ ...hrb400Row, id: 'r5', ton: 10 }],
+    }
+
+    await renderBatchBar([fullSheet, partialSheet, untouchedSheet], 's-full')
+
+    const doneBadges = container.querySelectorAll(
+      '.price-compare-opened-done-badge',
+    )
+    expect(doneBadges).toHaveLength(1)
+    expect(doneBadges[0]?.getAttribute('aria-label')).toBe(
+      '全部已开完：已开 30 / 30 吨 · 已完成 2/2 行',
+    )
+
+    const partialDots = container.querySelectorAll(
+      '.price-compare-opened-partial-dot',
+    )
+    expect(partialDots).toHaveLength(1)
+    expect(partialDots[0]?.getAttribute('aria-label')).toBe(
+      '部分已开：已开 4 / 30 吨 · 已完成 0/2 行',
+    )
+  })
 })

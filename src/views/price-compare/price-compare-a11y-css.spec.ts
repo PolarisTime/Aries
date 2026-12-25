@@ -120,7 +120,9 @@ describe('比价页样式无障碍契约', () => {
     expect(restore).toMatch(/height:\s*auto/)
     expect(restore).toMatch(/clip:\s*auto/)
     expect(restore).toMatch(/clip-path:\s*none/)
-    expect(restore).toMatch(/outline:\s*2px solid/)
+    expect(restore).toMatch(
+      /outline:\s*(?:var\(--focus-ring-width,\s*2px\)|2px)\s+solid/,
+    )
 
     // 比价页覆盖落位: 勾选+拖拽合并列只有 40px, 还原后的按钮必须绝对定位(布局零位移)且 ≥24×24
     const cell = blockOf(pageCss, '.price-compare-row-select')
@@ -258,5 +260,84 @@ describe('报单比价表格皮肤契约', () => {
         /opacity:\s*1/,
       )
     }
+  })
+
+  it('已开完行背景与悬停走页面变量并用 !important 覆盖左侧固定列，且拖拽时不盖掉拖拽底色', () => {
+    const lightVars = blockOf(pageCss, '.price-compare-page {')
+    expect(lightVars).toContain('--price-compare-opened-full-bg:')
+    expect(lightVars).toContain('--price-compare-opened-full-hover:')
+    const darkVars = blockOf(pageCss, '[data-theme="dark"] .price-compare-page')
+    expect(darkVars).toContain('--price-compare-opened-full-bg:')
+    expect(darkVars).toContain('--price-compare-opened-full-hover:')
+
+    const fullRow = blockOf(
+      pageCss,
+      'tr.price-compare-row-opened-full:not(.price-compare-dragging)\n  > td.price-compare-meta-col',
+    )
+    expect(fullRow).toMatch(
+      /background:\s*var\(--price-compare-opened-full-bg[^;]+!important/,
+    )
+    const fullHover = blockOf(
+      pageCss,
+      'tr.price-compare-row-opened-full:not(.price-compare-dragging):hover\n  > td.price-compare-meta-col',
+    )
+    expect(fullHover).toMatch(
+      /background:\s*var\(--price-compare-opened-full-hover[^;]+!important/,
+    )
+  })
+
+  it('已开货浮层适配 antd v6 容器、portal 暗色变量、WCAG 对比度、零行高抖动与吸顶零透底契约', () => {
+    // antd v6 Popover 不存在 .ant-popover-inner，定宽改由内容体承载
+    expect(pageCss).not.toContain('.ant-popover-inner')
+    expect(blockOf(pageCss, '.price-compare-opened-popover-body {')).toMatch(
+      /width:\s*284px/,
+    )
+    // portal 到 body 的浮层汇总走 --theme-*，不依赖子树内 --ant-*
+    const summaryBlock = blockOf(
+      pageCss,
+      '.price-compare-opened-popover-summary {',
+    )
+    expect(summaryBlock).toContain('var(--theme-surface-hover')
+    expect(summaryBlock).toContain('var(--theme-overlay-text-muted')
+    // 不允许出现未定义的 --text-tertiary
+    expect(pageCss).not.toContain('--text-tertiary')
+    // 已开完芯片与表尾汇总走高对比 --status-tag-green-text（浅色 ≥ 4.5:1，暗色自动切换）
+    expect(
+      blockOf(pageCss, '.price-compare-opened-trigger.is-full {'),
+    ).toContain('var(--status-tag-green-text')
+    expect(
+      blockOf(pageCss, '.price-compare-summary-opened.is-all-full {'),
+    ).toContain('var(--status-tag-green-text')
+
+    // 进度条绝对定位到底边，按钮高度锁定在行高内（零行高抖动）
+    const triggerBlock = blockOf(pageCss, '.price-compare-opened-trigger {')
+    expect(triggerBlock).toContain('var(--price-compare-row-height)')
+    expect(triggerBlock).toContain('min-width: 4.5em')
+    const barBlock = blockOf(pageCss, '.price-compare-opened-bar {')
+    expect(barBlock).toMatch(/position:\s*absolute/)
+    expect(barBlock).toMatch(/bottom:\s*1px/)
+    // 卡片采用 overflow: clip 保留圆角裁切的同时不阻断 sticky 表头；滚动容器顶留白归零防透底缝
+    expect(blockOf(pageCss, '.price-compare-sheet-card {')).toMatch(
+      /overflow:\s*clip/,
+    )
+    expect(blockOf(pageCss, '#price-compare-root {')).toMatch(
+      /padding-top:\s*0/,
+    )
+    expect(
+      blockOf(pageCss, '#price-compare-root > .price-compare-context-bar {'),
+    ).toMatch(/padding-top:\s*var\(--space-sm/)
+    // sticky 表头注入的 ant-table-measure-row 必须清零高度/内边距/边框
+    const measureReset = blockOf(pageCss, 'tr.ant-table-measure-row\n  > td {')
+    expect(measureReset).toMatch(/height:\s*0\s*!important/)
+    expect(measureReset).toMatch(/padding:\s*0\s*!important/)
+    expect(measureReset).toMatch(/border-bottom:\s*0\s*!important/)
+    expect(measureReset).toMatch(/border-inline-end:\s*0\s*!important/)
+    // 已开货按钮纳入 Excel 2px 单元格聚焦框
+    expect(pageCss).toContain('.price-compare-opened-trigger:not(:disabled)')
+    // 不允许残存 AntD v5 已移除的 Select / 固定列类名
+    expect(pageCss).not.toContain('.ant-select-selector')
+    expect(pageCss).not.toContain('.ant-select-selection-item')
+    expect(pageCss).not.toContain('.ant-select-selection-placeholder')
+    expect(pageCss).not.toContain('.ant-table-cell-fix-left-last')
   })
 })

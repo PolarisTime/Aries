@@ -149,6 +149,7 @@ function isSheetContentEqual(a: PriceSheet, b: PriceSheet): boolean {
       left.spec !== right.spec ||
       left.length !== right.length ||
       left.ton !== right.ton ||
+      left.openedTon !== right.openedTon ||
       left.remark !== right.remark ||
       left.locked !== right.locked
     ) {

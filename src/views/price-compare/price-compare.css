@@ -16,6 +16,12 @@
   overscroll-behavior: contain;
   /* 常驻滚动条槽位, 避免滚动条出现/消失时内容横向跳动 */
   scrollbar-gutter: stable;
+  /* 顶部留白下放到首块内容而非滚动容器自身，避免 sticky 表头在 padding-top 下方悬空露出滚动透底缝 */
+  padding-top: 0;
+}
+
+#price-compare-root > .price-compare-context-bar {
+  padding-top: var(--space-sm, 12px);
 }
 
 .price-compare-page {
@@ -37,6 +43,8 @@
   --price-compare-na-bg-a: #fbfcfe;
   --price-compare-na-bg-b: #f3f6fa;
   --price-compare-na-text: #cbd3df;
+  --price-compare-opened-full-bg: #f4fbf5;
+  --price-compare-opened-full-hover: #eaf7ec;
 }
 
 [data-theme="dark"] .price-compare-page {
@@ -52,6 +60,8 @@
   --price-compare-na-bg-a: #1a1e26;
   --price-compare-na-bg-b: #222731;
   --price-compare-na-text: rgb(255 255 255 / 28%);
+  --price-compare-opened-full-bg: #142218;
+  --price-compare-opened-full-hover: #192d1f;
 }
 
 /* 单据区外壳：工具栏在表格白卡外上方，表格卡片紧贴列宽左对齐悬浮在浅灰底上 */
@@ -74,6 +84,36 @@
   font-weight: 650;
   letter-spacing: 0.3px;
   color: var(--ant-color-text);
+}
+
+/* 顶部日期行右侧：紧凑已开货总进度胶囊 */
+.price-compare-opened-progress-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--price-compare-grid, #e3e7ee);
+  border-radius: 999px;
+  background: var(--price-compare-header-bg, #f8fafc);
+  color: var(--text-secondary);
+  font-size: var(--app-font-size-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.price-compare-opened-progress-pill.is-partial {
+  color: var(--theme-primary-text);
+  background: var(--theme-primary-soft);
+  border-color: var(--theme-highlight-border);
+}
+
+.price-compare-opened-progress-pill.is-full {
+  color: var(--status-tag-green-text, #237804);
+  background: var(--color-success-bg, #f6ffed);
+  border-color: var(--color-success-border, #b7eb8f);
+  font-weight: 600;
 }
 
 .price-compare-toolbar-divider {
@@ -273,8 +313,9 @@
   font-size: var(--app-font-size-xs);
 }
 
-/* 备注栏下方: 操作按钮组（紧凑，不增加多余垂直占位） */
+/* 备注栏下方: 操作按钮组（紧凑，左右分组平衡排布） */
 .price-compare-action-row {
+  width: 100%;
   padding: 0;
 }
 
@@ -314,9 +355,7 @@
   background-color: var(--ant-color-bg-container, #fff);
 }
 
-.price-compare-locked-field.ant-select.ant-select-disabled .ant-select-content,
-.price-compare-locked-field.ant-select.ant-select-disabled
-  .ant-select-selection-item {
+.price-compare-locked-field.ant-select.ant-select-disabled .ant-select-content {
   color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
 }
 
@@ -444,7 +483,7 @@
   line-height: var(--price-compare-row-height);
 }
 
-.price-compare-table .ant-table-small .ant-select-single .ant-select-selector {
+.price-compare-table .ant-table-small .ant-select-single.ant-select {
   height: var(--price-compare-row-height) !important;
 }
 
@@ -453,8 +492,8 @@
   padding: var(--space-6) var(--space-xs) !important;
 }
 
-.price-compare-table .ant-table-cell .ant-select-selection-item,
-.price-compare-table .ant-table-cell .ant-select-selection-placeholder {
+.price-compare-table .ant-table-cell .ant-select-content,
+.price-compare-table .ant-table-cell .ant-select-placeholder {
   font-size: var(--app-font-size-xs);
 }
 
@@ -530,6 +569,14 @@
 .price-compare-table
   .ant-table.ant-table-bordered
   > .ant-table-container
+  > .ant-table-header
+  > table
+  > thead
+  > tr
+  > th,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
   > .ant-table-content
   > table
   > tbody
@@ -538,7 +585,23 @@
 .price-compare-table
   .ant-table.ant-table-bordered
   > .ant-table-container
+  > .ant-table-body
+  > table
+  > tbody
+  > tr
+  > td,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
   > .ant-table-content
+  > table
+  > tfoot
+  > tr
+  > td,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-body
   > table
   > tfoot
   > tr
@@ -566,7 +629,23 @@
 .price-compare-table
   .ant-table.ant-table-bordered
   > .ant-table-container
+  > .ant-table-header
+  > table
+  > thead
+  > tr
+  > th.price-compare-section-end,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
   > .ant-table-content
+  > table
+  > tbody
+  > tr
+  > td.price-compare-section-end,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-body
   > table
   > tbody
   > tr
@@ -582,7 +661,23 @@
 .price-compare-table
   .ant-table.ant-table-bordered
   > .ant-table-container
+  > .ant-table-body
+  > table
+  > tfoot
+  > tr
+  > td.price-compare-section-end,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
   > .ant-table-content
+  > table
+  > thead
+  > tr
+  > th.price-compare-brand-end,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-header
   > table
   > thead
   > tr
@@ -598,7 +693,23 @@
 .price-compare-table
   .ant-table.ant-table-bordered
   > .ant-table-container
+  > .ant-table-body
+  > table
+  > tbody
+  > tr
+  > td.price-compare-brand-end,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
   > .ant-table-content
+  > table
+  > tfoot
+  > tr
+  > td.price-compare-brand-end,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-body
   > table
   > tfoot
   > tr
@@ -618,6 +729,14 @@
 .price-compare-table
   .ant-table.ant-table-bordered
   > .ant-table-container
+  > .ant-table-header
+  > table
+  > thead
+  > tr
+  > th:last-child,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
   > .ant-table-content
   > table
   > tbody
@@ -626,7 +745,23 @@
 .price-compare-table
   .ant-table.ant-table-bordered
   > .ant-table-container
+  > .ant-table-body
+  > table
+  > tbody
+  > tr
+  > td:last-child,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
   > .ant-table-content
+  > table
+  > tfoot
+  > tr
+  > td:last-child,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-body
   > table
   > tfoot
   > tr
@@ -650,6 +785,14 @@
   > table
   > tbody
   > tr.price-compare-drop-before
+  > td,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-body
+  > table
+  > tbody
+  > tr.price-compare-drop-before
   > td {
   border-top: 2px solid var(--theme-primary) !important;
 }
@@ -661,16 +804,54 @@
   > table
   > tbody
   > tr.price-compare-drop-after
+  > td,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-body
+  > table
+  > tbody
+  > tr.price-compare-drop-after
   > td {
   border-bottom: 2px solid var(--theme-primary) !important;
 }
 
-/* 品牌列组之间用略深的框线分隔 */
+/* 固定列分隔阴影在浅色网格里显得脏，去掉（加浓竖线已足够表达固定边界） */
 .price-compare-table
   .ant-table-thead
   > tr
-  > th.ant-table-cell-fix-left-last::after {
+  > th.ant-table-cell-fix-start-shadow::after,
+.price-compare-table
+  .ant-table-thead
+  > tr
+  > th.ant-table-cell-fix-start-shadow-show::after {
   box-shadow: none;
+}
+
+/* AntD sticky 表头会在 tbody 首行注入测宽行，必须清零高度/内边距/边框，避免表头下方露出幽灵细缝 */
+.price-compare-table .ant-table-tbody > tr.ant-table-measure-row > td,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-content
+  > table
+  > tbody
+  > tr.ant-table-measure-row
+  > td,
+.price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-body
+  > table
+  > tbody
+  > tr.ant-table-measure-row
+  > td {
+  height: 0 !important;
+  padding: 0 !important;
+  border-top: 0 !important;
+  border-bottom: 0 !important;
+  border-inline-end: 0 !important;
+  line-height: 0 !important;
 }
 
 /* 行拖拽: 手柄样式 / 整行拖起 / 落点指示线 */
@@ -1102,11 +1283,12 @@
 }
 
 /*
- * Excel 式单元格编辑聚焦框：备注、规格下拉、报单吨位聚焦时，
+ * Excel 式单元格编辑聚焦框：备注、规格下拉、报单吨位、已开货聚焦时，
  * 整个单元格切为纯白底并贴边画 2px 主色内描边（与供应商报价表聚焦手感一致）。
  */
 .price-compare-table .ant-input.price-compare-row-remark:focus,
 .price-compare-table .ant-input.price-compare-ton:focus,
+.price-compare-table .price-compare-opened-trigger:focus-visible,
 .price-compare-table .price-compare-variety-cell .ant-select-focused {
   outline: none;
   box-shadow: none;
@@ -1118,6 +1300,10 @@
   > td:has(
     .price-compare-row-remark:not(:disabled):focus,
     .price-compare-ton:not(:disabled):focus,
+    .price-compare-opened-trigger:not(:disabled):is(
+        :focus-visible,
+        [aria-expanded="true"]
+      ),
     .price-compare-variety-cell
       .ant-select:not(.ant-select-disabled):is(
         .ant-select-focused,
@@ -1125,7 +1311,7 @@
       )
   ) {
   background: var(--ant-color-bg-container, #fff) !important;
-  box-shadow: inset 0 0 0 2px var(--ant-color-primary, #1677ff);
+  box-shadow: inset 0 0 0 2px var(--ant-color-primary, #0958d9);
 }
 
 /* 行标签文字跟报价表规格列一致：小一号、加粗、深色 */
@@ -1238,20 +1424,23 @@
 
 /* 固定列分隔阴影在浅色网格里显得脏，去掉（加浓竖线已足够表达固定边界） */
 .price-compare-table .ant-table-cell-fix-start::after,
-.price-compare-table .ant-table-cell-fix-end::after {
+.price-compare-table .ant-table-cell-fix-end::after,
+.price-compare-table .ant-table-cell-fix-start-shadow-show::after,
+.price-compare-table .ant-table-cell-fix-end-shadow-show::after {
   box-shadow: none;
 }
 
 /*
  * 独立表格卡片：完全对齐供应商报价表 `.supplier-price-sheet-material` ——
  * 紧贴列宽（fit-content）、圆角 8px、1px 细边与双层轻投影；表格自带外框归零，避免双线。
+ * 用 `overflow: clip` 保留圆角裁切的同时不建立滚动容器，使内部 sticky 表头可吸顶到 `#price-compare-root`。
  */
 .price-compare-sheet-card {
   display: inline-flex;
   flex-direction: column;
   width: fit-content;
   max-width: 100%;
-  overflow: hidden;
+  overflow: clip;
   background: var(--ant-color-bg-container, #fff);
   border: 1px solid var(--price-compare-grid, #e3e7ee);
   border-radius: 8px;
@@ -1271,6 +1460,39 @@
   > .ant-table-container {
   border: 0;
   border-radius: 0;
+}
+
+/* 吸顶表头宿主在无外框卡片内去掉 antd bordered 自带的 -1px 上移与顶边，避免双线 */
+.price-compare-sheet-card
+  .price-compare-table
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > .ant-table-header.ant-table-sticky-holder {
+  margin-top: 0;
+  border-top: 0;
+  background: var(--price-compare-header-bg, #f8fafc);
+}
+
+/* 勾选行上下文批量操作条：停靠在表格卡片顶部，勾选行不触发顶部工具栏重排 */
+.price-compare-selection-bar {
+  width: 100%;
+  padding: var(--space-6, 6px) var(--space-sm, 12px);
+  background: var(--theme-primary-soft);
+  border-bottom: 1px solid var(--theme-highlight-border);
+}
+
+.price-compare-selection-bar-inner {
+  width: 100%;
+}
+
+.price-compare-selection-bar .price-compare-selected-summary {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.price-compare-selection-clear {
+  font-size: var(--app-font-size-xs);
+  color: var(--text-secondary);
 }
 
 /*
@@ -1298,14 +1520,14 @@
 }
 
 /*
- * 表尾操作条：收在独立表格卡片底边，浅底微区分，保持紧凑克制。
+ * 表尾操作条：收在独立表格卡片底边，浅底微区分，保持紧凑克制；右侧承载保存状态。
  */
 .price-compare-table-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xs);
-  padding: var(--space-2, 6px) var(--space-xs, 8px);
+  padding: var(--space-6, 6px) var(--space-xs, 8px);
   background: var(--price-compare-spec-bg, #fbfcfe);
 }
 
@@ -1313,6 +1535,12 @@
 .price-compare-table-footer .price-compare-add-separator {
   padding-inline: var(--space-xs);
   font-size: var(--app-font-size-xs);
+}
+
+.price-compare-table-footer-status {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
 }
 
 /* 列显示设置面板：分组 + 品牌两列网格 + 一键全部显示 */
@@ -1440,7 +1668,7 @@
   opacity: 0.78;
 }
 
-/* 勾选行吨位小计：紧邻删除按钮，使用次要等宽小字 */
+/* 勾选行吨位小计：使用等宽小字 */
 .price-compare-selected-summary {
   font-size: var(--app-font-size-xs);
   font-variant-numeric: tabular-nums;
@@ -1450,4 +1678,271 @@
 /* 未建批次项目的空态区域 */
 .price-compare-empty-state {
   width: 100%;
+}
+
+/* ----------------------------------------------------------- 已开货标记与选择器 */
+
+.price-compare-opened-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--price-compare-row-height);
+}
+
+.price-compare-opened-disabled-wrap {
+  display: inline-flex;
+  width: 100%;
+  justify-content: center;
+}
+
+/* 高度严格锁在 --price-compare-row-height 内，进度条绝对定位到底边，切换状态零行高抖动 */
+.price-compare-opened-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 4.5em;
+  max-width: 100%;
+  height: calc(var(--price-compare-row-height) - 4px);
+  min-height: 24px;
+  max-height: var(--price-compare-row-height);
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  font-size: var(--app-font-size-xs);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.price-compare-opened-trigger:focus-visible {
+  outline: 2px solid var(--theme-primary);
+  outline-offset: 1px;
+}
+
+.price-compare-opened-trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.price-compare-opened-trigger-main {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  max-width: 100%;
+}
+
+.price-compare-opened-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.price-compare-opened-icon {
+  font-size: var(--app-font-size-xs);
+  flex-shrink: 0;
+}
+
+.price-compare-opened-trigger.is-unopened {
+  color: var(--theme-text-muted-light);
+  border-style: dashed;
+  border-color: var(--price-compare-grid, #e3e7ee);
+}
+
+.price-compare-opened-trigger.is-unopened:not(:disabled):hover {
+  color: var(--theme-primary-text);
+  border-color: var(--theme-highlight-border);
+  background: var(--theme-primary-soft);
+}
+
+.price-compare-opened-trigger.is-partial {
+  color: var(--theme-primary-text);
+  background: var(--theme-primary-soft);
+  border-color: var(--theme-highlight-border);
+  font-weight: 500;
+}
+
+.price-compare-opened-trigger.is-partial:not(:disabled):hover {
+  background: var(--theme-primary-soft-strong);
+}
+
+.price-compare-opened-trigger.is-full {
+  color: var(--status-tag-green-text, #237804);
+  background: var(--color-success-bg, #f6ffed);
+  border-color: var(--color-success-border, #b7eb8f);
+  font-weight: 600;
+}
+
+.price-compare-opened-trigger.is-full:not(:disabled):hover {
+  background: color-mix(
+    in srgb,
+    var(--color-success-bg, #f6ffed) 70%,
+    var(--color-success-border, #b7eb8f)
+  );
+}
+
+.price-compare-opened-bar {
+  position: absolute;
+  inset-inline: 4px;
+  bottom: 1px;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--theme-primary) 16%, transparent);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.price-compare-opened-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--theme-primary);
+}
+
+/* 已全部开完的行：柔和淡绿底 + 温和降噪，显式覆盖左侧固定列与通用行悬停规则（拖拽态让位给拖拽高亮） */
+.price-compare-table
+  .ant-table-tbody
+  > tr.price-compare-row-opened-full:not(.price-compare-dragging)
+  > td,
+.price-compare-table
+  .ant-table-tbody
+  > tr.price-compare-row-opened-full:not(.price-compare-dragging)
+  > td.price-compare-meta-col {
+  background: var(--price-compare-opened-full-bg, #f4fbf5) !important;
+}
+
+.price-compare-table
+  .ant-table-tbody
+  > tr.price-compare-row-opened-full:not(.price-compare-dragging):hover
+  > td,
+.price-compare-table
+  .ant-table-tbody
+  > tr.price-compare-row-opened-full:not(.price-compare-dragging):hover
+  > td.price-compare-meta-col {
+  background: var(--price-compare-opened-full-hover, #eaf7ec) !important;
+}
+
+.price-compare-table
+  .ant-table-tbody
+  > tr.price-compare-row-opened-full
+  > td:not(.price-compare-opened-col):not(.price-compare-select-column) {
+  color: var(--text-secondary);
+}
+
+.price-compare-table
+  .ant-table-tbody
+  > tr.price-compare-row-opened-full
+  .price-compare-net,
+.price-compare-table
+  .ant-table-tbody
+  > tr.price-compare-row-opened-full
+  .price-compare-spot,
+.price-compare-table
+  .ant-table-tbody
+  > tr.price-compare-row-opened-full
+  .price-compare-diff,
+.price-compare-table
+  .ant-table-tbody
+  > tr.price-compare-row-opened-full
+  .price-compare-supplier {
+  opacity: 0.62;
+}
+
+/* 已开货选择浮层（antd v6 容器为 .ant-popover-container，由内容本体定宽，与列设置弹层一致；
+   弹层 portal 到 body 位于 .leo-antd-app 之外，表面与次要文字统一走 variables.css 的 --theme-*） */
+.price-compare-opened-popover-body {
+  width: 284px;
+}
+
+.price-compare-opened-popover-summary {
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: var(--theme-surface-hover, #f5f5f5);
+  color: var(--theme-overlay-text-muted, rgba(0, 0, 0, 0.72));
+  font-size: var(--app-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.price-compare-opened-popover-label {
+  color: var(--theme-overlay-text-muted, rgba(0, 0, 0, 0.72));
+  font-size: var(--app-font-size-xs);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.price-compare-opened-slider-wrap {
+  padding-inline: 4px;
+}
+
+.price-compare-opened-input {
+  flex: 1;
+  min-width: 96px;
+}
+
+/* 表尾已开货汇总：有报单吨位时双行堆叠展示（开 X / 剩 Y），避免大吨位小数被截断 */
+.price-compare-summary-opened {
+  display: inline-block;
+  max-width: 100%;
+  font-size: var(--app-font-size-xs);
+  font-weight: 600;
+  color: var(--theme-primary-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.price-compare-summary-opened.is-stacked {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--app-font-size-2xs);
+  line-height: 1.15;
+}
+
+.price-compare-summary-opened-line {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.price-compare-summary-opened-line.is-remaining {
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.price-compare-summary-opened.is-all-full {
+  color: var(--status-tag-green-text, #237804);
+}
+
+.price-compare-summary-opened.is-all-full
+  .price-compare-summary-opened-line.is-remaining {
+  color: inherit;
+}
+
+.price-compare-summary-opened.is-none {
+  font-weight: 400;
+  color: var(--theme-text-muted-light);
+}
+
+/* 仅看未开完筛选无数据时的轻空态 */
+.price-compare-filtered-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  padding: var(--space-md) var(--space-sm);
+  color: var(--text-secondary);
+  font-size: var(--app-font-size-xs);
 }

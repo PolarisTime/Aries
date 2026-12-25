@@ -425,11 +425,16 @@ export function PriceCompareView() {
               }
             : undefined
         }
+        saveStatusSlot={
+          <PriceCompareSaveStatus onRetry={retrySave} status={saveStatus} />
+        }
       />
 
-      <div className="price-compare-save-status-row">
-        <PriceCompareSaveStatus onRetry={retrySave} status={saveStatus} />
-      </div>
+      {!displayedActive ? (
+        <div className="price-compare-save-status-row">
+          <PriceCompareSaveStatus onRetry={retrySave} status={saveStatus} />
+        </div>
+      ) : null}
 
       <PriceCompareOverlays
         configOpen={configOpen}
@@ -474,6 +479,7 @@ function PriceCompareSheetArea({
   onCollabStateChange,
   hrb400eFallbackLoading,
   onToggleHrb400eFallback,
+  saveStatusSlot,
 }: {
   active: ReturnType<typeof useSheetsStore>['active'] | undefined
   emptyProject: ProjectOption | null
@@ -504,6 +510,7 @@ function PriceCompareSheetArea({
   hrb400eFallbackLoading?: boolean
   /** 项目配置已加载后可切换 HRB400E 参考价；加载中不展示按钮。 */
   onToggleHrb400eFallback?: () => void
+  saveStatusSlot?: React.ReactNode
 }) {
   const { t } = useTranslation()
   if (!active) {
@@ -564,6 +571,8 @@ function PriceCompareSheetArea({
       onUndo={onUndo}
       onRedo={onRedo}
       onCollabStateChange={onCollabStateChange}
+      hideProjectTitle
+      saveStatusSlot={saveStatusSlot}
     />
   )
 }

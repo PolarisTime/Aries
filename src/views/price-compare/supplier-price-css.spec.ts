@@ -125,4 +125,9 @@ describe('供应商报价表：Excel 式数字排版', () => {
     )
     expect(abovePeer).toContain('--supplier-price-above-peer-dot')
   })
+
+  it('间距令牌均引用 tokens.css 已定义变量（不引用未定义 --space-1 或错位回退）', () => {
+    expect(css).not.toContain('--space-1')
+    expect(css).not.toContain('var(--space-2, 6px)')
+  })
 })

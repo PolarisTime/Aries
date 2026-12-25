@@ -54,6 +54,7 @@ const itemSchema = z.looseObject({
   spec: z.union([z.number(), z.string()]).nullable().optional(),
   length: z.string().nullable().optional(),
   ton: z.union([z.number(), z.string()]).nullable().optional(),
+  openedTon: z.union([z.number(), z.string()]).nullable().optional(),
   remark: z.string().nullable().optional(),
   locked: z.boolean().nullable().optional(),
   prices: z.array(priceSchema).nullable().optional(),
@@ -114,6 +115,8 @@ export type QuoteSheetItemRecord = {
   spec?: number
   length: string
   ton?: number
+  /** 已开货吨位（表内轻量进度标记，<=0 或缺省表示未开）。 */
+  openedTon?: number
   remark?: string
   /** 是否锁定(行锁: 只冻结该行规格与吨位; 隔断行恒为 false)。 */
   locked: boolean
@@ -170,6 +173,7 @@ export type QuoteSheetPayload = {
     spec?: number
     length?: string
     ton?: number
+    openedTon?: number
     remark?: string
     locked?: boolean
     /**
@@ -192,6 +196,7 @@ export type QuoteSheetItemPayload = {
   spec?: number
   length?: string
   ton?: number
+  openedTon?: number
   remark?: string
   locked?: boolean
   /**
@@ -266,6 +271,8 @@ function normalizeItem(
   path: string,
 ): QuoteSheetItemRecord {
   const rowType = item.rowType === 'SEPARATOR' ? 'SEPARATOR' : 'PRODUCT'
+  const openedTon =
+    rowType === 'SEPARATOR' ? undefined : toOptionalNumber(item.openedTon)
   return {
     id: parseEntityId(item.id, `${path}.id`),
     rowType,
@@ -278,6 +285,7 @@ function normalizeItem(
     ...(toOptionalNumber(item.ton) !== undefined
       ? { ton: toOptionalNumber(item.ton) }
       : {}),
+    ...(openedTon !== undefined && openedTon > 0 ? { openedTon } : {}),
     ...(asString(item.remark).trim() ? { remark: asString(item.remark) } : {}),
     // 隔断行不携带锁定标记。
     locked: rowType === 'SEPARATOR' ? false : Boolean(item.locked),

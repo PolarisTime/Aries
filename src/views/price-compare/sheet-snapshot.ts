@@ -111,6 +111,9 @@ export function buildPayload(
           spec: Number(row.spec),
           length: row.length,
           ...(row.ton !== undefined ? { ton: row.ton } : {}),
+          ...(row.openedTon !== undefined && row.openedTon > 0
+            ? { openedTon: row.openedTon }
+            : {}),
           ...(row.remark ? { remark: row.remark } : {}),
           locked: Boolean(row.locked),
         },
@@ -156,6 +159,9 @@ export function buildItemPayload(
     spec: Number(row.spec),
     length: row.length,
     ...(row.ton !== undefined ? { ton: row.ton } : {}),
+    ...(row.openedTon !== undefined && row.openedTon > 0
+      ? { openedTon: row.openedTon }
+      : {}),
     ...(row.remark ? { remark: row.remark } : {}),
     locked: Boolean(row.locked),
   }
@@ -167,7 +173,7 @@ export function headerSignature(sheet: PriceSheet): string {
 }
 
 /**
- * 行指纹: 行类型/商品字段/吨位/现货价/供应商任一变化即不同。
+ * 行指纹: 行类型/商品字段/吨位/已开吨位/备注/锁定任一变化即不同。
  *
  * <p>导出供脏检查用例直接断言(纯函数, 无副作用)。</p>
  */
@@ -175,7 +181,7 @@ export function itemSignature(row: PriceRow, _inputs?: SheetInputs): string {
   /*
    * 不再把现货价/供应商算进指纹（2026-11-14 重构）：现货价改为实时派生、不落库，
    * 若仍参与指纹，界面上每次派生出来的价都会与基线不同 → 每张单据一打开就是"未保存"。
-   * 只有**会落库**的字段参与指纹：行类型、商品字段、吨位、备注、锁定。
+   * 只有**会落库**的字段参与指纹：行类型、商品字段、吨位、已开吨位、备注、锁定。
    */
   return JSON.stringify({
     rowType: row.rowType ?? 'PRODUCT',
@@ -184,6 +190,8 @@ export function itemSignature(row: PriceRow, _inputs?: SheetInputs): string {
     spec: row.spec,
     length: row.length,
     ton: row.ton ?? null,
+    openedTon:
+      row.openedTon !== undefined && row.openedTon > 0 ? row.openedTon : null,
     remark: row.remark ?? '',
     locked: Boolean(row.locked),
   })
@@ -294,6 +302,9 @@ export function toPriceSheet(record: QuoteSheetRecord): PriceSheet {
     spec: item.spec ?? null,
     length: item.length,
     ...(item.ton !== undefined ? { ton: item.ton } : {}),
+    ...(item.openedTon !== undefined && item.openedTon > 0
+      ? { openedTon: item.openedTon }
+      : {}),
     ...(item.remark ? { remark: item.remark } : {}),
     ...(item.locked ? { locked: true } : {}),
   }))

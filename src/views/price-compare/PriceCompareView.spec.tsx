@@ -122,7 +122,20 @@ vi.mock('./useSheetsStore', () => ({
 }))
 
 vi.mock('./SheetPanel', () => ({
-  SheetPanel: () => <div data-testid="sheet-panel-stub" />,
+  SheetPanel: ({
+    hideProjectTitle,
+    saveStatusSlot,
+  }: {
+    hideProjectTitle?: boolean
+    saveStatusSlot?: React.ReactNode
+  }) => (
+    <div
+      data-testid="sheet-panel-stub"
+      data-hide-project-title={String(Boolean(hideProjectTitle))}
+    >
+      {saveStatusSlot}
+    </div>
+  ),
 }))
 
 vi.mock('./price-compare-pickers', () => ({
@@ -162,7 +175,7 @@ describe('PriceCompareView 顶部收敛与无水印渲染', () => {
     vi.clearAllMocks()
   })
 
-  it('去掉重复可见 h1（保留 aries-sr-only h1）、把元信息内联进上下文行并移除 Watermark', () => {
+  it('去掉重复可见 h1（保留 aries-sr-only h1）、把元信息内联进上下文行并把保存状态收进表格底栏', () => {
     act(() => {
       root.render(
         createElement(
@@ -184,9 +197,15 @@ describe('PriceCompareView 顶部收敛与无水印渲染', () => {
     ).not.toBeNull()
     expect(contextBar?.textContent).toContain('7')
 
+    const sheetStub = container.querySelector(
+      '[data-testid="sheet-panel-stub"]',
+    )
+    expect(sheetStub).not.toBeNull()
+    expect(sheetStub?.getAttribute('data-hide-project-title')).toBe('true')
     expect(
-      container.querySelector('[data-testid="sheet-panel-stub"]'),
+      sheetStub?.querySelector('.price-compare-save-status'),
     ).not.toBeNull()
+    expect(container.querySelector('.price-compare-save-status-row')).toBeNull()
     expect(container.querySelector('.ant-watermark')).toBeNull()
   })
 })

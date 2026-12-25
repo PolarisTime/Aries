@@ -1,4 +1,5 @@
 import {
+  CheckCircleFilled,
   CopyOutlined,
   DeleteOutlined,
   EditOutlined,
@@ -16,6 +17,7 @@ import {
   deriveSheetPricing,
   LOWEST_QUOTES_QUERY_KEY,
   LOWEST_QUOTES_QUERY_OPTIONS,
+  summarizeOpenedTons,
 } from './core'
 import { ProjectConfigModal } from './ProjectConfigModal'
 import { resolveProjectSelection } from './price-compare-support'
@@ -272,11 +274,51 @@ export function PriceCompareBatchBar({
                     count: missing,
                   })
                 : undefined
+            const openedSummary = summarizeOpenedTons(sheet.rows)
+            const isAllOpened =
+              openedSummary.productCount > 0 && openedSummary.pendingCount === 0
+            const isPartiallyOpened =
+              !isAllOpened && openedSummary.openedTon > 0
+            const openedAllHint = isAllOpened
+              ? t('priceCompare.picker.openedAllBadgeHint', {
+                  opened: openedSummary.openedTonText,
+                  total: openedSummary.totalTonText,
+                  full: openedSummary.fullCount,
+                  count: openedSummary.productCount,
+                })
+              : undefined
+            const openedPartialHint = isPartiallyOpened
+              ? t('priceCompare.picker.openedPartialBadgeHint', {
+                  opened: openedSummary.openedTonText,
+                  total: openedSummary.totalTonText,
+                  full: openedSummary.fullCount,
+                  count: openedSummary.productCount,
+                })
+              : undefined
             return {
               key: sheet.id,
               label: (
-                <span>
-                  {sheet.name}
+                <span className="price-compare-batch-tab-label">
+                  <span>{sheet.name}</span>
+                  {openedAllHint ? (
+                    <Tooltip title={openedAllHint}>
+                      <span
+                        aria-label={openedAllHint}
+                        className="price-compare-opened-done-badge"
+                        role="img"
+                      >
+                        <CheckCircleFilled />
+                      </span>
+                    </Tooltip>
+                  ) : openedPartialHint ? (
+                    <Tooltip title={openedPartialHint}>
+                      <span
+                        aria-label={openedPartialHint}
+                        className="price-compare-opened-partial-dot"
+                        role="img"
+                      />
+                    </Tooltip>
+                  ) : null}
                   {missing > 0 ? (
                     <Tooltip title={missingHint}>
                       <span
@@ -288,7 +330,7 @@ export function PriceCompareBatchBar({
                           count={missing}
                           size="small"
                           color="var(--color-warning)"
-                          style={{ marginLeft: 6 }}
+                          style={{ marginLeft: 2 }}
                         />
                       </span>
                     </Tooltip>

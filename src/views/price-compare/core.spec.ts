@@ -3,6 +3,7 @@ import type { BrandLowestQuote } from '@/api/market/supplier-price-lists'
 import {
   applyRowLock,
   buildBestPurchaseGroups,
+  buildOpenedTonPresets,
   buildVarietyOptions,
   canonicalCategory,
   categoriesOf,
@@ -10,6 +11,7 @@ import {
   cloneSheetRows,
   dataKeyOf,
   deriveSheetPricing,
+  filterUnopenedRows,
   filterVarieties,
   formatBestPurchaseList,
   formatSignedAmount,
@@ -26,14 +28,18 @@ import {
   moveItem,
   netPrice,
   netPriceWithFallback,
+  normalizeOpenedTon,
   pickBestDiffBrands,
   priceDataScopeKey,
+  remainingTonOf,
   resolveLock,
+  resolveRowOpenStatus,
   SHEET_COLUMN_WIDTH,
   SHEET_WIDTH_BASE_FONT_SIZE,
   scaleSheetColumnWidth,
   sheetColumnWidths,
   summarizeBrands,
+  summarizeOpenedTons,
   TON_INPUT_WIDTH_EM,
   varietyKeyOf,
   withStoredVarieties,
@@ -1202,6 +1208,7 @@ describe('cloneRow / cloneSheetRows / 格式化工具', () => {
     const lockedProduct: PriceRow = {
       ...row12,
       ton: 20,
+      openedTon: 10,
       remark: '急单',
       locked: true,
     }
@@ -1211,6 +1218,7 @@ describe('cloneRow / cloneSheetRows / 格式化工具', () => {
     expect(copiedSingle.ton).toBe(20)
     expect(copiedSingle.remark).toBe('急单')
     expect(copiedSingle.locked).toBeUndefined()
+    expect(copiedSingle.openedTon).toBeUndefined()
 
     const clonedAll = cloneSheetRows([lockedProduct, sep])
     expect(clonedAll).toHaveLength(2)
@@ -1218,6 +1226,7 @@ describe('cloneRow / cloneSheetRows / 格式化工具', () => {
     expect(clonedAll[0]?.id).not.toBe(lockedProduct.id)
     expect(clonedAll[0]?.remark).toBe('急单')
     expect(clonedAll[0]?.locked).toBeUndefined()
+    expect(clonedAll[0]?.openedTon).toBeUndefined()
     expect(isSeparatorRow(clonedAll[1])).toBe(true)
 
     expect(cloneSheetRows([])).toHaveLength(1)
@@ -1369,6 +1378,106 @@ describe('summarizeBrands 与 buildBestPurchaseGroups / formatBestPurchaseList',
     )
     expect(text).toContain('小计：40 吨')
     expect(text).toContain('合计：40 吨（共 2 项）')
+  })
+
+  it('buildBestPurchaseGroups 跳过已开完行，部分已开行按剩余未开吨位汇总', () => {
+    const groups = buildBestPurchaseGroups({
+      rows: [
+        { ...r1, openedTon: 10 }, // 已开完 -> 跳过
+        { ...r2, openedTon: 12.5 }, // 报单 30 吨、已开 12.5 吨 -> 剩余 17.5 吨
+      ],
+      brands: testBrands,
+      data: pricingData,
+      refDate: '2026-09-10',
+      refPeriod: '9:30 上午',
+      lengthPremiums: {},
+      lengthPremium: 0,
+      allowHrb400eFallback: false,
+      getInput: (brand, rowId) => inputs[`${brand}:${rowId}`],
+      unspecifiedSupplierLabel: '未指定供应商',
+    })
+    expect(groups).toHaveLength(1)
+    expect(groups[0]?.entries).toHaveLength(1)
+    expect(groups[0]?.entries[0]?.row.id).toBe('r2')
+    expect(groups[0]?.entries[0]?.purchaseTon).toBe(17.5)
+    expect(groups[0]?.entries[0]?.openedTon).toBe(12.5)
+    expect(groups[0]?.totalTon).toBe(17.5)
+  })
+})
+
+describe('已开货状态与汇总口径(normalizeOpenedTon / resolveRowOpenStatus / filterUnopenedRows)', () => {
+  it('normalizeOpenedTon 与 resolveRowOpenStatus / remainingTonOf 口径统一', () => {
+    expect(normalizeOpenedTon(undefined)).toBeUndefined()
+    expect(normalizeOpenedTon(null)).toBeUndefined()
+    expect(normalizeOpenedTon(0)).toBeUndefined()
+    expect(normalizeOpenedTon(-5)).toBeUndefined()
+    expect(normalizeOpenedTon(12.345678912)).toBe(12.34567891)
+
+    expect(resolveRowOpenStatus({ ton: 20 })).toBe('unopened')
+    expect(resolveRowOpenStatus({ ton: 20, openedTon: 0 })).toBe('unopened')
+    expect(resolveRowOpenStatus({ ton: 20, openedTon: 8 })).toBe('partial')
+    expect(resolveRowOpenStatus({ ton: undefined, openedTon: 8 })).toBe(
+      'partial',
+    )
+    expect(resolveRowOpenStatus({ ton: 20, openedTon: 20 })).toBe('full')
+    expect(resolveRowOpenStatus({ ton: 20, openedTon: 25 })).toBe('full')
+
+    expect(remainingTonOf({ ton: 20 })).toBe(20)
+    expect(remainingTonOf({ ton: 20, openedTon: 7.5 })).toBe(12.5)
+    expect(remainingTonOf({ ton: 20, openedTon: 25 })).toBe(0)
+    expect(remainingTonOf({ ton: undefined, openedTon: 5 })).toBeUndefined()
+  })
+
+  it('buildOpenedTonPresets 按报单吨位生成去重、有序的快捷吨位选项', () => {
+    expect(buildOpenedTonPresets(undefined)).toEqual([10, 20, 30, 50])
+    expect(buildOpenedTonPresets(40)).toEqual([10, 20, 30])
+    expect(buildOpenedTonPresets(30)).toEqual([7.5, 15, 22.5])
+    expect(buildOpenedTonPresets(1)).toEqual([0.25, 0.5, 0.75])
+  })
+
+  it('summarizeOpenedTons 排除隔断行并精确统计已开/剩余/行数进度', () => {
+    const summary = summarizeOpenedTons([
+      { ...row12, id: 'a', ton: 10, openedTon: 10 },
+      makeSeparatorRow(),
+      { ...row12, id: 'b', ton: 20, openedTon: 7.5 },
+      { ...row12, id: 'c', ton: 15 },
+    ])
+    expect(summary).toMatchObject({
+      totalTon: 45,
+      openedTon: 17.5,
+      remainingTon: 27.5,
+      totalTonText: '45',
+      openedTonText: '17.5',
+      remainingTonText: '27.5',
+      productCount: 3,
+      fullCount: 1,
+      partialCount: 1,
+      unopenedCount: 1,
+      pendingCount: 2,
+    })
+  })
+
+  it('filterUnopenedRows 隐藏已开完商品行并清理首尾与连续悬空隔断行', () => {
+    const sep1 = { ...makeSeparatorRow(), id: 's1' }
+    const sep2 = { ...makeSeparatorRow(), id: 's2' }
+    const sep3 = { ...makeSeparatorRow(), id: 's3' }
+    const full1: PriceRow = { ...row12, id: 'f1', ton: 10, openedTon: 10 }
+    const part1: PriceRow = { ...row12, id: 'p1', ton: 10, openedTon: 4 }
+    const open1: PriceRow = { ...row12, id: 'u1', ton: 10 }
+    const full2: PriceRow = { ...row12, id: 'f2', ton: 10, openedTon: 12 }
+
+    const filtered = filterUnopenedRows([
+      full1,
+      sep1,
+      part1,
+      sep2,
+      sep3,
+      open1,
+      { ...makeSeparatorRow(), id: 's4' },
+      full2,
+    ])
+    expect(filtered.map((row) => row.id)).toEqual(['p1', 's3', 'u1'])
+    expect(filterUnopenedRows([full1, sep1, full2])).toEqual([])
   })
 })
 

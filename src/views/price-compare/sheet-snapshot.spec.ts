@@ -96,11 +96,13 @@ describe('服务端快照纯逻辑(sheet-snapshot)', () => {
     expect(merged.map((row) => row.id)).toEqual(['r1', 'local-1', 'r3'])
   })
 
-  it('行指纹只覆盖会落库的字段: 吨位/锁定/备注变化不同, 现货价不再参与', () => {
+  it('行指纹只覆盖会落库的字段: 吨位/已开货/锁定/备注变化不同, 现货价不再参与', () => {
     const row = makeRow()
     const base = itemSignature(row, {})
 
     expect(itemSignature({ ...row, ton: 10 }, {})).not.toBe(base)
+    expect(itemSignature({ ...row, openedTon: 5 }, {})).not.toBe(base)
+    expect(itemSignature({ ...row, openedTon: 0 }, {})).toBe(base)
     expect(itemSignature({ ...row, locked: true }, {})).not.toBe(base)
     expect(itemSignature({ ...row, remark: '急' }, {})).not.toBe(base)
     /*
@@ -174,7 +176,7 @@ describe('服务端快照纯逻辑(sheet-snapshot)', () => {
     expect(payload?.items[0]).not.toHaveProperty('prices')
   })
 
-  it('行载荷: 隔断行/不完整行语义不变, 且不含任何采购字段', () => {
+  it('行载荷: 隔断行/不完整行语义不变, 支持 openedTon 且不含采购单关联字段', () => {
     expect(
       buildItemPayload(
         makeSheet(),
@@ -203,8 +205,14 @@ describe('服务端快照纯逻辑(sheet-snapshot)', () => {
       'spec',
       'ton',
     ])
+    const openedPayload = buildItemPayload(
+      makeSheet(),
+      makeRow({ ton: 12, openedTon: 6.5 }),
+      brands,
+    )
+    expect(openedPayload?.openedTon).toBe(6.5)
     expect(
-      Object.keys(payload ?? {}).filter((key) => /^purchase/i.test(key)),
+      Object.keys(openedPayload ?? {}).filter((key) => /^purchase/i.test(key)),
     ).toEqual([])
   })
 
@@ -255,6 +263,8 @@ describe('服务端快照纯逻辑(sheet-snapshot)', () => {
           material: 'HRB400',
           spec: 20,
           length: '9米',
+          ton: 20,
+          openedTon: 8.5,
           prices: [
             {
               brandName: '中天',
@@ -275,7 +285,12 @@ describe('服务端快照纯逻辑(sheet-snapshot)', () => {
       version: '2',
       savedAt: '2026-10-31T01:00:00',
     })
-    expect(sheet.rows[0]).toMatchObject({ id: 'item-1', spec: 20 })
+    expect(sheet.rows[0]).toMatchObject({
+      id: 'item-1',
+      spec: 20,
+      ton: 20,
+      openedTon: 8.5,
+    })
     // spotSourceMaterial 的 null 必须带进本地模型(重开单据后角标才能判定)
     expect(sheet.inputs['中天:item-1']).toEqual({
       spot: 3200,

@@ -136,9 +136,9 @@ function roomStateOf(transport: CollabTransport): CollabEntryState {
   }
 }
 
-/** 把行值投影成 CRDT 值（只保留 ton/remark，绝不带价格或规格）。 */
+/** 把行值投影成 CRDT 值（只保留 ton/openedTon/remark，绝不带价格或规格）。 */
 function itemValueOf(row: PriceRow): QuoteSheetItemValue {
-  return { ton: row.ton, remark: row.remark }
+  return { ton: row.ton, openedTon: row.openedTon, remark: row.remark }
 }
 
 /** 协作 hook。未开启 / 没票据 / 本地新建单据时恒为 `mode: 'rest'`。 */
@@ -208,9 +208,20 @@ export function useQuoteSheetCollab(
           const value = values.get(row.id)
           if (!value) return row
           const nextTon = tonLocked ? row.ton : value.ton
-          if (row.ton === nextTon && row.remark === value.remark) return row
+          if (
+            row.ton === nextTon &&
+            row.openedTon === value.openedTon &&
+            row.remark === value.remark
+          ) {
+            return row
+          }
           touched = true
-          return { ...row, ton: nextTon, remark: value.remark }
+          return {
+            ...row,
+            ton: nextTon,
+            openedTon: value.openedTon,
+            remark: value.remark,
+          }
         })
         return touched ? next : list
       })

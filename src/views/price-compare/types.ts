@@ -61,6 +61,8 @@ export type PriceRow = {
   length: string
   /** 报单吨位(手动输入) */
   ton?: number
+  /** 已开货吨位(表内轻量进度标记，不绑定采购单；缺省或 <=0 表示未开) */
+  openedTon?: number
   /** 行级备注 */
   remark?: string
   /**

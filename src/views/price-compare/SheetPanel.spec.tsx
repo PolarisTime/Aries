@@ -631,12 +631,12 @@ describe('SheetPanel 指定品牌展示', () => {
     expect(headerRow).toContain('报单吨位')
     expect(headerRow).not.toContain('合计')
 
-    // 合计行是表格最后一行，按全部叶列铺齐（默认隐藏备注列 = 4 个固定列 + 每品牌 4 子列），标签落规格列、数值落吨位列
+    // 合计行是表格最后一行，按全部叶列铺齐（默认隐藏备注列 = 5 个固定列含已开货 + 每品牌 4 子列），标签落规格列、数值落吨位列
     const summaryRows = container.querySelectorAll('.ant-table-summary tr')
     const totalRow = summaryRows[summaryRows.length - 1]
     expect(totalRow?.className).toContain('price-compare-ton-total-row')
     expect(totalRow?.querySelectorAll('td').length).toBe(
-      4 + testBrands.length * 4,
+      5 + testBrands.length * 4,
     )
     expect(totalRow?.textContent).toContain('合计')
     expect(totalRow?.textContent).toContain('3.75')
@@ -646,6 +646,12 @@ describe('SheetPanel 指定品牌展示', () => {
     expect(
       totalRow?.querySelector('.price-compare-total-value')?.textContent,
     ).toBe('3.75')
+    const openedSummaryLines = Array.from(
+      totalRow?.querySelectorAll(
+        '[data-opened-summary="true"] .price-compare-summary-opened-line',
+      ) ?? [],
+    ).map((node) => node.textContent)
+    expect(openedSummaryLines).toEqual(['开 0', '剩 3.75'])
   })
 
   it('隔断行不渲染备注输入', () => {
@@ -1596,6 +1602,8 @@ describe('SheetPanel 报单比价高频交互与汇总升级', () => {
     sheet?: Partial<PriceSheet>
     brands?: { name: string; freight: number }[]
     data?: typeof priceData | null
+    hideProjectTitle?: boolean
+    saveStatusSlot?: React.ReactNode
   }) => {
     const initialRows = options?.rows ?? [row1, row2]
     const observed = { rows: initialRows }
@@ -1624,6 +1632,8 @@ describe('SheetPanel 报单比价高频交互与汇总升级', () => {
         onRefresh: () => {},
         chrome: false,
         spotRef: { current: null },
+        hideProjectTitle: options?.hideProjectTitle,
+        saveStatusSlot: options?.saveStatusSlot,
       })
     }
     act(() => {
@@ -1797,7 +1807,7 @@ describe('SheetPanel 报单比价高频交互与汇总升级', () => {
     })
     expect(writeText).not.toHaveBeenCalled()
     expect(messageApi.info).toHaveBeenCalledWith(
-      '当前没有包含有效网价和现货价的商品行，无法生成最优采购清单',
+      '当前没有包含有效网价和现货价的未开完商品行，无法生成最优采购清单',
     )
 
     // 2. 有有效报价时分组格式化并写入剪贴板
@@ -1838,6 +1848,356 @@ describe('SheetPanel 报单比价高频交互与汇总升级', () => {
     expect(copiedText).toContain('合计：10 吨（共 1 项）')
     expect(messageApi.success).toHaveBeenCalledWith(
       '已复制最优采购清单（共 1 项）',
+    )
+  })
+
+  it('锁定规格与数量及行锁时仍可标记已开货，支持「仅看未开完」筛选与空态恢复', () => {
+    const observed = renderPanel({
+      sheet: { specQuantityLocked: true },
+      rows: [
+        { ...row1, locked: true, ton: 10, openedTon: 10 },
+        { ...row2, locked: true, ton: 20, openedTon: 5 },
+      ],
+    })
+
+    const openedSummaryLinesOf = () =>
+      Array.from(
+        container.querySelectorAll(
+          '[data-opened-summary="true"] .price-compare-summary-opened-line',
+        ),
+      ).map((node) => node.textContent)
+
+    // 规格数量锁与行锁下，已开货触发按钮仍可点击，表尾双行展示「开 / 剩」，已开完行带弱化类名
+    const openedBtn1 = container.querySelector<HTMLButtonElement>(
+      'button[data-opened="r1"]',
+    )
+    const openedBtn2 = container.querySelector<HTMLButtonElement>(
+      'button[data-opened="r2"]',
+    )
+    expect(openedBtn1?.disabled).toBe(false)
+    expect(openedBtn2?.disabled).toBe(false)
+    expect(openedSummaryLinesOf()).toEqual(['开 15', '剩 15'])
+    expect(
+      container.querySelectorAll('tr.price-compare-row-opened-full'),
+    ).toHaveLength(1)
+
+    // 点击「仅看未开完 (1)」隐藏已开完行 r1，只展示 r2
+    const filterBtn = Array.from(container.querySelectorAll('button')).find(
+      (btn) => btn.textContent?.includes('仅看未开完'),
+    )
+    expect(filterBtn?.textContent).toContain('仅看未开完 (1)')
+    act(() => filterBtn?.click())
+    expect(filterBtn?.getAttribute('aria-pressed')).toBe('true')
+    expect(container.querySelector('button[data-opened="r1"]')).toBeNull()
+    expect(container.querySelector('button[data-opened="r2"]')).not.toBeNull()
+    expect(openedSummaryLinesOf()).toEqual(['开 5', '剩 15'])
+
+    // 将 r2（报单 20、已开 5、剩 15）一键「+补齐剩余 (15)」标为全部已开（即使 specQuantityLocked + row.locked 均为 true）
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('button[data-opened="r2"]')
+        ?.click()
+    })
+    const fillRemaining = Array.from(
+      document.querySelectorAll<HTMLButtonElement>(
+        '.price-compare-opened-popover button',
+      ),
+    ).find((btn) => btn.textContent?.replace(/\s+/g, '') === '+补齐剩余(15)')
+    expect(fillRemaining).toBeDefined()
+    act(() => fillRemaining?.click())
+    expect(observed.rows[1]?.openedTon).toBe(20)
+
+    // 全部已开完后在筛选态显示空态，并支持一键「显示全部行」恢复
+    expect(container.textContent).toContain('当前批次全部商品行均已开完')
+    const showAllBtn = Array.from(container.querySelectorAll('button')).find(
+      (btn) => btn.textContent?.includes('显示全部行'),
+    )
+    act(() => showAllBtn?.click())
+    expect(
+      container.querySelectorAll('tr.price-compare-row-opened-full'),
+    ).toHaveLength(2)
+  })
+
+  it('「仅看未开完」筛选激活时禁用「添加隔断」并给出提示，关闭筛选后恢复可用', () => {
+    const observed = renderPanel({
+      rows: [
+        { ...row1, ton: 10, openedTon: 10 },
+        { ...row2, ton: 20, openedTon: 5 },
+      ],
+    })
+    const addSeparatorBtn = () =>
+      container.querySelector<HTMLButtonElement>('.price-compare-add-separator')
+    expect(addSeparatorBtn()?.disabled).toBe(false)
+
+    // 开启「仅看未开完」
+    const filterBtn = Array.from(container.querySelectorAll('button')).find(
+      (btn) => btn.textContent?.includes('仅看未开完'),
+    )
+    act(() => filterBtn?.click())
+    expect(addSeparatorBtn()?.disabled).toBe(true)
+    expect(addSeparatorBtn()?.parentElement?.getAttribute('title')).toContain(
+      '仅看未开完',
+    )
+    act(() => addSeparatorBtn()?.click())
+    expect(observed.rows).toHaveLength(2)
+
+    // 关闭「仅看未开完」后恢复可用
+    act(() => filterBtn?.click())
+    expect(addSeparatorBtn()?.disabled).toBe(false)
+  })
+
+  it('勾选行时在表格卡片顶部独立展示上下文选择条（不触碰操作行），并支持「取消选择」一键清空', async () => {
+    renderPanel()
+    expect(container.querySelector('.price-compare-selection-bar')).toBeNull()
+
+    const checkboxes = container.querySelectorAll<HTMLInputElement>(
+      '.ant-table-row input[type="checkbox"]',
+    )
+    await act(async () => {
+      checkboxes[0]?.click()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    const selectionBar = container.querySelector('.price-compare-selection-bar')
+    expect(selectionBar).not.toBeNull()
+    expect(selectionBar?.closest('.price-compare-sheet-card')).not.toBeNull()
+    // 顶部操作行不承载勾选批量条，杜绝勾选引起的工具栏换行抖动
+    expect(
+      container
+        .querySelector('.price-compare-action-row')
+        ?.querySelector('.price-compare-selected-summary'),
+    ).toBeNull()
+    expect(
+      selectionBar?.querySelector('.price-compare-selected-summary')
+        ?.textContent,
+    ).toContain('已选 1 行')
+
+    const clearBtn = selectionBar?.querySelector<HTMLButtonElement>(
+      '.price-compare-selection-clear',
+    )
+    expect(clearBtn?.textContent).toContain('取消选择')
+    await act(async () => {
+      clearBtn?.click()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(container.querySelector('.price-compare-selection-bar')).toBeNull()
+  })
+
+  it('列显示设置支持隐藏/恢复「已开货」列，并同步更新隐藏计数与表尾合计列', async () => {
+    renderPanel()
+    expect(container.querySelector('button[data-opened="r1"]')).not.toBeNull()
+    expect(
+      container.querySelector('[data-opened-summary="true"]'),
+    ).not.toBeNull()
+
+    const settingsTrigger = container.querySelector<HTMLButtonElement>(
+      '[aria-label^="列显示"]',
+    )
+    expect(settingsTrigger?.getAttribute('aria-label')).toBe(
+      '列显示（已隐藏 1 列）',
+    )
+    await act(async () => {
+      settingsTrigger?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    const openedToggle = Array.from(
+      document.body.querySelectorAll<HTMLElement>(
+        '.price-compare-column-settings .ant-checkbox-wrapper',
+      ),
+    ).find((el) => el.textContent?.trim() === '已开货')
+    expect(openedToggle).toBeTruthy()
+    await act(async () => {
+      openedToggle
+        ?.querySelector('input')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    expect(container.querySelector('button[data-opened="r1"]')).toBeNull()
+    expect(container.querySelector('[data-opened-summary="true"]')).toBeNull()
+    expect(
+      container
+        .querySelector('[aria-label^="列显示"]')
+        ?.getAttribute('aria-label'),
+    ).toBe('列显示（已隐藏 2 列）')
+
+    // 再次勾选恢复显示
+    await act(async () => {
+      openedToggle
+        ?.querySelector('input')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(container.querySelector('button[data-opened="r1"]')).not.toBeNull()
+    expect(
+      container.querySelector('[data-opened-summary="true"]'),
+    ).not.toBeNull()
+  })
+
+  it('hideProjectTitle 隐藏重复项目标题并展示已开货进度胶囊，saveStatusSlot 收进表尾底栏右侧', () => {
+    renderPanel({
+      rows: [
+        { ...row1, ton: 10, openedTon: 10 },
+        { ...row2, ton: 20, openedTon: 5 },
+      ],
+      hideProjectTitle: true,
+      saveStatusSlot: createElement(
+        'span',
+        { 'data-testid': 'footer-save-slot' },
+        '已保存',
+      ),
+    })
+
+    expect(container.querySelector('.price-compare-sheet-title')).toBeNull()
+    const pill = container.querySelector('[data-opened-progress-pill="true"]')
+    expect(pill?.textContent).toBe('已开 15 / 30 吨')
+    expect(pill?.className).toContain('is-partial')
+    expect(
+      container
+        .querySelector('.price-compare-table-footer-status')
+        ?.querySelector('[data-testid="footer-save-slot"]')?.textContent,
+    ).toBe('已保存')
+  })
+
+  it('规格数量锁定下多选行仍可批量「标记已开完 / 取消已开」，同时删除按钮保持禁用', async () => {
+    const observed = renderPanel({
+      sheet: { specQuantityLocked: true },
+      rows: [
+        { ...row1, ton: 10, openedTon: 4 },
+        { ...row2, ton: 20 },
+      ],
+    })
+    const checkboxes = container.querySelectorAll<HTMLInputElement>(
+      '.ant-table-row input[type="checkbox"]',
+    )
+    await act(async () => {
+      checkboxes[0]?.click()
+      checkboxes[1]?.click()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    // 选中摘要带剩余未开吨位；删除被规格数量锁禁用，但批量标已开完可用
+    expect(
+      container.querySelector('.price-compare-selected-summary')?.textContent,
+    ).toBe('已选 2 行 · 共 30 吨（剩 26 吨未开）')
+    const deleteBtn = Array.from(container.querySelectorAll('button')).find(
+      (btn) => btn.textContent?.trim() === '删除',
+    )
+    expect(deleteBtn?.disabled).toBe(true)
+
+    const batchMarkFullBtn = Array.from(
+      container.querySelectorAll('button'),
+    ).find((btn) => btn.textContent?.includes('标记已开完'))
+    expect(batchMarkFullBtn?.disabled).toBe(false)
+    act(() => batchMarkFullBtn?.click())
+    expect(observed.rows.map((row) => row.openedTon)).toEqual([10, 20])
+    expect(messageApi.success).toHaveBeenCalledWith('已将 2 行标记为全部已开')
+
+    // 再次全选并批量取消已开
+    const nextCheckboxes = container.querySelectorAll<HTMLInputElement>(
+      '.ant-table-row input[type="checkbox"]',
+    )
+    await act(async () => {
+      nextCheckboxes[0]?.click()
+      nextCheckboxes[1]?.click()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    const batchClearBtn = Array.from(container.querySelectorAll('button')).find(
+      (btn) => btn.textContent?.includes('取消已开'),
+    )
+    expect(batchClearBtn?.disabled).toBe(false)
+    act(() => batchClearBtn?.click())
+    expect(observed.rows.map((row) => row.openedTon)).toEqual([
+      undefined,
+      undefined,
+    ])
+    expect(messageApi.success).toHaveBeenCalledWith('已取消 2 行的已开货标记')
+  })
+
+  it('「复制最优清单」跳过已开完行、部分已开按剩余吨位输出，全开完时提示无需复制', async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>(() =>
+      Promise.resolve(),
+    )
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+    lowestQuotesMock.mockResolvedValue([
+      {
+        brandName: '中天',
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: 12,
+        length: '9米',
+        price: 3320,
+        priceListId: '1',
+        supplierId: 's1',
+        supplierName: '中天钢贸有限公司',
+        supplierShortName: '中天钢贸',
+      },
+      {
+        brandName: '中天',
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: 14,
+        length: '9米',
+        price: 3250,
+        priceListId: '1',
+        supplierId: 's1',
+        supplierName: '中天钢贸有限公司',
+        supplierShortName: '中天钢贸',
+      },
+    ])
+
+    renderPanel({
+      rows: [
+        { ...row1, ton: 10, openedTon: 10 }, // 已开完 -> 跳过
+        { ...row2, ton: 20, openedTon: 7.5 }, // 剩余 12.5 吨
+      ],
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    })
+    const copyBtn = Array.from(container.querySelectorAll('button')).find(
+      (btn) => btn.textContent?.includes('复制最优清单'),
+    )
+    await act(async () => {
+      copyBtn?.click()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(writeText).toHaveBeenCalledTimes(1)
+    const copied = String(writeText.mock.calls[0]?.[0] ?? '')
+    expect(copied).not.toContain('HRB400E 12')
+    expect(copied).toContain(
+      '螺纹钢 HRB400E 14 9米 × 12.5吨｜现货 3250｜差价 +100（原20吨/已开7.5吨）',
+    )
+    expect(copied).toContain('合计：12.5 吨（共 1 项）')
+
+    // 全部具备报价的行均已开完时给出专属提示
+    writeText.mockClear()
+    messageApi.info.mockClear()
+    queryClient.clear()
+    act(() => root.unmount())
+    root = createRoot(container)
+    renderPanel({
+      rows: [
+        { ...row1, ton: 10, openedTon: 10 },
+        { ...row2, ton: 20, openedTon: 20 },
+      ],
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    })
+    const copyBtnAllOpened = Array.from(
+      container.querySelectorAll('button'),
+    ).find((btn) => btn.textContent?.includes('复制最优清单'))
+    await act(async () => {
+      copyBtnAllOpened?.click()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(writeText).not.toHaveBeenCalled()
+    expect(messageApi.info).toHaveBeenCalledWith(
+      '当前具备有效报价的商品行均已全部开完，无需复制采购清单',
     )
   })
 })

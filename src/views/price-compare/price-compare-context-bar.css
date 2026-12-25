@@ -100,3 +100,28 @@
 .price-compare-batch-add {
   padding-inline: 4px;
 }
+
+.price-compare-batch-tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* 批次全部已开完：克制绿色对勾徽标 */
+.price-compare-opened-done-badge {
+  display: inline-flex;
+  align-items: center;
+  color: var(--status-tag-green-text, #237804);
+  font-size: var(--app-font-size-xs);
+  line-height: 1;
+}
+
+/* 批次部分已开：细微主色进度点，不撑宽页签 */
+.price-compare-opened-partial-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--theme-primary);
+  flex-shrink: 0;
+}

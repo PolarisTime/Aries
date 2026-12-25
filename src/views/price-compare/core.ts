@@ -94,6 +94,7 @@ export const DEFAULT_LENGTH_PREMIUM = 30
  */
 export const SHEET_HIDEABLE_COLUMN = {
   remark: 'remark',
+  opened: 'opened',
   /** 品牌列是动态列(随项目配置变化), key 带品牌名后缀。 */
   brand: (name: string) => `brand:${name}`,
 } as const
@@ -131,6 +132,11 @@ export const SHEET_COLUMN_WIDTH = {
    * 输入本身, 不再有「已开 / 未开」等派生列, 因此无需按内容加宽。</p>
    */
   ton: 84,
+  /**
+   * 已开货列: 展示「未开 / 已开 X / 已开完」状态胶囊 + 底部进度条，表尾双行展示「开 X / 剩 Y」。
+   * 116px 在 14px 字号下足够完整展示大吨位小数与英文文案，大字号按比例放大。
+   */
+  opened: 116,
   /** 网价列: 4 位数字(14px 下约 34px) + 单元格左右留白(12px), 60 已足够。 */
   net: 74,
   /**
@@ -645,7 +651,7 @@ export function isSeparatorRow(row: Pick<PriceRow, 'rowType'>): boolean {
 }
 
 /**
- * 复制单行（商品行或隔断行）：生成新行 id，保留规格、吨位与备注，并清除行级锁定。
+ * 复制单行（商品行或隔断行）：生成新行 id，保留规格、吨位与备注，并清除行级锁定与已开货标记。
  *
  * <p>行右键「复制该行」与批次「复制当前批次」共用此唯一实现，保证口径一致。</p>
  */
@@ -655,7 +661,7 @@ export function cloneRow(row: PriceRow, usedIds?: Set<string>): PriceRow {
     id = makeId()
   }
   usedIds?.add(id)
-  const { locked: _locked, ...rest } = row
+  const { locked: _locked, openedTon: _openedTon, ...rest } = row
   return { ...rest, id }
 }
 
@@ -987,6 +993,13 @@ export function writeBestOnPreference(enabled: boolean): void {
   }
 }
 
+/** 数值吨位格式化（消除浮点尾差，全页唯一口径）。 */
+export function formatTonValue(value: number): string {
+  if (!Number.isFinite(value)) return '0'
+  const rounded = Number(value.toFixed(8))
+  return String(Object.is(rounded, -0) ? 0 : rounded)
+}
+
 /** 格式化一组行的吨位合计（表尾总吨位与勾选行吨位小计共用此唯一口径）。 */
 export function formatTonTotal(
   rows: readonly Pick<PriceRow, 'ton' | 'rowType'>[],
@@ -996,7 +1009,177 @@ export function formatTonTotal(
     const ton = row.ton
     return ton !== undefined && Number.isFinite(ton) ? sum + ton : sum
   }, 0)
-  return Number.isFinite(total) ? String(Number(total.toFixed(8))) : '0'
+  return formatTonValue(total)
+}
+
+/* ----------------------------------------------------------- 已开货进度口径 */
+
+/** 商品行已开货状态：未开 / 部分已开 / 全部已开（唯一派生口径）。 */
+export type RowOpenStatus = 'unopened' | 'partial' | 'full'
+
+/** 吨位比较容差（吸收三位小数反复加减的浮点尾差）。 */
+export const OPENED_TON_EPSILON = 1e-6
+
+/** 已开货快捷累加步进（吨）。 */
+export const OPENED_TON_QUICK_STEPS = [5, 10, 20] as const
+
+/** 归一已开吨位：未填、非有限或 <= 0 均归一为 undefined（未开）。 */
+export function normalizeOpenedTon(
+  value: number | null | undefined,
+): number | undefined {
+  if (
+    value === undefined ||
+    value === null ||
+    !Number.isFinite(value) ||
+    value <= 0
+  ) {
+    return undefined
+  }
+  return Number(value.toFixed(8))
+}
+
+/** 判定单行的已开货状态（隔断行恒为未开）。 */
+export function resolveRowOpenStatus(
+  row: Pick<PriceRow, 'ton' | 'openedTon' | 'rowType'>,
+): RowOpenStatus {
+  if (isSeparatorRow(row)) return 'unopened'
+  const opened = normalizeOpenedTon(row.openedTon)
+  if (opened === undefined) return 'unopened'
+  if (
+    row.ton !== undefined &&
+    Number.isFinite(row.ton) &&
+    row.ton > 0 &&
+    opened + OPENED_TON_EPSILON >= row.ton
+  ) {
+    return 'full'
+  }
+  return 'partial'
+}
+
+/** 计算单行剩余未开吨位（报单吨位缺失时返回 undefined；超开时夹到 0，避免冲抵其他行未开量）。 */
+export function remainingTonOf(
+  row: Pick<PriceRow, 'ton' | 'openedTon' | 'rowType'>,
+): number | undefined {
+  if (isSeparatorRow(row)) return undefined
+  if (row.ton === undefined || !Number.isFinite(row.ton) || row.ton <= 0) {
+    return undefined
+  }
+  const opened = normalizeOpenedTon(row.openedTon) ?? 0
+  const remaining = row.ton - opened
+  if (remaining <= OPENED_TON_EPSILON) return 0
+  return Number(remaining.toFixed(8))
+}
+
+/** 为「选择已开多少」生成快捷预设吨位：有报单吨位时按 25%/50%/75% 派生，无报单吨位时给常用整十档。 */
+export function buildOpenedTonPresets(ton: number | undefined): number[] {
+  if (ton === undefined || !Number.isFinite(ton) || ton <= 0) {
+    return [10, 20, 30, 50]
+  }
+  const decimals = ton >= 4 ? 1 : 2
+  const factor = 10 ** decimals
+  const seen = new Set<number>()
+  const presets: number[] = []
+  for (const ratio of [0.25, 0.5, 0.75]) {
+    const rounded = Math.round(ton * ratio * factor) / factor
+    if (
+      rounded > 0 &&
+      rounded < ton - OPENED_TON_EPSILON &&
+      !seen.has(rounded)
+    ) {
+      seen.add(rounded)
+      presets.push(rounded)
+    }
+  }
+  return presets
+}
+
+/** 一组行的已开货进度汇总（表尾合计、勾选小计与筛选角标共用唯一出口）。 */
+export interface OpenedTonSummary {
+  totalTon: number
+  openedTon: number
+  remainingTon: number
+  totalTonText: string
+  openedTonText: string
+  remainingTonText: string
+  productCount: number
+  fullCount: number
+  partialCount: number
+  unopenedCount: number
+  /** 未全部开完的商品行数（未开 + 部分已开）。 */
+  pendingCount: number
+}
+
+export function summarizeOpenedTons(
+  rows: readonly Pick<PriceRow, 'ton' | 'openedTon' | 'rowType'>[],
+): OpenedTonSummary {
+  let totalTon = 0
+  let openedTon = 0
+  let remainingTon = 0
+  let productCount = 0
+  let fullCount = 0
+  let partialCount = 0
+  let unopenedCount = 0
+
+  for (const row of rows) {
+    if (isSeparatorRow(row)) continue
+    productCount += 1
+    if (row.ton !== undefined && Number.isFinite(row.ton) && row.ton > 0) {
+      totalTon += row.ton
+    }
+    const opened = normalizeOpenedTon(row.openedTon)
+    if (opened !== undefined) {
+      openedTon += opened
+    }
+    const remaining = remainingTonOf(row)
+    if (remaining !== undefined) {
+      remainingTon += remaining
+    }
+    const status = resolveRowOpenStatus(row)
+    if (status === 'full') fullCount += 1
+    else if (status === 'partial') partialCount += 1
+    else unopenedCount += 1
+  }
+
+  return {
+    totalTon: Number(totalTon.toFixed(8)),
+    openedTon: Number(openedTon.toFixed(8)),
+    remainingTon: Number(remainingTon.toFixed(8)),
+    totalTonText: formatTonValue(totalTon),
+    openedTonText: formatTonValue(openedTon),
+    remainingTonText: formatTonValue(remainingTon),
+    productCount,
+    fullCount,
+    partialCount,
+    unopenedCount,
+    pendingCount: productCount - fullCount,
+  }
+}
+
+/**
+ * 过滤出「未开完」的行（隐藏已全部开完的商品行，并清理悬空/首尾/连续隔断行）。
+ *
+ * <p>保留有效商品行之间的分组隔断，避免筛选后表格顶底或中间留出孤立空隔断。</p>
+ */
+export function filterUnopenedRows(rows: readonly PriceRow[]): PriceRow[] {
+  const result: PriceRow[] = []
+  let pendingSeparator: PriceRow | null = null
+  let hasProduct = false
+
+  for (const row of rows) {
+    if (isSeparatorRow(row)) {
+      if (hasProduct) pendingSeparator = row
+      continue
+    }
+    if (resolveRowOpenStatus(row) === 'full') continue
+    if (pendingSeparator) {
+      result.push(pendingSeparator)
+      pendingSeparator = null
+    }
+    result.push(row)
+    hasProduct = true
+  }
+
+  return result
 }
 
 /** 格式化带符号的差价数值（消除浮点尾差，正数带 `+`）。 */
@@ -1132,6 +1315,10 @@ export interface BestPurchaseEntry {
   net: number
   freight: number
   diff: number
+  /** 本次应采购吨位（未开行 = 报单吨位；部分已开行 = 剩余未开吨位；未填报单吨位为 undefined）。 */
+  purchaseTon?: number
+  /** 该行已开吨位（仅部分已开时非空，供清单补充展示「原X/已开Y」）。 */
+  openedTon?: number
   /** 与首推品牌差价并列的其它可见品牌名（不含 `brandName` 本身）。 */
   tiedBrands: string[]
 }
@@ -1147,8 +1334,9 @@ export interface BestPurchaseGroup {
 /**
  * 按当前可见品牌计算每行差价最优的采购归属，并按「品牌 + 供应商」归组。
  *
- * <p>复用 {@link isCategoryEnabled}、{@link netPriceWithFallback} 与 {@link pickBestDiffBrands}，
- * 保证与表格「差价最优」高亮口径完全一致（隐藏品牌不参与评选）。</p>
+ * <p>复用 {@link isCategoryEnabled}、{@link netPriceWithFallback}、{@link pickBestDiffBrands}
+ * 与 {@link resolveRowOpenStatus} / {@link remainingTonOf}：自动跳过已全部开完的行，
+ * 部分已开的行按剩余未开吨位汇总，保证与表格高亮与已开货口径完全一致。</p>
  */
 export function buildBestPurchaseGroups(
   ctx: BrandPricingContext & { unspecifiedSupplierLabel: string },
@@ -1158,6 +1346,7 @@ export function buildBestPurchaseGroups(
 
   for (const row of ctx.rows) {
     if (!isPricedProductRow(row)) continue
+    if (resolveRowOpenStatus(row) === 'full') continue
     const candidates: {
       brand: Brand
       net: number
@@ -1212,6 +1401,8 @@ export function buildBestPurchaseGroups(
       byGroupKey.set(groupKey, group)
       groups.push(group)
     }
+    const purchaseTon = remainingTonOf(row)
+    const openedTon = normalizeOpenedTon(row.openedTon)
     group.entries.push({
       row,
       brandName: chosen.brand.name,
@@ -1220,10 +1411,12 @@ export function buildBestPurchaseGroups(
       net: chosen.net,
       freight: chosen.brand.freight,
       diff: chosen.diff,
+      ...(purchaseTon !== undefined && purchaseTon > 0 ? { purchaseTon } : {}),
+      ...(openedTon !== undefined ? { openedTon } : {}),
       tiedBrands: bestNames.slice(1),
     })
-    if (row.ton !== undefined && Number.isFinite(row.ton) && row.ton > 0) {
-      group.totalTon = Number((group.totalTon + row.ton).toFixed(8))
+    if (purchaseTon !== undefined && purchaseTon > 0) {
+      group.totalTon = Number((group.totalTon + purchaseTon).toFixed(8))
     }
   }
 
@@ -1263,7 +1456,7 @@ export function formatBestPurchaseList(
       totalCount += 1
     }
     if (group.totalTon > 0) {
-      lines.push(formatter.formatGroupSubtotal(String(group.totalTon)))
+      lines.push(formatter.formatGroupSubtotal(formatTonValue(group.totalTon)))
       totalTon = Number((totalTon + group.totalTon).toFixed(8))
     }
   }
@@ -1271,7 +1464,7 @@ export function formatBestPurchaseList(
   lines.push(
     formatter.formatTotal(
       totalCount,
-      totalTon > 0 ? String(totalTon) : undefined,
+      totalTon > 0 ? formatTonValue(totalTon) : undefined,
     ),
   )
   return lines.join('\n')

@@ -27,6 +27,8 @@ export interface TonColumnContext {
   lastProductRowId?: string
   /** 末行回车提交有效正吨位后的自动增行回调（只读/锁定规格数量时不传）。 */
   onEnterAtEnd?: () => void
+  /** 当「已开货」列被隐藏时，吨位列成为左侧固定区末列，承接加浓分隔竖线。 */
+  isSectionEnd?: boolean
 }
 
 /** 吨位列的锁定视图: 原因文案由最高命中层级决定。 */
@@ -60,7 +62,9 @@ export function buildTonColumn(ctx: TonColumnContext): ColumnType<GridRow> {
     width: ctx.widths.ton,
     fixed: 'left',
     align: 'center',
-    className: 'price-compare-meta-col price-compare-section-end',
+    className: ctx.isSectionEnd
+      ? 'price-compare-meta-col price-compare-section-end'
+      : 'price-compare-meta-col',
     // 窄列时表头仍可能被裁切: 补 title 展示完整列名(鼠标悬停可见)
     onHeaderCell: () => ({ title: tonColumnTitle }),
     render: (_value, row) => {

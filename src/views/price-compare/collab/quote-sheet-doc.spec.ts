@@ -30,17 +30,28 @@ function syncBothWays(left: Y.Doc, right: Y.Doc) {
 }
 
 describe('quote-sheet-doc 读写', () => {
-  it('写 ton/remark 后能读回；清空（null）删掉字段但保留该行', () => {
+  it('写 ton/openedTon/remark 后能读回；清空（null）删掉字段但保留该行', () => {
     const doc = new Y.Doc()
-    writeQuoteSheetItem(doc, rowId(), { ton: 12.5, remark: '急单' })
+    writeQuoteSheetItem(doc, rowId(), {
+      ton: 12.5,
+      openedTon: 5.5,
+      remark: '急单',
+    })
     expect(readQuoteSheetItem(doc, rowId())).toEqual({
       ton: 12.5,
+      openedTon: 5.5,
       remark: '急单',
     })
 
     writeQuoteSheetItem(doc, rowId(), { ton: null })
-    expect(readQuoteSheetItem(doc, rowId())).toEqual({ remark: '急单' })
+    expect(readQuoteSheetItem(doc, rowId())).toEqual({
+      openedTon: 5.5,
+      remark: '急单',
+    })
     expect(hasQuoteSheetItem(doc, rowId())).toBe(true)
+
+    writeQuoteSheetItem(doc, rowId(), { openedTon: null })
+    expect(readQuoteSheetItem(doc, rowId())).toEqual({ remark: '急单' })
 
     writeQuoteSheetItem(doc, rowId(), { remark: null })
     expect(readQuoteSheetItem(doc, rowId())).toEqual({})

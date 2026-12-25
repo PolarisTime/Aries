@@ -8,6 +8,8 @@
 import {
   ArrowDownOutlined,
   ArrowUpOutlined,
+  CheckOutlined,
+  CloseCircleOutlined,
   CopyOutlined,
   DeleteOutlined,
   HolderOutlined,
@@ -33,16 +35,20 @@ import {
   fallbackBadgeMaterial,
   filterVarieties,
   formatSignedDiff,
+  formatTonValue,
   isCategoryEnabled,
   isSeparatorRow,
   LOCK_REASON_KEYS,
   netPriceWithFallback,
+  normalizeOpenedTon,
   pickBestDiffBrands,
   resolveLock,
+  resolveRowOpenStatus,
   resolveSpotSourceMaterial,
   type SHEET_COLUMN_WIDTH,
   withStoredVarieties,
 } from './core'
+import { buildOpenedColumn } from './opened-column'
 import { buildTonColumn } from './ton-column'
 import type {
   Brand,
@@ -94,10 +100,12 @@ export type ColumnContext = {
   widths: Record<keyof typeof SHEET_COLUMN_WIDTH, number>
   readOnly: boolean
   /**
-   * 实时协作字段（报单吨位 / 备注）的只读态；缺省回退 {@link readOnly}。
-   * 协作已连接且票据可写时为 false，即使他人持有结构编辑锁也不阻断协同编辑吨位与备注。
+   * 实时协作字段（报单吨位 / 已开吨位 / 备注）的只读态；缺省回退 {@link readOnly}。
+   * 协作已连接且票据可写时为 false，即使他人持有结构编辑锁也不阻断协同编辑吨位、已开与备注。
    */
   collabFieldsReadOnly?: boolean
+  /** 仅看未开完筛选中暂停拖拽重排的原因提示（非空时拖拽手柄置灰并提示原因）。 */
+  dragDisabledReason?: string
   refDate: string
   refPeriod: string
   /**
@@ -130,7 +138,7 @@ export type ColumnContext = {
     kind: 'PRODUCT' | 'SEPARATOR',
     position: 'above' | 'below',
   ) => void
-  /** 复制指定行并紧插在下方（保留商品规格、吨位与备注，重置行级锁定）。 */
+  /** 复制指定行并紧插在下方（保留商品规格、吨位与备注，重置行级锁定与已开货标记）。 */
   duplicateRow?: (rowId: string) => void
   /** 末行吨位回车提交有效正吨位后自动追加新行并聚焦其规格下拉。 */
   onAddRowAtEnd?: () => void
@@ -149,6 +157,8 @@ export type ColumnContext = {
   varietyOptionsFlat: Variety[]
   /** 是否隐藏备注列(列设置弹层可切换, 走用户偏好持久化)。 */
   hideRemark: boolean
+  /** 是否隐藏已开货列(列设置弹层可切换, 默认显示)。 */
+  hideOpened?: boolean
   /** 整组隐藏的品牌名。 */
   hiddenBrands: string[]
   /** 可见品牌列组数量(已排除隐藏品牌), 供 summary colSpan 与 scroll.x 复用 */
@@ -226,6 +236,10 @@ type RowActionsCellProps = {
   /** 首行不可上移 / 末行不可下移: 禁用而不隐藏, 让读屏能发现边界。 */
   canMoveUp: boolean
   canMoveDown: boolean
+  /** 行右键快捷标已开完（不受规格数量锁限制）。 */
+  markOpenedFullLabel?: string
+  onMarkOpenedFull?: () => void
+  onClearOpened?: () => void
   onToggleLock: () => void
   onDuplicateRow?: () => void
   onMoveUp: () => void
@@ -251,7 +265,7 @@ type RowActionsCellProps = {
  *       入口图标与状态文案都按**有效锁定**取, 行级锁不影响打开菜单;</li>
  *   <li>`specQuantityLocked`(全局锁): 菜单**仍可打开**, 但会改动规格/数量的项
  *       (行级锁定开关、复制该行、上移/下移、插入行/隔断、删除该行)逐项禁用, 并在菜单顶部
- *       说明原因 —— 用户点得开、看得见为什么点不动;</li>
+ *       说明原因 —— 用户点得开、看得见为什么点不动; 已开货标记不受规格数量锁限制，仍可操作;</li>
  *   <li>行级锁 `row.locked`: 只影响图标与文案(状态可见), 解锁入口保持可用。</li>
  * </ul>
  */
@@ -267,6 +281,9 @@ function RowActionsCell({
   onMenuOpenChange,
   canMoveUp,
   canMoveDown,
+  markOpenedFullLabel,
+  onMarkOpenedFull,
+  onClearOpened,
   onToggleLock,
   onDuplicateRow,
   onMoveUp,
@@ -311,7 +328,29 @@ function RowActionsCell({
   const mutationDisabled = specQuantityLocked
   /** 单据级锁生效时, 行锁入口已被"整单锁定"接管, 保持禁用且不重复展示解锁动作。 */
   const toggleDisabled = mutationDisabled || specQuantityLocked
+  const openedMenuItems: NonNullable<MenuProps['items']> = [
+    ...(onMarkOpenedFull && markOpenedFullLabel
+      ? [
+          {
+            key: 'mark-opened-full',
+            icon: <CheckOutlined />,
+            label: markOpenedFullLabel,
+          },
+        ]
+      : []),
+    ...(onClearOpened
+      ? [
+          {
+            key: 'clear-opened',
+            icon: <CloseCircleOutlined />,
+            label: t('priceCompare.sheet.contextMenu.clearOpened'),
+          },
+        ]
+      : []),
+  ]
   const items: MenuProps['items'] = [
+    ...openedMenuItems,
+    ...(openedMenuItems.length > 0 ? [{ type: 'divider' as const }] : []),
     ...(mutationDisabled
       ? [
           {
@@ -382,6 +421,12 @@ function RowActionsCell({
 
   const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
     switch (key) {
+      case 'mark-opened-full':
+        onMarkOpenedFull?.()
+        break
+      case 'clear-opened':
+        onClearOpened?.()
+        break
       case 'toggle-row-lock':
         onToggleLock()
         break
@@ -589,6 +634,7 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
     readOnly,
     sheet,
     hideRemark,
+    hideOpened = false,
     hiddenBrands,
     widths,
   } = ctx
@@ -645,6 +691,7 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
     patchRow,
     lastProductRowId,
     onEnterAtEnd: !rowInteractionLocked ? ctx.onAddRowAtEnd : undefined,
+    isSectionEnd: hideOpened,
   }
   /*
    * 每行"差价最优"的品牌集合(并列时可能多家)。
@@ -702,8 +749,17 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
   const cellLabel = (column: string, row: GridRow) =>
     t('priceCompare.sheet.a11y.cell', { column, row: rowLabelOf(row) })
 
-  const allChecked = rows.length > 0 && selectedIds.length === rows.length
-  const someChecked = selectedIds.length > 0 && !allChecked
+  const selectedSet = new Set(selectedIds)
+  const visibleSelectedCount = rows.reduce(
+    (count, row) => count + (selectedSet.has(row.id) ? 1 : 0),
+    0,
+  )
+  const allChecked = rows.length > 0 && visibleSelectedCount === rows.length
+  const someChecked = visibleSelectedCount > 0 && !allChecked
+  const dragDisabled = rowInteractionLocked || Boolean(ctx.dragDisabledReason)
+  const dragDisabledTitle = rowInteractionLocked
+    ? rowLockedHint
+    : ctx.dragDisabledReason
   /**
    * 行操作菜单宿主。
    *
@@ -717,6 +773,16 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
     const rowLocked = Boolean(row.row.locked)
     const specQuantityLocked = Boolean(sheet.specQuantityLocked)
     const rowIndex = rows.findIndex((item) => item.id === row.rowId)
+    const hasPlannedTon =
+      row.row.ton !== undefined &&
+      Number.isFinite(row.row.ton) &&
+      row.row.ton > 0
+    const openStatus = resolveRowOpenStatus(row.row)
+    const canMarkFull =
+      !collabFieldsReadOnly && hasPlannedTon && openStatus !== 'full'
+    const canClearOpened =
+      !collabFieldsReadOnly &&
+      normalizeOpenedTon(row.row.openedTon) !== undefined
     return (
       <RowActionsCell
         srOnlyTrigger
@@ -738,6 +804,23 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
         }
         canMoveUp={rowIndex > 0}
         canMoveDown={rowIndex >= 0 && rowIndex < rows.length - 1}
+        markOpenedFullLabel={
+          canMarkFull
+            ? t('priceCompare.sheet.contextMenu.markOpenedFull', {
+                ton: formatTonValue(row.row.ton as number),
+              })
+            : undefined
+        }
+        onMarkOpenedFull={
+          canMarkFull
+            ? () => patchRow(row.rowId, { openedTon: row.row.ton })
+            : undefined
+        }
+        onClearOpened={
+          canClearOpened
+            ? () => patchRow(row.rowId, { openedTon: undefined })
+            : undefined
+        }
         onToggleLock={() =>
           patchRow(row.rowId, applyRowLock(row.row, !rowLocked))
         }
@@ -791,20 +874,20 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
             aria-label={t('priceCompare.sheet.a11y.selectRow', {
               row: rowLabelOf(row),
             })}
-            checked={selectedIds.includes(row.rowId)}
+            checked={selectedSet.has(row.rowId)}
             onChange={(event) => toggleSelect(row.rowId, event.target.checked)}
           />
           {/* 拖拽手柄只作为「这行可以拖」的视觉提示: 真正承载拖拽的是 <tr>(整行可拖),
               两个元素各自 draggable 会让从手柄起拖时触发两遍 dragstart。
               与勾选共用一列(而不是单独 24px 列): 默认只露勾选，悬停行时才浮出手柄，
               避免表格最左侧常驻一条「管理控件」空列。 */}
-          <Tooltip title={rowInteractionLocked ? rowLockedHint : undefined}>
+          <Tooltip title={dragDisabled ? dragDisabledTitle : undefined}>
             <span
-              className={`price-compare-row-drag${rowInteractionLocked ? ' price-compare-row-drag-disabled' : ''}`}
-              aria-disabled={rowInteractionLocked}
+              className={`price-compare-row-drag${dragDisabled ? ' price-compare-row-drag-disabled' : ''}`}
+              aria-disabled={dragDisabled}
               title={
-                rowInteractionLocked
-                  ? rowLockedHint
+                dragDisabled
+                  ? dragDisabledTitle
                   : t('priceCompare.sheet.dragRow')
               }
             >
@@ -1003,6 +1086,16 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
       },
     },
     buildTonColumn(tonColumnCtx),
+    ...(hideOpened
+      ? []
+      : [
+          buildOpenedColumn({
+            t,
+            readOnly: collabFieldsReadOnly,
+            widths,
+            patchRow,
+          }),
+        ]),
 
     ...brands.flatMap((brand, brandIndex): ColumnsType<GridRow> => {
       if (hiddenBrandSet.has(brand.name)) return []

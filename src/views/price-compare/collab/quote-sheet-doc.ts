@@ -23,10 +23,12 @@ import { COLLAB_INDEXEDDB_ORIGIN } from './collab-indexeddb'
 const META_MAP_NAME = 'meta'
 const ITEMS_MAP_NAME = 'items'
 
-/** 一行在 CRDT 里的可协作值；字段缺省 = 该行没有吨位 / 没有备注。 */
+/** 一行在 CRDT 里的可协作值；字段缺省 = 该行没有吨位 / 未开货 / 没有备注。 */
 export type QuoteSheetItemValue = {
   /** 报单吨位；`undefined` = 未填。 */
   ton?: number
+  /** 已开货吨位；`undefined` = 未开（<=0 归一为缺省）。 */
+  openedTon?: number
   /** 行备注；`undefined` = 空。 */
   remark?: string
 }
@@ -34,6 +36,7 @@ export type QuoteSheetItemValue = {
 /** 写一行的补丁：`null` 表示删除该字段（等价于"清空输入框"）。 */
 export type QuoteSheetItemPatch = {
   ton?: number | null
+  openedTon?: number | null
   remark?: string | null
 }
 
@@ -64,6 +67,12 @@ function toFiniteNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined
 }
 
+function toPositiveNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? value
+    : undefined
+}
+
 function toOptionalText(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined
 }
@@ -79,6 +88,8 @@ export function readQuoteSheetItem(
   const value: QuoteSheetItemValue = {}
   const ton = toFiniteNumber(item.get('ton'))
   if (ton !== undefined) value.ton = ton
+  const openedTon = toPositiveNumber(item.get('openedTon'))
+  if (openedTon !== undefined) value.openedTon = openedTon
   const remark = toOptionalText(item.get('remark'))
   if (remark !== undefined) value.remark = remark
   return value
@@ -92,7 +103,7 @@ export function hasQuoteSheetItem(doc: Y.Doc, itemId: string): boolean {
 /**
  * 写一行（本地 origin）。
  *
- * <p>**整值语义**：`ton`/`remark` 各自独立，缺省字段保持现值；补丁里给 `null`
+ * <p>**整值语义**：`ton`/`openedTon`/`remark` 各自独立，缺省字段保持现值；补丁里给 `null`
  * 表示删掉这个字段（清空输入框）。永远不写价格字段。</p>
  */
 export function writeQuoteSheetItem(
@@ -111,6 +122,11 @@ export function writeQuoteSheetItem(
       const ton = toFiniteNumber(patch.ton ?? undefined)
       if (ton === undefined) item.delete('ton')
       else item.set('ton', ton)
+    }
+    if ('openedTon' in patch) {
+      const openedTon = toPositiveNumber(patch.openedTon ?? undefined)
+      if (openedTon === undefined) item.delete('openedTon')
+      else item.set('openedTon', openedTon)
     }
     if ('remark' in patch) {
       const remark = toOptionalText(patch.remark ?? undefined)
@@ -151,7 +167,7 @@ export function isQuoteSheetDocEmpty(doc: Y.Doc): boolean {
 }
 
 /**
- * 用当前 rows 的 ton/remark 播种。
+ * 用当前 rows 的 ton/openedTon/remark 播种。
  *
  * <p>`overwrite=false`（默认）只补缺失行：已经存在的行以文档为准，反向覆盖会把别人刚改的值
  * 打回去。播种使用 {@link COLLAB_SEED_ORIGIN}：不进撤销栈、也不算"远端改动"。</p>
@@ -174,6 +190,9 @@ export function seedQuoteSheetItems(
       const ton = toFiniteNumber(value.ton)
       if (ton === undefined) item.delete('ton')
       else item.set('ton', ton)
+      const openedTon = toPositiveNumber(value.openedTon)
+      if (openedTon === undefined) item.delete('openedTon')
+      else item.set('openedTon', openedTon)
       const remark = toOptionalText(value.remark)
       if (remark === undefined) item.delete('remark')
       else item.set('remark', remark)
