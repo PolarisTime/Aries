@@ -1,3 +1,17 @@
+# [16.13.0](https://github.com/PolarisTime/Aries/compare/v16.12.0...v16.13.0) (2026-12-25)
+
+
+### Bug Fixes
+
+* **core:** 修复契约空值崩溃、layoutTabs 409同步、权限守卫、预取缓存与安全头配置 ([a4a264e](https://github.com/PolarisTime/Aries/commit/a4a264e12ce86d8f7d5bf2ea970d86d17eff3256))
+
+
+### Features
+
+* **modules:** 优化列表列对齐与单行筛选、统一吸底保存、修复打印弹窗与编辑离开守卫 ([7c042f1](https://github.com/PolarisTime/Aries/commit/7c042f194355ccaf4063bbb9658e4df82fecc6a3))
+* **price-compare:** 报单比价表格质感升级、运费汇总与复制清单并修锁瘫痪与跨区串价 ([1d64c85](https://github.com/PolarisTime/Aries/commit/1d64c85b7d3499e36c3e3ccdc381b88c66a1f7ff))
+* **supplier-quote:** 供应商价格表支持多选缺货标记、只看已报与快捷调价并修并发串写 ([c2d17a2](https://github.com/PolarisTime/Aries/commit/c2d17a260438651b40714c4465c056fdb642adf6))
+
 # [16.12.0](https://github.com/PolarisTime/Aries/compare/v16.11.0...v16.12.0) (2026-12-10)
 
 
