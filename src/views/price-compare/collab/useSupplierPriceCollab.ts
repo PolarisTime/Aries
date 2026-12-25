@@ -15,9 +15,11 @@ import {
 } from './collab-config'
 import {
   COLLAB_LOCAL_ORIGIN,
+  type CollabCellPatch,
   type CollabCellValue,
   isCollabDocEmpty,
   observeCollabCells,
+  readCollabCell,
   readCollabPrice,
   seedCollabCells,
   writeCollabCells,
@@ -103,6 +105,13 @@ export type CollabBatchPriceWrite = {
   price: number | null
 }
 
+/** 批量写入协作单元格的单条载荷（支持价格与状态同事务写入，兼容仅改价或仅改状态）。 */
+export type CollabBatchCellWrite = {
+  listId: string
+  cellKey: string
+  patch: CollabCellPatch
+}
+
 export type SupplierPriceCollab = {
   /** `collab` = 至少一张表已连上且同步完成；否则 `rest`（现有自动保存链路）。 */
   mode: 'rest' | 'collab'
@@ -114,11 +123,15 @@ export type SupplierPriceCollab = {
   peersOfCell: (listId: string, cellKey: string) => CollabPeer[]
   /** 某格的价格：`undefined` = 该表没在协作 / 文档还没有这一格（调用方回退 REST 值）。 */
   priceOf: (listId: string, cellKey: string) => CollabPriceValue
+  /** 某格的价格状态：`undefined` = 该表没在协作 / 文档还没有这一格（调用方回退 REST 值）。 */
+  statusOf: (listId: string, cellKey: string) => string | undefined
   /** 该表是否已进入协作（逐表判断：部分表失败时其余表照常 REST）。 */
   isCollabList: (listId: string) => boolean
   setPrice: (listId: string, cellKey: string, price: number | null) => void
-  /** 按 listId 分组、每张表在单次 Yjs 事务中批量写入，返回实际产生撤销记录的 listId 列表。 */
+  /** 按 listId 分组、每张表在单次 Yjs 事务中批量写入价格，返回实际产生撤销记录的 listId 列表。 */
   applyBatchPrices: (writes: readonly CollabBatchPriceWrite[]) => string[]
+  /** 按 listId 分组、每张表在单次 Yjs 事务中批量写入价格/状态补丁，返回实际产生撤销记录的 listId 列表。 */
+  applyBatchCells: (writes: readonly CollabBatchCellWrite[]) => string[]
   setCursor: (listId: string, cellKey: string | null) => void
   undo: () => void
   redo: () => void
@@ -367,21 +380,21 @@ export function useSupplierPriceCollab(
   const writable =
     entries.length > 0 && entries.every((entry) => entry.writable)
 
-  const applyBatchPrices = (
-    writes: readonly CollabBatchPriceWrite[],
+  const applyBatchCells = (
+    writes: readonly CollabBatchCellWrite[],
   ): string[] => {
     if (writes.length === 0) return []
     const grouped = new Map<
       string,
-      { cellKey: string; price: number | null }[]
+      { cellKey: string; patch: CollabCellPatch }[]
     >()
     for (const write of writes) {
       const bucket = grouped.get(write.listId)
       if (bucket) {
-        bucket.push({ cellKey: write.cellKey, price: write.price })
+        bucket.push({ cellKey: write.cellKey, patch: write.patch })
       } else {
         grouped.set(write.listId, [
-          { cellKey: write.cellKey, price: write.price },
+          { cellKey: write.cellKey, patch: write.patch },
         ])
       }
     }
@@ -394,13 +407,7 @@ export function useSupplierPriceCollab(
       const entry = entryByListId.get(listId)
       if (!entry || !entry.writable) continue
       const prevTop = entry.undoManager.undoStack.at(-1)
-      writeCollabCells(
-        entry.doc,
-        cellWrites.map(({ cellKey, price }) => ({
-          cellKey,
-          patch: { price },
-        })),
-      )
+      writeCollabCells(entry.doc, cellWrites)
       // 立即截断捕获窗口：连续快速提交两格时各自独立成步，不被默认 500ms 合并
       entry.undoManager.stopCapturing()
       for (const { cellKey } of cellWrites) {
@@ -420,6 +427,17 @@ export function useSupplierPriceCollab(
     }
     return recordedListIds
   }
+
+  const applyBatchPrices = (
+    writes: readonly CollabBatchPriceWrite[],
+  ): string[] =>
+    applyBatchCells(
+      writes.map(({ listId, cellKey, price }) => ({
+        listId,
+        cellKey,
+        patch: { price },
+      })),
+    )
 
   const setPrice = (listId: string, cellKey: string, price: number | null) => {
     applyBatchPrices([{ listId, cellKey, price }])
@@ -549,12 +567,18 @@ export function useSupplierPriceCollab(
       if (!entry || entry.state !== 'connected') return undefined
       return readCollabPrice(entry.doc, cellKey)
     },
+    statusOf: (listId, cellKey) => {
+      const entry = entriesRef.current.find((item) => item.listId === listId)
+      if (!entry || entry.state !== 'connected') return undefined
+      return readCollabCell(entry.doc, cellKey)?.priceStatus
+    },
     isCollabList: (listId) =>
       entriesRef.current.some(
         (entry) => entry.listId === listId && entry.state === 'connected',
       ),
     setPrice,
     applyBatchPrices,
+    applyBatchCells,
     setCursor,
     undo,
     redo,
@@ -592,16 +616,23 @@ function createEntry(args: {
   const offline = args.enableOfflinePersistence
     ? attachIndexedDbPersistence(session.room, doc)
     : null
-  writeCollabMeta(doc, {
-    listId: target.listId,
-    supplierId,
-    brandName: target.brandName,
-  })
+  // 只读会话不得写入 Y.Doc（避免向边车推送本地 meta/seed 更新）
+  if (session.writable) {
+    writeCollabMeta(doc, {
+      listId: target.listId,
+      supplierId,
+      brandName: target.brandName,
+    })
+  }
 
   const transport = factory({
     url: session.url,
     room: session.room,
-    token: createSessionRefresher(target.listId, args.requestSession),
+    token: createSessionRefresher(
+      target.listId,
+      args.requestSession,
+      session.token,
+    ),
     doc,
   })
 
@@ -632,7 +663,7 @@ function createEntry(args: {
 
   const seedIfNeeded = () => {
     const seed = args.seedRef.current
-    if (!seed || !isCollabDocEmpty(doc)) return
+    if (!entry.writable || !seed || !isCollabDocEmpty(doc)) return
     const entries = [...seed(target.listId)]
     if (entries.length) seedCollabCells(doc, entries)
   }

@@ -16,6 +16,7 @@ import {
   removeScopedSettingsItem,
   writeScopedSettingsItem,
 } from '@/services/user-settings-sync'
+import type { BrandDraft, BrandDraftEntry } from './supplier-price-list-model'
 
 /** 品牌网格的查询键：与「从供应商价格表导入」同源, 保存后统一失效。 */
 export const gridQueryKey = (brandName: string) =>
@@ -221,11 +222,67 @@ export function applyRemoteSupplierQuoteSection(value: unknown): void {
 export const draftsKey = (supplierId: string) =>
   `aries:supplier-quote-drafts:${supplierId}`
 
-/** 草稿的结构：品牌 →（行键 → 价格；{@code null} 表示明确清空）。 */
-export type StoredDrafts = Record<string, Record<string, number | null>>
+/** 「只看已报/缺货」本地视图开关基础键（按账号隔离，本机记忆）。 */
+export const onlyQuotedPrefKey = 'aries:supplier-quote-only-quoted'
+
+/** 读取「只看已报/缺货」本地视图开关（默认关闭，展示全部模板规格）。 */
+export function readOnlyQuotedPref(): boolean {
+  return readScopedSettingsItem(onlyQuotedPrefKey) === '1'
+}
+
+/** 写入「只看已报/缺货」本地视图开关。 */
+export function writeOnlyQuotedPref(onlyQuoted: boolean): void {
+  if (onlyQuoted) {
+    writeScopedSettingsItem(onlyQuotedPrefKey, '1')
+  } else {
+    removeScopedSettingsItem(onlyQuotedPrefKey)
+  }
+}
+
+/** 草稿的结构：品牌 →（行键 → 价格或价格+状态补丁；{@code null} 表示明确清空）。 */
+export type StoredDrafts = Record<string, BrandDraft>
+
+function parseDraftEntry(value: unknown): BrandDraftEntry | undefined {
+  if (value === null) return null
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  if (!isRecord(value)) return undefined
+  let price: number | null | undefined
+  if ('price' in value) {
+    if (value.price === null) {
+      price = null
+    } else if (
+      typeof value.price === 'number' &&
+      Number.isFinite(value.price)
+    ) {
+      price = value.price
+    } else if (value.price !== undefined) {
+      return undefined
+    }
+  }
+  let priceStatus: string | undefined
+  if ('priceStatus' in value) {
+    if (
+      typeof value.priceStatus === 'string' &&
+      value.priceStatus.trim().length > 0
+    ) {
+      priceStatus = value.priceStatus.trim()
+    } else if (value.priceStatus !== undefined) {
+      return undefined
+    }
+  }
+  if (price === null) return null
+  if (priceStatus !== undefined) {
+    return {
+      ...(price !== undefined ? { price } : {}),
+      priceStatus,
+    }
+  }
+  if (price !== undefined) return price
+  return undefined
+}
 
 /**
- * 读取该供应商上次未保存的草稿。
+ * 读取该供应商上次未保存的草稿（向下兼容旧版 `Record<string, Record<string, number | null>>` JSON）。
  *
  * <p>为什么必须有：自动保存有 800ms 防抖，保存失败（网络/版本冲突）还会把改动留在内存里；
  * 只要用户在这个窗口内切页或刷新，改动就静默消失、只能重敲。原界面把草稿写进 localStorage
@@ -239,23 +296,18 @@ export function readDrafts(supplierId: string): StoredDrafts {
     const raw = window.localStorage.getItem(draftsKey(supplierId))
     if (!raw) return {}
     const parsed: unknown = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object') return {}
+    if (!isRecord(parsed)) return {}
     const result: StoredDrafts = {}
-    for (const [brandName, draft] of Object.entries(
-      parsed as Record<string, unknown>,
-    )) {
-      if (!brandName || !draft || typeof draft !== 'object') continue
-      const prices: Record<string, number | null> = {}
-      for (const [rowKey, value] of Object.entries(
-        draft as Record<string, unknown>,
-      )) {
-        if (value === null) {
-          prices[rowKey] = null
-        } else if (typeof value === 'number' && Number.isFinite(value)) {
-          prices[rowKey] = value
+    for (const [brandName, draft] of Object.entries(parsed)) {
+      if (!brandName || !isRecord(draft)) continue
+      const entries: BrandDraft = {}
+      for (const [rowKey, value] of Object.entries(draft)) {
+        const entry = parseDraftEntry(value)
+        if (entry !== undefined) {
+          entries[rowKey] = entry
         }
       }
-      if (Object.keys(prices).length) result[brandName] = prices
+      if (Object.keys(entries).length) result[brandName] = entries
     }
     return result
   } catch {

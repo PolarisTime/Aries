@@ -166,4 +166,72 @@ describe('撤销/重做：绝对值操作日志', () => {
       },
     ])
   })
+
+  it('仅修改缺货状态（价格不变）可入栈并精准撤销/重做，且自动保存清空草稿后仍能回滚', () => {
+    const history = pushEditHistory(EMPTY_EDIT_HISTORY, {
+      rest: [
+        {
+          brandName: '中天',
+          rowKey,
+          before: 3280,
+          after: 3280,
+          beforeStatus: 'NORMAL',
+          afterStatus: 'OUT_OF_STOCK',
+        },
+      ],
+      collabListIds: [],
+    })
+    expect(history.past).toHaveLength(1)
+
+    const undone = popUndoEntry(history)
+    const afterUndo = applyEditHistoryToDrafts(
+      {},
+      undone.entry?.rest ?? [],
+      'undo',
+    )
+    expect(afterUndo.drafts).toEqual({
+      中天: { [rowKey]: { price: 3280, priceStatus: 'NORMAL' } },
+    })
+
+    const redone = popRedoEntry(undone.history)
+    const afterRedo = applyEditHistoryToDrafts(
+      {},
+      redone.entry?.rest ?? [],
+      'redo',
+    )
+    expect(afterRedo.drafts).toEqual({
+      中天: { [rowKey]: { price: 3280, priceStatus: 'OUT_OF_STOCK' } },
+    })
+  })
+
+  it('缺货格直接改价自动恢复 NORMAL 后，撤销同时恢复旧价与 OUT_OF_STOCK', () => {
+    const history = pushEditHistory(EMPTY_EDIT_HISTORY, {
+      rest: [
+        {
+          brandName: '中天',
+          rowKey,
+          before: 3280,
+          after: 3350,
+          beforeStatus: 'OUT_OF_STOCK',
+          afterStatus: 'NORMAL',
+        },
+      ],
+      collabListIds: [],
+    })
+
+    const undone = popUndoEntry(history)
+    const afterUndo = applyEditHistoryToDrafts(
+      { 中天: { [rowKey]: { price: 3350, priceStatus: 'NORMAL' } } },
+      undone.entry?.rest ?? [],
+      'undo',
+      {
+        // shouldOmit 收到目标状态 OUT_OF_STOCK：若已落库是 NORMAL，则不能省略草稿
+        shouldOmit: (_brand, _key, value, status) =>
+          value === 3280 && status === 'NORMAL',
+      },
+    )
+    expect(afterUndo.drafts).toEqual({
+      中天: { [rowKey]: { price: 3280, priceStatus: 'OUT_OF_STOCK' } },
+    })
+  })
 })

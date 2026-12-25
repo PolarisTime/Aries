@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, createElement, type ReactNode } from 'react'
+import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/i18n'
 import i18n from 'i18next'
 import type { SupplierPriceGrid } from '@/api/market/supplier-price-lists'
+import { EditorSessionScopeProvider } from '@/layouts/editor-session/EditorSessionGuard'
 
 /*
  * 报价表的 Excel 式操作（区域选择 / Delete / Tab / Ctrl+D / Ctrl+R / 算式 / 异常价 /
@@ -210,11 +211,11 @@ describe('供应商报价表：Excel 式网格操作', () => {
   async function render() {
     await act(async () => {
       root.render(
-        createElement(
-          QueryClientProvider,
-          { client: queryClient },
-          createElement(SupplierQuotePage) as ReactNode,
-        ),
+        <QueryClientProvider client={queryClient}>
+          <EditorSessionScopeProvider tabId="tab-supplier-quote">
+            <SupplierQuotePage />
+          </EditorSessionScopeProvider>
+        </QueryClientProvider>,
       )
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
@@ -701,7 +702,7 @@ describe('供应商报价表：Excel 式网格操作', () => {
     })
   }
 
-  it('框选多格后右键弹出单元区菜单：带可访问名，含「批量调价…」「清空价格」', async () => {
+  it('框选多格后右键弹出单元区菜单：带可访问名，含「批量调价…」「标记缺货」「清空价格」', async () => {
     await render()
 
     await pointerDown(cellInput('中天 HRB400E 12 9米'))
@@ -716,6 +717,7 @@ describe('供应商报价表：Excel 式网格操作', () => {
     const labels = menuItems().map((node) => (node.textContent ?? '').trim())
     expect(labels).toEqual([
       i18n.t('priceCompare.supplierPrice.menuBatchAdjust'),
+      i18n.t('priceCompare.supplierPrice.markOutOfStock'),
       i18n.t('priceCompare.supplierPrice.menuClearPrices'),
     ])
   })

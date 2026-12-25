@@ -1,15 +1,21 @@
 import type { BrandDraft } from './supplier-price-list-model'
-import { setDraftPrice } from './supplier-price-list-model'
+import {
+  normalizePriceStatus,
+  setDraftCell,
+  setDraftPrice,
+} from './supplier-price-list-model'
 
 /** 草稿集合：品牌 → 该列的草稿（与页面状态同构，可直接序列化）。 */
 export type DraftMap = Record<string, BrandDraft>
 
-/** 单格改动记录：记录改前与改后的绝对有效值，自动保存清空草稿后仍能精准回滚/重做。 */
+/** 单格改动记录：记录改前与改后的绝对有效值（含可选价格状态），自动保存清空草稿后仍能精准回滚/重做。 */
 export type QuoteCellEdit = {
   brandName: string
   rowKey: string
   before: number | null
   after: number | null
+  beforeStatus?: string
+  afterStatus?: string
 }
 
 /** 一次用户操作在统一时间线上的记录（同一步可同时覆盖 REST 品牌与协作品牌）。 */
@@ -28,20 +34,38 @@ export const EMPTY_EDIT_HISTORY: QuoteEditHistory = { past: [], future: [] }
 /** 历史栈上限：撤销只服务于「刚敲错/粘贴错」，不需要无限历史。 */
 const HISTORY_LIMIT = 50
 
+function hasStatusDelta(edit: QuoteCellEdit): boolean {
+  if (edit.beforeStatus === undefined && edit.afterStatus === undefined) {
+    return false
+  }
+  return (
+    normalizePriceStatus(edit.beforeStatus) !==
+    normalizePriceStatus(edit.afterStatus)
+  )
+}
+
 function normalizeRestEdits(edits: readonly QuoteCellEdit[]): QuoteCellEdit[] {
   const byCell = new Map<string, QuoteCellEdit>()
   for (const edit of edits) {
     const key = `${edit.brandName}\u0000${edit.rowKey}`
     const existing = byCell.get(key)
     if (existing) {
-      byCell.set(key, { ...existing, after: edit.after })
+      byCell.set(key, {
+        ...existing,
+        after: edit.after,
+        ...(edit.afterStatus !== undefined
+          ? { afterStatus: edit.afterStatus }
+          : {}),
+      })
     } else {
       byCell.set(key, { ...edit })
     }
   }
   const normalized: QuoteCellEdit[] = []
   for (const edit of byCell.values()) {
-    if (edit.before !== edit.after) normalized.push(edit)
+    if (edit.before !== edit.after || hasStatusDelta(edit)) {
+      normalized.push(edit)
+    }
   }
   return normalized
 }
@@ -103,7 +127,7 @@ export function popRedoEntry(history: QuoteEditHistory): {
  * 将一步 REST 改动应用到草稿集合。
  *
  * <p>默认写入目标值（自动保存后草稿已被清掉，必须显式落草稿才能驱动下一次自动保存回写服务端）；
- * 若调用方确认该品牌无在途保存且目标值已与已落库值一致，可通过 `shouldOmit` 直接移除冗余草稿键，
+ * 若调用方确认该品牌无在途保存且目标值与目标状态均已与已落库值一致，可通过 `shouldOmit` 直接移除冗余草稿键，
  * 避免无意义的 PUT 或空列创建。</p>
  */
 export function applyEditHistoryToDrafts(
@@ -115,6 +139,7 @@ export function applyEditHistoryToDrafts(
       brandName: string,
       rowKey: string,
       value: number | null,
+      priceStatus?: string,
     ) => boolean
   },
 ): { drafts: DraftMap; touchedBrands: string[] } {
@@ -122,7 +147,16 @@ export function applyEditHistoryToDrafts(
   const touched = new Set<string>()
   for (const edit of edits) {
     const target = direction === 'undo' ? edit.before : edit.after
-    if (options?.shouldOmit?.(edit.brandName, edit.rowKey, target)) {
+    const trackStatus =
+      edit.beforeStatus !== undefined || edit.afterStatus !== undefined
+    const targetStatus = trackStatus
+      ? normalizePriceStatus(
+          direction === 'undo' ? edit.beforeStatus : edit.afterStatus,
+        )
+      : undefined
+    if (
+      options?.shouldOmit?.(edit.brandName, edit.rowKey, target, targetStatus)
+    ) {
       const currentBrandDraft = next[edit.brandName]
       if (currentBrandDraft && edit.rowKey in currentBrandDraft) {
         const rest: BrandDraft = { ...currentBrandDraft }
@@ -130,6 +164,15 @@ export function applyEditHistoryToDrafts(
         if (Object.keys(rest).length === 0) delete next[edit.brandName]
         else next[edit.brandName] = rest
       }
+    } else if (target === null) {
+      next[edit.brandName] = setDraftCell(next[edit.brandName], edit.rowKey, {
+        price: null,
+      })
+    } else if (targetStatus !== undefined) {
+      next[edit.brandName] = setDraftCell(next[edit.brandName], edit.rowKey, {
+        price: target,
+        priceStatus: targetStatus,
+      })
     } else {
       next[edit.brandName] = setDraftPrice(
         next[edit.brandName],

@@ -9,6 +9,7 @@ import {
   type GridSelection,
   listSelectionCells,
   nextCell,
+  remapSelectionBySpecs,
   selectionBounds,
   selectSingle,
   stepSelectionFocus,
@@ -211,5 +212,25 @@ describe('报价网格选区', () => {
         exists,
       }),
     ).toBeNull()
+  })
+
+  it('remapSelectionBySpecs：过滤行消失后按 spec 重映射下标，末行消失返回 null（A2）', () => {
+    // 场景 1：原表 [12(0), 14(1), 16(2)]，清空 12 后同步下移聚焦 14（旧下标 1，spec=14）
+    const selOn14 = selectSingle('直条', 'HRB400E', { row: 1, col: 0 }, 14)
+    const afterRows = [{ spec: 14 }, { spec: 16 }]
+    const afterIndex = new Map([
+      [14, 0],
+      [16, 1],
+    ])
+    const remapped = remapSelectionBySpecs(selOn14, afterRows, afterIndex)
+    expect(remapped?.anchor).toEqual({ row: 0, col: 0 })
+    expect(remapped?.focus).toEqual({ row: 0, col: 0 })
+    expect(remapped?.anchorSpec).toBe(14)
+
+    // 场景 2：清空唯一/最后一行（spec=16）后不再存在 → 返回 null，杜绝越界「已选 0 格」
+    const selOn16 = selectSingle('直条', 'HRB400E', { row: 1, col: 0 }, 16)
+    const only14 = [{ spec: 14 }]
+    const only14Index = new Map([[14, 0]])
+    expect(remapSelectionBySpecs(selOn16, only14, only14Index)).toBeNull()
   })
 })

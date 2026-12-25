@@ -5,10 +5,14 @@ import {
   draftsKey,
   gridQueryKey,
   materialTabsKey,
+  readDrafts,
   readMaterialTabs,
+  readOnlyQuotedPref,
   readSupplierTabs,
   supplierTabsKey,
+  writeDrafts,
   writeMaterialTabs,
+  writeOnlyQuotedPref,
   writeSupplierTabs,
 } from './supplier-quote-view-prefs'
 
@@ -104,5 +108,69 @@ describe('材质 tab 持久化', () => {
       JSON.stringify({ 直条: 'HRB400E', 盘螺: 42, '': 'HRB400' }),
     )
     expect(readMaterialTabs('sup-1')).toEqual({ 直条: 'HRB400E' })
+  })
+})
+
+describe('草稿持久化与向下兼容（含缺货状态）', () => {
+  it('向下兼容旧版 Record<brand, Record<rowKey, number | null>> JSON', () => {
+    window.localStorage.setItem(
+      draftsKey('sup-1'),
+      JSON.stringify({
+        中天: {
+          '直条|HRB400E|12|9米': 3280,
+          '直条|HRB400E|14|9米': null,
+        },
+      }),
+    )
+    expect(readDrafts('sup-1')).toEqual({
+      中天: {
+        '直条|HRB400E|12|9米': 3280,
+        '直条|HRB400E|14|9米': null,
+      },
+    })
+  })
+
+  it('读写包含 priceStatus 补丁的草稿，并丢弃非法字段项', () => {
+    writeDrafts('sup-1', {
+      中天: {
+        '直条|HRB400E|12|9米': { priceStatus: 'OUT_OF_STOCK' },
+        '直条|HRB400E|14|9米': { price: 3310, priceStatus: 'NORMAL' },
+        '直条|HRB400E|16|9米': 3350,
+      },
+    })
+    expect(readDrafts('sup-1')).toEqual({
+      中天: {
+        '直条|HRB400E|12|9米': { priceStatus: 'OUT_OF_STOCK' },
+        '直条|HRB400E|14|9米': { price: 3310, priceStatus: 'NORMAL' },
+        '直条|HRB400E|16|9米': 3350,
+      },
+    })
+
+    // 坏数据容错：非法项被过滤、合法项保留
+    window.localStorage.setItem(
+      draftsKey('sup-2'),
+      JSON.stringify({
+        中天: {
+          ok: { priceStatus: 'OUT_OF_STOCK' },
+          badPrice: { price: 'nan' },
+          emptyObj: {},
+          clearedWithStatus: { price: null, priceStatus: 'OUT_OF_STOCK' },
+        },
+      }),
+    )
+    expect(readDrafts('sup-2')).toEqual({
+      中天: {
+        ok: { priceStatus: 'OUT_OF_STOCK' },
+        clearedWithStatus: null,
+      },
+    })
+  })
+
+  it('「只看已报/缺货」本地视图开关读写与默认关闭', () => {
+    expect(readOnlyQuotedPref()).toBe(false)
+    writeOnlyQuotedPref(true)
+    expect(readOnlyQuotedPref()).toBe(true)
+    writeOnlyQuotedPref(false)
+    expect(readOnlyQuotedPref()).toBe(false)
   })
 })

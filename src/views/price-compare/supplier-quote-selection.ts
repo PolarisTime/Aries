@@ -9,12 +9,14 @@
 
 export type CellPoint = { row: number; col: number }
 
-/** 一个物料表内的选区：类别 + 材质定表，anchor/focus 是框选的两个角。 */
+/** 一个物料表内的选区：类别 + 材质定表，anchor/focus 是框选的两个角；可选携带 spec 身份防过滤后下标漂移。 */
 export type GridSelection = {
   category: string
   material: string
   anchor: CellPoint
   focus: CellPoint
+  anchorSpec?: number
+  focusSpec?: number
 }
 
 /** 归一化后的矩形：top ≤ bottom、left ≤ right。 */
@@ -36,12 +38,14 @@ export function selectSingle(
   category: string,
   material: string,
   point: CellPoint,
+  spec?: number,
 ): GridSelection {
   return {
     category,
     material,
     anchor: { ...point },
     focus: { ...point },
+    ...(spec !== undefined ? { anchorSpec: spec, focusSpec: spec } : {}),
   }
 }
 
@@ -49,8 +53,13 @@ export function selectSingle(
 export function extendSelection(
   selection: GridSelection,
   point: CellPoint,
+  focusSpec?: number,
 ): GridSelection {
-  return { ...selection, focus: { ...point } }
+  return {
+    ...selection,
+    focus: { ...point },
+    ...(focusSpec !== undefined ? { focusSpec } : {}),
+  }
 }
 
 /**
@@ -62,13 +71,63 @@ export function stepSelectionFocus(
   selection: GridSelection,
   delta: CellPoint,
   size: { rows: number; cols: number },
+  specAtRow?: (row: number) => number | undefined,
 ): GridSelection {
   const row = selection.focus.row + delta.row
   const col = selection.focus.col + delta.col
   if (row < 0 || col < 0 || row >= size.rows || col >= size.cols) {
     return selection
   }
-  return extendSelection(selection, { row, col })
+  return extendSelection(selection, { row, col }, specAtRow?.(row))
+}
+
+/**
+ * 当可见行集合变化（例如开启「只看已报/缺货」后清空某行最后价格）时，按 `spec` 重映射选区行下标；
+ * 若原行已消失或越界则返回 null，绝不漂移指向错误规格或残留越界选区（「已选 0 格」）。
+ */
+export function remapSelectionBySpecs(
+  selection: GridSelection,
+  rows: readonly { spec: number }[],
+  indexBySpec: ReadonlyMap<number, number>,
+): GridSelection | null {
+  if (rows.length === 0) return null
+  const resolveRow = (
+    rowIndex: number,
+    spec: number | undefined,
+  ): number | null => {
+    if (spec !== undefined) {
+      const mapped = indexBySpec.get(spec)
+      return mapped !== undefined ? mapped : null
+    }
+    return rowIndex >= 0 && rowIndex < rows.length ? rowIndex : null
+  }
+  const nextAnchorRow = resolveRow(selection.anchor.row, selection.anchorSpec)
+  const nextFocusRow = resolveRow(selection.focus.row, selection.focusSpec)
+  if (nextAnchorRow === null && nextFocusRow === null) return null
+  const resolvedAnchorRow = nextAnchorRow ?? nextFocusRow
+  const resolvedFocusRow = nextFocusRow ?? nextAnchorRow
+  if (resolvedAnchorRow === null || resolvedFocusRow === null) return null
+  const resolvedAnchorSpec = rows[resolvedAnchorRow]?.spec
+  const resolvedFocusSpec = rows[resolvedFocusRow]?.spec
+  if (
+    resolvedAnchorRow === selection.anchor.row &&
+    resolvedFocusRow === selection.focus.row &&
+    resolvedAnchorSpec === selection.anchorSpec &&
+    resolvedFocusSpec === selection.focusSpec
+  ) {
+    return selection
+  }
+  return {
+    ...selection,
+    anchor: { ...selection.anchor, row: resolvedAnchorRow },
+    focus: { ...selection.focus, row: resolvedFocusRow },
+    ...(resolvedAnchorSpec !== undefined
+      ? { anchorSpec: resolvedAnchorSpec }
+      : {}),
+    ...(resolvedFocusSpec !== undefined
+      ? { focusSpec: resolvedFocusSpec }
+      : {}),
+  }
 }
 
 export function selectionBounds(selection: GridSelection): SelectionBounds {

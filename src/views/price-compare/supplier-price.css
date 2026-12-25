@@ -315,6 +315,13 @@
   --supplier-price-dirty: #faad14;
   --supplier-price-saved: #52c41a;
   --supplier-price-error: #ff4d4f;
+  /* 缺货态（保留原价可读）与同行最低价弱提示 */
+  --supplier-price-oos-bg: #f8f1f3;
+  --supplier-price-oos-text: #8c6d73;
+  --supplier-price-oos-badge-bg: #fff1f0;
+  --supplier-price-oos-badge-border: #ffccc7;
+  --supplier-price-oos-badge-text: #cf1322;
+  --supplier-price-above-peer-dot: #94a3b8;
 }
 
 [data-theme="dark"] .supplier-price-board {
@@ -335,6 +342,12 @@
   --supplier-price-outlier-bg: rgb(250 173 20 / 16%);
   --supplier-price-saved-flash: rgb(82 196 26 / 20%);
   --supplier-price-error-flash: rgb(255 77 79 / 20%);
+  --supplier-price-oos-bg: rgb(255 77 79 / 12%);
+  --supplier-price-oos-text: rgb(255 255 255 / 55%);
+  --supplier-price-oos-badge-bg: rgb(255 77 79 / 22%);
+  --supplier-price-oos-badge-border: rgb(255 120 117 / 45%);
+  --supplier-price-oos-badge-text: #ff7875;
+  --supplier-price-above-peer-dot: rgb(148 163 184 / 70%);
 }
 
 /*
@@ -622,6 +635,16 @@
   box-shadow: inset 0 0 0 2px var(--ant-color-primary, #1677ff);
 }
 
+/* 同行最低价弱提示：右下角极细微斜角点，不喧宾夺主，悬停/聚焦 Tooltip 说明具体同行最低价 */
+.supplier-price-board
+.ant-input.supplier-price-sheet-input.supplier-price-cell-above-peer {
+  background-image: linear-gradient(
+    315deg,
+    var(--supplier-price-above-peer-dot, #94a3b8) 0 4px,
+    transparent 4px
+  );
+}
+
 /* 异常价预警：柔和琥珀底 + 右上角斜角三角（配 Tooltip，不靠颜色单打独斗） */
 .supplier-price-board
 .ant-input.supplier-price-sheet-input.supplier-price-cell-outlier {
@@ -636,6 +659,74 @@
   .ant-input.supplier-price-sheet-input.supplier-price-cell-outlier:focus {
   background: var(--ant-color-bg-container, #fff);
   box-shadow: inset 0 0 0 2px var(--ant-color-warning, #faad14);
+}
+
+/*
+ * 缺货单元格（OUT_OF_STOCK）：保留原价可读（弱化文字 + 删除线 + 柔和浅红中性底），
+ * 右上角叠放紧凑「缺」角标（WCAG 1.4.1：不靠颜色单独承载语义；pointer-events: none 不挡框选/点击）。
+ */
+.supplier-price-cell-oos-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.supplier-price-board
+  .ant-input.supplier-price-sheet-input.supplier-price-cell-oos {
+  padding-inline-start: 0.25em;
+  padding-inline-end: 1.55em;
+  text-align: start;
+  color: var(--supplier-price-oos-text, #8c6d73);
+  text-decoration: line-through;
+  background: var(--supplier-price-oos-bg, #f8f1f3);
+}
+
+.supplier-price-board
+  .ant-input.supplier-price-sheet-input.supplier-price-cell-oos:hover {
+  background: var(--supplier-price-oos-bg, #f8f1f3);
+}
+
+.supplier-price-board
+  .ant-input.supplier-price-sheet-input.supplier-price-cell-oos.supplier-price-cell-selected {
+  background: var(--supplier-price-sel-bg, #e8f2ff);
+  box-shadow: inset 0 0 0 1px var(--supplier-price-sel-border, #7cb0ff);
+}
+
+.supplier-price-board
+  .ant-input.supplier-price-sheet-input.supplier-price-cell-oos:focus {
+  background: var(--ant-color-bg-container, #fff);
+  box-shadow: inset 0 0 0 2px var(--ant-color-primary, #1677ff);
+}
+
+.supplier-price-board
+  .ant-input.supplier-price-sheet-input.supplier-price-cell-oos[data-editing="true"] {
+  padding-inline: 0.25em;
+  text-align: center;
+  color: var(--ant-color-text);
+  text-decoration: none;
+}
+
+.supplier-price-oos-badge {
+  position: absolute;
+  top: 1px;
+  inset-inline-end: 1px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.15em;
+  max-width: 2.4em;
+  height: 1.15em;
+  padding: 0 2px;
+  font-size: calc(var(--app-font-size-3xs) * 0.9);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--supplier-price-oos-badge-text, #cf1322);
+  background: var(--supplier-price-oos-badge-bg, #fff1f0);
+  border: 1px solid var(--supplier-price-oos-badge-border, #ffccc7);
+  border-radius: 2px;
+  pointer-events: none;
+  user-select: none;
 }
 
 /* 报价过期列头：非今日更新的品牌列用高对比琥珀色 + 虚线下划线 */
@@ -718,4 +809,37 @@
 .supplier-price-last-edited {
   white-space: nowrap;
   font-size: var(--app-font-size-xs);
+}
+
+/* 顶部「只看已报/缺货」紧凑开关与过滤空态 */
+.supplier-price-only-quoted-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1, 6px);
+  color: var(--ant-color-text-secondary, rgb(0 0 0 / 65%));
+  font-size: var(--app-font-size-xs);
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.supplier-price-only-quoted-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1, 4px);
+  padding-block: var(--space-sm, 12px);
+  color: var(--ant-color-text-tertiary);
+  font-size: var(--app-font-size-xs);
+}
+
+/* 批量调价弹窗快捷步进与预览 */
+.supplier-price-batch-steps {
+  font-size: var(--app-font-size-xs);
+}
+
+.supplier-price-batch-preview {
+  font-size: var(--app-font-size-xs);
+  font-variant-numeric: tabular-nums;
 }

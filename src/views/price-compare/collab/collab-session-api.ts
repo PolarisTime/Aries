@@ -133,14 +133,22 @@ export async function requestQuoteSheetCollabSession(
 /**
  * 为重新连接准备的换票器。
  *
- * <p>HocuspocusProvider 的 `token` 支持传函数：每次建连都会调用它。短票据 5 分钟过期，
- * 长时间挂着的页面断线重连时必须换新票，否则会被边车 4401 拒绝。</p>
+ * <p>HocuspocusProvider 的 `token` 支持传函数：每次建连都会调用它。首次建连复用刚拿到的
+ * `initialToken`（避免建连瞬间连续发两次 `POST /collab-sessions`）；短票据 5 分钟过期，
+ * 断线重连时再调用 `request` 换新票，防止被边车 4401 拒绝。</p>
  */
 export function createSessionRefresher(
   resourceId: string,
   request: CollabSessionRequest = requestCollabSession,
+  initialToken?: string,
 ): CollabSessionRefresher {
+  let pendingInitialToken = initialToken ?? null
   return async () => {
+    if (pendingInitialToken !== null) {
+      const token = pendingInitialToken
+      pendingInitialToken = null
+      return token
+    }
     const outcome = await request(resourceId)
     return outcome.kind === 'session' ? outcome.session.token : null
   }

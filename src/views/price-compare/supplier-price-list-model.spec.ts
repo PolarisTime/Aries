@@ -8,13 +8,20 @@ import {
   buildColumnSavePlan,
   catalogHas,
   draftCount,
+  draftEntryEquals,
   draftPrice,
+  draftPriceStatus,
+  isPriceOutOfStock,
+  PRICE_STATUS_NORMAL,
+  PRICE_STATUS_OUT_OF_STOCK,
   type QuoteRow,
   quoteRowFromKey,
   quoteRowKey,
   type ServerCell,
   serverCellsOf,
+  setDraftCell,
   setDraftPrice,
+  setDraftPriceStatus,
   sortSuppliersByQuoted,
 } from './supplier-price-list-model'
 
@@ -201,6 +208,112 @@ describe('构建保存计划：整组替换 + 不丢附加字段', () => {
         serverCells: new Map(),
       }),
     ).toBeNull()
+  })
+
+  it('缺货标记保留原价并写入 OUT_OF_STOCK，恢复有货显式回传 NORMAL', () => {
+    const serverCells = new Map<string, ServerCell>([
+      [
+        quoteRowKey(ROW_A),
+        { price: 3280, priceStatus: 'NORMAL', remark: '早盘' },
+      ],
+    ])
+    const oosDraft = setDraftPriceStatus(
+      undefined,
+      quoteRowKey(ROW_A),
+      PRICE_STATUS_OUT_OF_STOCK,
+    )
+    expect(draftPrice(oosDraft, quoteRowKey(ROW_A), 3280)).toBe(3280)
+    expect(draftPriceStatus(oosDraft, quoteRowKey(ROW_A), 'NORMAL')).toBe(
+      'OUT_OF_STOCK',
+    )
+    const oosPlan = buildColumnSavePlan({
+      brandName: '中天',
+      column: column('l1'),
+      rows: [ROW_A],
+      draft: oosDraft,
+      serverCells,
+    })
+    expect(oosPlan?.items).toEqual([
+      {
+        ...ROW_A,
+        price: 3280,
+        priceStatus: 'OUT_OF_STOCK',
+        remark: '早盘',
+      },
+    ])
+
+    const serverOos = new Map<string, ServerCell>([
+      [
+        quoteRowKey(ROW_A),
+        { price: 3280, priceStatus: 'OUT_OF_STOCK', remark: '早盘' },
+      ],
+    ])
+    const restoreDraft = setDraftPriceStatus(
+      undefined,
+      quoteRowKey(ROW_A),
+      PRICE_STATUS_NORMAL,
+    )
+    const restorePlan = buildColumnSavePlan({
+      brandName: '中天',
+      column: column('l1'),
+      rows: [ROW_A],
+      draft: restoreDraft,
+      serverCells: serverOos,
+    })
+    expect(restorePlan?.items).toEqual([
+      {
+        ...ROW_A,
+        price: 3280,
+        priceStatus: 'NORMAL',
+        remark: '早盘',
+      },
+    ])
+  })
+
+  it('缺货格批量改价保留草稿态 OUT_OF_STOCK；直接改价并恢复 NORMAL 同时提交新价与 NORMAL；空格标记缺货会被跳过', () => {
+    const serverCells = new Map<string, ServerCell>([
+      [quoteRowKey(ROW_A), { price: 3280, priceStatus: 'NORMAL' }],
+    ])
+    // 先标缺货再批量调价（只写 price）：草稿态 OUT_OF_STOCK 保留
+    const oosThenBulk = setDraftPrice(
+      setDraftPriceStatus(undefined, quoteRowKey(ROW_A), 'OUT_OF_STOCK'),
+      quoteRowKey(ROW_A),
+      3300,
+    )
+    expect(draftPrice(oosThenBulk, quoteRowKey(ROW_A), 3280)).toBe(3300)
+    expect(draftPriceStatus(oosThenBulk, quoteRowKey(ROW_A), 'NORMAL')).toBe(
+      'OUT_OF_STOCK',
+    )
+    expect(
+      draftEntryEquals(oosThenBulk[quoteRowKey(ROW_A)], {
+        price: 3300,
+        priceStatus: 'OUT_OF_STOCK',
+      }),
+    ).toBe(true)
+
+    // 直接改价并恢复 NORMAL
+    const directRestore = setDraftCell(oosThenBulk, quoteRowKey(ROW_A), {
+      price: 3350,
+      priceStatus: PRICE_STATUS_NORMAL,
+    })
+    const directPlan = buildColumnSavePlan({
+      brandName: '中天',
+      column: column('l1'),
+      rows: [ROW_A, ROW_B],
+      draft: setDraftPriceStatus(
+        directRestore,
+        quoteRowKey(ROW_B),
+        'OUT_OF_STOCK',
+      ),
+      serverCells,
+    })
+    // ROW_B 无价，即使草稿写了状态也不会生成条目
+    expect(directPlan?.items).toEqual([
+      { ...ROW_A, price: 3350, priceStatus: 'NORMAL' },
+    ])
+    expect(isPriceOutOfStock('OUT_OF_STOCK')).toBe(true)
+    expect(isPriceOutOfStock('NORMAL')).toBe(false)
+    expect(isPriceOutOfStock(undefined)).toBe(false)
   })
 })
 

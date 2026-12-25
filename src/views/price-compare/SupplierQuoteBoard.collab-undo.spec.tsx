@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, createElement, type ReactNode } from 'react'
+import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/i18n'
 import i18n from 'i18next'
 import type { SupplierPriceGrid } from '@/api/market/supplier-price-lists'
+import { EditorSessionScopeProvider } from '@/layouts/editor-session/EditorSessionGuard'
 import { createFakeCollabNetwork } from './collab/collab-fake-provider'
 import type { CollabSessionOutcome } from './collab/collab-session-api'
 
@@ -250,11 +251,11 @@ describe('供应商报价表：实时协作与混合模式撤销重做', () => {
   async function renderBoard() {
     await act(async () => {
       root.render(
-        createElement(
-          QueryClientProvider,
-          { client: queryClient },
-          createElement(SupplierQuotePage) as ReactNode,
-        ),
+        <QueryClientProvider client={queryClient}>
+          <EditorSessionScopeProvider tabId="tab-supplier-quote">
+            <SupplierQuotePage />
+          </EditorSessionScopeProvider>
+        </QueryClientProvider>,
       )
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
@@ -449,5 +450,78 @@ describe('供应商报价表：实时协作与混合模式撤销重做', () => {
     await clickButton(undoButton())
     expect(cellInput('中天 HRB400E 12 9米')?.value).toBe('3280')
     expect(undoButton()?.disabled).toBe(true)
+  }, 12000)
+
+  it('实时协作模式下标记缺货与恢复有货参与统一撤销/重做，且保留原价', async () => {
+    collabHarness.requestSession.mockImplementation((listId) =>
+      Promise.resolve(grantedSession(listId)),
+    )
+    priceApi.fetchSupplierPriceGrid.mockImplementation((brandName: string) =>
+      Promise.resolve<SupplierPriceGrid>(
+        brandName === '中天'
+          ? {
+              brandName: '中天',
+              columns: [COL_ZHONGTIAN],
+              rows: [
+                {
+                  ...ROW_ZHONGTIAN,
+                  prices: { [COL_ZHONGTIAN.listId]: 3280 },
+                  priceStatuses: {},
+                  remarks: {},
+                },
+              ],
+            }
+          : {
+              brandName: '沙钢',
+              columns: [COL_SHAGANG],
+              rows: [
+                {
+                  ...ROW_SHAGANG,
+                  prices: { [COL_SHAGANG.listId]: 3400 },
+                  priceStatuses: {},
+                  remarks: {},
+                },
+              ],
+            },
+      ),
+    )
+
+    await renderBoard()
+    await waitFor(() => cellInput('中天 HRB400E 12 9米')?.value === '3280')
+
+    // 选中中天 12 9米并点「标记缺货」
+    const input = cellInput('中天 HRB400E 12 9米')
+    await act(async () => {
+      input?.dispatchEvent(
+        new MouseEvent('pointerdown', { bubbles: true, button: 0 }),
+      )
+      input?.focus()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    const markBtn = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button'),
+    ).find(
+      (btn) =>
+        (btn.textContent ?? '').trim() ===
+        i18n.t('priceCompare.supplierPrice.markOutOfStock'),
+    )
+    await clickButton(markBtn ?? null)
+    expect(cellInput('中天 HRB400E 12 9米')?.value).toBe('3280')
+    expect(cellInput('中天 HRB400E 12 9米')?.dataset.priceStatus).toBe(
+      'OUT_OF_STOCK',
+    )
+
+    // 撤销 → 恢复 NORMAL；重做 → 回到 OUT_OF_STOCK
+    await clickButton(undoButton())
+    expect(
+      cellInput('中天 HRB400E 12 9米')?.dataset.priceStatus,
+    ).toBeUndefined()
+    expect(cellInput('中天 HRB400E 12 9米')?.value).toBe('3280')
+
+    await clickButton(redoButton())
+    expect(cellInput('中天 HRB400E 12 9米')?.dataset.priceStatus).toBe(
+      'OUT_OF_STOCK',
+    )
+    expect(cellInput('中天 HRB400E 12 9米')?.value).toBe('3280')
   }, 12000)
 })

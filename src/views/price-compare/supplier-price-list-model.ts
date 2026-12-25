@@ -39,20 +39,73 @@ export function sortSuppliersByQuoted<T extends { value: string }>(
   return [...quoted, ...unquoted]
 }
 
+/** 报价状态：正常在售（参与报单比价）。 */
+export const PRICE_STATUS_NORMAL = 'NORMAL'
+
+/** 报价状态：缺货（保留原价但不参与报单比价）。 */
+export const PRICE_STATUS_OUT_OF_STOCK = 'OUT_OF_STOCK'
+
+/** 规范化报价状态：空值一律按 NORMAL 处理（唯一口径）。 */
+export function normalizePriceStatus(
+  priceStatus: string | null | undefined,
+): string {
+  const trimmed = priceStatus?.trim()
+  return trimmed ? trimmed : PRICE_STATUS_NORMAL
+}
+
+/** 该报价状态是否为缺货（唯一口径：UI 展示、同行比价过滤、异常价抑制共用）。 */
+export function isPriceOutOfStock(
+  priceStatus: string | null | undefined,
+): boolean {
+  return normalizePriceStatus(priceStatus) === PRICE_STATUS_OUT_OF_STOCK
+}
+
+/** 单格草稿补丁：支持只改状态、只改价或同时改价并恢复状态。 */
+export type CellDraftPatch = {
+  /** undefined = 沿用服务端价；number = 改为该价；null = 明确清空。 */
+  price?: number | null
+  /** undefined = 沿用服务端状态；string = 改为该状态（如 OUT_OF_STOCK / NORMAL）。 */
+  priceStatus?: string
+}
+
 /**
- * 一个品牌列的草稿：`rowKey → 价格`。
+ * 单格草稿值：
+ * - `number | null`：只改价格（含显式清空），与历史 localStorage JSON 完全同构；
+ * - {@link CellDraftPatch}：包含价格状态变更（可保留原价仅标缺货，也可改价并同步恢复 NORMAL）。
+ */
+export type BrandDraftEntry = number | null | CellDraftPatch
+
+/**
+ * 一个品牌列的草稿：`rowKey → 价格 / 价格+状态补丁`。
  *
- * <p>三种状态必须分开，否则「清空一个格子」会保存不了：</p>
+ * <p>三种价格状态必须分开，否则「清空一个格子」会保存不了：</p>
  * <ul>
- *   <li>键存在且为数字：本页改成这个价；</li>
+ *   <li>键存在且为数字（或补丁含数字 price）：本页改成这个价；</li>
  *   <li>键存在且为 <b>null</b>：本页明确清空（保存时该行省略，服务端整组替换即删除条目）；</li>
- *   <li>键不存在：未改动，沿用服务端值。</li>
+ *   <li>键不存在（或补丁未含 price）：价格未改动，沿用服务端值。</li>
  * </ul>
  *
  * <p>历史实现把「清空」做成删键，于是渲染时又回落到服务端价格 —— 界面上看不出、保存也清不掉。
  * 因此这里用显式 `null` 表达清空，并由 {@link buildColumnSavePlan} 负责落库。</p>
  */
-export type BrandDraft = Record<string, number | null>
+export type BrandDraft = Record<string, BrandDraftEntry>
+
+/** 判断一条草稿项是否为对象补丁。 */
+export function isCellDraftPatch(
+  entry: BrandDraftEntry | undefined,
+): entry is CellDraftPatch {
+  return typeof entry === 'object' && entry !== null
+}
+
+/** 比较两条草稿项是否等价（用于自动保存完成后只清已提交快照、保留并发新输入）。 */
+export function draftEntryEquals(
+  left: BrandDraftEntry | undefined,
+  right: BrandDraftEntry | undefined,
+): boolean {
+  if (left === right) return true
+  if (!isCellDraftPatch(left) || !isCellDraftPatch(right)) return false
+  return left.price === right.price && left.priceStatus === right.priceStatus
+}
 
 /** 服务端某一格的报价与附加字段（状态/备注要原样带回去，见 buildColumnSavePlan）。 */
 export type ServerCell = {
@@ -76,18 +129,109 @@ export function draftPrice(
 ): number | null {
   if (draft && rowKey in draft) {
     const value = draft[rowKey]
+    if (isCellDraftPatch(value)) {
+      if ('price' in value) {
+        return value.price === null || value.price === undefined
+          ? null
+          : value.price
+      }
+      return serverPrice === undefined ? null : serverPrice
+    }
     return value === null || value === undefined ? null : value
   }
   return serverPrice === undefined ? null : serverPrice
 }
 
-/** 写入一格（`null` = 清空）。返回新草稿，不修改入参。 */
+/** 读取草稿里显式写入的价格状态；未在草稿中改状态时返回 undefined。 */
+export function explicitDraftPriceStatus(
+  draft: BrandDraft | undefined,
+  rowKey: string,
+): string | undefined {
+  if (!draft || !(rowKey in draft)) return undefined
+  const value = draft[rowKey]
+  if (isCellDraftPatch(value)) return value.priceStatus
+  return undefined
+}
+
+/** 当前应生效的价格状态：草稿优先，否则服务端；若草稿已显式清空价格则回落 NORMAL。 */
+export function draftPriceStatus(
+  draft: BrandDraft | undefined,
+  rowKey: string,
+  serverStatus: string | undefined,
+): string {
+  if (draft && rowKey in draft) {
+    const value = draft[rowKey]
+    if (value === null) return PRICE_STATUS_NORMAL
+    if (isCellDraftPatch(value)) {
+      if (value.price === null) return PRICE_STATUS_NORMAL
+      if (value.priceStatus !== undefined) {
+        return normalizePriceStatus(value.priceStatus)
+      }
+    }
+  }
+  return normalizePriceStatus(serverStatus)
+}
+
+/**
+ * 写入一格补丁（价格与/或状态）。返回新草稿，不修改入参。
+ *
+ * <p>纯价格改动且无草稿态状态时继续写成紧凑的 `number | null`，保持草稿与历史结构同构；
+ * 清空价格（`price: null`）时一并清除草稿态状态（服务端整列替换会删除该条目）。</p>
+ */
+export function setDraftCell(
+  draft: BrandDraft | undefined,
+  rowKey: string,
+  patch: CellDraftPatch,
+): BrandDraft {
+  const existing = draft?.[rowKey]
+  let price: number | null | undefined = isCellDraftPatch(existing)
+    ? existing.price
+    : existing
+  let priceStatus: string | undefined = isCellDraftPatch(existing)
+    ? existing.priceStatus
+    : undefined
+
+  if ('price' in patch) {
+    price = patch.price
+    if (price === null) {
+      priceStatus = undefined
+    }
+  }
+  if ('priceStatus' in patch && price !== null) {
+    priceStatus = patch.priceStatus
+  }
+
+  if (priceStatus !== undefined) {
+    const entry: CellDraftPatch = {
+      ...(price !== undefined ? { price } : {}),
+      priceStatus,
+    }
+    return { ...(draft ?? {}), [rowKey]: entry }
+  }
+  if (price !== undefined) {
+    return { ...(draft ?? {}), [rowKey]: price }
+  }
+  const rest = { ...(draft ?? {}) }
+  delete rest[rowKey]
+  return rest
+}
+
+/** 写入一格（`null` = 清空）。返回新草稿，不修改入参；保留该格已草稿化的价格状态（清空除外）。 */
 export function setDraftPrice(
   draft: BrandDraft | undefined,
   rowKey: string,
   price: number | null,
 ): BrandDraft {
-  return { ...(draft ?? {}), [rowKey]: price }
+  return setDraftCell(draft, rowKey, { price })
+}
+
+/** 写入一格的价格状态（不改价格）。返回新草稿，不修改入参。 */
+export function setDraftPriceStatus(
+  draft: BrandDraft | undefined,
+  rowKey: string,
+  priceStatus: string,
+): BrandDraft {
+  return setDraftCell(draft, rowKey, { priceStatus })
 }
 
 /** 该列有几处未保存改动。 */
@@ -306,15 +450,17 @@ export function buildColumnSavePlan(args: {
   const items: SupplierPriceCellInput[] = []
   for (const [key, row] of rowsByKey) {
     const server = args.serverCells.get(key)
-    const price = key in draft ? draft[key] : server?.price
-    if (price === null || price === undefined) continue
+    const price = draftPrice(draft, key, server?.price)
+    if (price === null) continue
+    const explicitStatus = explicitDraftPriceStatus(draft, key)
+    const priceStatus = explicitStatus ?? server?.priceStatus
     items.push({
       category: row.category,
       material: row.material,
       spec: row.spec,
       length: row.length,
       price,
-      ...(server?.priceStatus ? { priceStatus: server.priceStatus } : {}),
+      ...(priceStatus ? { priceStatus } : {}),
       ...(server?.remark ? { remark: server.remark } : {}),
     })
   }

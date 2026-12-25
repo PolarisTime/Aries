@@ -107,4 +107,22 @@ describe('供应商报价表：Excel 式数字排版', () => {
   it('列宽固定：不再提供列宽把手样式', () => {
     expect(css).not.toContain('.supplier-price-col-resize')
   })
+
+  it('缺货单元格保留可读原价（删除线）+ 非纯色角标且不挡交互（WCAG 1.4.1）', () => {
+    const oos = blockOf(
+      '.ant-input.supplier-price-sheet-input.supplier-price-cell-oos',
+    )
+    expect(oos).toContain('line-through')
+    expect(oos).toContain('--supplier-price-oos-bg')
+    const badge = blockOf('.supplier-price-oos-badge')
+    expect(badge).toContain('pointer-events: none')
+    expect(badge).toContain('--supplier-price-oos-badge-text')
+  })
+
+  it('同行最低价弱提示样式存在', () => {
+    const abovePeer = blockOf(
+      '.ant-input.supplier-price-sheet-input.supplier-price-cell-above-peer',
+    )
+    expect(abovePeer).toContain('--supplier-price-above-peer-dot')
+  })
 })

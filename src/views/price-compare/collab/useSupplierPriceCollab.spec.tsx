@@ -194,19 +194,60 @@ describe('useSupplierPriceCollab', () => {
     ).toBeUndefined()
   })
 
-  it('只读票据：writable=false，本地写入被忽略', async () => {
+  it('只读票据：writable=false，不写入 meta/seed 且本地写入被忽略，仍可同步远端数据', async () => {
     const network = createFakeCollabNetwork()
+    const capturedOptions: Array<{
+      doc: { getMap: (name: string) => { size: number } }
+      token: string | (() => Promise<string | null>)
+    }> = []
+    const requestSession = vi.fn(() => Promise.resolve(sessionOutcome(false)))
+
+    // 先由可写客户端（或服务端初始快照）把房间播种出 3280
+    const probeWriter: Probe = { current: null }
+    const writerContainer = document.createElement('div')
+    document.body.appendChild(writerContainer)
+    const writerRoot = createRoot(writerContainer)
+    act(() => {
+      writerRoot.render(
+        createElement(ProbeComponent, {
+          options: baseOptions({ transportFactory: network.createTransport }),
+          probe: probeWriter,
+        }),
+      )
+    })
+    await flush()
+    expect(probeWriter.current?.priceOf(LIST_ID, CELL_KEY)).toBe(3280)
+
+    // 再以只读票据加入同一房间：建连前不得对 doc 写入 meta，且首次取 token 复用首票不重复请求
     mount(
       baseOptions({
-        requestSession: () => Promise.resolve(sessionOutcome(false)),
-        transportFactory: network.createTransport,
+        requestSession,
+        transportFactory: (opts) => {
+          capturedOptions.push(opts)
+          expect(opts.doc.getMap('meta').size).toBe(0)
+          return network.createTransport(opts)
+        },
       }),
     )
     await flush()
 
     expect(collab().writable).toBe(false)
+    expect(collab().priceOf(LIST_ID, CELL_KEY)).toBe(3280)
     act(() => collab().setPrice(LIST_ID, CELL_KEY, 3500))
     expect(collab().priceOf(LIST_ID, CELL_KEY)).toBe(3280)
+
+    // 首次建连复用初始 token，不二次调用 requestSession；重连（第二次）才换新票
+    const tokenResolver = capturedOptions[0]?.token
+    expect(typeof tokenResolver).toBe('function')
+    if (typeof tokenResolver === 'function') {
+      expect(await tokenResolver()).toBe('fake-token')
+      expect(requestSession).toHaveBeenCalledTimes(1)
+      expect(await tokenResolver()).toBe('fake-token')
+      expect(requestSession).toHaveBeenCalledTimes(2)
+    }
+
+    act(() => writerRoot.unmount())
+    writerContainer.remove()
   })
 
   it('两个客户端：一端改格另一端立刻看到，在线名单互见', async () => {
@@ -495,5 +536,81 @@ describe('useSupplierPriceCollab', () => {
     expect(network.server.clientCount).toBe(0)
     // 让 afterEach 的 unmount 不再重复执行
     root = createRoot(container)
+  })
+
+  it('statusOf 与 applyBatchCells 支持缺货状态写入、双端同步与一步撤销/重做（保留原价）', async () => {
+    const network = createFakeCollabNetwork()
+    const probeA: Probe = { current: null }
+    const probeB: Probe = { current: null }
+    const containerB = document.createElement('div')
+    document.body.appendChild(containerB)
+    const rootB = createRoot(containerB)
+
+    act(() => {
+      root.render(
+        createElement(ProbeComponent, {
+          options: baseOptions({ transportFactory: network.createTransport }),
+          probe: probeA,
+        }),
+      )
+    })
+    act(() => {
+      rootB.render(
+        createElement(ProbeComponent, {
+          options: baseOptions({
+            localUser: { id: 'u2', name: '李四', color: '#52c41a' },
+            transportFactory: network.createTransport,
+          }),
+          probe: probeB,
+        }),
+      )
+    })
+    await flush()
+
+    expect(probeA.current?.statusOf(LIST_ID, CELL_KEY)).toBe('NORMAL')
+    expect(
+      probeA.current?.statusOf(
+        LIST_ID,
+        collabCellKeyOf({
+          category: '直条',
+          material: 'HRB400E',
+          spec: 40,
+          length: '9米',
+        }),
+      ),
+    ).toBeUndefined()
+
+    // 仅标记缺货：原价 3280 保持不变，远端实时同步
+    let touched: string[] = []
+    act(() => {
+      touched =
+        probeA.current?.applyBatchCells([
+          {
+            listId: LIST_ID,
+            cellKey: CELL_KEY,
+            patch: { priceStatus: 'OUT_OF_STOCK' },
+          },
+        ]) ?? []
+    })
+    await flush()
+    expect(touched).toEqual([LIST_ID])
+    expect(probeA.current?.priceOf(LIST_ID, CELL_KEY)).toBe(3280)
+    expect(probeA.current?.statusOf(LIST_ID, CELL_KEY)).toBe('OUT_OF_STOCK')
+    expect(probeB.current?.priceOf(LIST_ID, CELL_KEY)).toBe(3280)
+    expect(probeB.current?.statusOf(LIST_ID, CELL_KEY)).toBe('OUT_OF_STOCK')
+
+    // 撤销恢复为 NORMAL；重做回到 OUT_OF_STOCK
+    act(() => probeA.current?.undoLists(touched))
+    await flush()
+    expect(probeA.current?.statusOf(LIST_ID, CELL_KEY)).toBe('NORMAL')
+    expect(probeB.current?.statusOf(LIST_ID, CELL_KEY)).toBe('NORMAL')
+
+    act(() => probeA.current?.redoLists(touched))
+    await flush()
+    expect(probeA.current?.statusOf(LIST_ID, CELL_KEY)).toBe('OUT_OF_STOCK')
+    expect(probeB.current?.statusOf(LIST_ID, CELL_KEY)).toBe('OUT_OF_STOCK')
+
+    act(() => rootB.unmount())
+    containerB.remove()
   })
 })

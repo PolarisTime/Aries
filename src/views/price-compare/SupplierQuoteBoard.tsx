@@ -16,6 +16,7 @@ import {
   Popover,
   Select,
   Skeleton,
+  Switch,
   Table,
   Tabs,
   Tag,
@@ -75,12 +76,14 @@ import {
 } from '@/hooks/useGlobalShortcut'
 import { useHasPermission } from '@/hooks/usePermission'
 import { useSmartSelect } from '@/hooks/useSmartSelect'
+import { useEditorSession } from '@/layouts/editor-session/EditorSessionGuard'
 import { useUiSettingsStore } from '@/stores/uiSettingsStore'
 import { message, notification } from '@/utils/antd-app'
 import type { SmartSelectOptionEntry } from '@/utils/smart-select-sort'
 import { CollabStatusBar } from './collab/CollabStatusBar'
 import { isCollabFeatureEnabled } from './collab/collab-config'
 import {
+  type CollabCellPatch,
   type CollabCellValue,
   collabCellKeyOf,
   collabCellKeyOfRowKey,
@@ -89,26 +92,37 @@ import {
 import type { CollabPeer } from './collab/collab-presence'
 import { CollabCellCursors } from './collab/RemoteCursors'
 import {
-  type CollabBatchPriceWrite,
+  type CollabBatchCellWrite,
   type CollabTarget,
   useSupplierPriceCollab,
 } from './collab/useSupplierPriceCollab'
-import { SHEET_WIDTH_BASE_FONT_SIZE, scaleSheetColumnWidth } from './core'
+import {
+  LOWEST_QUOTES_QUERY_KEY,
+  SHEET_WIDTH_BASE_FONT_SIZE,
+  scaleSheetColumnWidth,
+} from './core'
 import { SupplierBasePriceRuleModal } from './SupplierBasePriceRuleModal'
 import {
   type BrandDraft,
   buildBrandCatalog,
   buildColumnSavePlan,
   type CategoryCatalog,
+  type CellDraftPatch,
   catalogHas,
   draftCount,
+  draftEntryEquals,
   draftPrice,
+  draftPriceStatus,
+  isPriceOutOfStock,
   mergeSpecRows,
+  normalizePriceStatus,
+  PRICE_STATUS_NORMAL,
+  PRICE_STATUS_OUT_OF_STOCK,
   type QuoteRow,
   quoteRowKey,
   type ServerCell,
   serverCellsOf,
-  setDraftPrice,
+  setDraftCell,
   sortSuppliersByQuoted,
 } from './supplier-price-list-model'
 import {
@@ -153,6 +167,7 @@ import {
   type GridSelection,
   listSelectionCells,
   nextCell,
+  remapSelectionBySpecs,
   type SelectionBounds,
   selectionBounds,
   selectSingle,
@@ -162,9 +177,11 @@ import {
   gridQueryKey,
   readDrafts,
   readMaterialTabs,
+  readOnlyQuotedPref,
   readSupplierTabs,
   writeDrafts,
   writeMaterialTabs,
+  writeOnlyQuotedPref,
   writeSupplierTabs,
 } from './supplier-quote-view-prefs'
 import './supplier-price.css'
@@ -187,8 +204,28 @@ const EMPTY_SUPPLIERS: readonly SupplierOption[] = []
 /** 自动保存的防抖时长：打字停顿这么久就落库。 */
 const AUTOSAVE_DELAY_MS = 800
 
+/** 按「供应商 + 品牌」隔离在途保存键，防止切换供应商后旧请求清理或阻塞新供应商同名品牌。 */
+const saveKeyOf = (sid: string | undefined, brandName: string) =>
+  `${sid ?? ''}\u0000${brandName}`
+
 /** 顶部供应商单选下拉框 DOM id（与可见 label 的 htmlFor 关联）。 */
 const SUPPLIER_SELECT_ID = 'supplier-quote-supplier-select'
+
+/** 顶部「只看已报/缺货」开关 DOM id（与可见 label 的 htmlFor 关联）。 */
+const ONLY_QUOTED_SWITCH_ID = 'supplier-quote-only-quoted-switch'
+
+/** 批量调价弹窗快捷调幅步进（高频改价一键填入）。 */
+const BATCH_ADJUST_QUICK_STEPS = ['-20', '-10', '+10', '+20'] as const
+
+/** 单格写入载荷：支持只改价、只改缺货状态或同时改价并恢复状态。 */
+type CellMutation = {
+  brandName: string
+  rowKey: string
+  /** 新的价格；undefined 表示保留当前价格不变（只改状态）。 */
+  price?: number | null
+  /** 新的价格状态；undefined 表示保留当前状态不变（如批量调价）。 */
+  priceStatus?: string
+}
 
 /**
  * 保存失败后的重试退避（毫秒）：只在网络错误 / 5xx 时使用。
@@ -399,6 +436,12 @@ type SheetCellProps = {
   remoteCursors?: readonly CollabPeer[]
   /** 离开格子（失焦）时回调：协作模式用它清掉自己的光标。 */
   onBlurCell?: () => void
+  /** 是否处于缺货态（保留原价可读，叠加紧凑非纯色角标）。 */
+  outOfStock?: boolean
+  /** 缺货紧凑角标文案（例如「缺」/「OOS」）。 */
+  outOfStockBadge?: string
+  /** 缺货角标的可访问名称（供读屏）。 */
+  outOfStockAria?: string
 }
 
 /**
@@ -429,6 +472,9 @@ function SheetCell({
   tooltip,
   remoteCursors,
   onBlurCell,
+  outOfStock,
+  outOfStockBadge,
+  outOfStockAria,
 }: SheetCellProps) {
   const [text, setText] = useState<string | null>(null)
   const [seenResetToken, setSeenResetToken] = useState(resetToken)
@@ -548,8 +594,8 @@ function SheetCell({
       const next = roundPrice(parsed)
       pendingTextRef.current = null
       setText(null)
-      // 幂等：与当前已提交值相同就不重复写草稿（也不产生多余历史）
-      if (next !== value) onCommit(next)
+      // 幂等：与当前已提交值相同就不重复写草稿（缺货格重新录入价格时仍触发提交以恢复有货）
+      if (next !== value || outOfStock) onCommit(next)
       return true
     }
     if (handledTextRef.current === raw) {
@@ -619,6 +665,7 @@ function SheetCell({
       }
       data-editing={text === null ? undefined : 'true'}
       data-grid-cell={cellId}
+      data-price-status={outOfStock ? PRICE_STATUS_OUT_OF_STOCK : undefined}
       disabled={disabled}
       size="small"
       value={display}
@@ -639,21 +686,40 @@ function SheetCell({
     />
   )
   /*
-   * 远端光标覆盖层只在"真的有人停在这一格"时才包一层锚点：
-   * 没人时 DOM 与未接入协作时完全一致（不占位、不影响输入框尺寸）。
+   * 远端光标覆盖层与缺货角标只在需要时才包一层锚点：
+   * 普通格子 DOM 与未接入协作时完全一致（不占位、不影响输入框尺寸）。
    */
-  const cell = remoteCursors?.length ? (
-    <span className="collab-cell-anchor">
+  const needsWrap = Boolean(outOfStock || remoteCursors?.length)
+  const cell = needsWrap ? (
+    <span
+      className={[
+        remoteCursors?.length ? 'collab-cell-anchor' : '',
+        outOfStock ? 'supplier-price-cell-oos-wrap' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
       {input}
-      <CollabCellCursors cursors={remoteCursors} />
+      {outOfStock && outOfStockBadge ? (
+        <span
+          aria-label={outOfStockAria}
+          className="supplier-price-oos-badge"
+          data-oos-badge="true"
+          role="img"
+        >
+          {outOfStockBadge}
+        </span>
+      ) : null}
+      {remoteCursors?.length ? (
+        <CollabCellCursors cursors={remoteCursors} />
+      ) : null}
     </span>
   ) : (
     input
   )
   if (!tooltip) return cell
   /*
-   * `focus` 也触发：异常价目前还靠底色表达（WCAG 1.4.1 不能只用颜色传递信息），
-   * 键盘 / 读屏用户 Tab 到这一格时要能读到"高出本行最低价多少"。
+   * `focus` 也触发：异常价/缺货/同行最低价提示要对键盘与读屏用户同样可达（WCAG 1.4.1）。
    * 与本仓库 TonCell 里短状态标签的气泡保持一致（同样是 `trigger={['hover','focus']}`）。
    */
   return (
@@ -706,12 +772,20 @@ export function SupplierQuoteBoard() {
   const [activeMaterialByCategory, setActiveMaterialByCategory] = useState<
     Record<string, string>
   >({})
-  /** 未落库的改动：品牌 →（行键 → 价格；null = 明确清空）。 */
+  /** 未落库的改动：品牌 →（行键 → 价格或价格+状态补丁；null = 明确清空）。 */
   const [drafts, setDrafts] = useState<Record<string, BrandDraft>>({})
   /** 已保存但缓存可能尚未刷新的值：让「敲完即显示」不依赖一次网络往返。 */
   const [savedValues, setSavedValues] = useState<
     Record<string, Record<string, number>>
   >({})
+  /** 已保存但缓存可能尚未刷新的价格状态：避免缺货/恢复有货后在缓存刷新前闪回旧状态。 */
+  const [savedStatuses, setSavedStatuses] = useState<
+    Record<string, Record<string, string>>
+  >({})
+  /** 「只看已报/缺货」紧凑视图开关：开启后隐藏当前表内全空规格行，适配高频调价。 */
+  const [onlyQuoted, setOnlyQuoted] = useState<boolean>(() =>
+    readOnlyQuotedPref(),
+  )
   /** 本次会话内建/更新过的列（保存后版本号以服务端返回为准）。 */
   const [columns, setColumns] = useState<Record<string, SupplierPriceColumn>>(
     {},
@@ -786,10 +860,41 @@ export function SupplierQuoteBoard() {
   /** 批量操作令牌：自增后让所有格子丢掉正在输入的算式文本（见 {@link SheetCell}）。 */
   const [bulkResetToken, setBulkResetToken] = useState(0)
 
-  /** 归一化后的选区矩形；批量清空 / 填充 / 拖拽高亮都读它，避免各处各算一遍。 */
-  const selectedBounds = selection ? selectionBounds(selection) : null
   /** 是否正在用指针拖拽框选（pointerdown 打开，window pointerup/cancel 收尾）。 */
   const draggingRef = useRef(false)
+
+  /**
+   * 编辑器未保存离开守卫（C20）：
+   * 只要当前存在未落库草稿或正在保存，就通过 EditorSessionGuard 拦截标签/路由切换，
+   * 并兜底监听 beforeunload 防止误刷新或关窗丢失报价改动。
+   */
+  const { beginSession, endSession, setSessionStatus } = useEditorSession()
+  const hasUnsavedDrafts = Object.values(drafts).some(
+    (draft) => draftCount(draft) > 0,
+  )
+  const hasSavingBrand = Object.values(saveState).some(
+    (state) => state === 'saving',
+  )
+  useEffect(() => {
+    beginSession({ moduleKey: 'supplier-price-lists', mode: 'edit' })
+    return endSession
+  }, [beginSession, endSession])
+  useEffect(() => {
+    setSessionStatus(
+      hasSavingBrand ? 'submitting' : hasUnsavedDrafts ? 'dirty' : 'clean',
+    )
+  }, [hasSavingBrand, hasUnsavedDrafts, setSessionStatus])
+  useEffect(() => {
+    if (!hasUnsavedDrafts && !hasSavingBrand) return
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload)
+    }
+  }, [hasSavingBrand, hasUnsavedDrafts])
 
   const suppliersQuery = useQuery({
     queryKey: QUERY_KEYS.masterOptions.supplier,
@@ -1027,12 +1132,15 @@ export function SupplierQuoteBoard() {
 
   /** 该供应商在这个品牌下的价格表列；没有则 null（= 该品牌尚未建列）。 */
   const columnOf = useCallback(
-    (brandName: string): SupplierPriceColumn | null =>
-      columns[brandName] ??
-      gridByBrand
-        .get(brandName)
-        ?.columns.find((item) => item.supplierId === supplierId) ??
-      null,
+    (brandName: string): SupplierPriceColumn | null => {
+      const local = columns[brandName]
+      if (local && local.supplierId === supplierId) return local
+      return (
+        gridByBrand
+          .get(brandName)
+          ?.columns.find((item) => item.supplierId === supplierId) ?? null
+      )
+    },
     [columns, gridByBrand, supplierId],
   )
 
@@ -1122,7 +1230,7 @@ export function SupplierQuoteBoard() {
     [catalog],
   )
 
-  /** 同品牌同规格的其它供应商有效报价，用于异常价防误录横向对比。 */
+  /** 同品牌同规格的其它供应商有效报价（排除缺货 OUT_OF_STOCK），用于异常价防误录与同行最低价提示。 */
   const peerPricesByBrandRowKey = useMemo(() => {
     const result = new Map<string, Map<string, number[]>>()
     for (const brandName of brandNames) {
@@ -1133,6 +1241,7 @@ export function SupplierQuoteBoard() {
         const peers: number[] = []
         for (const [listId, price] of Object.entries(row.prices)) {
           if (listId === currentListId) continue
+          if (isPriceOutOfStock(row.priceStatuses[listId])) continue
           if (
             typeof price === 'number' &&
             Number.isFinite(price) &&
@@ -1184,6 +1293,12 @@ export function SupplierQuoteBoard() {
     [byBrand],
   )
 
+  const serverStatusOf = useCallback(
+    (brandName: string, key: string) =>
+      byBrand.cells.get(brandName)?.get(key)?.priceStatus,
+    [byBrand],
+  )
+
   /**
    * 一格当前应显示的价格：草稿优先（含清空）→ 已保存值 → 服务端值。
    *
@@ -1201,6 +1316,15 @@ export function SupplierQuoteBoard() {
 
   const cellValueOfLeaf = (brandName: string, leaf: QuoteRow): number | null =>
     cellValueAt({ brandName, rowKey: quoteRowKey(leaf) })
+
+  /** 一格当前应生效的价格状态（REST 侧）：草稿优先 → 已保存状态 → 服务端状态。 */
+  const cellStatusAt = (address: GridAddress): string =>
+    draftPriceStatus(
+      drafts[address.brandName],
+      address.rowKey,
+      savedStatuses[address.brandName]?.[address.rowKey] ??
+        serverStatusOf(address.brandName, address.rowKey),
+    )
 
   /**
    * 每个类别的表格数据：行 = 规格，列 = 品牌 × 材质 × 定尺。
@@ -1285,12 +1409,17 @@ export function SupplierQuoteBoard() {
    */
   const draftsRef = useRef<Record<string, BrandDraft>>({})
   const savedValuesRef = useRef<Record<string, Record<string, number>>>({})
+  const savedStatusesRef = useRef<Record<string, Record<string, string>>>({})
+  /** 品牌 → 上次本地保存回写进 React Query 缓存的网格引用；当服务端刷新带来新网格时据此清理本地覆盖态。 */
+  const savedGridSnapshotRef = useRef(
+    new Map<string, SupplierPriceGrid | undefined>(),
+  )
   const historyRef = useRef<QuoteEditHistory>(EMPTY_EDIT_HISTORY)
   const timersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const savingRef = useRef(new Set<string>())
-  /** 品牌 → 正在进行的保存 Promise：切换前保存与自动保存同时触发时复用同一次请求。 */
+  /** (供应商, 品牌) → 正在进行的保存 Promise：切换前保存与自动保存同时触发时复用同一次请求。 */
   const savingPromiseRef = useRef(new Map<string, Promise<BrandSaveOutcome>>())
-  /** 品牌 → 已自动重试次数（S6：只用 5xx/网络错误推进，4xx 清零）。 */
+  /** (供应商, 品牌) → 已自动重试次数（S6：只用 5xx/网络错误推进，4xx 清零）。 */
   const saveRetryRef = useRef(new Map<string, number>())
   const supplierIdRef = useRef(supplierId)
 
@@ -1323,11 +1452,66 @@ export function SupplierQuoteBoard() {
     [],
   )
 
+  const commitSavedStatuses = useCallback(
+    (
+      updater: (
+        current: Record<string, Record<string, string>>,
+      ) => Record<string, Record<string, string>>,
+    ) => {
+      const next = updater(savedStatusesRef.current)
+      savedStatusesRef.current = next
+      setSavedStatuses(next)
+    },
+    [],
+  )
+
+  /**
+   * 清理指定品牌的本地已保存覆盖态（savedValues / savedStatuses / columns）：
+   * 服务端网格刷新、4093 协作冲突或 409/412 版本冲突失效回刷时调用，避免旧覆盖态永久遮蔽服务端最新值与 version。
+   */
+  const clearBrandServerOverrides = useCallback(
+    (brandName: string) => {
+      savedGridSnapshotRef.current.delete(brandName)
+      commitSavedValues((current) => {
+        if (!(brandName in current)) return current
+        const next = { ...current }
+        delete next[brandName]
+        return next
+      })
+      commitSavedStatuses((current) => {
+        if (!(brandName in current)) return current
+        const next = { ...current }
+        delete next[brandName]
+        return next
+      })
+      setColumns((current) => {
+        if (!(brandName in current)) return current
+        const next = { ...current }
+        delete next[brandName]
+        return next
+      })
+    },
+    [commitSavedStatuses, commitSavedValues],
+  )
+
+  // 当 React Query 拿到比上次本地回写更新的服务端网格数据时，清掉对应品牌的本地已保存覆盖，
+  // 让界面、事件读数与 dirty 判定统一回到最新服务端快照，消除假阳性琥珀脏条（A3）。
+  useEffect(() => {
+    for (const [brandName, savedGrid] of [
+      ...savedGridSnapshotRef.current.entries(),
+    ]) {
+      const latestGrid = gridByBrand.get(brandName)
+      if (latestGrid && latestGrid !== savedGrid) {
+        clearBrandServerOverrides(brandName)
+      }
+    }
+  }, [clearBrandServerOverrides, gridByBrand])
+
   /**
    * 协作文档为空时用「REST 快照 + 本地未保存草稿」播种（设计文档 §9.4）。
    *
    * <p>只按服务端快照播种会丢掉"WS 连上之前已经敲的那几格"，所以草稿优先：
-   * 草稿里有这一格就用草稿值（含显式清空 `null`），没有才用服务端值。
+   * 草稿里有这一格就用草稿值（含显式清空 `null` 与状态变更），没有才用服务端值。
    * 播种完成后草稿会被清空（见下方 `collab.mode` effect），不会触发 REST 双写。</p>
    */
   const seedCollabFromSnapshot = (
@@ -1344,14 +1528,16 @@ export function SupplierQuoteBoard() {
     const seeded: Array<readonly [string, CollabCellValue]> = []
     for (const rowKey of rowKeys) {
       const server = serverCells?.get(rowKey)
-      // `rowKey in draft` 才算"本地改过"：草稿值为 null 表示明确清空，不能回落到服务端价
-      const price =
-        rowKey in draft ? (draft[rowKey] ?? null) : (server?.price ?? null)
+      const price = draftPrice(draft, rowKey, server?.price)
+      const priceStatus =
+        price === null
+          ? PRICE_STATUS_NORMAL
+          : draftPriceStatus(draft, rowKey, server?.priceStatus)
       seeded.push([
         collabCellKeyOfRowKey(rowKey),
         {
           price,
-          priceStatus: server?.priceStatus ?? 'NORMAL',
+          priceStatus,
           remark: server?.remark ?? '',
         },
       ])
@@ -1412,21 +1598,25 @@ export function SupplierQuoteBoard() {
     if (!Object.keys(drafts).length) setRestoredDrafts(false)
   }, [drafts, supplierId, draftsRestoredFor])
 
-  /** 放弃恢复出来的草稿：清空草稿与本地存储，价格回到服务端值。 */
+  /** 放弃恢复出来的草稿：清空草稿、待发定时器、保存态与本地存储，价格回到服务端值。 */
   const discardRestoredDrafts = () => {
+    for (const timer of timersRef.current.values()) clearTimeout(timer)
+    timersRef.current.clear()
+    saveRetryRef.current.clear()
     commitDrafts({})
     commitHistory(EMPTY_EDIT_HISTORY)
+    setSaveState({})
     setRestoredDrafts(false)
     if (supplierId) writeDrafts(supplierId, {})
   }
 
-  /** 把保存结果写回缓存：不刷新页面也能立刻看到刚存的值。 */
+  /** 把保存结果写回缓存：不刷新页面也能立刻看到刚存的值（含恢复 NORMAL 时清理旧 OUT_OF_STOCK）。 */
   const applySavedToGrid = (
     grid: SupplierPriceGrid | undefined,
     column: SupplierPriceColumn,
     items: readonly SupplierPriceCellInput[],
-  ) => {
-    if (!grid) return
+  ): SupplierPriceGrid | undefined => {
+    if (!grid) return undefined
     const byKey = new Map(
       items.map((item) => [
         `${item.category}|${item.material}|${item.spec}|${item.length}`,
@@ -1440,8 +1630,16 @@ export function SupplierQuoteBoard() {
       const remarks = { ...row.remarks }
       if (saved) {
         prices[column.listId] = saved.price
-        if (saved.priceStatus) priceStatuses[column.listId] = saved.priceStatus
-        if (saved.remark) remarks[column.listId] = saved.remark
+        if (saved.priceStatus) {
+          priceStatuses[column.listId] = saved.priceStatus
+        } else {
+          delete priceStatuses[column.listId]
+        }
+        if (saved.remark) {
+          remarks[column.listId] = saved.remark
+        } else {
+          delete remarks[column.listId]
+        }
       } else {
         delete prices[column.listId]
         delete priceStatuses[column.listId]
@@ -1471,11 +1669,16 @@ export function SupplierQuoteBoard() {
           item.listId === column.listId ? column : item,
         )
       : [...grid.columns, column]
-    queryClient.setQueryData<SupplierPriceGrid>(gridQueryKey(grid.brandName), {
+    const nextGrid: SupplierPriceGrid = {
       ...grid,
       columns: nextColumns,
       rows,
-    })
+    }
+    queryClient.setQueryData<SupplierPriceGrid>(
+      gridQueryKey(grid.brandName),
+      nextGrid,
+    )
+    return nextGrid
   }
 
   /**
@@ -1489,6 +1692,8 @@ export function SupplierQuoteBoard() {
   const runSaveBrand = async (brandName: string): Promise<BrandSaveOutcome> => {
     const currentSupplierId = supplierIdRef.current
     if (!currentSupplierId) return 'skipped'
+    const isSameSupplier = () => supplierIdRef.current === currentSupplierId
+    const saveKey = saveKeyOf(currentSupplierId, brandName)
     // 该品牌已进协作：值和落库由边车物化器负责，前端不能再整列 PUT（两写者会互相覆盖）
     if (collabListIdOf(brandName)) return 'skipped'
     const snapshot = draftsRef.current[brandName]
@@ -1515,7 +1720,7 @@ export function SupplierQuoteBoard() {
       if (now) {
         const rest: BrandDraft = { ...now }
         for (const [key, value] of Object.entries(snapshot ?? {})) {
-          if (rest[key] === value) delete rest[key]
+          if (draftEntryEquals(rest[key], value)) delete rest[key]
         }
         const next = { ...draftsRef.current }
         if (Object.keys(rest).length === 0) delete next[brandName]
@@ -1523,10 +1728,10 @@ export function SupplierQuoteBoard() {
         commitDrafts(next)
       }
       setSaveState((current) => ({ ...current, [brandName]: 'saved' }))
-      saveRetryRef.current.delete(brandName)
+      saveRetryRef.current.delete(saveKey)
       return 'saved'
     }
-    savingRef.current.add(brandName)
+    savingRef.current.add(saveKey)
     setSaveState((current) => ({ ...current, [brandName]: 'saving' }))
     let savedOk = false
     try {
@@ -1539,7 +1744,7 @@ export function SupplierQuoteBoard() {
             quotedOn: dayjs().format('YYYY-MM-DD'),
           })
       const target = existing ?? created
-      if (created) {
+      if (created && isSameSupplier()) {
         setColumns((current) => ({ ...current, [brandName]: created }))
       }
       // target 一定非空（刚创建或本来就存在）；这里的守卫只用于满足类型收窄
@@ -1551,16 +1756,25 @@ export function SupplierQuoteBoard() {
         plan.items,
         { suppressGlobalErrorToast: true },
       )
-      setColumns((current) => ({ ...current, [brandName]: saved }))
-      applySavedToGrid(
-        byBrandRef.current.grids.get(brandName),
-        saved,
-        plan.items,
-      )
-      // 首次录价或清空最后一条报价后，同步刷新下拉的「有价优先排序 + 图标」状态
+      // 始终按 saved.listId 回写该品牌的共享 React Query 网格缓存，并失效下游缓存；
+      // 但所有组件级 React 状态更新必须校验仍在同一供应商，杜绝 A1 跨供应商串写。
+      const latestCachedGrid =
+        queryClient.getQueryData<SupplierPriceGrid>(gridQueryKey(brandName)) ??
+        byBrandRef.current.grids.get(brandName)
+      const appliedGrid = applySavedToGrid(latestCachedGrid, saved, plan.items)
+      // 首次录价或清空最后一条报价后，同步刷新下拉的「有价优先排序 + 图标」与报单比价最低现货价
       void queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.priceCompare.quotedSuppliers,
       })
+      void queryClient.invalidateQueries({
+        queryKey: LOWEST_QUOTES_QUERY_KEY,
+      })
+      saveRetryRef.current.delete(saveKey)
+      savedOk = true
+      if (!isSameSupplier()) return 'saved'
+
+      setColumns((current) => ({ ...current, [brandName]: saved }))
+      savedGridSnapshotRef.current.set(brandName, appliedGrid)
       commitSavedValues((current) => {
         const values = { ...(current[brandName] ?? {}) }
         const plannedKeys = new Set<string>()
@@ -1582,12 +1796,25 @@ export function SupplierQuoteBoard() {
         }
         return { ...current, [brandName]: values }
       })
+      commitSavedStatuses((current) => {
+        const statuses = { ...(current[brandName] ?? {}) }
+        const plannedKeys = new Set<string>()
+        for (const item of plan.items) {
+          const key = `${item.category}|${item.material}|${item.spec}|${item.length}`
+          plannedKeys.add(key)
+          statuses[key] = normalizePriceStatus(item.priceStatus)
+        }
+        for (const key of Object.keys(snapshot ?? {})) {
+          if (!plannedKeys.has(key)) delete statuses[key]
+        }
+        return { ...current, [brandName]: statuses }
+      })
       // 只丢弃「已提交的那部分」草稿：保存期间继续敲的格子留着，接着自动存
       const now = draftsRef.current[brandName]
       if (now) {
         const rest: BrandDraft = { ...now }
         for (const [key, value] of Object.entries(snapshot ?? {})) {
-          if (rest[key] === value) delete rest[key]
+          if (draftEntryEquals(rest[key], value)) delete rest[key]
         }
         const next = { ...draftsRef.current }
         if (Object.keys(rest).length === 0) delete next[brandName]
@@ -1596,75 +1823,113 @@ export function SupplierQuoteBoard() {
       }
       setSaveState((current) => ({ ...current, [brandName]: 'saved' }))
       /*
-       * 保存成功的即时反馈只标「这次真的变了」的格子（草稿值与已落库值不同），
+       * 保存成功的即时反馈只标「这次真的变了」的格子（价格或缺货状态与已落库值不同），
        * 不是整列都闪 —— 否则一次保存会把几十个没改过的价格一起点亮。
        */
       flashSavedCells(
         brandName,
-        Object.entries(snapshot ?? {})
-          .filter(
-            ([key, price]) =>
-              price !== null && price !== serverCells.get(key)?.price,
+        Object.keys(snapshot ?? {}).filter((key) => {
+          const prev = serverCells.get(key)
+          const nextPrice = draftPrice(snapshot, key, prev?.price)
+          if (nextPrice === null) return false
+          const nextStatus = draftPriceStatus(snapshot, key, prev?.priceStatus)
+          return (
+            nextPrice !== prev?.price ||
+            nextStatus !== normalizePriceStatus(prev?.priceStatus)
           )
-          .map(([key]) => key),
+        }),
       )
-      savedOk = true
-      saveRetryRef.current.delete(brandName)
       return 'saved'
     } catch (error) {
-      // 失败保留草稿：用户不必重敲，点列头圆点即可重试
-      setSaveState((current) => ({ ...current, [brandName]: 'error' }))
       /*
-       * 失败分类（S6）：
-       * - 409 COLLAB_ACTIVE（4093）：该列正在实时协作中，禁止 REST 重试覆写，提示并刷新网格；
+       * 失败分类（S6 + A3 + C15）：
+       * - 409 COLLAB_ACTIVE（4093）：该列正在实时协作中，禁止 REST 重试覆写，清理本地覆盖、提示并刷新网格；
+       * - 409 / 412 / 428 版本冲突：清理本地旧 version 与覆盖缓存、显式告警并刷新网格拿到新 version，打破无限 412 死循环；
        * - 无 HTTP 状态（网络错误）或 5xx：可重试，按 2 → 4 → 8 → 16 → 30s 退避，最多 5 次；
-       * - 其余 4xx（400/409/412/422…）：用户可修复（例如负价），自动重试没有意义。
+       * - 其余 4xx（400/422…）：用户可修复（例如负价），自动重试没有意义。
        */
       const reqError = readRequestError(error)
-      if (reqError.code === 4093) {
-        saveRetryRef.current.delete(brandName)
-        message.warning(t('priceCompare.supplierPrice.collabActiveConflict'))
+      const isCollabActive = reqError.code === 4093
+      const status = reqError.status
+      const isVersionConflict =
+        !isCollabActive &&
+        (status === 409 ||
+          status === 412 ||
+          status === 428 ||
+          reqError.code === 4090 ||
+          reqError.code === 4120 ||
+          reqError.code === 4280)
+      if (isCollabActive || isVersionConflict) {
         void queryClient.invalidateQueries({
           queryKey: gridQueryKey(brandName),
         })
+      }
+      if (!isSameSupplier()) {
+        saveRetryRef.current.delete(saveKey)
         return 'failed'
       }
-      const status = reqError.status
+      // 失败保留草稿：用户不必重敲，点重试即可再次提交
+      setSaveState((current) => ({ ...current, [brandName]: 'error' }))
+      if (isCollabActive) {
+        saveRetryRef.current.delete(saveKey)
+        clearBrandServerOverrides(brandName)
+        message.warning(t('priceCompare.supplierPrice.collabActiveConflict'))
+        return 'failed'
+      }
+      if (isVersionConflict) {
+        saveRetryRef.current.delete(saveKey)
+        clearBrandServerOverrides(brandName)
+        message.warning(
+          t('priceCompare.supplierPrice.versionConflict', { name: brandName }),
+        )
+        return 'failed'
+      }
       const transient = status === undefined || status >= 500
       if (transient) {
-        const attempt = (saveRetryRef.current.get(brandName) ?? 0) + 1
+        const attempt = (saveRetryRef.current.get(saveKey) ?? 0) + 1
         if (attempt <= SAVE_RETRY_DELAYS_MS.length) {
-          saveRetryRef.current.set(brandName, attempt)
+          saveRetryRef.current.set(saveKey, attempt)
           scheduleSave(brandName, SAVE_RETRY_DELAYS_MS[attempt - 1])
         }
       } else {
-        saveRetryRef.current.delete(brandName)
+        saveRetryRef.current.delete(saveKey)
       }
       return 'failed'
     } finally {
-      savingRef.current.delete(brandName)
+      savingRef.current.delete(saveKey)
       /*
-       * 只有「成功 + 保存期间又有新改动」才续排；失败由上面的退避策略负责。
-       * 旧实现 finally 里无条件 scheduleSave，负价会让整列保存永久失败并每 800ms
-       * 重发一次（S6：10 秒 12 次）。
+       * 只有「同一供应商 + 成功 + 保存期间又有新改动」才续排；
+       * 已切到其它供应商时绝不把新供应商的同名品牌草稿提前排期保存。
        */
-      if (savedOk && draftCount(draftsRef.current[brandName]) > 0) {
+      if (
+        isSameSupplier() &&
+        savedOk &&
+        draftCount(draftsRef.current[brandName]) > 0
+      ) {
         scheduleSave(brandName)
       }
     }
   }
 
   /**
-   * 保存一个品牌。同品牌已有 in-flight 时复用同一个 Promise，避免「切换前保存」与
+   * 保存一个品牌。同供应商同品牌已有 in-flight 时复用同一个 Promise，避免「切换前保存」与
    * 800ms 自动保存同时触发两次整列 PUT；返回值用于决定是否允许离开当前供应商。
    */
   const saveBrand = (brandName: string): Promise<BrandSaveOutcome> => {
-    const inFlight = savingPromiseRef.current.get(brandName)
+    const saveKey = saveKeyOf(supplierIdRef.current, brandName)
+    const inFlight = savingPromiseRef.current.get(saveKey)
     if (inFlight) return inFlight
+    const existingTimer = timersRef.current.get(brandName)
+    if (existingTimer) {
+      clearTimeout(existingTimer)
+      timersRef.current.delete(brandName)
+    }
     const promise = runSaveBrand(brandName)
-    savingPromiseRef.current.set(brandName, promise)
+    savingPromiseRef.current.set(saveKey, promise)
     return promise.finally(() => {
-      savingPromiseRef.current.delete(brandName)
+      if (savingPromiseRef.current.get(saveKey) === promise) {
+        savingPromiseRef.current.delete(saveKey)
+      }
     })
   }
 
@@ -1750,11 +2015,34 @@ export function SupplierQuoteBoard() {
   const effectiveCellValueAt = (address: GridAddress): number | null =>
     effectiveCellValue(address.brandName, address.rowKey)
 
+  /** 一格当前有效价格状态（渲染期读态：协作态优先读 Y.Doc，其余读草稿 → 已保存 → 服务端）。 */
+  const effectiveCellStatus = (brandName: string, rowKey: string): string => {
+    const collabListId = collabListIdOf(brandName)
+    if (collabListId) {
+      const collabStatus = collab.statusOf(
+        collabListId,
+        collabCellKeyOfRowKey(rowKey),
+      )
+      if (collabStatus !== undefined) return normalizePriceStatus(collabStatus)
+    }
+    return cellStatusAt({ brandName, rowKey })
+  }
+
+  const effectiveCellStatusAt = (address: GridAddress): string =>
+    effectiveCellStatus(address.brandName, address.rowKey)
+
   /** 事件期读取该格已落库价格（不依赖未提交渲染态）。 */
   const persistedPriceOf = (brandName: string, rowKey: string): number | null =>
     savedValuesRef.current[brandName]?.[rowKey] ??
     byBrandRef.current.cells.get(brandName)?.get(rowKey)?.price ??
     null
+
+  /** 事件期读取该格已落库状态（不依赖未提交渲染态）。 */
+  const persistedStatusOf = (brandName: string, rowKey: string): string =>
+    normalizePriceStatus(
+      savedStatusesRef.current[brandName]?.[rowKey] ??
+        byBrandRef.current.cells.get(brandName)?.get(rowKey)?.priceStatus,
+    )
 
   /** 事件期读取该格最新有效价格（含同拍刚写入的草稿与协作文档）。 */
   const latestCellValueAt = (address: GridAddress): number | null => {
@@ -1773,64 +2061,191 @@ export function SupplierQuoteBoard() {
     )
   }
 
+  /** 事件期读取该格最新有效价格状态（含同拍刚写入的草稿与协作文档）。 */
+  const latestCellStatusAt = (address: GridAddress): string => {
+    const collabListId = collabListIdOf(address.brandName)
+    if (collabListId) {
+      const collabStatus = collab.statusOf(
+        collabListId,
+        collabCellKeyOfRowKey(address.rowKey),
+      )
+      if (collabStatus !== undefined) return normalizePriceStatus(collabStatus)
+    }
+    return draftPriceStatus(
+      draftsRef.current[address.brandName],
+      address.rowKey,
+      persistedStatusOf(address.brandName, address.rowKey),
+    )
+  }
+
   /**
-   * 全部写格入口的唯一收敛处（逐格输入 / 基价自动补全 / 粘贴 / 清空 / 填充 / 批量调价）：
+   * 当前展示的类别表：开启「只看已报/缺货」时隐藏该表内全空的规格行，
+   * 选区坐标、方向键、粘贴与表格渲染共用这一份口径，避免索引错位。
+   */
+  const displayCategoryGroups = (() => {
+    if (!onlyQuoted) return categoryGroups
+    return categoryGroups.map((group) => ({
+      ...group,
+      sheets: group.sheets.map((sheet) => {
+        const rows = sheet.rows.filter((row) =>
+          sheet.cellColumns.some((column) => {
+            if (
+              !catalogHas(
+                group.category,
+                column.brandName,
+                column.material,
+                row.spec,
+                column.length,
+              )
+            ) {
+              return false
+            }
+            return (
+              effectiveCellValue(
+                column.brandName,
+                quoteRowKey(leafOfSpec(column, row.spec)),
+              ) !== null
+            )
+          }),
+        )
+        const indexBySpec = new Map<number, number>()
+        for (const [index, row] of rows.entries()) {
+          indexBySpec.set(row.spec, index)
+        }
+        return { ...sheet, rows, indexBySpec }
+      }),
+    }))
+  })()
+
+  /**
+   * 按当前可见表的 spec 身份重映射选区（A2）：
+   * 开启「只看已报/缺货」后若清空某行并同步触发 onMove(1)，旧下标会在重渲染后左移；
+   * 这里按 spec 找回新下标（或原行已消失时归 null），彻底杜绝误删/误标错行及「已选 0 格」越界残留。
+   */
+  const effectiveSelection: GridSelection | null = (() => {
+    if (!selection) return null
+    const group = displayCategoryGroups.find(
+      (item) => item.categoryName === selection.category,
+    )
+    const sheet = group?.sheets.find(
+      (item) => item.material === selection.material,
+    )
+    if (!group || !sheet) return null
+    return remapSelectionBySpecs(selection, sheet.rows, sheet.indexBySpec)
+  })()
+  /** 归一化后的选区矩形；批量清空 / 填充 / 拖拽高亮都读它，避免各处各算一遍。 */
+  const selectedBounds = effectiveSelection
+    ? selectionBounds(effectiveSelection)
+    : null
+  useEffect(() => {
+    if (selection && effectiveSelection !== selection) {
+      setSelection(effectiveSelection)
+    }
+  }, [effectiveSelection, selection])
+
+  /** 切换「只看已报/缺货」紧凑视图：同步写本机偏好，并清选区避免旧行号越界。 */
+  const toggleOnlyQuoted = (next: boolean) => {
+    setOnlyQuoted(next)
+    writeOnlyQuotedPref(next)
+    setSelection(null)
+  }
+
+  /**
+   * 全部写格入口的唯一收敛处（逐格输入 / 基价自动补全 / 粘贴 / 清空 / 填充 / 批量调价 / 缺货切换）：
    *
    * <ul>
-   *   <li>先按最新有效值计算每格改动前/后值，过滤空操作；</li>
+   *   <li>先按最新有效价格与状态计算每格改动前/后值，过滤空操作；</li>
    *   <li>协作表按 listId 合并为单次 Yjs 事务，REST 表落草稿并按受影响品牌排自动保存；</li>
    *   <li>把本次操作合并为统一时间线上的**一步**历史（REST 与协作同轨，自动保存后仍可精准回滚）。</li>
    * </ul>
    */
-  const commitCellChanges = (cells: readonly GridCellValue[]) => {
-    if (!canEdit || cells.length === 0) return
-    // 同批写入出现重复坐标时以最后一次为准，避免重复读取导致 before 失真
-    const deduped = new Map<string, GridCellValue>()
-    for (const cell of cells) {
-      deduped.set(`${cell.brandName}\u0000${cell.rowKey}`, cell)
+  const commitCellChanges = (mutations: readonly CellMutation[]) => {
+    if (!canEdit || mutations.length === 0) return
+    // 同批写入出现重复坐标时合并字段（后写覆盖前写），避免重复读取导致 before 失真
+    const deduped = new Map<string, CellMutation>()
+    for (const item of mutations) {
+      const key = `${item.brandName}\u0000${item.rowKey}`
+      const prev = deduped.get(key)
+      deduped.set(key, prev ? { ...prev, ...item } : item)
     }
 
     const nextDrafts: Record<string, BrandDraft> = { ...draftsRef.current }
     const restEdits: QuoteCellEdit[] = []
     const touchedRestBrands = new Set<string>()
-    const collabWrites: CollabBatchPriceWrite[] = []
+    const collabWrites: CollabBatchCellWrite[] = []
 
     for (const cell of deduped.values()) {
-      const before = latestCellValueAt(cell)
-      if (before === cell.value) continue
+      const beforePrice = latestCellValueAt(cell)
+      const beforeStatus = latestCellStatusAt(cell)
+      const hasPriceField = 'price' in cell && cell.price !== undefined
+      const afterPrice = hasPriceField ? (cell.price ?? null) : beforePrice
+      // 空单元格不允许单独标记缺货（只对已报价单元格生效）
+      if (afterPrice === null && !hasPriceField) continue
+      const afterStatus =
+        afterPrice === null
+          ? PRICE_STATUS_NORMAL
+          : cell.priceStatus !== undefined
+            ? normalizePriceStatus(cell.priceStatus)
+            : beforeStatus
+
+      const priceChanged = beforePrice !== afterPrice
+      const statusChanged =
+        afterPrice !== null
+          ? beforeStatus !== afterStatus
+          : beforePrice !== null && beforeStatus !== PRICE_STATUS_NORMAL
+      if (!priceChanged && !statusChanged) continue
+
       const collabListId = collabListIdOf(cell.brandName)
       if (collabListId) {
         if (collab.writable) {
-          collabWrites.push({
-            listId: collabListId,
-            cellKey: collabCellKeyOfRowKey(cell.rowKey),
-            price: cell.value,
-          })
+          const cellKey = collabCellKeyOfRowKey(cell.rowKey)
+          const patch: CollabCellPatch = {}
+          const inDoc = collab.priceOf(collabListId, cellKey) !== undefined
+          if (priceChanged || (!inDoc && statusChanged)) {
+            patch.price = afterPrice
+          }
+          if (statusChanged) {
+            patch.priceStatus = afterStatus
+          }
+          collabWrites.push({ listId: collabListId, cellKey, patch })
         }
         continue
       }
-      nextDrafts[cell.brandName] = setDraftPrice(
-        nextDrafts[cell.brandName],
-        cell.rowKey,
-        cell.value,
-      )
+
+      if (afterPrice === null) {
+        nextDrafts[cell.brandName] = setDraftCell(
+          nextDrafts[cell.brandName],
+          cell.rowKey,
+          { price: null },
+        )
+      } else {
+        const patch: CellDraftPatch = {}
+        if (priceChanged) patch.price = afterPrice
+        if (statusChanged) patch.priceStatus = afterStatus
+        nextDrafts[cell.brandName] = setDraftCell(
+          nextDrafts[cell.brandName],
+          cell.rowKey,
+          patch,
+        )
+      }
       restEdits.push({
         brandName: cell.brandName,
         rowKey: cell.rowKey,
-        before,
-        after: cell.value,
+        before: beforePrice,
+        after: afterPrice,
+        ...(statusChanged ? { beforeStatus, afterStatus } : {}),
       })
       touchedRestBrands.add(cell.brandName)
     }
 
     const collabListIds =
-      collabWrites.length > 0 ? collab.applyBatchPrices(collabWrites) : []
+      collabWrites.length > 0 ? collab.applyBatchCells(collabWrites) : []
 
     if (touchedRestBrands.size > 0) {
       commitDrafts(nextDrafts)
       for (const brandName of touchedRestBrands) {
         // 用户重新编辑 = 新意图：清掉上轮失败留下的退避计数，按正常防抖保存
-        saveRetryRef.current.delete(brandName)
+        saveRetryRef.current.delete(saveKeyOf(supplierIdRef.current, brandName))
         scheduleSave(brandName)
       }
     }
@@ -1852,6 +2267,10 @@ export function SupplierQuoteBoard() {
     if (!canEdit) return
     const collabListId = collabListIdOf(brandName)
     if (collabListId && !collab.writable) return
+
+    // 缺货格直接录入新价格时自动恢复为正常有货（保留非缺货其它状态不动）
+    const currentStatus = latestCellStatusAt({ brandName, rowKey })
+    const restoreNormal = value !== null && isPriceOutOfStock(currentStatus)
 
     // 录入基价规格的正数价格时，按该品牌的「基价 + 加价」规则自动补全其它空格（不覆盖已有价格）
     let fillPlan: { rowKey: string; value: number }[] = []
@@ -1878,11 +2297,16 @@ export function SupplierQuoteBoard() {
     }
 
     commitCellChanges([
-      { brandName, rowKey, value },
+      {
+        brandName,
+        rowKey,
+        price: value,
+        ...(restoreNormal ? { priceStatus: PRICE_STATUS_NORMAL } : {}),
+      },
       ...fillPlan.map((cell) => ({
         brandName,
         rowKey: cell.rowKey,
-        value: cell.value,
+        price: cell.value,
       })),
     ])
 
@@ -1953,15 +2377,29 @@ export function SupplierQuoteBoard() {
         actionable.rest,
         direction,
         {
-          shouldOmit: (brandName, rowKey, target) =>
-            !savingRef.current.has(brandName) &&
-            target === persistedPriceOf(brandName, rowKey),
+          shouldOmit: (brandName, rowKey, target, targetStatus) => {
+            if (
+              savingRef.current.has(saveKeyOf(supplierIdRef.current, brandName))
+            )
+              return false
+            if (target !== persistedPriceOf(brandName, rowKey)) return false
+            if (target === null) return true
+            const persistedStatus = persistedStatusOf(brandName, rowKey)
+            const effectiveStatus =
+              targetStatus ??
+              draftPriceStatus(
+                draftsRef.current[brandName],
+                rowKey,
+                persistedStatus,
+              )
+            return effectiveStatus === persistedStatus
+          },
         },
       )
       commitDrafts(applied.drafts)
       const cleanedBrands: string[] = []
       for (const brandName of applied.touchedBrands) {
-        saveRetryRef.current.delete(brandName)
+        saveRetryRef.current.delete(saveKeyOf(supplierIdRef.current, brandName))
         if (draftCount(applied.drafts[brandName]) > 0) {
           scheduleSave(brandName)
         } else {
@@ -2012,8 +2450,10 @@ export function SupplierQuoteBoard() {
     // 否则迟到的一次 saveBrand 会拿新供应商的草稿提前落库（保存提示也会错位）。
     for (const timer of timersRef.current.values()) clearTimeout(timer)
     timersRef.current.clear()
+    savedGridSnapshotRef.current.clear()
     commitHistory(EMPTY_EDIT_HISTORY)
     commitSavedValues(() => ({}))
+    commitSavedStatuses(() => ({}))
     setColumns({})
     setSaveState({})
     // 材质 tab 是上一个供应商的数据形状（有的供应商直条只有 HRB400E），不能带过去
@@ -2025,15 +2465,28 @@ export function SupplierQuoteBoard() {
     setBaseRuleBrand(null)
   }
 
-  /** 把当前供应商所有品牌草稿保存完；返回是否全部成功（skipped = 无需保存，视为成功）。 */
+  /** 把当前供应商所有品牌草稿及在途保存等待完成；返回是否全部成功（skipped = 无需保存，视为成功）。 */
   const saveDraftsBeforeLeave = async (): Promise<boolean> => {
-    const brands = Object.keys(draftsRef.current).filter(
-      (brandName) => draftCount(draftsRef.current[brandName]) > 0,
+    const currentSupplierId = supplierIdRef.current
+    const prefix = currentSupplierId ? `${currentSupplierId}\u0000` : ''
+    const draftBrands = new Set(
+      Object.keys(draftsRef.current).filter(
+        (brandName) => draftCount(draftsRef.current[brandName]) > 0,
+      ),
     )
-    if (brands.length === 0) return true
-    const outcomes = await Promise.all(
-      brands.map((brandName) => saveBrand(brandName)),
-    )
+    const tasks: Promise<BrandSaveOutcome>[] = []
+    for (const [key, promise] of savingPromiseRef.current.entries()) {
+      if (prefix && !key.startsWith(prefix)) continue
+      const brandName = prefix ? key.slice(prefix.length) : key
+      if (!draftBrands.has(brandName)) {
+        tasks.push(promise)
+      }
+    }
+    for (const brandName of draftBrands) {
+      tasks.push(saveBrand(brandName))
+    }
+    if (tasks.length === 0) return true
+    const outcomes = await Promise.all(tasks)
     return outcomes.every((outcome) => outcome !== 'failed')
   }
 
@@ -2107,7 +2560,7 @@ export function SupplierQuoteBoard() {
   /**
    * 一次写入多格：清空 / 填充 / 批量调价共用。
    *
-   * <p>合并成**一条**撤销记录（`applyDrafts` 只 push 一次历史），并按受影响品牌排队自动保存 ——
+   * <p>合并成**一条**撤销记录（`commitCellChanges` 只 push 一次历史），并按受影响品牌排队自动保存 ——
    * 逐格写会让 Ctrl+Z 要按十几次才能回到操作前。</p>
    */
   /**
@@ -2117,7 +2570,13 @@ export function SupplierQuoteBoard() {
    * 避免每处各写一遍"协作还是 REST"的判断（同一口径只在一处）。</p>
    */
   const writeCellValues = (cells: readonly GridCellValue[]) => {
-    commitCellChanges(cells)
+    commitCellChanges(
+      cells.map(({ brandName, rowKey, value }) => ({
+        brandName,
+        rowKey,
+        price: value,
+      })),
+    )
   }
 
   const applyBulkValues = (cells: readonly GridCellValue[]) => {
@@ -2133,15 +2592,15 @@ export function SupplierQuoteBoard() {
     sheet: CategorySheet
     bounds: SelectionBounds
   } | null => {
-    if (!selection) return null
-    const group = categoryGroups.find(
-      (item) => item.categoryName === selection.category,
+    if (!effectiveSelection) return null
+    const group = displayCategoryGroups.find(
+      (item) => item.categoryName === effectiveSelection.category,
     )
     const sheet = group?.sheets.find(
-      (item) => item.material === selection.material,
+      (item) => item.material === effectiveSelection.material,
     )
     if (!group || !sheet) return null
-    return { group, sheet, bounds: selectionBounds(selection) }
+    return { group, sheet, bounds: selectionBounds(effectiveSelection) }
   }
 
   /**
@@ -2159,6 +2618,60 @@ export function SupplierQuoteBoard() {
     })
   })()
   const selectionWritableCount = selectionWritableCells.length
+
+  /** 选区内已报价格子的缺货状态分类（右键菜单、工具栏按钮与切换动作共用同一口径，空格一律跳过）。 */
+  const selectionPricedSummary = (() => {
+    const normal: GridAddress[] = []
+    const outOfStock: GridAddress[] = []
+    for (const { address } of selectionWritableCells) {
+      if (effectiveCellValueAt(address) === null) continue
+      if (isPriceOutOfStock(effectiveCellStatusAt(address))) {
+        outOfStock.push(address)
+      } else {
+        normal.push(address)
+      }
+    }
+    return {
+      normal,
+      outOfStock,
+      pricedCount: normal.length + outOfStock.length,
+    }
+  })()
+
+  /** 批量/单格标记缺货或恢复有货（保留原价，空格自动跳过，记为一步撤销/重做）。 */
+  const applySelectionPriceStatus = (
+    targetStatus: typeof PRICE_STATUS_OUT_OF_STOCK | typeof PRICE_STATUS_NORMAL,
+  ) => {
+    if (!canEdit) return
+    const targets: GridAddress[] = []
+    for (const { address } of selectionWritableCells) {
+      if (latestCellValueAt(address) === null) continue
+      const currentOutOfStock = isPriceOutOfStock(latestCellStatusAt(address))
+      if (
+        (targetStatus === PRICE_STATUS_OUT_OF_STOCK && !currentOutOfStock) ||
+        (targetStatus === PRICE_STATUS_NORMAL && currentOutOfStock)
+      ) {
+        targets.push(address)
+      }
+    }
+    if (targets.length === 0) return
+    commitCellChanges(
+      targets.map((address) => ({
+        ...address,
+        priceStatus: targetStatus,
+      })),
+    )
+    setBulkResetToken((token) => token + 1)
+    message.success(
+      targetStatus === PRICE_STATUS_OUT_OF_STOCK
+        ? t('priceCompare.supplierPrice.markedOutOfStock', {
+            count: targets.length,
+          })
+        : t('priceCompare.supplierPrice.restoredInStock', {
+            count: targets.length,
+          }),
+    )
+  }
 
   /** Delete：清空选区内本来有价的格子（空的不算清空，免得草稿里塞一堆 null）。 */
   const clearSelectedCells = () => {
@@ -2182,7 +2695,7 @@ export function SupplierQuoteBoard() {
   }
 
   /**
-   * 框选后的**单元格右键菜单**（批量调价 / 清空价格）。
+   * 框选后的**单元格右键菜单**（批量调价 / 标记缺货 / 恢复有货 / 清空价格）。
    *
    * <p>为什么只在「多格框选」时接管右键：价格格本身是可编辑 input，单格右键应当保留
    * 浏览器原生菜单（粘贴 / 检查等）——这也是本仓库上下文菜单契约的要求（参见 `SheetPanel`：
@@ -2198,6 +2711,22 @@ export function SupplierQuoteBoard() {
       key: 'bulk-adjust',
       label: t('priceCompare.supplierPrice.menuBatchAdjust'),
     },
+    ...(selectionPricedSummary.normal.length > 0
+      ? [
+          {
+            key: 'mark-out-of-stock',
+            label: t('priceCompare.supplierPrice.markOutOfStock'),
+          },
+        ]
+      : []),
+    ...(selectionPricedSummary.outOfStock.length > 0
+      ? [
+          {
+            key: 'restore-in-stock',
+            label: t('priceCompare.supplierPrice.restoreInStock'),
+          },
+        ]
+      : []),
     {
       key: 'clear-prices',
       label: t('priceCompare.supplierPrice.menuClearPrices'),
@@ -2211,6 +2740,14 @@ export function SupplierQuoteBoard() {
       // 与 tab 栏「批量调价」按钮同一份状态：清掉上次输入，打开同一个弹层
       setBatchText('')
       setBatchOpen(true)
+      return
+    }
+    if (key === 'mark-out-of-stock') {
+      applySelectionPriceStatus(PRICE_STATUS_OUT_OF_STOCK)
+      return
+    }
+    if (key === 'restore-in-stock') {
+      applySelectionPriceStatus(PRICE_STATUS_NORMAL)
       return
     }
     if (key === 'clear-prices') {
@@ -2229,12 +2766,12 @@ export function SupplierQuoteBoard() {
     sheet: CategorySheet,
   ) =>
     canEdit &&
-    selection !== null &&
-    selection.category === group.categoryName &&
-    selection.material === sheet.material &&
+    effectiveSelection !== null &&
+    effectiveSelection.category === group.categoryName &&
+    effectiveSelection.material === sheet.material &&
     selectionWritableCount > 1
 
-  /** Ctrl+D / Ctrl+R：把选区首行向下 / 首列向右填满。 */
+  /** Ctrl+D / Ctrl+R：把选区首行向下 / 首列向右填满（写入新价覆盖缺货格时自动恢复正常有货）。 */
   const fillSelectedCells = (mode: 'down' | 'right') => {
     const target = selectionTarget()
     if (!canEdit || !target) return
@@ -2245,7 +2782,20 @@ export function SupplierQuoteBoard() {
       valueOf: effectiveCellValueAt,
     })
     if (plan.cells.length) {
-      applyBulkValues(plan.cells)
+      commitCellChanges(
+        plan.cells.map(({ brandName, rowKey, value }) => {
+          const restoreNormal =
+            value !== null &&
+            isPriceOutOfStock(latestCellStatusAt({ brandName, rowKey }))
+          return {
+            brandName,
+            rowKey,
+            price: value,
+            ...(restoreNormal ? { priceStatus: PRICE_STATUS_NORMAL } : {}),
+          }
+        }),
+      )
+      setBulkResetToken((token) => token + 1)
       message.success(
         t('priceCompare.supplierPrice.fillApplied', {
           count: plan.cells.length,
@@ -2306,17 +2856,21 @@ export function SupplierQuoteBoard() {
     return value
   }
 
-  /** 批量调价：逐格求值后一次落草稿；任何一格不合法都保持弹窗打开让用户改。 */
-  const applyBatchAdjust = () => {
-    const target = selectionTarget()
-    if (!canEdit || !target) return
-    const text = batchText.trim()
-    if (!text) {
-      // 空输入不是「什么都不发生」：确认按钮已禁用，但回车仍会走到这里。
-      // 复用 batchAdjustHint 提示可填什么，不静默返回。
-      message.info(t('priceCompare.supplierPrice.batchAdjustHint'))
-      return
-    }
+  /**
+   * 计算批量调价方案（弹窗实时预览与提交落库共用同一口径，避免两套计算逻辑分叉）。
+   *
+   * <p>空格跳过；批量调价仅更新价格，不改变已有的缺货状态（OUT_OF_STOCK）。</p>
+   */
+  const computeBatchAdjustPlan = (
+    rawText: string,
+  ):
+    | {
+        ok: true
+        cells: { address: GridAddress; before: number; after: number }[]
+      }
+    | { ok: false; reason: FormulaFailureReason | 'empty' } => {
+    const text = rawText.trim()
+    if (!text) return { ok: false, reason: 'empty' }
     // 以运算符开头 = 在该格当前值上调整；否则整块设为该价
     const relative = /^[+\-*/]/.test(text)
     /*
@@ -2325,39 +2879,62 @@ export function SupplierQuoteBoard() {
      */
     const absoluteResult = relative ? null : evaluatePriceFormula(text)
     if (absoluteResult && !absoluteResult.ok) {
-      reportFormulaFailure({ reason: absoluteResult.reason, text })
-      return
+      return { ok: false, reason: absoluteResult.reason }
     }
     const absolute = absoluteResult?.ok ? absoluteResult.value : 0
-    const cells = listSelectionCells({
-      bounds: target.bounds,
-      lookup: lookupOfSheet(target.group, target.sheet),
-    })
-    const next: GridCellValue[] = []
-    for (const cell of cells) {
+    const next: { address: GridAddress; before: number; after: number }[] = []
+    for (const cell of selectionWritableCells) {
       const current = effectiveCellValueAt(cell.address)
       // 空格跳过：批量调价只改「本来有价」的格子（见 batchAdjustHint）
       if (current === null) continue
       if (relative) {
         const result = evaluatePriceFormula(text, { base: current })
         if (!result.ok) {
-          reportFormulaFailure({ reason: result.reason, text })
-          return
+          return { ok: false, reason: result.reason }
         }
-        next.push({ ...cell.address, value: roundPrice(result.value) })
+        next.push({
+          address: cell.address,
+          before: current,
+          after: roundPrice(result.value),
+        })
         continue
       }
-      next.push({ ...cell.address, value: roundPrice(absolute) })
+      next.push({
+        address: cell.address,
+        before: current,
+        after: roundPrice(absolute),
+      })
     }
-    if (!next.length) {
+    return { ok: true, cells: next }
+  }
+
+  /** 批量调价：逐格求值后一次落草稿；任何一格不合法都保持弹窗打开让用户改。 */
+  const applyBatchAdjust = () => {
+    const target = selectionTarget()
+    if (!canEdit || !target) return
+    const text = batchText.trim()
+    const plan = computeBatchAdjustPlan(text)
+    if (!plan.ok) {
+      if (plan.reason === 'empty') {
+        // 空输入不是「什么都不发生」：确认按钮已禁用，但回车仍会走到这里。
+        // 复用 batchAdjustHint 提示可填什么，不静默返回。
+        message.info(t('priceCompare.supplierPrice.batchAdjustHint'))
+        return
+      }
+      reportFormulaFailure({ reason: plan.reason, text })
+      return
+    }
+    if (!plan.cells.length) {
       message.info(t('priceCompare.supplierPrice.batchAdjustNothing'))
       setBatchOpen(false)
       return
     }
-    applyBulkValues(next)
+    applyBulkValues(
+      plan.cells.map(({ address, after }) => ({ ...address, value: after })),
+    )
     message.success(
       t('priceCompare.supplierPrice.batchAdjustApplied', {
-        count: next.length,
+        count: plan.cells.length,
       }),
     )
     setBatchOpen(false)
@@ -2370,18 +2947,29 @@ export function SupplierQuoteBoard() {
     material: string,
     row: number,
     col: number,
+    spec: number,
   ) => {
     // 只响应左键：右键要留给上下文菜单，中键留给浏览器
     if (event.button !== 0) return
     draggingRef.current = true
     const point = { row, col }
-    setSelection((current) =>
-      event.shiftKey &&
-      current?.category === category &&
-      current.material === material
-        ? extendSelection(current, point)
-        : selectSingle(category, material, point),
-    )
+    setSelection((current) => {
+      const sheet = displayCategoryGroups
+        .find((item) => item.categoryName === category)
+        ?.sheets.find((item) => item.material === material)
+      const base =
+        current &&
+        current.category === category &&
+        current.material === material &&
+        sheet
+          ? remapSelectionBySpecs(current, sheet.rows, sheet.indexBySpec)
+          : current
+      return event.shiftKey &&
+        base?.category === category &&
+        base.material === material
+        ? extendSelection(base, point, spec)
+        : selectSingle(category, material, point, spec)
+    })
   }
 
   /** 拖过其它格子：拖拽中才扩展焦点，且只在同一张表内（跨表的行/列下标不可比）。 */
@@ -2390,12 +2978,13 @@ export function SupplierQuoteBoard() {
     material: string,
     row: number,
     col: number,
+    spec: number,
   ) => {
     if (!draggingRef.current) return
     const point = { row, col }
     setSelection((current) =>
       current && current.category === category && current.material === material
-        ? extendSelection(current, point)
+        ? extendSelection(current, point, spec)
         : current,
     )
   }
@@ -2485,12 +3074,17 @@ export function SupplierQuoteBoard() {
   const extendSelectionByKey = (key: string): boolean => {
     const delta = SHIFT_ARROW_DELTAS[key]
     const target = selectionTarget()
-    if (!delta || !selection || !target) return false
-    const next = stepSelectionFocus(selection, delta, {
-      rows: target.sheet.rows.length,
-      cols: target.sheet.cellColumns.length,
-    })
-    if (next !== selection) setSelection(next)
+    if (!delta || !effectiveSelection || !target) return false
+    const next = stepSelectionFocus(
+      effectiveSelection,
+      delta,
+      {
+        rows: target.sheet.rows.length,
+        cols: target.sheet.cellColumns.length,
+      },
+      (rowIndex) => target.sheet.rows[rowIndex]?.spec,
+    )
+    if (next !== effectiveSelection) setSelection(next)
     // 撞到表格边界也吞掉按键：否则 ←→ 会落回输入框，变成"选中格内文字"
     return true
   }
@@ -2523,7 +3117,7 @@ export function SupplierQuoteBoard() {
     if (!text) return
     const matrix = parseClipboardGrid(text)
     if (!matrix.length) return
-    const group = categoryGroups.find(
+    const group = displayCategoryGroups.find(
       (candidate) => candidate.categoryName === anchor.category,
     )
     const sheet = group?.sheets.find(
@@ -2535,7 +3129,7 @@ export function SupplierQuoteBoard() {
     if (startRow < 0 || startColumn < 0) return
     event.preventDefault()
 
-    const plan: GridCellValue[] = []
+    const plan: CellMutation[] = []
     let filled = 0
     let dropped = 0
     matrix.forEach((values, rowOffset) => {
@@ -2564,7 +3158,7 @@ export function SupplierQuoteBoard() {
         const brandName = column.brandName
         const trimmed = raw.trim()
         if (trimmed === '') {
-          plan.push({ brandName, rowKey, value: null })
+          plan.push({ brandName, rowKey, price: null })
           filled += 1
           return
         }
@@ -2577,7 +3171,16 @@ export function SupplierQuoteBoard() {
           dropped += 1
           return
         }
-        plan.push({ brandName, rowKey, value: roundPrice(parsed.value) })
+        // 粘贴新价覆盖缺货格时自动恢复正常有货
+        const restoreNormal = isPriceOutOfStock(
+          latestCellStatusAt({ brandName, rowKey }),
+        )
+        plan.push({
+          brandName,
+          rowKey,
+          price: roundPrice(parsed.value),
+          ...(restoreNormal ? { priceStatus: PRICE_STATUS_NORMAL } : {}),
+        })
         filled += 1
       })
     })
@@ -2590,7 +3193,9 @@ export function SupplierQuoteBoard() {
       }
       return
     }
-    writeCellValues(plan)
+    commitCellChanges(plan)
+    // 粘贴覆盖格值后丢弃格内半输入的未提交文本，防止失焦时把半输入文本写回覆盖粘贴结果
+    setBulkResetToken((token) => token + 1)
     message.success(
       t('priceCompare.supplierPrice.pasteApplied', { count: filled }),
     )
@@ -2601,9 +3206,11 @@ export function SupplierQuoteBoard() {
     }
     let outlierCount = 0
     for (const item of plan) {
-      if (item.value === null || item.value <= 0) continue
+      if (item.price === undefined || item.price === null || item.price <= 0) {
+        continue
+      }
       const warning = detectPriceOutlier({
-        price: item.value,
+        price: item.price,
         peerPrices:
           peerPricesByBrandRowKey.get(item.brandName)?.get(item.rowKey) ?? [],
       })
@@ -2708,7 +3315,7 @@ export function SupplierQuoteBoard() {
       return
     }
     if (event.key !== 'Delete' && event.key !== 'Escape') return
-    if (!selection) return
+    if (!effectiveSelection) return
     if (editing) return
     if (event.key === 'Escape') {
       setSelection(null)
@@ -2753,7 +3360,9 @@ export function SupplierQuoteBoard() {
           onClick={() => {
             for (const brandName of failedBrandsRef.current) {
               // 手动重试 = 用户明确要求再来一次：重置退避计数
-              saveRetryRef.current.delete(brandName)
+              saveRetryRef.current.delete(
+                saveKeyOf(supplierIdRef.current, brandName),
+              )
               void saveBrandRef.current(brandName)
             }
           }}
@@ -2908,14 +3517,18 @@ export function SupplierQuoteBoard() {
    * 与列头「未报价」、单元格可填判断共用同一套 `catalogHas`，不另算一份。
    */
   const categoryProgress = (group: CategoryGroup) => {
+    const sourceGroup =
+      categoryGroups.find(
+        (candidate) => candidate.categoryName === group.categoryName,
+      ) ?? group
     let total = 0
     let filled = 0
-    for (const sheet of group.sheets) {
+    for (const sheet of sourceGroup.sheets) {
       for (const row of sheet.rows) {
         for (const column of sheet.cellColumns) {
           if (
             !catalogHas(
-              group.category,
+              sourceGroup.category,
               column.brandName,
               column.material,
               row.spec,
@@ -3186,28 +3799,33 @@ export function SupplierQuoteBoard() {
                 collabPrice === undefined
                   ? cellValueOfLeaf(brandName, leaf)
                   : collabPrice
+              const status = effectiveCellStatus(brandName, rowKey)
+              const outOfStock = value !== null && isPriceOutOfStock(status)
               const remoteCursors =
                 collabListId && collabCell
                   ? collab.peersOfCell(collabListId, collabCell)
                   : EMPTY_COLLAB_PEERS
               /*
-               * 交互反馈：草稿与已落库值不一致 = 这一格有未保存改动（左侧琥珀细条）；
+               * 交互反馈：草稿与已落库值或状态不一致 = 这一格有未保存改动（左侧琥珀细条）；
                * 刚保存成功 = 绿色闪一下（`savedFlash` 由 saveBrand 成功后派发）。
                * 协作表不参与「脏」标记：落库由边车物化决定，前端拿不到可靠对照值，
                * 标脏只会一直亮着（协作状态由顶部徽标表达）。
                */
               const dirty =
                 !collabListId &&
-                value !== (serverPriceOf(brandName, rowKey) ?? null)
+                (value !== (serverPriceOf(brandName, rowKey) ?? null) ||
+                  (value !== null &&
+                    status !==
+                      normalizePriceStatus(serverStatusOf(brandName, rowKey))))
               const flashing =
                 savedFlash?.brand === brandName &&
                 savedFlash.keys.includes(rowKey)
               const rowIndex = sheet.indexBySpec.get(row.spec) ?? -1
               const isSelected =
                 selectedBounds !== null &&
-                selection !== null &&
-                selection.category === group.categoryName &&
-                selection.material === material &&
+                effectiveSelection !== null &&
+                effectiveSelection.category === group.categoryName &&
+                effectiveSelection.material === material &&
                 boundsContain(selectedBounds, rowIndex, columnIndex)
               const rules = baseRulesByBrand.get(brandName)
               const isBaseCell = Boolean(
@@ -3215,13 +3833,38 @@ export function SupplierQuoteBoard() {
                   ruleKeyOfRef(rules.base) ===
                     `${material}|${row.spec}|${length}`,
               )
-              const outlier = detectPriceOutlier({
-                price: value,
-                peerPrices:
-                  peerPricesByBrandRowKey.get(brandName)?.get(rowKey) ?? [],
-              })
+              const peerPrices =
+                peerPricesByBrandRowKey.get(brandName)?.get(rowKey) ?? []
+              // 缺货格不参与报单比价，也不触发异常价预警
+              const outlier = outOfStock
+                ? null
+                : detectPriceOutlier({
+                    price: value,
+                    peerPrices,
+                  })
+              const lowestPeerPrice =
+                peerPrices.length > 0 ? Math.min(...peerPrices) : null
+              const hasLowerPeer =
+                !outOfStock &&
+                value !== null &&
+                value > 0 &&
+                lowestPeerPrice !== null &&
+                lowestPeerPrice < value
               const tooltipParts: string[] = []
+              if (outOfStock) {
+                tooltipParts.push(
+                  t('priceCompare.supplierPrice.outOfStockTooltip'),
+                )
+              }
               if (outlier) tooltipParts.push(formatOutlierMessage(outlier))
+              if (hasLowerPeer && lowestPeerPrice !== null) {
+                tooltipParts.push(
+                  t('priceCompare.supplierPrice.lowerPeerHint', {
+                    price: lowestPeerPrice,
+                    diff: roundPrice(value - lowestPeerPrice),
+                  }),
+                )
+              }
               if (isBaseCell) {
                 tooltipParts.push(
                   t('priceCompare.supplierPrice.basePriceCellHint'),
@@ -3236,7 +3879,11 @@ export function SupplierQuoteBoard() {
                 dirty ? 'supplier-price-cell-dirty' : '',
                 flashing ? 'supplier-price-cell-saved' : '',
                 isBaseCell ? 'supplier-price-base-cell' : '',
+                hasLowerPeer && !outlier
+                  ? 'supplier-price-cell-above-peer'
+                  : '',
                 outlier ? 'supplier-price-cell-outlier' : '',
+                outOfStock ? 'supplier-price-cell-oos' : '',
               ]
                 .filter(Boolean)
                 .join(' ')
@@ -3246,6 +3893,13 @@ export function SupplierQuoteBoard() {
                   cellId={cellKey(columnIndex, rowKey)}
                   className={className}
                   disabled={!canEdit}
+                  outOfStock={outOfStock}
+                  outOfStockAria={t(
+                    'priceCompare.supplierPrice.outOfStockAria',
+                  )}
+                  outOfStockBadge={t(
+                    'priceCompare.supplierPrice.outOfStockBadge',
+                  )}
                   tooltip={cellTooltip}
                   onBlurCell={() => {
                     // 离开格子：清掉自己的光标，别人的描边随之消失
@@ -3272,20 +3926,31 @@ export function SupplierQuoteBoard() {
                      * <p>只在焦点确实换了格时才写，避免同一格重复聚焦把多格选区缩成单格。</p>
                      */
                     setSelection((current) => {
-                      if (!current) {
-                        return selectSingle(group.categoryName, material, {
-                          row: rowIndex,
-                          col: columnIndex,
-                        })
+                      const activeSel = current
+                        ? remapSelectionBySpecs(
+                            current,
+                            sheet.rows,
+                            sheet.indexBySpec,
+                          )
+                        : null
+                      if (!activeSel) {
+                        return selectSingle(
+                          group.categoryName,
+                          material,
+                          { row: rowIndex, col: columnIndex },
+                          row.spec,
+                        )
                       }
                       if (
-                        current.category !== group.categoryName ||
-                        current.material !== material
+                        activeSel.category !== group.categoryName ||
+                        activeSel.material !== material
                       ) {
-                        return selectSingle(group.categoryName, material, {
-                          row: rowIndex,
-                          col: columnIndex,
-                        })
+                        return selectSingle(
+                          group.categoryName,
+                          material,
+                          { row: rowIndex, col: columnIndex },
+                          row.spec,
+                        )
                       }
                       /*
                        * 焦点落进当前选区（右键已选中的格子、点选已框选区域）时必须保留整块：
@@ -3294,17 +3959,19 @@ export function SupplierQuoteBoard() {
                        */
                       if (
                         boundsContain(
-                          selectionBounds(current),
+                          selectionBounds(activeSel),
                           rowIndex,
                           columnIndex,
                         )
                       ) {
-                        return current
+                        return activeSel
                       }
-                      return selectSingle(group.categoryName, material, {
-                        row: rowIndex,
-                        col: columnIndex,
-                      })
+                      return selectSingle(
+                        group.categoryName,
+                        material,
+                        { row: rowIndex, col: columnIndex },
+                        row.spec,
+                      )
                     })
                     // 协作表：把光标共享给同房间的人（节流在 hook 内，80ms 一次）
                     if (collabListId && collabCell) {
@@ -3321,6 +3988,7 @@ export function SupplierQuoteBoard() {
                       material,
                       rowIndex,
                       columnIndex,
+                      row.spec,
                     )
                   }
                   onPointerEnterCell={() =>
@@ -3329,6 +3997,7 @@ export function SupplierQuoteBoard() {
                       material,
                       rowIndex,
                       columnIndex,
+                      row.spec,
                     )
                   }
                   onTab={(backward) =>
@@ -3405,6 +4074,26 @@ export function SupplierQuoteBoard() {
             bordered
             columns={sheetColumns}
             dataSource={sheet.rows}
+            locale={
+              onlyQuoted
+                ? {
+                    emptyText: (
+                      <div className="supplier-price-only-quoted-empty">
+                        <span>
+                          {t('priceCompare.supplierPrice.onlyQuotedEmpty')}
+                        </span>
+                        <Button
+                          size="small"
+                          type="link"
+                          onClick={() => toggleOnlyQuoted(false)}
+                        >
+                          {t('priceCompare.supplierPrice.showAllRowsAction')}
+                        </Button>
+                      </div>
+                    ),
+                  }
+                : undefined
+            }
             pagination={false}
             rowKey={(row) => row.spec}
             /*
@@ -3457,7 +4146,7 @@ export function SupplierQuoteBoard() {
 
   /** 全表触发异常价预警的单元格定位键集合，供顶部「N 处异常价」按钮轮询跳转聚焦。 */
   const outlierCellIds: string[] = []
-  for (const group of categoryGroups) {
+  for (const group of displayCategoryGroups) {
     for (const sheet of group.sheets) {
       for (const row of sheet.rows) {
         sheet.cellColumns.forEach((column, columnIndex) => {
@@ -3476,6 +4165,11 @@ export function SupplierQuoteBoard() {
           const rowKey = quoteRowKey(leaf)
           const value = effectiveCellValue(column.brandName, rowKey)
           if (value === null || value <= 0) return
+          if (
+            isPriceOutOfStock(effectiveCellStatus(column.brandName, rowKey))
+          ) {
+            return
+          }
           const warning = detectPriceOutlier({
             price: value,
             peerPrices:
@@ -3538,8 +4232,10 @@ export function SupplierQuoteBoard() {
   })()
 
   const materialTabExtrasOf = (group: CategoryGroup, groupIndex: number) => {
-    /** 选区只属于一个品类：动作只出现在该品类的 tab 栏上。 */
-    const selectionHere = selection?.category === group.categoryName
+    /** 选区只属于一个品类：动作只出现在该品类的 tab 栏上（过滤后无有效格子时不展示「已选 0 格」）。 */
+    const selectionHere =
+      effectiveSelection?.category === group.categoryName &&
+      selectionWritableCount > 0
     return {
       left: (
         <span
@@ -3582,6 +4278,28 @@ export function SupplierQuoteBoard() {
                     >
                       {t('priceCompare.supplierPrice.batchAdjust')}
                     </Button>
+                    {selectionPricedSummary.normal.length > 0 ? (
+                      <Button
+                        disabled={!canEdit}
+                        onClick={() =>
+                          applySelectionPriceStatus(PRICE_STATUS_OUT_OF_STOCK)
+                        }
+                        size="small"
+                      >
+                        {t('priceCompare.supplierPrice.markOutOfStock')}
+                      </Button>
+                    ) : null}
+                    {selectionPricedSummary.outOfStock.length > 0 ? (
+                      <Button
+                        disabled={!canEdit}
+                        onClick={() =>
+                          applySelectionPriceStatus(PRICE_STATUS_NORMAL)
+                        }
+                        size="small"
+                      >
+                        {t('priceCompare.supplierPrice.restoreInStock')}
+                      </Button>
+                    ) : null}
                   </>
                 ) : null}
                 {groupIndex === 0 ? (
@@ -3703,6 +4421,9 @@ export function SupplierQuoteBoard() {
                           <li>
                             {t('priceCompare.supplierPrice.shortcutBaseRule')}
                           </li>
+                          <li>
+                            {t('priceCompare.supplierPrice.shortcutOutOfStock')}
+                          </li>
                         </ul>
                       }
                       placement="bottomRight"
@@ -3823,7 +4544,7 @@ export function SupplierQuoteBoard() {
       : undefined
   const retryFailedBrands = () => {
     for (const brandName of failedBrandNames) {
-      saveRetryRef.current.delete(brandName)
+      saveRetryRef.current.delete(saveKeyOf(supplierIdRef.current, brandName))
       void saveBrand(brandName)
     }
   }
@@ -3897,6 +4618,52 @@ export function SupplierQuoteBoard() {
             onChange={(event) => setBatchText(event.target.value)}
             onPressEnter={applyBatchAdjust}
           />
+          <Flex
+            align="center"
+            className="supplier-price-batch-steps"
+            gap={6}
+            wrap="wrap"
+          >
+            <Typography.Text type="secondary">
+              {t('priceCompare.supplierPrice.batchAdjustQuickSteps')}
+            </Typography.Text>
+            {BATCH_ADJUST_QUICK_STEPS.map((step) => {
+              const active = batchText.trim() === step
+              return (
+                <Button
+                  color={active ? 'primary' : 'default'}
+                  key={step}
+                  shape="round"
+                  size="small"
+                  variant={active ? 'filled' : 'outlined'}
+                  onClick={() => setBatchText(step)}
+                >
+                  {step}
+                </Button>
+              )
+            })}
+          </Flex>
+          {(() => {
+            if (!batchOpen || !batchText.trim()) return null
+            const plan = computeBatchAdjustPlan(batchText)
+            if (!plan.ok) return null
+            const previewText =
+              plan.cells.length === 0
+                ? t('priceCompare.supplierPrice.batchAdjustPreviewZero')
+                : t('priceCompare.supplierPrice.batchAdjustPreview', {
+                    count: plan.cells.length,
+                    before: plan.cells[0].before,
+                    after: plan.cells[0].after,
+                  })
+            return (
+              <Typography.Text
+                className="supplier-price-batch-preview"
+                type="secondary"
+              >
+                {previewText}
+              </Typography.Text>
+            )
+          })()}
           <Typography.Text type="secondary">
             {t('priceCompare.supplierPrice.batchAdjustHint')}
           </Typography.Text>
@@ -3992,7 +4759,7 @@ export function SupplierQuoteBoard() {
         onPaste={handlePaste}
       >
         <div className="supplier-price-sheet-body supplier-price-board-columns">
-          {categoryGroups.map((group, groupIndex) => (
+          {displayCategoryGroups.map((group, groupIndex) => (
             <div
               className="supplier-price-sheet-category"
               key={group.categoryName}
@@ -4079,6 +4846,23 @@ export function SupplierQuoteBoard() {
           value={supplierId}
         />
       </Flex>
+      {supplierId ? (
+        <Tooltip title={t('priceCompare.supplierPrice.onlyQuotedTooltip')}>
+          <label
+            className="supplier-price-only-quoted-toggle"
+            htmlFor={ONLY_QUOTED_SWITCH_ID}
+          >
+            <Switch
+              aria-label={t('priceCompare.supplierPrice.onlyQuotedToggle')}
+              checked={onlyQuoted}
+              id={ONLY_QUOTED_SWITCH_ID}
+              size="small"
+              onChange={toggleOnlyQuoted}
+            />
+            <span>{t('priceCompare.supplierPrice.onlyQuotedToggle')}</span>
+          </label>
+        </Tooltip>
+      ) : null}
       <CollabStatusBar
         peers={collab.peers}
         state={collab.state}

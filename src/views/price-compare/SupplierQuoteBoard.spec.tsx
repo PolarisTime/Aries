@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, createElement, type ReactNode } from 'react'
+import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/i18n'
 import i18n from 'i18next'
 import type { SupplierPriceGrid } from '@/api/market/supplier-price-lists'
+import { EditorSessionScopeProvider } from '@/layouts/editor-session/EditorSessionGuard'
 import { quoteRowKey } from './supplier-price-list-model'
 import {
   readDrafts,
@@ -247,11 +248,11 @@ describe('供应商报价表（供应商为主轴的报价工作台）', () => {
   async function render() {
     await act(async () => {
       root.render(
-        createElement(
-          QueryClientProvider,
-          { client: queryClient },
-          createElement(SupplierQuotePage) as ReactNode,
-        ),
+        <QueryClientProvider client={queryClient}>
+          <EditorSessionScopeProvider tabId="tab-supplier-quote">
+            <SupplierQuotePage />
+          </EditorSessionScopeProvider>
+        </QueryClientProvider>,
       )
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
