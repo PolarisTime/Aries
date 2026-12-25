@@ -36,19 +36,13 @@ export function EditorFooterActions({
   const { t } = useTranslation()
   return (
     <Space>
-      <Button
-        className="overlay-action-button"
-        icon={<CloseOutlined />}
-        disabled={saving}
-        onClick={onCancel}
-      >
+      <Button icon={<CloseOutlined />} disabled={saving} onClick={onCancel}>
         {t('modules.editorFooter.cancel')}
       </Button>
       {beforeSaveActions}
       {canSave && (
         <Button
           type={primaryAction && !canAudit ? 'primary' : 'default'}
-          className="overlay-action-button"
           icon={<SaveOutlined />}
           loading={saving}
           aria-keyshortcuts="Control+S Meta+S"
@@ -63,7 +57,6 @@ export function EditorFooterActions({
       {canAudit && (
         <Button
           type={primaryAction ? 'primary' : 'default'}
-          className="overlay-action-button"
           icon={<AuditOutlined />}
           loading={saving}
           aria-keyshortcuts="Control+Shift+S Meta+Shift+S"

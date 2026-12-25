@@ -47,7 +47,9 @@ function normalizeContextMenu(
 function normalizeEditorActionPlacement(
   value: EditorActionPlacement | undefined,
 ): EditorActionPlacement {
-  return value === 'bottom' ? 'bottom' : DEFAULT_EDITOR_ACTION_PLACEMENT
+  return value === 'top' || value === 'bottom'
+    ? value
+    : DEFAULT_EDITOR_ACTION_PLACEMENT
 }
 
 function normalizePersonalSettings(

@@ -25,12 +25,80 @@ import {
 import { ModuleFilterChip, ModuleQuickFilterChip } from './ModuleFilterChip'
 
 /**
- * 筛选区默认可见的字段数：每行 4 个 × 2 行。
+ * 筛选区默认可见的网格列数：1 行 × 4 列（超出的条件收进同排「展开」按钮）。
  *
- * <p>列宽由 CSS 的 4 列等宽网格决定，这里只控制「渲染几个」——多出来的字段
- * 整个不挂载，因此不会因为 `display:none` 留下空网格单元把第三行撑出来。</p>
+ * <p>列宽由 CSS 的 4 列等宽网格决定，这里按列跨度控制「首行渲染哪些条件」——
+ * 多出来的字段整个不挂载，避免 `display:none` 留下空网格单元撑出多余行高。</p>
  */
-const FILTER_VISIBLE_LIMIT = 8
+const FILTER_VISIBLE_LIMIT = 4
+
+type FilterRenderEntry =
+  | { kind: 'keyword'; key: 'keyword'; row: number; span: number }
+  | {
+      kind: 'field'
+      key: string
+      row: number
+      span: number
+      field: ModulePageConfig['filters'][number]
+    }
+
+/**
+ * 计算筛选项在 4 列网格里占据的列数。
+ *
+ * <p>日期区间（`dateRange`）需要完整显示起止两个完整日期，未显式配置 `span` 时默认占 2 列，
+ * 避免在 4 列等宽网格里被挤压截断；其余控件默认占 1 列。</p>
+ */
+function resolveFilterSpan(field: { type?: string; span?: number }): number {
+  if (typeof field.span === 'number' && field.span >= 1) {
+    return Math.min(field.span, FILTER_VISIBLE_LIMIT)
+  }
+  return field.type === 'dateRange' ? 2 : 1
+}
+
+function buildOrderedFilterEntries(
+  sortedFilters: ModulePageConfig['filters'],
+  includeDefaultKeyword: boolean,
+): FilterRenderEntry[] {
+  const entries: FilterRenderEntry[] = sortedFilters.map((field) => ({
+    kind: 'field',
+    key: field.key,
+    row: resolveFilterRow(field),
+    span: resolveFilterSpan(field),
+    field,
+  }))
+  if (!includeDefaultKeyword) {
+    return entries
+  }
+  const keywordRow = resolveFilterRow({ key: 'keyword' })
+  const keywordEntry: FilterRenderEntry = {
+    kind: 'keyword',
+    key: 'keyword',
+    row: keywordRow,
+    span: 1,
+  }
+  const insertIndex = entries.findIndex((entry) => entry.row >= keywordRow)
+  if (insertIndex === -1) {
+    entries.push(keywordEntry)
+  } else {
+    entries.splice(insertIndex, 0, keywordEntry)
+  }
+  return entries
+}
+
+function selectCollapsedEntries(
+  entries: readonly FilterRenderEntry[],
+): FilterRenderEntry[] {
+  const selected: FilterRenderEntry[] = []
+  let usedSpan = 0
+  for (const entry of entries) {
+    if (selected.length > 0 && usedSpan + entry.span > FILTER_VISIBLE_LIMIT) {
+      break
+    }
+    selected.push(entry)
+    usedSpan += entry.span
+  }
+  return selected
+}
 
 interface Props {
   config: ModulePageConfig
@@ -89,7 +157,7 @@ interface FilterFieldProps {
   /** 字段名（渲染在控件左侧） */
   label: string
   className?: string
-  /** 在网格里占几列（默认 1）；日期区间这类宽控件用 2 */
+  /** 在网格里占几列（默认 1）；日期区间这类宽控件默认 2 */
   span?: number
   children: ReactNode
 }
@@ -191,99 +259,39 @@ export function ModuleFilterToolbar({
   const hasConfigKeywordFilter = config.filters.some(
     (field) => field.key === 'keyword',
   )
-  const pillFilters = sortedFilters.filter((field) => field.type === 'input')
-  const dateRangeFilters = sortedFilters.filter(
-    (field) => field.type === 'dateRange',
-  )
-  const chipFilters = sortedFilters.filter(
-    (field) => field.type !== 'input' && field.type !== 'dateRange',
-  )
+  const includeDefaultKeyword =
+    !config.hideKeywordFilter && !hasConfigKeywordFilter
 
   /*
-   * 筛选区的折叠：每行 4 个等宽字段、默认显示 2 行（8 个），超出的收进「展开」。
-   *
-   * <p>折叠只在字段数超过 {@link FILTER_VISIBLE_LIMIT} 时生效；未超出时与改造前完全一致，
-   * 不渲染切换按钮，也不会因为多一层容器改变外观。</p>
-   *
-   * <p>顺序按「文本 → 日期区间 → 选择/按钮」的分组渲染，因此这里按同一口径拼出**渲染顺序**的
-   * 字段数组，再决定哪 8 个可见 —— 否则折叠会按配置顺序切片、渲染却按分组，切出来的
-   * 前 8 个与屏幕上多出来的那几个对不上。</p>
+   * 筛选区的折叠：首行最多 4 列（`FILTER_VISIBLE_LIMIT`），超出的收进同排「展开」按钮。
+   * 顺序与行分组统一由 `orderedEntries` 给出，避免切片与渲染顺序分叉。
    */
-  const renderedFieldCount =
-    (hasConfigKeywordFilter || config.hideKeywordFilter ? 0 : 1) +
-    pillFilters.length +
-    dateRangeFilters.length +
-    chipFilters.length
-  const collapsible = renderedFieldCount > FILTER_VISIBLE_LIMIT
+  const orderedEntries = buildOrderedFilterEntries(
+    sortedFilters,
+    includeDefaultKeyword,
+  )
+  const collapsedEntries = selectCollapsedEntries(orderedEntries)
+  const collapsible = collapsedEntries.length < orderedEntries.length
   const [filtersExpanded, setFiltersExpanded] = useState(false)
-  const visibleLimit =
-    collapsible && !filtersExpanded
-      ? FILTER_VISIBLE_LIMIT
-      : Number.POSITIVE_INFINITY
-
-  /*
-   * 每个字段带「渲染序位」，按序位判断是否落在可见区内。
-   * 统一用 `isVisible(slot)` 而不是各自切片，避免三处各写一份「前 8 个」。
-   */
-  const keywordVisible =
-    !config.hideKeywordFilter && !hasConfigKeywordFilter && 0 < visibleLimit
-
-  /*
-   * 渲染顺序 = 配置顺序（`row` 升序、同 row 内按声明顺序），**不再按控件类型分组**。
-   *
-   * <p>分组渲染会让配置里的 `row` 失效：销售订单的「项目名称」标了 `row: 2`，
-   * 但因为它属于 select 分组，实际被排到了日期区间之后、落进第一行。改成单次有序遍历后，
-   * 页面配置写第几个就渲染第几个，`row` 也真正决定它落在第几行。</p>
-   */
-  const orderedFields = sortedFilters
-  const isVisible = (slot: number) => slot < visibleLimit
-  const fieldSlot = (field: (typeof orderedFields)[number]) =>
-    (keywordVisible ? 1 : 0) + orderedFields.indexOf(field)
+  const visibleEntries =
+    collapsible && !filtersExpanded ? collapsedEntries : orderedEntries
   const hiddenCount = collapsible
-    ? Math.max(0, renderedFieldCount - FILTER_VISIBLE_LIMIT)
+    ? Math.max(0, orderedEntries.length - collapsedEntries.length)
     : 0
-  /*
-   * 折叠开关仅在存在被隐藏字段（> 8 个）时显示；
-   * 5~8 个条件的页面直接落入 4 列网格末行尾格，不再显示灰色禁用按钮。
-   */
   const showToggle = collapsible
 
-  /*
-   * **真正的换行**：`row` 只做排序不会换行 —— 网格会自动把后面 row 的字段填进
-   * 上一行的空位（实测「客户名称/项目名称」写了第二行，仍被塞进第一行第 3、4 格）。
-   * 所以按解析后的行号**切成若干组**，每组各自是一个 4 列网格，行与行之间才是硬的。
-   */
-  const visibleFieldKeys = new Set(
-    orderedFields
-      .filter((field) => isVisible(fieldSlot(field)))
-      .map((field) => field.key),
-  )
   const filterRowGroups = (() => {
     const groups: Array<{
       row: number
-      fields: Array<(typeof orderedFields)[number]>
+      entries: FilterRenderEntry[]
     }> = []
-    for (const field of orderedFields) {
-      if (!visibleFieldKeys.has(field.key)) continue
-      const row = resolveFilterRow(field)
+    for (const entry of visibleEntries) {
       const last = groups.at(-1)
-      if (last && last.row === row) last.fields.push(field)
-      else groups.push({ row, fields: [field] })
+      if (last && last.row === entry.row) last.entries.push(entry)
+      else groups.push({ row: entry.row, entries: [entry] })
     }
     return groups
   })()
-  const keywordRow = resolveFilterRow({ key: 'keyword' })
-  /*
-   * 关键字按自己的行号插进对应分组的最前面。没有任何分组时（配置只有关键字一个条件）
-   * 补一个空分组，否则关键字无处可落。
-   */
-  if (keywordVisible && filterRowGroups.length === 0) {
-    filterRowGroups.push({ row: keywordRow, fields: [] })
-  }
-  const keywordGroupIndex = Math.max(
-    0,
-    filterRowGroups.findIndex((group) => group.row >= keywordRow),
-  )
 
   const isFieldActive = (key: string): boolean => {
     const value = filters[key]
@@ -330,7 +338,10 @@ export function ModuleFilterToolbar({
   /*
    * 单个筛选项的渲染：按 `type` 分派到输入框 / 日期区间 / 下拉按钮。
    */
-  const renderFilterField = (field: (typeof orderedFields)[number]) => {
+  const renderFilterField = (
+    field: ModulePageConfig['filters'][number],
+    span: number,
+  ) => {
     if (field.type === 'input') {
       return renderTextField(
         field.key,
@@ -338,7 +349,7 @@ export function ModuleFilterToolbar({
         field.placeholder ||
           t('modules.filter.inputPlaceholder', { label: field.label }),
         asString(submittedFilters[field.key]),
-        field.span,
+        span,
       )
     }
     if (field.type === 'dateRange' || field.type === 'select') {
@@ -349,7 +360,7 @@ export function ModuleFilterToolbar({
           className={
             field.type === 'dateRange' ? 'module-filter-field-range' : undefined
           }
-          span={field.span}
+          span={span}
         >
           <ModuleFilterField
             field={field}
@@ -373,7 +384,7 @@ export function ModuleFilterToolbar({
      * 结构就是用户说的「套中套」。
      */
     return (
-      <FilterField key={field.key} label={field.label} span={field.span}>
+      <FilterField key={field.key} label={field.label} span={span}>
         <ModuleFilterChip
           field={field}
           filters={filters}
@@ -388,29 +399,23 @@ export function ModuleFilterToolbar({
     )
   }
 
-  const visibleFields = filterRowGroups.flatMap((group, groupIndex) => {
-    const items: ReactNode[] = []
-    if (keywordVisible && groupIndex === keywordGroupIndex) {
-      items.push(
-        renderTextField(
-          'keyword',
-          t('common.keyword'),
-          t('common.pleaseInput'),
-          asString(submittedFilters.keyword),
-        ),
-      )
-    }
-    for (const field of group.fields) {
-      items.push(renderFilterField(field))
-    }
-    return items
-  })
-  const hasMultiSpanField = filterRowGroups.some((group) =>
-    group.fields.some((field) => (field.span ?? 1) > 1),
+  const visibleFields = filterRowGroups.flatMap((group) =>
+    group.entries.map((entry) =>
+      entry.kind === 'keyword'
+        ? renderTextField(
+            'keyword',
+            t('common.keyword'),
+            t('common.pleaseInput'),
+            asString(submittedFilters.keyword),
+            entry.span,
+          )
+        : renderFilterField(entry.field, entry.span),
+    ),
   )
-  const fourInlineGrid =
-    !showToggle && visibleFields.length === 4 && !hasMultiSpanField
+  const visibleSpan = visibleEntries.reduce((sum, entry) => sum + entry.span, 0)
   const hasTailActions = showResetButton || showSubmitButton || showToggle
+  // 首行刚好占满 4 列且有尾格动作（含折叠态的「展开」）时启用 4 列 + auto 单行网格，避免动作另起一行浪费高度
+  const fourInlineGrid = hasTailActions && visibleSpan === FILTER_VISIBLE_LIMIT
 
   return (
     <Form

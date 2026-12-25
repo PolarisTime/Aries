@@ -1,6 +1,6 @@
 import type { FormInstance } from 'antd'
 import { Button, Col, Form, Input, InputNumber, Row, Select, Space } from 'antd'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   type LengthPremiumInput,
@@ -8,6 +8,7 @@ import {
   lengthPremiumInputSchema,
 } from '@/api/master/length-premiums'
 import { AccessibleFormItem } from '@/components/AccessibleFormItem'
+import { useOverlayUnsavedGuard } from '@/hooks/useOverlayUnsavedGuard'
 import type { EntityId } from '@/types/entity-id'
 import { WorkspaceOverlay } from '@/views/modules/components/WorkspaceOverlay'
 import {
@@ -55,11 +56,24 @@ export function LengthPremiumEditorDialog({
   const { t } = useTranslation()
 
   const editingId: EntityId | null = editing ? editing.id : null
+  const sessionKey = open ? (editingId ?? 'create') : ''
+  const [dirtySessionKey, setDirtySessionKey] = useState('')
+  const dirty = open && dirtySessionKey === sessionKey
   const statusOptions = useMemo(() => buildLengthPremiumStatusOptions(t), [t])
   const rules = useMemo(
     () => buildLengthPremiumFormRules({ t, records, editingId }),
     [editingId, records, t],
   )
+
+  const { sentinelId, handleRequestClose } = useOverlayUnsavedGuard({
+    open,
+    dirty,
+    saving,
+    moduleKey: 'length-premium',
+    mode: editing ? 'edit' : 'create',
+    recordId: editingId ?? undefined,
+    onClose,
+  })
 
   const handleSubmit = async () => {
     let values: LengthPremiumFormValues
@@ -88,10 +102,10 @@ export function LengthPremiumEditorDialog({
       title={
         editing ? t('lengthPremium.editTitle') : t('lengthPremium.createTitle')
       }
-      onClose={onClose}
+      onClose={handleRequestClose}
       footer={
         <Space>
-          <Button disabled={saving} onClick={onClose}>
+          <Button disabled={saving} onClick={handleRequestClose}>
             {t('common.cancel')}
           </Button>
           <Button
@@ -106,6 +120,7 @@ export function LengthPremiumEditorDialog({
         </Space>
       }
     >
+      {open ? <span id={sentinelId} hidden aria-hidden="true" /> : null}
       <Form<LengthPremiumFormValues>
         // 切换新增/编辑目标时重建表单，避免上一份录入残留。
         key={editingId ?? 'create'}
@@ -113,6 +128,7 @@ export function LengthPremiumEditorDialog({
         form={form}
         layout="vertical"
         disabled={saving}
+        onValuesChange={() => setDirtySessionKey(sessionKey)}
         initialValues={
           editing
             ? toLengthPremiumFormValues(editing)

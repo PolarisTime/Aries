@@ -331,7 +331,10 @@ export function SalesOrderNetPriceFiller(props: ModuleItemsActionsContext) {
           overwrite: outcome.overwrittenIds.length,
           noPrice: outcome.noPrice.length,
         })
-        if (!confirmed) return
+        if (!confirmed) {
+          setLoading(false)
+          return
+        }
       }
 
       if (outcome.filled > 0) {
@@ -389,7 +392,7 @@ export function SalesOrderNetPriceFiller(props: ModuleItemsActionsContext) {
       message.error(t('modules.pages.salesOrder.netPriceFailed'))
     }
     // 不用 try/finally: React Compiler 不支持该语法(react-hooks-js/todo), 命中后组件会失去自动记忆化;
-    // 此处无提前 return, 清理语句跟在 try/catch 之后即可保持等价。
+    // 所有提前 return 分支均已在返回前重置 loading，其余路径在此统一收尾。
     setLoading(false)
   }
 

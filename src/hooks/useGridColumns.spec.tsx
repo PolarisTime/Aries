@@ -6,7 +6,12 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import '@/i18n'
 import type { ModulePageConfig, ModuleRecord } from '@/types/module-page'
-import { type DetailToggleVariant, useGridColumns } from './useGridColumns'
+import {
+  type DetailToggleVariant,
+  isTabularNumericColumn,
+  resolveGridColumnAlign,
+  useGridColumns,
+} from './useGridColumns'
 
 const CONFIG = {
   key: 'purchase-order',
@@ -42,6 +47,7 @@ function detailButton(
 }
 
 function renderHook(props: {
+  config?: ModulePageConfig
   onOpenDetail?: (record: ModuleRecord) => void
   expandedRowKeys?: string[]
   variant?: DetailToggleVariant
@@ -56,7 +62,7 @@ function renderHook(props: {
     columns: GridColumnsResult['columns']
   } = { renderRowDetailToggle: () => null, columns: [] }
   function Probe() {
-    const result = useGridColumns({ config: CONFIG, ...props })
+    const result = useGridColumns({ config: props.config ?? CONFIG, ...props })
     captured.renderRowDetailToggle = result.renderRowDetailToggle
     captured.columns = result.columns
     return null
@@ -153,5 +159,123 @@ describe('useGridColumns 明细按钮图标', () => {
     expect(hooked.columns.some((column) => column.id === 'detail-toggle')).toBe(
       false,
     )
+  })
+})
+
+describe('useGridColumns 列对齐与 tabular-nums 口径', () => {
+  let cleanups: Array<() => void>
+
+  beforeEach(() => {
+    ;(
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true
+    cleanups = []
+  })
+
+  afterEach(() => {
+    for (const cleanup of cleanups) {
+      cleanup()
+    }
+  })
+
+  it('显式 colDef.align 优先；缺省按业务语义派生右/中/左对齐与 tabular-nums', () => {
+    expect(
+      resolveGridColumnAlign({ dataIndex: 'customerName', align: 'center' }),
+    ).toBe('center')
+    expect(
+      resolveGridColumnAlign({ dataIndex: 'totalAmount', type: 'amount' }),
+    ).toBe('right')
+    expect(resolveGridColumnAlign({ dataIndex: 'unitPrice' })).toBe('right')
+    expect(resolveGridColumnAlign({ dataIndex: 'totalWeightTon' })).toBe(
+      'right',
+    )
+    expect(resolveGridColumnAlign({ dataIndex: 'openingBalance' })).toBe(
+      'right',
+    )
+    expect(resolveGridColumnAlign({ dataIndex: 'unitCost' })).toBe('right')
+    expect(
+      resolveGridColumnAlign({ dataIndex: 'status', type: 'status' }),
+    ).toBe('center')
+    expect(
+      resolveGridColumnAlign({
+        dataIndex: 'purchaseWeighRequired',
+        type: 'boolean',
+      }),
+    ).toBe('center')
+    expect(resolveGridColumnAlign({ dataIndex: 'orderNo' })).toBe('left')
+    expect(
+      resolveGridColumnAlign({ dataIndex: 'orderDate', type: 'date' }),
+    ).toBe('left')
+    expect(resolveGridColumnAlign({ dataIndex: 'quantityUnit' })).toBe('left')
+    expect(resolveGridColumnAlign({ dataIndex: 'remark' })).toBe('left')
+
+    expect(
+      isTabularNumericColumn({ dataIndex: 'totalAmount', type: 'amount' }),
+    ).toBe(true)
+    expect(
+      isTabularNumericColumn({ dataIndex: 'orderDate', type: 'date' }),
+    ).toBe(true)
+    expect(isTabularNumericColumn({ dataIndex: 'orderNo' }, 'orderNo')).toBe(
+      true,
+    )
+    expect(isTabularNumericColumn({ dataIndex: 'customerName' })).toBe(false)
+    expect(isTabularNumericColumn({ dataIndex: 'quantityUnit' })).toBe(false)
+  })
+
+  it('useGridColumns 透传派生 align 与 tabularNums，并在默认数值单元格输出 tabular-nums', () => {
+    const customConfig = {
+      ...CONFIG,
+      primaryNoKey: 'orderNo',
+      columns: [
+        { title: '订单号', dataIndex: 'orderNo', width: 160 },
+        { title: '客户名称', dataIndex: 'customerName', width: 180 },
+        {
+          title: '总金额',
+          dataIndex: 'totalAmount',
+          type: 'amount',
+          width: 120,
+        },
+        { title: '状态', dataIndex: 'status', type: 'status', width: 100 },
+        { title: '订单日期', dataIndex: 'orderDate', type: 'date', width: 120 },
+        {
+          title: '自定义居中文本',
+          dataIndex: 'shortCode',
+          align: 'center' as const,
+          width: 100,
+        },
+      ],
+    } as unknown as ModulePageConfig
+
+    const hooked = renderHook({ config: customConfig })
+    cleanups.push(hooked.unmount)
+
+    const byId = new Map(hooked.columns.map((col) => [col.id, col.meta]))
+    expect(byId.get('orderNo')?.align).toBe('left')
+    expect(byId.get('orderNo')?.tabularNums).toBe(true)
+    expect(byId.get('customerName')?.align).toBe('left')
+    expect(byId.get('customerName')?.tabularNums).toBe(false)
+    expect(byId.get('totalAmount')?.align).toBe('right')
+    expect(byId.get('totalAmount')?.tabularNums).toBe(true)
+    expect(byId.get('status')?.align).toBe('center')
+    expect(byId.get('status')?.tabularNums).toBe(false)
+    expect(byId.get('orderDate')?.align).toBe('left')
+    expect(byId.get('orderDate')?.tabularNums).toBe(true)
+    expect(byId.get('shortCode')?.align).toBe('center')
+
+    const amountNode = byId.get('totalAmount')?.renderCell?.({
+      id: '1',
+      totalAmount: 123.45,
+    }) as ReactElement<{
+      className?: string
+    }>
+    expect(amountNode.props.className).toBe('tabular-nums')
+
+    const customerNode = byId.get('customerName')?.renderCell?.({
+      id: '1',
+      customerName: '申源建设',
+    }) as ReactElement<{
+      className?: string
+    }>
+    expect(customerNode.props.className).toBeUndefined()
   })
 })

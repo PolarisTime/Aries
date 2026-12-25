@@ -246,34 +246,28 @@ export function PrintJobModalBody({
           items={itemState.orderedPrintItemIds}
           strategy={verticalListSortingStrategy}
         >
-          <div
-            className={
-              layout.scrollableItems ? 'print-job-items-scroll' : undefined
-            }
-          >
-            <PrintJobItemsSection
-              moduleKey={moduleKey}
-              printItems={printItems}
-              orderedPrintItems={itemState.orderedPrintItems}
-              orderedPrintItemIds={itemState.orderedPrintItemIds}
-              selectedPrintItems={itemState.selectedPrintItems}
-              outputPrintItemIdSet={itemState.outputPrintItemIdSet}
-              mergeMarkersByItemId={itemState.mergeMarkersByItemId}
-              showMergeGroup={itemState.showMergeGroup}
-              brandOverrideEnabled={brandOverrideEnabled}
-              brandOverridesByItemId={brandOverridesByItemId}
-              dispatch={dispatch}
-              isStatementPrintModule={layout.statementGrouped}
-              itemSelectionEnabled={itemSelectionEnabled}
-              printItemFields={printItemFields}
-              printItemsError={printItemsError}
-              onRetryPrintItems={onRetryPrintItems}
-              splitColumnEnabled={itemState.splitColumnEnabled}
-              splitPieceCount={itemState.splitPieceCount}
-              splitItemIds={itemState.effectiveSplitItemIds}
-              onToggleSplitItem={itemState.handleToggleSplitItem}
-            />
-          </div>
+          <PrintJobItemsSection
+            moduleKey={moduleKey}
+            printItems={printItems}
+            orderedPrintItems={itemState.orderedPrintItems}
+            orderedPrintItemIds={itemState.orderedPrintItemIds}
+            selectedPrintItems={itemState.selectedPrintItems}
+            outputPrintItemIdSet={itemState.outputPrintItemIdSet}
+            mergeMarkersByItemId={itemState.mergeMarkersByItemId}
+            showMergeGroup={itemState.showMergeGroup}
+            brandOverrideEnabled={brandOverrideEnabled}
+            brandOverridesByItemId={brandOverridesByItemId}
+            dispatch={dispatch}
+            isStatementPrintModule={layout.statementGrouped}
+            itemSelectionEnabled={itemSelectionEnabled}
+            printItemFields={printItemFields}
+            printItemsError={printItemsError}
+            onRetryPrintItems={onRetryPrintItems}
+            splitColumnEnabled={itemState.splitColumnEnabled}
+            splitPieceCount={itemState.splitPieceCount}
+            splitItemIds={itemState.effectiveSplitItemIds}
+            onToggleSplitItem={itemState.handleToggleSplitItem}
+          />
         </SortableContext>
       </DndContext>
     </Flex>

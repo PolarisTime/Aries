@@ -1366,4 +1366,34 @@ describe('SalesOrderNetPriceFiller', () => {
       container.querySelector('button[aria-label="重新核查网价"]'),
     ).toBeNull()
   })
+
+  it('取消覆盖二次确认后立即重置 loading，按钮不再永久转圈（C17）', async () => {
+    fetchPricingQuoteResolutionMock.mockResolvedValue(resolution())
+    fetchProjectPriceRulesMock.mockResolvedValue([])
+    fetchMaterialPriceMatchesMock.mockResolvedValue([
+      match({ materialId: 'm1', price: 3400 }),
+    ])
+    confirmMock.mockImplementationOnce((options: ConfirmOptions) => {
+      confirmCalls.push(options)
+      options.onCancel?.()
+    })
+
+    const observed = createObserved()
+    await mountObserved(observed, [
+      row({ id: 'r1', materialId: 'm1', unitPrice: 3100 }),
+    ])
+
+    await openNetPriceDialog()
+    await clickOk()
+
+    expect(confirmCalls.length).toBeGreaterThan(0)
+    // 未改写原单价，且确认按钮未卡在 loading 态
+    expect(observed.items[0].unitPrice).toBe(3100)
+    const okButton = document.body.querySelector<HTMLButtonElement>(
+      '.ant-modal-footer .ant-btn-primary',
+    )
+    expect(okButton).not.toBeNull()
+    expect(okButton?.className).not.toContain('ant-btn-loading')
+    expect(okButton?.disabled).toBe(false)
+  })
 })

@@ -65,32 +65,30 @@ export function usePrintTemplatePreference({
     },
   })
   const fallbackTemplate = pickDefaultPrintTemplate(templates)
+  const defaultTemplate = preferredTemplate ?? fallbackTemplate
   const selectedTemplate =
     templates.find((template) => template.id === templateIdFromForm) ??
-    preferredTemplate ??
-    fallbackTemplate
+    defaultTemplate
 
-  // 模板列表晚于弹窗挂载到达时，补写默认模板，保证 Select 与实际输出一致。
-  // 优先项目偏好, 其次 is_default/首个；等偏好查询结束后再补写, 避免先用默认值覆盖。
+  // 模板列表晚于弹窗挂载到达、或切换到新项目的订单时，补写默认模板，保证 Select 与实际输出一致。
+  // 优先项目偏好, 其次 is_default/首个；使用 touched:false 写入，只有用户手选后才不再覆盖。
   useEffect(() => {
-    if (!open) return
-    const currentTemplateId: unknown = form.getFieldValue('templateId')
-    if (currentTemplateId) return
-    if (projectId && projectPreferenceQuery.isPending) return
-    const defaultTemplate = preferredTemplate ?? fallbackTemplate
-    if (defaultTemplate) {
-      form.setFieldValue('templateId', defaultTemplate.id)
+    if (!open) {
+      form.setFields([{ name: 'templateId', value: undefined, touched: false }])
+      return
     }
-  }, [
-    form,
-    open,
-    projectId,
-    preferredTemplate,
-    fallbackTemplate,
-    projectPreferenceQuery.isPending,
-  ])
+    if (projectId && projectPreferenceQuery.isPending) return
+    const currentTemplateId: unknown = form.getFieldValue('templateId')
+    if (currentTemplateId && form.isFieldTouched('templateId')) return
+    if (defaultTemplate && currentTemplateId !== defaultTemplate.id) {
+      form.setFields([
+        { name: 'templateId', value: defaultTemplate.id, touched: false },
+      ])
+    }
+  }, [defaultTemplate, form, open, projectId, projectPreferenceQuery.isPending])
 
   return {
+    defaultTemplateId: defaultTemplate?.id,
     selectedTemplate,
     /** 实际打印/导出成功后记忆项目级模板偏好(预览不记忆); 无项目时静默跳过。 */
     rememberTemplateUsed: (templateId: string) => {

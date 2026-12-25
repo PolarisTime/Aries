@@ -1,10 +1,17 @@
+import { QueryClientContext, useQuery } from '@tanstack/react-query'
 import type { TreeSelectProps } from 'antd'
 import { Segmented, Tag, TreeSelect, Typography } from 'antd'
-import { useMemo } from 'react'
+import { useContext, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { fetchSpecRows } from '@/api/market/supplier-price-lists'
+import { QUERY_KEYS } from '@/constants/query-keys'
+import { STALE_STATIC } from '@/constants/query-policies'
+import { queryClient as defaultQueryClient } from '@/lib/query-client'
+import { useAuthStore } from '@/stores/authStore'
 import { categoriesOf } from '@/views/price-compare/core'
 import varietiesJson from '@/views/price-compare/data/varieties.json'
 import type { Variety } from '@/views/price-compare/types'
+import { specRowsToVarieties } from '@/views/price-compare/usePriceCompareData'
 
 /**
  * 项目资料「比价配置」区的复合字段控件。
@@ -29,11 +36,34 @@ export interface QuoteTreeNode {
   children?: QuoteTreeNode[]
 }
 
-/** 参考数据：与比价页 `usePriceCompareData` 的 metadata 同一份 JSON（不重复维护）。 */
-const VARIETIES: Variety[] = (varietiesJson as Variety[]).map((item) => ({
-  ...item,
-  label: item.label.replace(/Φ\s*/g, '').replace(/\s+/g, ' ').trim(),
-}))
+/** 静态兜底数据：仅在加载中、未登录或主数据查询失败时使用，正常态实时读取商品主数据。 */
+const FALLBACK_VARIETIES: Variety[] = (varietiesJson as Variety[]).map(
+  (item) => ({
+    ...item,
+    label: item.label.replace(/Φ\s*/g, '').replace(/\s+/g, ' ').trim(),
+  }),
+)
+
+/** 实时读取商品主数据派生品种清单（与比价页共用 QUERY_KEYS.priceCompare.varieties 缓存）。 */
+function useQuoteConfigVarieties(): Variety[] {
+  const contextQueryClient = useContext(QueryClientContext)
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
+  const varietiesQuery = useQuery(
+    {
+      queryKey: QUERY_KEYS.priceCompare.varieties,
+      queryFn: ({ signal }) => fetchSpecRows(signal),
+      enabled: isAuthenticated,
+      staleTime: STALE_STATIC,
+    },
+    contextQueryClient ?? defaultQueryClient,
+  )
+  return useMemo(() => {
+    const dynamic = varietiesQuery.data
+      ? specRowsToVarieties(varietiesQuery.data)
+      : []
+    return dynamic.length > 0 ? dynamic : FALLBACK_VARIETIES
+  }, [varietiesQuery.data])
+}
 
 /** 品牌 × 品种树：品牌为父节点，品种为叶子（父节点值 = 品牌名）。 */
 export function buildBrandCategoryTree(
@@ -242,7 +272,8 @@ export function ProjectQuoteBrandCategoriesField({
   brands: readonly string[]
 }) {
   const { t } = useTranslation()
-  const categories = useMemo(() => categoriesOf(VARIETIES), [])
+  const varieties = useQuoteConfigVarieties()
+  const categories = useMemo(() => categoriesOf(varieties), [varieties])
   const treeData = useMemo(
     () => buildBrandCategoryTree(brands, categories),
     [brands, categories],
@@ -296,7 +327,8 @@ export function ProjectQuoteProductsField({
   label: string
 }) {
   const { t } = useTranslation()
-  const tree = useMemo(() => buildProductTree(VARIETIES), [])
+  const varieties = useQuoteConfigVarieties()
+  const tree = useMemo(() => buildProductTree(varieties), [varieties])
   const checked = useMemo(() => productsToTreeValue(value, tree), [value, tree])
 
   return (

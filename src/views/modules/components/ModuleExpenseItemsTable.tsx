@@ -1,5 +1,14 @@
-import { Checkbox, Input, InputNumber, Select, Spin, Typography } from 'antd'
-import { useMemo, useRef, useState } from 'react'
+import { DeleteOutlined } from '@ant-design/icons'
+import {
+  Button,
+  Checkbox,
+  Input,
+  InputNumber,
+  Select,
+  Spin,
+  Typography,
+} from 'antd'
+import { type CSSProperties, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CreatedExpenseMaterial } from '@/api/master/materials'
 import {
@@ -161,7 +170,13 @@ function ChargeNameSelect({
           {showQuickCreate ? (
             <button
               type="button"
-              className="w-full px-3 py-2 text-left text-blue-600 hover:bg-gray-50"
+              className="w-full text-left cursor-pointer"
+              style={{
+                padding: 'var(--space-xs) var(--space-sm)',
+                color: 'var(--theme-primary-text)',
+                background: 'transparent',
+                border: 0,
+              }}
               onClick={() => {
                 void handleCreate()
               }}
@@ -175,7 +190,12 @@ function ChargeNameSelect({
         materialSearch.searching ? (
           <Spin size="small" />
         ) : (
-          <div className="px-3 py-2 text-gray-500">
+          <div
+            style={{
+              padding: 'var(--space-xs) var(--space-sm)',
+              color: 'var(--theme-text-muted)',
+            }}
+          >
             {t('modules.expense.noChargeOptions')}
           </div>
         )
@@ -195,8 +215,36 @@ const EXPENSE_GRID_COLUMNS = [
   '128px',
 ]
 
-const EXPENSE_GRID_STYLE = {
+const EXPENSE_TABLE_SHELL_STYLE: CSSProperties = {
+  border: '1px solid var(--theme-border-subtle)',
+  background: 'var(--theme-surface)',
+}
+
+const EXPENSE_HEADER_STYLE: CSSProperties = {
   gridTemplateColumns: EXPENSE_GRID_COLUMNS.join(' '),
+  gap: 'var(--space-sm)',
+  padding: 'var(--space-xs) var(--space-sm)',
+  background: 'var(--theme-table-header-bg)',
+  color: 'var(--text-secondary)',
+  borderBottom: '1px solid var(--theme-border-subtle)',
+}
+
+const EXPENSE_ROW_STYLE: CSSProperties = {
+  gridTemplateColumns: EXPENSE_GRID_COLUMNS.join(' '),
+  gap: 'var(--space-sm)',
+  padding: 'var(--space-xs) var(--space-sm)',
+  background: 'var(--theme-surface)',
+  color: 'var(--theme-text)',
+  borderBottom: '1px solid var(--theme-border-subtle)',
+}
+
+const EXPENSE_MUTED_CELL_STYLE: CSSProperties = {
+  color: 'var(--theme-text-muted)',
+}
+
+const EXPENSE_EMPTY_STYLE: CSSProperties = {
+  padding: 'var(--space-xl) var(--space-sm)',
+  color: 'var(--theme-text-muted)',
 }
 
 export interface ModuleExpenseItemsTableProps {
@@ -247,10 +295,10 @@ export function ModuleExpenseItemsTable({
       rowIds={rowKeys}
       onReorder={(nextRowKeys) => onReorder?.(nextRowKeys)}
     >
-      <div className="overflow-auto rounded border border-gray-200 bg-gray-50">
+      <div className="overflow-auto rounded" style={EXPENSE_TABLE_SHELL_STYLE}>
         <div
-          className="grid items-center gap-4 bg-gray-100 px-3 py-2 font-medium text-gray-600"
-          style={EXPENSE_GRID_STYLE}
+          className="grid items-center font-medium"
+          style={EXPENSE_HEADER_STYLE}
         >
           <span className="flex items-center justify-center">
             <Checkbox
@@ -260,17 +308,20 @@ export function ModuleExpenseItemsTable({
             />
           </span>
           {/* 序号列: 不再放拖动抓手 —— 整行长按即可拖动(共享能力), 抓手在此处从无实现 */}
-          <span className="flex items-center justify-center text-gray-400">
+          <span
+            className="flex items-center justify-center"
+            style={EXPENSE_MUTED_CELL_STYLE}
+          >
             <span>#</span>
           </span>
           <span>{t('modules.expense.chargeName')}</span>
           <span className="text-right">{t('modules.expense.amount')}</span>
           <span>{t('modules.expense.unit')}</span>
           <span>{t('modules.expense.remark')}</span>
-          <span>{t('common.actions')}</span>
+          <span className="text-center">{t('common.actions')}</span>
         </div>
         {!expenseItems.length ? (
-          <div className="px-3 py-6 text-center text-gray-500">
+          <div className="text-center" style={EXPENSE_EMPTY_STYLE}>
             {t('modules.expense.emptyHint')}
           </div>
         ) : null}
@@ -278,8 +329,8 @@ export function ModuleExpenseItemsTable({
           <RowDragSortItem
             key={rowKeys[index]}
             rowKey={rowKeys[index]}
-            className="grid items-center gap-4 border-b border-gray-200 px-3 py-2"
-            style={EXPENSE_GRID_STYLE}
+            className="grid items-center"
+            style={EXPENSE_ROW_STYLE}
           >
             <span className="flex items-center justify-center">
               <Checkbox
@@ -289,7 +340,10 @@ export function ModuleExpenseItemsTable({
                 }
               />
             </span>
-            <span className="flex items-center justify-center text-gray-400">
+            <span
+              className="flex items-center justify-center tabular-nums"
+              style={EXPENSE_MUTED_CELL_STYLE}
+            >
               <span>{index + 1}</span>
             </span>
             <ChargeNameSelect
@@ -309,7 +363,7 @@ export function ModuleExpenseItemsTable({
                * 保留数字输入语义 —— min/precision 仍在，键盘 ↑/↓ 仍可微调。
                */
               controls={false}
-              className="w-full"
+              className="w-full tabular-nums"
               onChange={(value) =>
                 onChange(index, {
                   amount: typeof value === 'number' ? value : 0,
@@ -332,16 +386,16 @@ export function ModuleExpenseItemsTable({
             <span className="flex items-center justify-center gap-1">
               {/* 拖动排序的非拖动替代(WCAG 2.2 SC 2.5.7): 点击即可上移/下移, 不用拖 */}
               <RowDragSortMoveButtons rowId={rowKeys[index]} />
-              <button
-                type="button"
-                className="text-red-500 hover:text-red-700"
+              <Button
+                type="text"
+                danger
+                size="small"
+                icon={<DeleteOutlined />}
                 onClick={() => onDelete(index)}
                 aria-label={t('modules.expense.deleteRowAriaLabel', {
                   index: index + 1,
                 })}
-              >
-                🗑
-              </button>
+              />
             </span>
           </RowDragSortItem>
         ))}
@@ -362,7 +416,7 @@ export function ExpenseItemsSummaryBar({
     <Typography.Text className="editor-items-summary-inline">
       {t('modules.expense.rowCount', { count })} ·{' '}
       {t('modules.expense.totalAmount')}：
-      <Typography.Text strong>
+      <Typography.Text strong className="tabular-nums">
         {formatAmount(totalExpenseAmount ?? 0)}
       </Typography.Text>
     </Typography.Text>

@@ -200,7 +200,7 @@ describe('详情弹窗字段网格（antd Descriptions）', () => {
  *       纯渲染层的问题，配置类断言（`master-detail-layout.spec.ts`）抓不到。</li>
  * </ul>
  */
-describe('方案 B：无明细列时关闭入口落在卡片顶栏', () => {
+describe('方案 B：顶栏统一提供返回/关闭入口并隐藏无回调打印按钮', () => {
   let host: HTMLDivElement
   let tree: Root
 
@@ -218,7 +218,14 @@ describe('方案 B：无明细列时关闭入口落在卡片顶栏', () => {
     host.remove()
   })
 
-  const renderPlanB = (overrides: Partial<ModulePageConfig>) => {
+  const renderPlanB = (
+    overrides: Partial<ModulePageConfig>,
+    props?: {
+      onClose?: () => void
+      canPrint?: boolean
+      onPrint?: () => void
+    },
+  ) => {
     const config: ModulePageConfig = {
       ...buildConfig(),
       detailLayout: 'inline',
@@ -232,18 +239,27 @@ describe('方案 B：无明细列时关闭入口落在卡片顶栏', () => {
           record,
           loading: false,
           error: null,
-          onClose: () => {},
+          onClose: props?.onClose ?? (() => {}),
           onRetry: () => {},
+          canPrint: props?.canPrint,
+          onPrint: props?.onPrint,
         }),
       )
     })
   }
 
-  it('没有明细列：卡片顶栏渲染关闭 ×，且底部不再多出一个「关闭」按钮', () => {
-    renderPlanB({})
+  it('没有明细列：卡片顶栏渲染返回 ← 与关闭 ×，且底部不再多出一个「关闭」按钮', () => {
+    const onClose = vi.fn()
+    renderPlanB({}, { onClose })
     expect(host.querySelector('.module-detail-surface--plan-b')).not.toBeNull()
     expect(host.querySelector('.module-detail-header')).not.toBeNull()
-    const close = host.querySelector('.module-detail-header__close')
+    const back = host.querySelector<HTMLButtonElement>(
+      '.module-detail-header__back',
+    )
+    const close = host.querySelector<HTMLButtonElement>(
+      '.module-detail-header__close',
+    )
+    expect(back).not.toBeNull()
     expect(close).not.toBeNull()
     expect(close?.getAttribute('aria-label')).toBeTruthy()
     expect(
@@ -252,22 +268,52 @@ describe('方案 B：无明细列时关闭入口落在卡片顶栏', () => {
       ),
     ).toBeNull()
     expect(host.querySelector('.module-detail-actions')).toBeNull()
+    act(() => back?.click())
+    act(() => close?.click())
+    expect(onClose).toHaveBeenCalledTimes(2)
   })
 
-  it('有明细列：关闭留在明细面板标题行，顶栏不出 ×（避免两个关闭入口）', () => {
+  it('有明细列：卡片顶栏同样渲染返回 ← 与关闭 ×，明细面板不再重复放关闭按钮', () => {
     /*
      * 必须覆盖 `detailItemColumns` 而不是 `itemColumns`：`buildModuleDetailBodyModel` 的
      * 取值是 `config.detailItemColumns || config.itemColumns || []`，而空数组是 truthy ——
-     * `buildConfig()` 里的 `detailItemColumns: []` 会先胜出，只覆盖 `itemColumns` 会得到「零列」，
-     * 于是 still 走「无明细列」分支，用例失去意义。
+     * `buildConfig()` 里的 `detailItemColumns: []` 会先胜出，只覆盖 `itemColumns` 会得到「零列」。
      */
-    renderPlanB({
-      detailItemColumns: [
-        { title: '物料', dataIndex: 'material', width: 120 },
-      ] as ModulePageConfig['detailItemColumns'],
-    })
+    const onClose = vi.fn()
+    renderPlanB(
+      {
+        detailItemColumns: [
+          { title: '物料', dataIndex: 'material', width: 120 },
+        ] as ModulePageConfig['detailItemColumns'],
+      },
+      { onClose },
+    )
     expect(host.querySelector('.module-detail-header')).not.toBeNull()
-    expect(host.querySelector('.module-detail-header__close')).toBeNull()
+    const back = host.querySelector<HTMLButtonElement>(
+      '.module-detail-header__back',
+    )
+    const close = host.querySelector<HTMLButtonElement>(
+      '.module-detail-header__close',
+    )
+    expect(back).not.toBeNull()
+    expect(close).not.toBeNull()
+    expect(host.querySelector('.module-detail-actions')).toBeNull()
+    act(() => close?.click())
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('canPrint=true 但未传 onPrint 时不渲染死按钮；传入 onPrint 时可正常触发打印', () => {
+    renderPlanB({}, { canPrint: true })
+    expect(host.querySelector('.module-detail-actions')).toBeNull()
+
+    const onPrint = vi.fn()
+    renderPlanB({}, { canPrint: true, onPrint })
+    const printBtn = Array.from(host.querySelectorAll('button')).find((btn) =>
+      btn.textContent?.includes('打印'),
+    )
+    expect(printBtn).toBeDefined()
+    act(() => printBtn?.click())
+    expect(onPrint).toHaveBeenCalledTimes(1)
   })
 
   it('renderDetailExtras 的附加区块挂载在顶栏与字段网格之后', () => {

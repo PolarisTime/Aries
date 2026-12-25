@@ -1,6 +1,6 @@
 import type { FormInstance } from 'antd'
 import { Button, Col, Form, Input, InputNumber, Row, Select, Space } from 'antd'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   type QuoteRegionInput,
@@ -8,6 +8,7 @@ import {
   quoteRegionInputSchema,
 } from '@/api/master/quote-regions'
 import { AccessibleFormItem } from '@/components/AccessibleFormItem'
+import { useOverlayUnsavedGuard } from '@/hooks/useOverlayUnsavedGuard'
 import type { EntityId } from '@/types/entity-id'
 import { WorkspaceOverlay } from '@/views/modules/components/WorkspaceOverlay'
 import {
@@ -55,11 +56,24 @@ export function QuoteRegionEditorDialog({
   const { t } = useTranslation()
 
   const editingId: EntityId | null = editing ? editing.id : null
+  const sessionKey = open ? (editingId ?? 'create') : ''
+  const [dirtySessionKey, setDirtySessionKey] = useState('')
+  const dirty = open && dirtySessionKey === sessionKey
   const statusOptions = useMemo(() => buildQuoteRegionStatusOptions(t), [t])
   const rules = useMemo(
     () => buildQuoteRegionFormRules({ t, records, editingId }),
     [editingId, records, t],
   )
+
+  const { sentinelId, handleRequestClose } = useOverlayUnsavedGuard({
+    open,
+    dirty,
+    saving,
+    moduleKey: 'quote-region',
+    mode: editing ? 'edit' : 'create',
+    recordId: editingId ?? undefined,
+    onClose,
+  })
 
   const handleSubmit = async () => {
     let values: QuoteRegionFormValues
@@ -88,10 +102,10 @@ export function QuoteRegionEditorDialog({
       title={
         editing ? t('quoteRegion.editTitle') : t('quoteRegion.createTitle')
       }
-      onClose={onClose}
+      onClose={handleRequestClose}
       footer={
         <Space>
-          <Button disabled={saving} onClick={onClose}>
+          <Button disabled={saving} onClick={handleRequestClose}>
             {t('common.cancel')}
           </Button>
           <Button
@@ -106,6 +120,7 @@ export function QuoteRegionEditorDialog({
         </Space>
       }
     >
+      {open ? <span id={sentinelId} hidden aria-hidden="true" /> : null}
       <Form<QuoteRegionFormValues>
         // 切换新增/编辑目标时重建表单，避免上一份录入残留。
         key={editingId ?? 'create'}
@@ -113,6 +128,7 @@ export function QuoteRegionEditorDialog({
         form={form}
         layout="vertical"
         disabled={saving}
+        onValuesChange={() => setDirtySessionKey(sessionKey)}
         initialValues={
           editing
             ? toQuoteRegionFormValues(editing)

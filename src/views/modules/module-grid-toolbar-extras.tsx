@@ -3,6 +3,7 @@
  * 模块专属入口收敛到这里，消费方只查表渲染，不再书写 `moduleKey === 'xxx'` 比较。
  */
 import { canPushDownPurchaseReturnFromInbound } from '@/config/business-pages/operations/purchase-return-rules'
+import { isPurchaseReturnModuleEnabled } from '@/config/page-registry-operations'
 import type { ModuleKey } from '@/module-system/core/module-key'
 import { isModuleKey } from '@/module-system/core/module-key'
 import type { ModuleRecord } from '@/types/module-page'
@@ -73,7 +74,8 @@ const MODULE_GRID_TOOLBAR_EXTRAS = {
          * 下推采购退货只在「勾选一条已审核/入库完成的入库单」时出现：
          * 一张采购退货单只能来自一张入库单，多选没有语义。
          */}
-        {canPushDownPurchaseReturnFromInbound(singleRow) ? (
+        {isPurchaseReturnModuleEnabled() &&
+        canPushDownPurchaseReturnFromInbound(singleRow) ? (
           <PurchaseReturnSourceImportAction
             refreshModuleQueries={refreshModuleQueries}
             pushDownInboundId={asString(singleRow?.id)}

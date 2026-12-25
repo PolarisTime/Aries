@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { listPermissions } from '@/api/system/permissions'
 import { getRole } from '@/api/system/roles'
 import { QUERY_KEYS } from '@/constants/query-keys'
+import { useOverlayUnsavedGuard } from '@/hooks/useOverlayUnsavedGuard'
 import type { RoleFormValues, RoleResponse } from '@/shared/schemas'
 import {
   focusFirstInvalidField,
@@ -82,6 +83,22 @@ export function RoleEditorOverlay({
   const cloning = Boolean(cloneFrom)
   const builtin = !cloning && Boolean(role?.builtin)
   const sourceId = resolveRoleEditorSourceId(role, cloneFrom)
+  const sessionKey = open
+    ? `${cloning ? 'clone' : 'edit'}:${sourceId || 'new'}`
+    : ''
+  const [dirtySessionKey, setDirtySessionKey] = useState('')
+  const formDirty = open && dirtySessionKey === sessionKey
+
+  const dirty = formDirty || editedPermissions !== null
+  const { sentinelId, handleRequestClose } = useOverlayUnsavedGuard({
+    open,
+    dirty,
+    saving,
+    moduleKey: 'role',
+    mode: role && !cloning ? 'edit' : 'create',
+    recordId: role?.id,
+    onClose,
+  })
   const initialValues = buildRoleEditorInitialValues({
     cloning,
     role,
@@ -143,7 +160,7 @@ export function RoleEditorOverlay({
     <WorkspaceOverlay
       open={open}
       title={title}
-      onClose={onClose}
+      onClose={handleRequestClose}
       footer={
         <ModalFooterActions
           saving={saving}
@@ -151,10 +168,11 @@ export function RoleEditorOverlay({
           onSubmit={() => {
             void submit()
           }}
-          onClose={onClose}
+          onClose={handleRequestClose}
         />
       }
     >
+      {open ? <span id={sentinelId} hidden aria-hidden="true" /> : null}
       <div className="module-detail-surface module-detail-surface--plan-b role-overlay-surface">
         {/*
           ── 卡片 1：顶栏身份卡（**常驻**，不随权限加载状态切换）──────────
@@ -163,7 +181,7 @@ export function RoleEditorOverlay({
         */}
         <div className="module-detail-card role-overlay-header-card">
           <ModuleDetailHeaderView
-            onBack={onClose}
+            onBack={handleRequestClose}
             title={title}
             primaryNo={identityCode || undefined}
             /*
@@ -184,7 +202,7 @@ export function RoleEditorOverlay({
             }
             meta={identityDescription || null}
             /* 方案 B 隐藏了外层标题栏，这颗 × 是唯一可见的关闭入口，不能省。 */
-            onClose={onClose}
+            onClose={handleRequestClose}
           />
         </div>
 
@@ -204,7 +222,12 @@ export function RoleEditorOverlay({
             表单始终挂载（不再有 `forceRender` 与跨页签切换的顾虑）：
             `validateFields` 在任何时刻都能拿到值，保存不会被页签状态影响。
           */}
-          <Form form={form} layout="vertical" initialValues={initialValues}>
+          <Form
+            form={form}
+            layout="vertical"
+            initialValues={initialValues}
+            onValuesChange={() => setDirtySessionKey(sessionKey)}
+          >
             <div className="role-basic-form-grid">
               <Form.Item
                 name="code"

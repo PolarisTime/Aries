@@ -144,7 +144,8 @@ function buildAntdColumns({
         key: columnId,
         fixed: columnDef.meta?.fixed,
         width: columnDef.meta?.width,
-        align: 'center',
+        align: columnDef.meta?.align ?? 'left',
+        className: columnDef.meta?.tabularNums ? 'tabular-nums' : undefined,
         /* 弹性权重透传给富余分配；未声明时该列宽度严格不变 */
         flex: columnDef.meta?.flex,
         /* 短值列（金额/重量/数量/日期/状态）不省略，见 utils/table-column-ellipsis */

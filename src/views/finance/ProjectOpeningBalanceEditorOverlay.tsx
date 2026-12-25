@@ -20,6 +20,7 @@ import {
   updateProjectOpeningBalance,
 } from '@/api/finance/project-opening-balances'
 import type { ProjectOption } from '@/api/master/project-options'
+import { useOverlayUnsavedGuard } from '@/hooks/useOverlayUnsavedGuard'
 import { useSmartSelect } from '@/hooks/useSmartSelect'
 import { message } from '@/utils/antd-app'
 import { DATE_PICKER_FORMATS } from '@/utils/formatters'
@@ -55,7 +56,22 @@ export function ProjectOpeningBalanceEditorOverlay({
 }: Props) {
   const { t } = useTranslation()
   const [saving, setSaving] = useState(false)
+  const recordId = editingRecord?.id
+  const sessionKey = open ? (recordId ?? 'create') : ''
+  const [dirtySessionKey, setDirtySessionKey] = useState('')
+  const dirty = open && dirtySessionKey === sessionKey
   const watchedProjectId = Form.useWatch('projectId', form)
+
+  const { sentinelId, handleRequestClose, closeImmediately } =
+    useOverlayUnsavedGuard({
+      open,
+      dirty,
+      saving,
+      moduleKey: 'project-opening-balance',
+      mode: editingRecord ? 'edit' : 'create',
+      recordId,
+      onClose,
+    })
 
   const selectedProject = useMemo(
     () => projectOptions.find((option) => option.id === watchedProjectId),
@@ -106,7 +122,8 @@ export function ProjectOpeningBalanceEditorOverlay({
           ? t('openingBalance.saveAndConfirmSuccess')
           : t('modules.saveResult.success'),
       )
-      onClose()
+      setDirtySessionKey('')
+      closeImmediately()
       await onSaved()
     } catch (error) {
       if (isOpeningBalanceVersionConflict(error)) {
@@ -129,10 +146,10 @@ export function ProjectOpeningBalanceEditorOverlay({
           ? t('openingBalance.editTitle')
           : t('openingBalance.createTitle')
       }
-      onClose={onClose}
+      onClose={handleRequestClose}
       footer={
         <Space>
-          <Button onClick={onClose} disabled={saving}>
+          <Button onClick={handleRequestClose} disabled={saving}>
             {t('common.cancel')}
           </Button>
           <Button loading={saving} onClick={() => void handleSave(false)}>
@@ -150,11 +167,13 @@ export function ProjectOpeningBalanceEditorOverlay({
         </Space>
       }
     >
+      {open ? <span id={sentinelId} hidden aria-hidden="true" /> : null}
       <Form
         form={form}
         layout="vertical"
         className="master-form"
         disabled={saving}
+        onValuesChange={() => setDirtySessionKey(sessionKey)}
       >
         <Row gutter={[16, 8]}>
           <Col span={12}>

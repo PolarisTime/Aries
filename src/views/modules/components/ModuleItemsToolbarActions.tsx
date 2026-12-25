@@ -102,8 +102,7 @@ export function ModuleItemsToolbarActions({
     <>
       {capabilities.addManualItems && (
         <Button
-          type="primary"
-          className="overlay-action-button"
+          type="dashed"
           icon={<PlusOutlined />}
           disabled={saving}
           onClick={onAddItem}
@@ -113,7 +112,6 @@ export function ModuleItemsToolbarActions({
       )}
       {parentImportVisible && (
         <Button
-          className="overlay-action-button"
           icon={<ImportOutlined />}
           loading={parentImporting}
           disabled={saving || !capabilities.importParentItems}
@@ -137,18 +135,13 @@ export function ModuleItemsToolbarActions({
             }}
             trigger={['click']}
           >
-            <Button
-              className="overlay-action-button"
-              icon={<SortAscendingOutlined />}
-              disabled={saving}
-            >
+            <Button icon={<SortAscendingOutlined />} disabled={saving}>
               {t('modules.itemsSection.autoSortItems')}
               <DownOutlined />
             </Button>
           </Dropdown>
         ) : (
           <Button
-            className="overlay-action-button"
             icon={<SortAscendingOutlined />}
             disabled={saving}
             onClick={() => onAutoSortItems()}
@@ -169,7 +162,6 @@ export function ModuleItemsToolbarActions({
       {selectedItemCount > 0 && (
         <Button
           danger
-          className="overlay-action-button"
           icon={<DeleteOutlined />}
           disabled={saving}
           onClick={onRemoveSelectedItems}

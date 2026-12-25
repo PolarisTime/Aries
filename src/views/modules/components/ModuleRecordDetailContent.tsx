@@ -47,6 +47,7 @@ interface Props {
   error: unknown
   loading: boolean
   onClose: () => void
+  onPrint?: () => void
   onRetry: () => void
   record: ModuleRecord | null
   canPrint?: boolean
@@ -145,6 +146,7 @@ export function ModuleRecordDetailContent({
   error,
   loading,
   onClose,
+  onPrint,
   onRetry,
   record,
   canPrint = false,
@@ -214,25 +216,23 @@ export function ModuleRecordDetailContent({
     detailMetricsSlot !== undefined ||
     config.renderDetailExtras !== undefined
 
+  const canTriggerPrint = Boolean(canPrint && onPrint)
+  const printButton = canTriggerPrint ? (
+    <Button icon={resolveModuleActionIcon('打印')} onClick={onPrint}>
+      {t('modules.detail.print')}
+    </Button>
+  ) : null
   const detailActions = (
     <div className="module-detail-actions">
-      <Button
-        className="overlay-action-button"
-        icon={resolveModuleActionIcon('关闭')}
-        onClick={onClose}
-      >
+      <Button icon={resolveModuleActionIcon('关闭')} onClick={onClose}>
         {t('modules.detail.close')}
       </Button>
-      {canPrint ? (
-        <Button
-          className="overlay-action-button"
-          icon={resolveModuleActionIcon('打印')}
-        >
-          {t('modules.detail.print')}
-        </Button>
-      ) : null}
+      {printButton}
     </div>
   )
+  const planBPrintActions = printButton ? (
+    <div className="module-detail-actions">{printButton}</div>
+  ) : undefined
 
   /*
    * 明细卡内容（**不含卡片外壳**，外壳由公共层 ModuleDetailBody 包）：
@@ -266,12 +266,11 @@ export function ModuleRecordDetailContent({
       // 表尾已有 Table.Summary 合计行时，标题行的内联合计必须关掉（同一个口径不能两个出口）。
       showSummary={summary === undefined}
       /*
-       * 「关闭 / 打印」按钮行：方案 B 里关闭已经上移到卡片顶栏（返回箭头 + ×），
-       * 明细面板再放一个就是同一动作的第二个入口。缺省布局仍保留在这里
-       * （它的 DOM 位置与改造前一致）。
+       * 「关闭 / 打印」按钮行：方案 B 里关闭已统一收口到卡片顶栏（左上返回箭头 + 右上 ×），
+       * 明细面板不再重复渲染关闭按钮；仅在真正接入打印回调时渲染打印按钮。
+       * 缺省布局（未启用方案 B）保留既有按钮落点。
        */
-      // 关闭 / 打印按钮固定在明细列表标题行（与改造前一致，也是整个详情面唯一的关闭入口）
-      actions={detailActions}
+      actions={isPlanB ? planBPrintActions : detailActions}
     >
       <ModuleItemGroupsView
         groups={detailItemGroups}
@@ -304,19 +303,14 @@ export function ModuleRecordDetailContent({
         info={
           <>
             {/*
-              顶栏只承载「这是哪张单」：标题 / 单号 / 状态 / 关联项目 + 业务按钮组。
-
-              关闭入口的落点**取决于有没有明细卡**：
-              - 有明细列（11 个交易单据）：关闭放在明细列表标题行（与改造前同一个位置），
-                顶栏不传 `onClose`，避免同一动作出现三个入口；
-              - 没有明细列（7 个主数据模块）：明细面板根本不渲染，关闭只能落在卡片顶栏的 ×
-                上。这里必须传 `onClose` —— 否则用户只剩 Esc 一条退场路径，页面上看不到任何
-                关闭按钮（`module-detail.css` 会隐藏外层覆盖层标题栏，外层 × 也不可见）。
+              顶栏统一承载「这是哪张单 + 退场入口」：所有方案 B 详情弹层（无论有无明细卡）
+              均在左上角提供返回箭头、右上角提供 ×，无需滚到明细表处找关闭按钮。
             */}
             <ModuleDetailHeader
               config={config}
               record={record}
-              onClose={hasItemColumns ? undefined : onClose}
+              onBack={onClose}
+              onClose={onClose}
             />
             {/*
               指标卡：由页面通过 detailMetricsSlot 提供（销售订单是项目销售汇总的四张卡）。
@@ -344,15 +338,8 @@ export function ModuleRecordDetailContent({
               必须放在顶栏与主信息网格下方，避免可见附加区块压在身份卡顶栏之前。
             */}
             {extras}
-            {/*
-              「打印」是无明细列时唯一还需要落在底部的动作。方案 B 分支此前只把
-              `detailActions` 交给明细面板，于是这类模块切到方案 B 后按钮会**静默消失**。
-
-              `detailActions` 里同时含「关闭」，而关闭已经上移到顶栏 ×（见上面 `onClose`），
-              因此这里只在**真的能打印**时才渲染底部动作区 —— 否则会出现「顶栏 × + 底部关闭」
-              两个关闭入口。`canPrint` 目前全仓传 `false`，这段是给后续接入打印预留的。
-            */}
-            {hasItemColumns || !canPrint ? null : detailActions}
+            {/* 无明细列且真正接入了打印回调时渲染底部打印入口；关闭由顶栏统一承担。 */}
+            {hasItemColumns ? null : (planBPrintActions ?? null)}
           </>
         }
         items={itemsContent}

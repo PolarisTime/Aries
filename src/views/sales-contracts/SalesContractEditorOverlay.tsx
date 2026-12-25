@@ -20,6 +20,7 @@ import {
   createSalesContract,
   updateSalesContract,
 } from '@/api/sales/sales-contracts'
+import { useOverlayUnsavedGuard } from '@/hooks/useOverlayUnsavedGuard'
 import { useSmartSelect } from '@/hooks/useSmartSelect'
 import { message } from '@/utils/antd-app'
 import { DATE_PICKER_FORMATS } from '@/utils/formatters'
@@ -58,6 +59,22 @@ export function SalesContractEditorOverlay({
 }: SalesContractEditorOverlayProps) {
   const { t } = useTranslation()
   const [saving, setSaving] = useState(false)
+  const recordId = editorBaseRecord?.id
+  const sessionKey = open ? (recordId ?? 'create') : ''
+  const [dirtySessionKey, setDirtySessionKey] = useState('')
+  const dirty = open && dirtySessionKey === sessionKey
+
+  const { sentinelId, handleRequestClose, closeImmediately } =
+    useOverlayUnsavedGuard({
+      open,
+      dirty,
+      saving,
+      moduleKey: 'sales-contract',
+      mode: editorBaseRecord ? 'edit' : 'create',
+      recordId,
+      onClose,
+    })
+
   const customerSelectOptions = useMemo(
     () =>
       customerOptions.map((option) => ({
@@ -118,7 +135,8 @@ export function SalesContractEditorOverlay({
         await createSalesContract(payload)
       }
       message.success(t('modules.saveResult.success'))
-      onClose()
+      setDirtySessionKey('')
+      closeImmediately()
       await onSaved()
     } catch (error) {
       if (isSalesContractVersionConflict(error)) {
@@ -143,13 +161,17 @@ export function SalesContractEditorOverlay({
           : t('modules.editor.create'),
         title: t('modules.pages.salesContract.title'),
       })}
-      onClose={onClose}
+      onClose={handleRequestClose}
     >
+      {open ? <span id={sentinelId} hidden aria-hidden="true" /> : null}
       <Form
         form={form}
         layout="vertical"
         disabled={saving}
-        onValuesChange={(changedValues) => syncEditorForm(changedValues)}
+        onValuesChange={(changedValues) => {
+          setDirtySessionKey(sessionKey)
+          syncEditorForm(changedValues)
+        }}
       >
         <Row gutter={[12, 12]}>
           <Col span={8}>
@@ -335,7 +357,9 @@ export function SalesContractEditorOverlay({
       </Form>
       <div className="workspace-overlay-footer">
         <Space>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button disabled={saving} onClick={handleRequestClose}>
+            {t('common.cancel')}
+          </Button>
           <Button
             type="primary"
             loading={saving}

@@ -4,6 +4,7 @@ import {
   Alert,
   Button,
   Flex,
+  Form,
   Input,
   InputNumber,
   Select,
@@ -20,6 +21,7 @@ import {
   type ProjectPriceRulePayload,
   saveProjectPriceRules,
 } from '@/api/master/project-price-rules'
+import { useOptionalEditorSession } from '@/layouts/editor-session/EditorSessionGuard'
 import type { EntityId } from '@/types/entity-id'
 import { message } from '@/utils/antd-app'
 import { netPriceCheckQueryKeys } from '@/views/modules/net-price-check-cache'
@@ -120,6 +122,8 @@ interface Props {
 export function ProjectPriceRulesField({ projectId, disabled, label }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const editorSession = useOptionalEditorSession()
+  const parentForm = Form.useFormInstance()
   const normalizedProjectId =
     typeof projectId === 'string' || typeof projectId === 'number'
       ? String(projectId).trim()
@@ -130,6 +134,7 @@ export function ProjectPriceRulesField({ projectId, disabled, label }: Props) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const newRowSeed = useRef(0)
+  const wasDirtyRef = useRef(false)
 
   useEffect(() => {
     if (!normalizedProjectId) {
@@ -161,9 +166,40 @@ export function ProjectPriceRulesField({ projectId, disabled, label }: Props) {
 
   const payload = useMemo(() => toPayloadRules(rules), [rules])
   const dirty = useMemo(
-    () => JSON.stringify(payload) !== savedSnapshot,
-    [payload, savedSnapshot],
+    () =>
+      Boolean(normalizedProjectId) &&
+      savedSnapshot !== '' &&
+      JSON.stringify(payload) !== savedSnapshot,
+    [normalizedProjectId, payload, savedSnapshot],
   )
+
+  // 将子编辑器脏状态同步给父级 EditorSession（无容器时退化到 beforeunload），
+  // 防止用户未点「保存价格规定」直接关闭项目编辑器或切走页面时静默丢弃修改。
+  useEffect(() => {
+    if (dirty) {
+      wasDirtyRef.current = true
+      editorSession?.setSessionStatus('dirty')
+      return
+    }
+    if (wasDirtyRef.current) {
+      wasDirtyRef.current = false
+      if (!parentForm?.isFieldsTouched()) {
+        editorSession?.setSessionStatus('clean')
+      }
+    }
+  }, [dirty, editorSession, parentForm])
+
+  useEffect(() => {
+    if (!dirty || editorSession) return
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload)
+    }
+  }, [dirty, editorSession])
 
   const patchRule = useCallback(
     (key: string, patch: Partial<Omit<DraftRule, 'key'>>) => {

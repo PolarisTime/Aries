@@ -29,12 +29,12 @@ export interface ContextMenuSettings {
 /**
  * 单据编辑器里「取消 / 保存 / 保存并审核」这三个右对齐按钮的位置。
  *
- * <p>`top` = 明细列表工具栏右侧（当前默认）；`bottom` = 弹层右下角 footer 槽常驻。
- * 长表单滚动时 footer 始终可见，所以两种习惯各有拥趸，做成个人设置而不是全局改版。</p>
+ * <p>`bottom`（默认）= 弹层右下角 footer 槽常驻，长表单滚动或切换页签时始终可见；
+ * `top` = 明细列表工具栏右侧或表单顶栏（供习惯顶部按钮的用户显式切换）。</p>
  */
 export type EditorActionPlacement = 'top' | 'bottom'
 
-export const DEFAULT_EDITOR_ACTION_PLACEMENT: EditorActionPlacement = 'top'
+export const DEFAULT_EDITOR_ACTION_PLACEMENT: EditorActionPlacement = 'bottom'
 
 export const DEFAULT_SELECT_RECENT_ENABLED = true
 
@@ -42,7 +42,7 @@ export interface PersonalSettings {
   fontSize?: number
   layoutMode?: LayoutMode
   themeMode?: ThemeMode
-  /** 单据动作按钮的位置；缺省 `top`。 */
+  /** 单据动作按钮的位置；缺省 `bottom`。 */
   editorActionPlacement?: EditorActionPlacement
   /** 下拉选择是否启用「最近常用」智能排序；缺省 `true`（开启）。 */
   selectRecentEnabled?: boolean

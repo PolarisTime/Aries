@@ -7,6 +7,7 @@ import { getRole } from '@/api/system/roles'
 import { StatusTag } from '@/components/StatusTag'
 import { QUERY_KEYS } from '@/constants/query-keys'
 import { STATUS } from '@/constants/status-constants'
+import { useOverlayUnsavedGuard } from '@/hooks/useOverlayUnsavedGuard'
 import type { RoleResponse } from '@/shared/schemas'
 import { ModuleDetailHeaderView } from '@/views/modules/components/ModuleDetailHeaderView'
 import { WorkspaceOverlay } from '@/views/modules/components/WorkspaceOverlay'
@@ -18,6 +19,20 @@ import {
 } from '@/views/system/role-permission-utils'
 import { RoleTemplateBar } from '@/views/system/role-template-bar'
 import '@/styles/module-detail.css'
+
+function hasPermissionChanges(
+  edited: readonly string[] | null,
+  baseline: readonly string[] | undefined,
+): boolean {
+  if (edited === null) return false
+  const prev = new Set(baseline ?? [])
+  const next = new Set(edited)
+  if (prev.size !== next.size) return true
+  for (const code of next) {
+    if (!prev.has(code)) return true
+  }
+  return false
+}
 
 interface Props {
   role: RoleResponse | null
@@ -50,6 +65,7 @@ export function RolePermissionOverlay({
 }: Props) {
   const { t } = useTranslation()
   const roleId = role?.id ?? ''
+  const open = Boolean(role)
   /** 用户改动后的完整选择；null 表示还没动过，沿用来源角色的权限。 */
   const [edited, setEdited] = useState<string[] | null>(null)
 
@@ -67,6 +83,16 @@ export function RolePermissionOverlay({
   const wildcard = hasWildcardPermission(roleQuery.data?.permissions ?? [])
 
   const effectiveSelected = edited ?? roleQuery.data?.permissions ?? []
+  const dirty = hasPermissionChanges(edited, roleQuery.data?.permissions)
+  const { sentinelId, handleRequestClose } = useOverlayUnsavedGuard({
+    open,
+    dirty,
+    saving,
+    moduleKey: 'role-permission',
+    mode: 'edit',
+    recordId: roleId || undefined,
+    onClose,
+  })
   /*
    * 角色权限没加载出来就不许保存：本页保存是**整份覆盖**，把「没加载出来」
    * 当成「用户清空了」会直接清空该角色的授权。加载失败也不放行，宁愿让用户重开。
@@ -93,23 +119,24 @@ export function RolePermissionOverlay({
 
   return (
     <WorkspaceOverlay
-      open={Boolean(role)}
+      open={open}
       title={t('system.role.permissionMatrixTitle', { name: role?.name ?? '' })}
-      onClose={onClose}
+      onClose={handleRequestClose}
       footer={
         <ModalFooterActions
           saving={saving}
           submitDisabled={!ready || wildcard}
           onSubmit={handleSave}
-          onClose={onClose}
+          onClose={handleRequestClose}
         />
       }
     >
+      {open ? <span id={sentinelId} hidden aria-hidden="true" /> : null}
       <div className="module-detail-surface module-detail-surface--plan-b role-overlay-surface">
         {/* ── 顶栏目标角色卡：名称 / 编码 / 内置 / 状态 / 描述 ──────────── */}
         <div className="module-detail-card role-overlay-header-card">
           <ModuleDetailHeaderView
-            onBack={onClose}
+            onBack={handleRequestClose}
             /*
              * 卡片顶栏是**可见**标题（外层 `.workspace-overlay-header` 被方案 B 隐藏）。
              * 原来这里只放角色名，看不出「正在做什么」；改用 `permissionMatrixTitle`
@@ -137,7 +164,7 @@ export function RolePermissionOverlay({
             }
             meta={role?.description || null}
             /* 方案 B 隐藏了外层标题栏，这颗 × 是唯一可见的关闭入口，不能省。 */
-            onClose={onClose}
+            onClose={handleRequestClose}
           />
         </div>
 

@@ -220,5 +220,7 @@ describe('打印明细区 DndContext 的读屏接线', () => {
     const text = container.textContent ?? ''
     // SummaryBar 的日期行改为「对账期间：起 ~ 止」，不再显示「送货日期：-」。
     expect(text).toContain('对账期间：2026年09月22日 ~ 2026年10月11日')
+    // 不再在 Modal 内部套第二层纵向滚动容器
+    expect(container.querySelector('.print-job-items-scroll')).toBeNull()
   })
 })

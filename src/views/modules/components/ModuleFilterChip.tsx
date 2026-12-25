@@ -1,5 +1,6 @@
-import { DownOutlined } from '@ant-design/icons'
+import { CloseCircleFilled, DownOutlined } from '@ant-design/icons'
 import { Popover, Radio } from 'antd'
+import type { MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ProjectOption } from '@/api/master/project-options'
 import type { SearchParams } from '@/types/api-raw'
@@ -56,7 +57,21 @@ export function ModuleFilterChip({
     (option) => String(option.value) === String(value ?? ''),
   )?.label
   const ariaLabel = `${field.label}: ${active ? (selectedLabel ?? String(value)) : t('modules.filter.all')}`
+  const clearAriaLabel = t('modules.filter.clearField', { label: field.label })
   const closeChip = () => onToggle(false)
+  const handleClear = (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation()
+    onUpdateFilter(field.key, undefined)
+    onApplyFilters(
+      buildNextFilters(
+        submittedFilters,
+        field.key,
+        undefined,
+        field.resetKeysOnChange,
+      ),
+    )
+    closeChip()
+  }
   /*
    * 面板里只放 Radio 组（一层）：下拉筛选已经改为内联 Select，不再走这里 ——
    * 曾经的「chip → Popover → Select」是用户反馈的「套中套」。
@@ -87,33 +102,77 @@ export function ModuleFilterChip({
   )
 
   return (
-    <Popover
-      trigger="click"
-      placement="bottomLeft"
-      arrow={false}
-      open={open}
-      onOpenChange={onToggle}
-      content={popoverContent}
-      classNames={{ root: 'module-filter-chip-popover' }}
+    <div
+      className="module-filter-control"
+      style={{
+        position: 'relative',
+        display: 'inline-flex',
+        alignItems: 'center',
+        minWidth: 0,
+      }}
     >
-      {/*
-        字段名由外壳 `.module-filter-field-label` 渲染（表单式：标签在控件左侧），
-        按钮里只留当前值 + 展开箭头；未选时显示「全部」而不是把字段名再写一遍。
-        aria-label 仍是「字段: 值」，读屏用户不需要靠视觉关联。
-      */}
-      <button
-        type="button"
-        className={`module-filter-chip module-filter-control${active ? ' module-filter-control-active' : ''}`}
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        aria-label={ariaLabel}
+      <Popover
+        trigger="click"
+        placement="bottomLeft"
+        arrow={false}
+        open={open}
+        onOpenChange={onToggle}
+        content={popoverContent}
+        classNames={{ root: 'module-filter-chip-popover' }}
       >
-        <span className="module-filter-chip-value">
-          {active && selectedLabel ? selectedLabel : t('modules.filter.all')}
-        </span>
-        <DownOutlined className="module-filter-chip-caret" />
-      </button>
-    </Popover>
+        {/*
+          字段名由外壳 `.module-filter-field-label` 渲染（表单式：标签在控件左侧），
+          按钮里只留当前值 + 展开箭头；未选时显示「全部」而不是把字段名再写一遍。
+          aria-label 仍是「字段: 值」，读屏用户不需要靠视觉关联。
+        */}
+        <button
+          type="button"
+          className={`module-filter-chip module-filter-control${active ? ' module-filter-control-active' : ''}`}
+          style={{
+            width: '100%',
+            paddingInlineEnd: active ? 28 : undefined,
+          }}
+          aria-expanded={open}
+          aria-haspopup="listbox"
+          aria-label={ariaLabel}
+        >
+          <span className="module-filter-chip-value">
+            {active && selectedLabel ? selectedLabel : t('modules.filter.all')}
+          </span>
+          {active ? null : (
+            <DownOutlined className="module-filter-chip-caret" />
+          )}
+        </button>
+      </Popover>
+      {active ? (
+        <button
+          type="button"
+          className="module-filter-clear-btn"
+          aria-label={clearAriaLabel}
+          title={clearAriaLabel}
+          onClick={handleClear}
+          style={{
+            position: 'absolute',
+            right: 8,
+            top: '50%',
+            transform: 'translateY(-50%)',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: 16,
+            height: 16,
+            padding: 0,
+            border: 0,
+            background: 'transparent',
+            color: 'var(--theme-text-muted)',
+            cursor: 'pointer',
+            fontSize: 12,
+          }}
+        >
+          <CloseCircleFilled aria-hidden />
+        </button>
+      ) : null}
+    </div>
   )
 }
 

@@ -63,6 +63,7 @@ vi.mock('antd', () => {
 })
 
 vi.mock('@ant-design/icons', () => ({
+  CloseCircleFilled: () => createElement('span'),
   DownOutlined: () => createElement('span'),
   SearchOutlined: () => createElement('span'),
   UpOutlined: () => createElement('span'),
@@ -182,7 +183,9 @@ describe('ModuleFilterToolbar', () => {
     expect(onApplyFilters).toHaveBeenLastCalledWith({ pendingOnly: 'true' })
   })
 
-  it('chip 按钮声明标签与当前筛选值的可访问名称', () => {
+  it('chip 按钮声明标签与当前筛选值的可访问名称，并支持一键清除当前筛选', () => {
+    const onUpdateFilter = vi.fn()
+    const onApplyFilters = vi.fn()
     const config = {
       filters: [
         {
@@ -204,8 +207,8 @@ describe('ModuleFilterToolbar', () => {
           config,
           filters: { referencedBy: 'freight-bill' },
           submittedFilters: { referencedBy: 'freight-bill' },
-          onUpdateFilter: vi.fn(),
-          onApplyFilters: vi.fn(),
+          onUpdateFilter,
+          onApplyFilters,
           onReset: vi.fn(),
         }),
       )
@@ -216,18 +219,28 @@ describe('ModuleFilterToolbar', () => {
     )
     expect(chip?.getAttribute('aria-label')).toBe('下游引用: 被物流单引用')
     expect(chip?.getAttribute('aria-haspopup')).toBe('listbox')
+
+    const clearBtn = container.querySelector<HTMLButtonElement>(
+      '.module-filter-clear-btn',
+    )
+    expect(clearBtn).not.toBeNull()
+    expect(clearBtn?.getAttribute('aria-label')).toBe(
+      'modules.filter.clearField',
+    )
+
+    act(() => clearBtn?.click())
+    expect(onUpdateFilter).toHaveBeenCalledWith('referencedBy', undefined)
+    expect(onApplyFilters).toHaveBeenCalledWith({})
   })
 
   /*
-   * 折叠：每行 4 个、默认 2 行（8 个），第 9 个起收进「展开更多」。
-   *
-   * 开发库里的模块都只有 ≤6 个条件，靠真实页面验证不到这条分支，
-   * 所以在这里用 9 个输入条件直接压边界。
+   * 折叠：首行最多 4 列（FILTER_VISIBLE_LIMIT = 4），超出部分收进同排「展开」按钮，
+   * 折叠态自动使用 `.module-filter-grid--four-inline` 防止按钮另起一行占用列表高度。
    */
-  it('超过 8 个条件时折叠到 8 个, 展开后全部渲染', () => {
-    // hideKeywordFilter：默认会额外渲染「关键词」条件，会干扰 8 / 9 的边界计数
+  it('超过 4 列时首行折叠到 4 列并单行放展开按钮, 展开后全部渲染', () => {
+    // hideKeywordFilter：默认会额外渲染「关键词」条件，会干扰 4 / 6 的边界计数
     const config = {
-      filters: Array.from({ length: 9 }, (_, index) => ({
+      filters: Array.from({ length: 6 }, (_, index) => ({
         key: `field${index}`,
         label: `条件${index}`,
         type: 'input',
@@ -249,10 +262,13 @@ describe('ModuleFilterToolbar', () => {
       )
     })
 
-    // 字段现在按行分组渲染（.module-filter-row 里才是 .module-filter-field），
-    // 计数要落在字段本身，不能数行容器的子节点。
     const fields = () => container.querySelectorAll('.module-filter-field')
-    expect(fields().length).toBe(8)
+    expect(fields().length).toBe(4)
+    expect(
+      container
+        .querySelector('.module-filter-grid')
+        ?.className.includes('module-filter-grid--four-inline'),
+    ).toBe(true)
 
     const toggle = Array.from(container.querySelectorAll('button')).find(
       (button) => button.className.includes('module-filter-toggle-button'),
@@ -262,21 +278,44 @@ describe('ModuleFilterToolbar', () => {
 
     act(() => toggle?.click())
 
-    expect(fields().length).toBe(9)
+    expect(fields().length).toBe(6)
     expect(toggle?.getAttribute('aria-expanded')).toBe('true')
     expect(toggle?.textContent).toBe('common.collapse')
+    expect(
+      container
+        .querySelector('.module-filter-grid')
+        ?.className.includes('module-filter-grid--four-inline'),
+    ).toBe(false)
   })
 
-  /* 条件数不超过 8 个（如 6 项、8 项）时不渲染展开按钮，消除禁用灰按钮与尾格空洞 */
-  it('条件数未超限（≤ 8 个）时不渲染展开按钮', () => {
+  it('日期区间默认占 2 列避免截断，首行满 4 列时余下条件收进展开按钮', () => {
     const config = {
-      filters: Array.from({ length: 8 }, (_, index) => ({
-        key: `field${index}`,
-        label: `条件${index}`,
-        type: 'input',
-      })),
+      filters: [
+        { key: 'keyword', label: '单据编号', type: 'input', row: 1 },
+        {
+          key: 'status',
+          label: '状态',
+          type: 'segmented',
+          row: 1,
+          options: [{ label: '草稿', value: 'DRAFT' }],
+        },
+        { key: 'deliveryDate', label: '送货日期', type: 'dateRange', row: 1 },
+        {
+          key: 'customerId',
+          label: '客户',
+          type: 'select',
+          row: 2,
+          options: [],
+        },
+        {
+          key: 'projectId',
+          label: '项目',
+          type: 'select',
+          row: 2,
+          options: [],
+        },
+      ],
       quickFilters: [],
-      hideKeywordFilter: true,
     } as unknown as ModulePageConfig
 
     act(() => {
@@ -285,6 +324,7 @@ describe('ModuleFilterToolbar', () => {
           config,
           filters: {},
           submittedFilters: {},
+          showResetButton: false,
           onUpdateFilter: vi.fn(),
           onApplyFilters: vi.fn(),
           onReset: vi.fn(),
@@ -292,18 +332,24 @@ describe('ModuleFilterToolbar', () => {
       )
     })
 
-    expect(container.querySelector('.module-filter-toggle-button')).toBeNull()
-    expect(container.querySelectorAll('.module-filter-field').length).toBe(8)
-    expect(useMasterOptionsSpy).toHaveBeenCalledWith(
-      expect.anything(),
-      true,
-      undefined,
-      { loadAllProjectsWithoutCustomer: true },
+    // 首行：单据编号(1) + 状态(1) + 送货日期(2) = 4 列
+    expect(container.querySelectorAll('.module-filter-field').length).toBe(3)
+    const rangeField = container.querySelector<HTMLElement>(
+      '.module-filter-field-range',
     )
+    expect(rangeField?.style.gridColumn).toBe('span 2')
+    expect(
+      container.querySelector('.module-filter-toggle-button'),
+    ).not.toBeNull()
+    expect(
+      container
+        .querySelector('.module-filter-grid')
+        ?.className.includes('module-filter-grid--four-inline'),
+    ).toBe(true)
   })
 
-  /* 单行字段（≤4 个条件）不渲染展开按钮：否则会为它额外撑出一行空白 */
-  it('条件只有一行时不渲染展开按钮', () => {
+  /* 单行字段（≤4 列）不渲染展开按钮：否则会为它额外撑出一行空白 */
+  it('条件数未超限（≤ 4 列）时不渲染展开按钮', () => {
     const config = {
       filters: Array.from({ length: 4 }, (_, index) => ({
         key: `field${index}`,
@@ -328,6 +374,13 @@ describe('ModuleFilterToolbar', () => {
     })
 
     expect(container.querySelector('.module-filter-toggle-button')).toBeNull()
+    expect(container.querySelectorAll('.module-filter-field').length).toBe(4)
+    expect(useMasterOptionsSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      true,
+      undefined,
+      { loadAllProjectsWithoutCustomer: true },
+    )
   })
 
   /*

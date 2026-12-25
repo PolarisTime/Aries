@@ -45,6 +45,7 @@ export function PrintJobTemplateOptionsForm({
         mergeEquivalentItems: true,
         printOptions: [],
       }}
+      preserve={false}
     >
       <Flex align="center" gap="middle" wrap="wrap">
         <Typography.Text strong className="whitespace-nowrap">

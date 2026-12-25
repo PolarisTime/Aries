@@ -26,7 +26,16 @@ export function PrintTemplatePreviewModal({ open, template, onClose }: Props) {
             {t('system.printTemplatePreview.billType')}
             {getPrintTemplateBillTypeLabel(template.billType, t)}
           </Typography.Paragraph>
-          <div className="p-16 rounded overflow-auto bg-gray-100 border border-gray-300 max-h-400">
+          <div
+            className="rounded overflow-auto"
+            style={{
+              padding: 'var(--space-md)',
+              background: 'var(--theme-table-header-bg)',
+              border: '1px solid var(--theme-border-subtle)',
+              color: 'var(--theme-text)',
+              maxHeight: 400,
+            }}
+          >
             <pre className="m-0 text-xs whitespace-pre-wrap break-all">
               {template.templateHtml ||
                 t('system.printTemplatePreview.emptyTemplate')}

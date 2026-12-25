@@ -67,8 +67,12 @@ vi.mock('@/hooks/useGridColumns', () => ({
   DETAIL_TOGGLE_COLUMN_ID: 'detail-toggle',
   useGridColumns: () => ({
     columns: [
-      { id: 'no', header: '单号', meta: {} },
-      { id: 'qty', header: '数量', meta: {} },
+      { id: 'no', header: '单号', meta: { align: 'left', tabularNums: true } },
+      {
+        id: 'qty',
+        header: '数量',
+        meta: { align: 'right', tabularNums: true },
+      },
     ],
     // 明细按钮渲染器由 hook 透出, 实际渲染在 BusinessGridTable 的首位身份列里
     renderRowDetailToggle: () => null,
@@ -269,6 +273,13 @@ describe('useBusinessGridTable 列头/行菜单联动', () => {
         (column) => column.className === 'sticky-actions-col',
       ),
     ).toBe(false)
+    const byKey = new Map(
+      table.antdColumns.map((column) => [String(column.key), column]),
+    )
+    expect(byKey.get('no')?.align).toBe('left')
+    expect(byKey.get('no')?.className).toBe('tabular-nums')
+    expect(byKey.get('qty')?.align).toBe('right')
+    expect(byKey.get('qty')?.className).toBe('tabular-nums')
     // 行菜单入口仍在(否则行级动作就彻底没有入口了)
     expect(table.rowContextMenus.size).toBe(2)
     const body = table.components?.body as { row?: unknown } | undefined

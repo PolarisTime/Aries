@@ -1,7 +1,9 @@
 import { Col, Form, Input, Modal, Row, Segmented, Typography } from 'antd'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StatusTag } from '@/components/StatusTag'
 import { STATUS } from '@/constants/status-constants'
+import { useOverlayUnsavedGuard } from '@/hooks/useOverlayUnsavedGuard'
 import type {
   UserAccountResponse,
   UserFormValues,
@@ -71,7 +73,32 @@ export function UserAccountEditorModal({
   const { t } = useTranslation()
   const [form] = Form.useForm<UserFormValues>()
   const editing = Boolean(user)
-  const roles = useUserRoleSelection(open, user?.id ?? '')
+  const userId = user?.id
+  const sessionKey = open ? (userId ?? 'create') : ''
+  const [dirtySessionKey, setDirtySessionKey] = useState('')
+  const dirty = open && dirtySessionKey === sessionKey
+  const roles = useUserRoleSelection(open, userId ?? '')
+
+  const wrappedRoles = useMemo(
+    () => ({
+      ...roles,
+      setRoleIds: (nextRoleIds: string[]) => {
+        setDirtySessionKey(sessionKey)
+        roles.setRoleIds(nextRoleIds)
+      },
+    }),
+    [roles, sessionKey],
+  )
+
+  const { sentinelId, handleRequestClose } = useOverlayUnsavedGuard({
+    open,
+    dirty,
+    saving,
+    moduleKey: 'user-account',
+    mode: editing ? 'edit' : 'create',
+    recordId: userId,
+    onClose,
+  })
 
   const statusOptions = [
     { value: STATUS.NORMAL, label: t('system.userAccount.statusNormal') },
@@ -138,13 +165,14 @@ export function UserAccountEditorModal({
           onSubmit={() => {
             void submit()
           }}
-          onClose={onClose}
+          onClose={handleRequestClose}
         />
       }
-      onCancel={onClose}
+      onCancel={handleRequestClose}
       destroyOnHidden
       mask={{ closable: false }}
     >
+      {open ? <span id={sentinelId} hidden aria-hidden="true" /> : null}
       {/*
        * 编辑态才渲染目标用户身份条：新建态没有「目标账号」可言，
        * 显示一个空头像加占位名只会让人以为已经选中了谁。
@@ -169,6 +197,7 @@ export function UserAccountEditorModal({
           form={form}
           layout="vertical"
           initialValues={user ? userToFormValues(user) : emptyUserFormValues()}
+          onValuesChange={() => setDirtySessionKey(sessionKey)}
         >
           <Row gutter={16}>
             <Col span={12}>
@@ -269,7 +298,7 @@ export function UserAccountEditorModal({
          * 「所属角色」已经是这段的唯一标题，两层同义标题叠在一起只会互相削弱。
          */}
         <UserRoleSelectionSection
-          model={roles}
+          model={wrappedRoles}
           fieldId="user-account-editor-roles"
           disabled={saving}
         />

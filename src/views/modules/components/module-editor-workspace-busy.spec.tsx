@@ -55,12 +55,18 @@ vi.mock('@/hooks/useMasterOptions', () => ({
   resolveMasterOptionRequirements: () => ({}),
 }))
 
+const sessionSpies = vi.hoisted(() => ({
+  beginSession: vi.fn(),
+  endSession: vi.fn(),
+  setSessionStatus: vi.fn(),
+}))
+
 vi.mock('@/layouts/editor-session/EditorSessionGuard', () => ({
   useEditorSession: () => ({
-    beginSession: () => {},
-    endSession: () => {},
+    beginSession: sessionSpies.beginSession,
+    endSession: sessionSpies.endSession,
     requestClose: (onClose: () => void) => onClose(),
-    setSessionStatus: () => {},
+    setSessionStatus: sessionSpies.setSessionStatus,
   }),
 }))
 
@@ -256,17 +262,15 @@ describe('ModuleEditorWorkspace 忙态锁', () => {
   })
 
   /*
-   * 单据级动作的出口按模块分两类（见 resolveEditorShowsOverlayFooter）：
-   * - 采购 / 销售 / 物流 → 明细工具栏的行末槽（弹层 footer 为空）；
-   * - 收付款单 → 仍走弹层 footer，与原状一致。
+   * 单据级动作默认统一走弹层常驻 footer（见 resolveEditorShowsOverlayFooter）：
+   * 导入进行中须同时锁住 footer 保存组、明细工具栏与 Ctrl+S。
    */
-  it('明细工具栏路径（销售订单）：导入中锁住保存组与 Ctrl+S', () => {
+  it('默认常驻 footer 路径（销售订单）：导入中锁住保存组、明细区与 Ctrl+S', () => {
     runtime.parentImporting = true
     renderWorkspace('sales-order')
 
-    // 明细工具栏行末的保存组走同一把锁（保存/保存并审核/取消一起禁用）：
-    // 保存组由明细区渲染，因此断言落在明细区收到的 saving 上
-    expect(runtime.overlayFooterRendered).toBe(false)
+    expect(runtime.overlayFooterRendered).toBe(true)
+    expect(last(runtime.saveGroupSaving)).toBe(true)
     expect(last(runtime.itemsAreaSaving)).toBe(true)
     // 快捷键只在 saving 为真时忽略本次 Ctrl+S
     expect(last(runtime.shortcutSaving)).toBe(true)
@@ -303,5 +307,32 @@ describe('ModuleEditorWorkspace 忙态锁', () => {
     })
     // 必须把 controller 的 Promise 透传上去，否则弹层会立即 onClose
     expect(result).toBeInstanceOf(Promise)
+  })
+
+  it('外部将 open 从 true 置为 false 时移除哨兵并立即结束编辑会话（C20）', () => {
+    sessionSpies.beginSession.mockClear()
+    sessionSpies.endSession.mockClear()
+    renderWorkspace('sales-order')
+    expect(sessionSpies.beginSession).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      root.render(
+        createElement(ModuleEditorWorkspace as never, {
+          open: false,
+          config: { ...config, key: 'sales-order' },
+          record: null,
+          initialParentImportSource: null,
+          moduleKey: 'sales-order',
+          canSave: true,
+          canAudit: true,
+          canCreateAnother: false,
+          onClose: () => {},
+          onSaved: () => {},
+          onCreateAnother: () => {},
+        }),
+      )
+    })
+
+    expect(sessionSpies.endSession).toHaveBeenCalled()
   })
 })

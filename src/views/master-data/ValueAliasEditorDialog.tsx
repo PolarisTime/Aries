@@ -1,6 +1,6 @@
 import type { FormInstance } from 'antd'
 import { Button, Col, Form, Input, Row, Select, Space } from 'antd'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   type ValueAliasInput,
@@ -8,6 +8,7 @@ import {
   valueAliasInputSchema,
 } from '@/api/master/value-aliases'
 import { AccessibleFormItem } from '@/components/AccessibleFormItem'
+import { useOverlayUnsavedGuard } from '@/hooks/useOverlayUnsavedGuard'
 import type { EntityId } from '@/types/entity-id'
 import { WorkspaceOverlay } from '@/views/modules/components/WorkspaceOverlay'
 import {
@@ -55,6 +56,9 @@ export function ValueAliasEditorDialog({
   const { t } = useTranslation()
 
   const editingId: EntityId | null = editing ? editing.id : null
+  const sessionKey = open ? (editingId ?? 'create') : ''
+  const [dirtySessionKey, setDirtySessionKey] = useState('')
+  const dirty = open && dirtySessionKey === sessionKey
   const dimensionOptions = useMemo(
     () => buildValueAliasDimensionOptions(t),
     [t],
@@ -69,6 +73,16 @@ export function ValueAliasEditorDialog({
       }),
     [editingId, form, records, t],
   )
+
+  const { sentinelId, handleRequestClose } = useOverlayUnsavedGuard({
+    open,
+    dirty,
+    saving,
+    moduleKey: 'value-alias',
+    mode: editing ? 'edit' : 'create',
+    recordId: editingId ?? undefined,
+    onClose,
+  })
 
   const handleSubmit = async () => {
     let values: ValueAliasFormValues
@@ -95,10 +109,10 @@ export function ValueAliasEditorDialog({
       open={open}
       className="workspace-overlay-panel--form-dialog"
       title={editing ? t('valueAlias.editTitle') : t('valueAlias.createTitle')}
-      onClose={onClose}
+      onClose={handleRequestClose}
       footer={
         <Space>
-          <Button disabled={saving} onClick={onClose}>
+          <Button disabled={saving} onClick={handleRequestClose}>
             {t('common.cancel')}
           </Button>
           <Button
@@ -113,6 +127,7 @@ export function ValueAliasEditorDialog({
         </Space>
       }
     >
+      {open ? <span id={sentinelId} hidden aria-hidden="true" /> : null}
       <Form<ValueAliasFormValues>
         // 切换新增/编辑目标时重建表单，避免上一份录入残留。
         key={editingId ?? 'create'}
@@ -120,6 +135,7 @@ export function ValueAliasEditorDialog({
         form={form}
         layout="vertical"
         disabled={saving}
+        onValuesChange={() => setDirtySessionKey(sessionKey)}
         initialValues={
           editing
             ? toValueAliasFormValues(editing)

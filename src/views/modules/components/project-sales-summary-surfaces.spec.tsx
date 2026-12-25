@@ -272,20 +272,27 @@ describe('项目数据在两个只读详情面上的新形态（指标条 + 合�
         '.module-detail-header__actions button',
       ),
     )
-    expect(headerButtons).toHaveLength(1)
+    expect(headerButtons).toHaveLength(2)
     expect(headerButtons[0].disabled).toBe(false)
     expect(headerButtons[0].textContent).toContain('单据链')
+    expect(
+      headerButtons[1].classList.contains('module-detail-header__close'),
+    ).toBe(true)
     /*
-     * 关闭入口只有一个：明细列表标题行的「关闭」按钮。
-     * 顶栏不再放返回箭头与 ×（同一动作三个入口会让读屏与键盘用户重复听到关闭）。
+     * 方案 B 详情弹层统一在顶栏提供返回箭头（左上）与 ×（右上），
+     * 明细面板标题行不再重复放关闭按钮。
      */
-    expect(container.querySelector('.module-detail-header__back')).toBeNull()
-    expect(container.querySelector('.module-detail-header__close')).toBeNull()
+    expect(
+      container.querySelector('.module-detail-header__back'),
+    ).not.toBeNull()
+    expect(
+      container.querySelector('.module-detail-header__close'),
+    ).not.toBeNull()
     expect(
       Array.from(container.querySelectorAll('.module-items-panel button')).some(
         (button) => button.textContent?.includes('关闭'),
       ),
-    ).toBe(true)
+    ).toBe(false)
   })
 
   it('项目存在已确认期初往来时保持四张主指标卡并在下方展示期初与累计欠款', async () => {

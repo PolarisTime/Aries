@@ -293,4 +293,52 @@ describe('项目资料 · 价格规定清单编辑', () => {
     expect(document.body.textContent).toContain(i18n.t('priceRule.saveFailed'))
     expect(feedback.success).not.toHaveBeenCalled()
   })
+
+  it('编辑未保存的价格规定会同步标记父级 EditorSession 为 dirty，保存后恢复 clean（C18）', async () => {
+    const { EditorSessionScopeProvider } = await import(
+      '@/layouts/editor-session/EditorSessionGuard'
+    )
+    const { editorSessionStore } = await import(
+      '@/layouts/editor-session/editor-session-store'
+    )
+    editorSessionStore.clearAll()
+    editorSessionStore.beginSession('tab-project', {
+      moduleKey: 'project',
+      mode: 'edit',
+      recordId: '900000000000000009',
+    })
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    await act(async () => {
+      root = createRoot(container as HTMLDivElement)
+      root.render(
+        <QueryClientProvider client={client}>
+          <EditorSessionScopeProvider tabId="tab-project">
+            <ProjectPriceRulesField
+              projectId="900000000000000009"
+              label={i18n.t('priceRule.title')}
+            />
+          </EditorSessionScopeProvider>
+        </QueryClientProvider>,
+      )
+      await flush()
+      await flush()
+    })
+
+    expect(editorSessionStore.getSession('tab-project')?.status).toBe('clean')
+
+    await click(buttonByText(i18n.t('priceRule.addRow')))
+    expect(editorSessionStore.getSession('tab-project')?.status).toBe('dirty')
+
+    await typeInto(nameInputs()[2], '冬季加价')
+    await click(buttonByText(i18n.t('priceRule.save')))
+    await act(async () => {
+      await flush()
+    })
+
+    expect(editorSessionStore.getSession('tab-project')?.status).toBe('clean')
+    editorSessionStore.clearAll()
+  })
 })

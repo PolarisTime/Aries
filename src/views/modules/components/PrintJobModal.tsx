@@ -7,7 +7,7 @@ import {
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { useQuery } from '@tanstack/react-query'
 import { Form, Modal } from 'antd'
-import { useMemo, useReducer } from 'react'
+import { useEffect, useMemo, useReducer, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   listPrintRecordItems,
@@ -84,6 +84,10 @@ export function PrintJobModal({
     printJobModalReducer,
     INITIAL_PRINT_JOB_MODAL_STATE,
   )
+  const [lastOutputSnapshot, setLastOutputSnapshot] = useState<string | null>(
+    null,
+  )
+  const selectionKey = `${moduleKey}:${selectedRowKeys.join(',')}`
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, {
@@ -105,6 +109,7 @@ export function PrintJobModal({
     staleTime: 30 * 1000,
   })
   const printItems = fetchedPrintItems ?? EMPTY_PRINT_ITEMS
+  const templateIdFromForm = Form.useWatch('templateId', form)
   const printOptionsFromForm =
     Form.useWatch('printOptions', form) ?? EMPTY_PRINT_OPTIONS
   const splitPieceCountFromForm = Form.useWatch('splitPieceCount', form)
@@ -133,15 +138,27 @@ export function PrintJobModal({
 
   const primaryRecord = selectedRows[0]
   const projectId = recordProjectId(primaryRecord)
-  const { selectedTemplate, rememberTemplateUsed } = usePrintTemplatePreference(
-    {
+  const { defaultTemplateId, selectedTemplate, rememberTemplateUsed } =
+    usePrintTemplatePreference({
       form,
       moduleKey,
       open,
       projectId,
       templates,
-    },
-  )
+    })
+
+  // 关闭弹窗或切换选中单据时彻底清空表单与排单态，防止 templateId 与选项跨单泄漏。
+  useEffect(() => {
+    if (!open || !selectionKey) {
+      form.resetFields()
+      dispatchPrintJobModal({ type: 'reset' })
+      setLastOutputSnapshot(null)
+      return
+    }
+    form.resetFields()
+    dispatchPrintJobModal({ type: 'reset' })
+    setLastOutputSnapshot(null)
+  }, [form, open, selectionKey])
 
   const itemState = usePrintJobModalItems({
     brandOverrideEnabled,
@@ -159,6 +176,38 @@ export function PrintJobModal({
     splitPrintEnabled,
   })
 
+  const currentConfigSnapshot = JSON.stringify({
+    templateId: selectedTemplate?.id ?? '',
+    printOptions: [...printOptionsFromForm].toSorted(),
+    mergeEquivalentItems: mergeOptionEnabled ? mergeEquivalentItems : true,
+    splitPieceCount: splitPieceCountFromForm ?? null,
+    orderedPrintItemIds: state.orderedPrintItemIds,
+    excludedPrintItemIds: state.excludedPrintItemIds,
+    splitItemIds: state.splitItemIds,
+    brandOverridesByItemId: state.brandOverridesByItemId,
+  })
+
+  const hasBrandOverrides = Object.values(state.brandOverridesByItemId).some(
+    (value) => value.trim().length > 0,
+  )
+  const hasCustomTemplate = Boolean(
+    defaultTemplateId &&
+      templateIdFromForm &&
+      templateIdFromForm !== defaultTemplateId,
+  )
+  const hasCustomPrintConfig =
+    state.orderedPrintItemIds.length > 0 ||
+    state.excludedPrintItemIds.length > 0 ||
+    state.splitItemIds.length > 0 ||
+    hasBrandOverrides ||
+    printOptionsFromForm.length > 0 ||
+    (mergeOptionEnabled && mergeEquivalentItems === false) ||
+    (splitPieceCountFromForm !== undefined &&
+      splitPieceCountFromForm !== null) ||
+    hasCustomTemplate
+  const hasUnsavedPrintConfig =
+    hasCustomPrintConfig && lastOutputSnapshot !== currentConfigSnapshot
+
   const { handleExportPrintXlsx, handlePrint } = createPrintJobOutputActions({
     brandOverrideEnabled,
     brandOverridesByItemId: state.brandOverridesByItemId,
@@ -168,8 +217,22 @@ export function PrintJobModal({
     itemSelectionEnabled,
     mergeEquivalentItems,
     mergeOptionEnabled,
-    onExportPrintXlsx,
-    onPrint,
+    onExportPrintXlsx: onExportPrintXlsx
+      ? async (printOptions) => {
+          const ok = await onExportPrintXlsx(printOptions)
+          if (ok) {
+            setLastOutputSnapshot(currentConfigSnapshot)
+          }
+          return ok
+        }
+      : undefined,
+    onPrint: async (mode, template, printOptions) => {
+      const ok = await onPrint(mode, template, printOptions)
+      if (ok && mode !== 'preview') {
+        setLastOutputSnapshot(currentConfigSnapshot)
+      }
+      return ok
+    },
     onTemplateUsed: rememberTemplateUsed,
     orderedPrintItemIds: itemState.orderedPrintItemIds,
     selectedItemIds: itemState.selectedPrintItems.map((item) => item.id),
@@ -178,17 +241,25 @@ export function PrintJobModal({
     splitPieceCount,
   })
 
+  const closeAndReset = () => {
+    form.resetFields()
+    dispatchPrintJobModal({ type: 'reset' })
+    setLastOutputSnapshot(null)
+    onClose()
+  }
+
   const handleRequestClose = () => {
-    // 关闭打印弹层会丢弃已排好的打印项：不可逆，默认焦点必须在「继续」而非「关闭」
+    if (!hasUnsavedPrintConfig) {
+      closeAndReset()
+      return
+    }
+    // 仅在用户修改了打印设置/排序/拆分且尚未输出时提示关闭确认，默认焦点留在「继续」
     confirmDanger({
       title: t('modules.print.closeConfirmTitle'),
       content: t('modules.print.closeConfirmContent'),
       okText: t('common.close'),
       cancelText: t('modules.print.continueJob'),
-      onOk: () => {
-        dispatchPrintJobModal({ type: 'reset' })
-        onClose()
-      },
+      onOk: closeAndReset,
     })
   }
 
@@ -231,14 +302,11 @@ export function PrintJobModal({
       mask={{ closable: !pendingOutputAction }}
       onCancel={handleRequestClose}
       open={open}
-      title={
-        <div className="text-center font-semibold">
-          {t('modules.print.jobTitle')}
-        </div>
-      }
+      title={t('modules.print.jobTitle')}
       width="min(1440px, calc(100vw - 32px))"
     >
       <PrintJobModalBody
+        key={selectionKey}
         brandOverrideEnabled={brandOverrideEnabled}
         brandOverridesByItemId={state.brandOverridesByItemId}
         dispatch={dispatchPrintJobModal}

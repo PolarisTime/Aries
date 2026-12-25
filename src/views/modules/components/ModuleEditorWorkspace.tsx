@@ -97,14 +97,23 @@ function useEditorSessionLifecycle({
 }: EditorSessionLifecycleOptions) {
   const { beginSession, endSession, setSessionStatus } = useEditorSession()
   const wasSavingRef = useRef(false)
+  const hadSessionRef = useRef(false)
   /**
-   * 会话宿主哨兵节点的 id：只用于在 effect 清理时区分**隐藏**与**卸载**。
-   * 隐藏时保留会话槽与其脏状态，真正卸载时才结束会话。
+   * 会话宿主哨兵节点的 id：只用于在 effect 清理时区分**隐藏**与**卸载/关闭**。
+   * 节点随 `{open ? ... : null}` 挂载，因此 Activity 隐藏时节点仍在 DOM（保留脏态），
+   * 而外部关闭（`open: true → false`）或组件卸载时节点被移除，立即结束会话。
    */
   const sessionSentinelId = useId()
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      if (hadSessionRef.current) {
+        hadSessionRef.current = false
+        endSession()
+      }
+      return
+    }
+    hadSessionRef.current = true
     beginSession({
       moduleKey,
       mode: isEdit ? 'edit' : 'create',
@@ -114,6 +123,7 @@ function useEditorSessionLifecycle({
       if (document.getElementById(sessionSentinelId)) {
         return
       }
+      hadSessionRef.current = false
       endSession()
     }
   }, [
@@ -181,7 +191,7 @@ export function ModuleEditorWorkspace<Key extends ModuleKey>({
   const wizardFocusRef = useRef<((fieldKey: string) => void) | null>(null)
   const sessionIds = resolveEditorSessionIds(record)
   const editorActionPlacement = useUiSettingsStore(
-    (state) => state.settings?.editorActionPlacement ?? 'top',
+    (state) => state.settings?.editorActionPlacement,
   )
   const presentation = resolveEditorPresentation(config, moduleKey, {
     actionPlacement: editorActionPlacement,
@@ -332,50 +342,52 @@ export function ModuleEditorWorkspace<Key extends ModuleKey>({
 
   return (
     <>
-      <span id={sessionSentinelId} hidden aria-hidden="true" />
       {open ? (
-        <ModuleEditorOverlay
-          config={config}
-          moduleKey={moduleKey}
-          form={form}
-          record={record as ModuleRecordInput | null}
-          recordId={sessionIds.recordId}
-          isEdit={isEdit}
-          currentStatus={currentStatus}
-          presentation={presentation}
-          canSave={canSave}
-          canAudit={canSaveAndAuditInEditor}
-          auditLabel={editorAuditLabel}
-          editorBusy={editorBusy}
-          lineItemsLocked={lineItemsLocked}
-          lockedLineItemsNotice={lockedLineItemsNotice}
-          authoritativePrimaryNo={authoritativePrimaryNo}
-          projectOptions={projectOptions}
-          settlementAccountOptions={settlementAccountOptions}
-          editorFormValues={editorFormValues}
-          items={items}
-          expenseItems={expenseItems}
-          expense={expense}
-          itemControls={itemControls}
-          itemsEmptyText={itemsEmptyText}
-          parentImporting={parentImporting}
-          parentSelectorDisplayFieldKey={parentSelectorDisplayFieldKey}
-          parentSelectorFilters={parentSelectorFilters}
-          parentSelectorModuleKey={parentSelectorModuleKey}
-          parentSelectorOpen={parentSelectorOpen}
-          wizardFocusRef={wizardFocusRef}
-          onRequestClose={requestCloseEditor}
-          onSave={(audit) => {
-            void handleSave(audit)
-          }}
-          onFormValuesChange={handleFormValuesChange}
-          onSetItems={setItems}
-          onAddItem={addItem}
-          onOpenParentSelector={openParentSelector}
-          onCloseParentSelector={closeParentSelector}
-          onRemoveSelectedItems={removeSelectedItems}
-          onImportParentRecord={handleImportParentRecord}
-        />
+        <>
+          <span id={sessionSentinelId} hidden aria-hidden="true" />
+          <ModuleEditorOverlay
+            config={config}
+            moduleKey={moduleKey}
+            form={form}
+            record={record as ModuleRecordInput | null}
+            recordId={sessionIds.recordId}
+            isEdit={isEdit}
+            currentStatus={currentStatus}
+            presentation={presentation}
+            canSave={canSave}
+            canAudit={canSaveAndAuditInEditor}
+            auditLabel={editorAuditLabel}
+            editorBusy={editorBusy}
+            lineItemsLocked={lineItemsLocked}
+            lockedLineItemsNotice={lockedLineItemsNotice}
+            authoritativePrimaryNo={authoritativePrimaryNo}
+            projectOptions={projectOptions}
+            settlementAccountOptions={settlementAccountOptions}
+            editorFormValues={editorFormValues}
+            items={items}
+            expenseItems={expenseItems}
+            expense={expense}
+            itemControls={itemControls}
+            itemsEmptyText={itemsEmptyText}
+            parentImporting={parentImporting}
+            parentSelectorDisplayFieldKey={parentSelectorDisplayFieldKey}
+            parentSelectorFilters={parentSelectorFilters}
+            parentSelectorModuleKey={parentSelectorModuleKey}
+            parentSelectorOpen={parentSelectorOpen}
+            wizardFocusRef={wizardFocusRef}
+            onRequestClose={requestCloseEditor}
+            onSave={(audit) => {
+              void handleSave(audit)
+            }}
+            onFormValuesChange={handleFormValuesChange}
+            onSetItems={setItems}
+            onAddItem={addItem}
+            onOpenParentSelector={openParentSelector}
+            onCloseParentSelector={closeParentSelector}
+            onRemoveSelectedItems={removeSelectedItems}
+            onImportParentRecord={handleImportParentRecord}
+          />
+        </>
       ) : null}
 
       <ModuleEditorSaveResultHost

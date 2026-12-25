@@ -10,7 +10,96 @@ import {
 import { renderModuleRecordStatus } from '@/components/ModuleRecordStatus'
 import { useModuleDisplaySupport } from '@/hooks/useModuleDisplaySupport'
 import type { ModulePageConfig, ModuleRecord } from '@/types/module-page'
-import type { ModuleColumnType } from '@/types/module-page-fields'
+import type {
+  ModuleColumnDefinition,
+  ModuleColumnType,
+} from '@/types/module-page-fields'
+
+/** 业务网格列的水平对齐方向。 */
+export type GridColumnAlign = 'left' | 'center' | 'right'
+
+const NUMERIC_COLUMN_TYPES: ReadonlySet<ModuleColumnType> = new Set([
+  'amount',
+  'weight',
+  'count',
+])
+
+const CENTER_COLUMN_TYPES: ReadonlySet<ModuleColumnType> = new Set([
+  'status',
+  'boolean',
+])
+
+const DATE_COLUMN_TYPES: ReadonlySet<ModuleColumnType> = new Set([
+  'date',
+  'datetime',
+])
+
+const NUMERIC_DATA_INDEX_RE =
+  /(?:^|_)(?:amount|price|weight|ton|quantity|qty|count|balance|cost|freight|debt|fee|rate)$|(?:Amount|Price|Weight|WeightTon|Ton|Quantity|Qty|Count|Balance|Cost|Freight|Debt|Fee|Rate|Difference|Total)$/
+
+const CENTER_DATA_INDEX_RE =
+  /(?:^|_)(?:status|direction|action|actions|tag|enabled|active|boolean)$|(?:Status|Direction|Actions?)$/
+
+const DATE_DATA_INDEX_RE = /(?:^|_)(?:date|time)$|(?:Date|Time)$/
+
+const DOC_NO_OR_CODE_RE =
+  /(?:No|Nos|Code|Phone|Ip)$|^(?:no|code|taxNo|clientIp|contactPhone)$/
+
+function isNumericGridColumn(
+  colDef: Pick<ModuleColumnDefinition, 'type' | 'dataIndex'>,
+): boolean {
+  return (
+    (colDef.type != null && NUMERIC_COLUMN_TYPES.has(colDef.type)) ||
+    NUMERIC_DATA_INDEX_RE.test(colDef.dataIndex)
+  )
+}
+
+/**
+ * 业务网格列水平对齐的唯一默认口径：
+ * 1) 页面配置显式声明 `colDef.align` 时原样遵循；
+ * 2) 数值列（金额 / 单价 / 重量 / 吨数 / 数量 / 余额 / 成本）右对齐；
+ * 3) 状态 / 布尔 / 方向 / 动作等短标记列居中；
+ * 4) 文本 / 名称 / 单号 / 日期 / 备注左对齐。
+ */
+export function resolveGridColumnAlign(
+  colDef: Pick<ModuleColumnDefinition, 'align' | 'type' | 'dataIndex'>,
+): GridColumnAlign {
+  if (colDef.align) {
+    return colDef.align
+  }
+  if (isNumericGridColumn(colDef)) {
+    return 'right'
+  }
+  if (
+    (colDef.type != null && CENTER_COLUMN_TYPES.has(colDef.type)) ||
+    CENTER_DATA_INDEX_RE.test(colDef.dataIndex)
+  ) {
+    return 'center'
+  }
+  return 'left'
+}
+
+/**
+ * 等宽数字（`tabular-nums`）列判定：数值列、日期时间列及单号/编码列统一等宽对齐。
+ */
+export function isTabularNumericColumn(
+  colDef: Pick<ModuleColumnDefinition, 'type' | 'dataIndex'>,
+  primaryNoKey?: string,
+): boolean {
+  if (isNumericGridColumn(colDef)) {
+    return true
+  }
+  if (
+    (colDef.type != null && DATE_COLUMN_TYPES.has(colDef.type)) ||
+    DATE_DATA_INDEX_RE.test(colDef.dataIndex)
+  ) {
+    return true
+  }
+  return (
+    isListDocumentReferenceField(colDef.dataIndex, primaryNoKey) ||
+    DOC_NO_OR_CODE_RE.test(colDef.dataIndex)
+  )
+}
 
 /**
  * 「明细按钮列」的列 id 与列宽。
@@ -29,7 +118,9 @@ declare module '@tanstack/react-table' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface ColumnMeta<TFeatures, TData, TValue> {
     width?: number | string
-    align?: string
+    align?: GridColumnAlign
+    /** 数值 / 日期 / 单号列开启等宽数字（`tabular-nums`）以便纵向扫读对齐。 */
+    tabularNums?: boolean
     /**
      * 固定列方向: `left` 固定左侧、`right` 固定右侧。
      *
@@ -76,13 +167,16 @@ export function useGridColumns({
   const columns: ColumnDef<StockFeatures, ModuleRecord>[] = []
 
   for (const colDef of config.columns) {
+    const align = resolveGridColumnAlign(colDef)
+    const tabularNums = isTabularNumericColumn(colDef, config.primaryNoKey)
     columns.push({
       id: colDef.dataIndex,
       header: colDef.title,
       accessorKey: colDef.dataIndex,
       meta: {
         width: colDef.width ? `${colDef.width}px` : '120px',
-        align: 'center',
+        align,
+        tabularNums,
         type: colDef.type,
         ellipsis: colDef.ellipsis,
         flex: colDef.flex,
@@ -111,7 +205,11 @@ export function useGridColumns({
           if (colDef.render) {
             return colDef.render(value, record)
           }
-          return <span>{formatCellValue(value, colDef.type)}</span>
+          return (
+            <span className={tabularNums ? 'tabular-nums' : undefined}>
+              {formatCellValue(value, colDef.type)}
+            </span>
+          )
         },
       },
     })

@@ -104,4 +104,23 @@ describe('EditorFooterActions 保存快捷键提示', () => {
       findButton(container, 'modules.editorFooter.saveAndAudit'),
     ).toBeUndefined()
   })
+
+  it('不附加 overlay-action-button，且同排仅保留一个主按钮 CTA', () => {
+    render({ onSave: vi.fn(), canSave: true, canAudit: true })
+
+    const buttons = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button'),
+    )
+    expect(buttons.length).toBe(3)
+    for (const button of buttons) {
+      expect(button.className).not.toContain('overlay-action-button')
+    }
+    const primaryButtons = buttons.filter((button) =>
+      button.className.includes('ant-btn-primary'),
+    )
+    expect(primaryButtons).toHaveLength(1)
+    expect(primaryButtons[0]?.textContent).toBe(
+      'modules.editorFooter.saveAndAudit',
+    )
+  })
 })

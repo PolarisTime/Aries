@@ -1,3 +1,4 @@
+import { DEFAULT_EDITOR_ACTION_PLACEMENT } from '@/stores/uiSettingsStore'
 import type { ModulePageConfig } from '@/types/module-page'
 
 /**
@@ -11,9 +12,33 @@ import type { ModulePageConfig } from '@/types/module-page'
 
 const FINANCE_DOCUMENT_MODULES = new Set(['receipt', 'payment'])
 
+/** 无明细行的主数据表单模块：收拢为居中表单对话框（1040px 上限），避免 5~9 个字段横跨整屏。 */
+const FORM_DIALOG_MASTER_MODULES = new Set([
+  'project',
+  'material',
+  'material-categories',
+  'customer',
+  'supplier',
+  'carrier',
+  'warehouse',
+  'company-setting',
+])
+
 /** 收付款单使用财务版布局(整页脚注 + 隐藏明细区页脚按钮)。 */
 export function isFinanceDocumentModule(moduleKey: string) {
   return FINANCE_DOCUMENT_MODULES.has(moduleKey)
+}
+
+/** 是否应用居中表单对话框样式（`.workspace-overlay-panel--form-dialog`）。 */
+export function usesFormDialogOverlay(
+  moduleKey: string,
+  config?: Pick<ModulePageConfig, 'itemColumns'>,
+) {
+  return (
+    !isFinanceDocumentModule(moduleKey) &&
+    !config?.itemColumns?.length &&
+    FORM_DIALOG_MASTER_MODULES.has(moduleKey)
+  )
 }
 
 /**
@@ -56,7 +81,8 @@ export interface EditorPresentationOptions {
   /**
    * 个人设置里的「单据动作按钮位置」。
    *
-   * <p>`top`（默认）= 明细列表工具栏右侧；`bottom` = 弹层 footer 槽（右下角常驻）。
+   * <p>`bottom`（默认）= 弹层 footer 槽右下角常驻，长表单滚动或切换页签时永不滚出视野；
+   * `top` = 用户显式切换回明细列表工具栏或表单顶栏。
    * 由 `useUiSettingsStore` 的 `editorActionPlacement` 提供，属于**用户偏好**，
    * 因此不写进各模块的页面配置。</p>
    */
@@ -69,7 +95,7 @@ function usesWizardOverlayFooter(
   return Boolean(config?.formSteps?.length) && !config?.itemColumns?.length
 }
 
-/** 财务版布局与向导底栏在 JSX 上的投影: 集中一次判断, 避免同一条件散成多个三元。 */
+/** 财务版布局、主数据对话框与固定底栏在 JSX 上的投影: 集中一次判断, 避免同一条件散成多个三元。 */
 export function resolveEditorPresentation(
   config: ModulePageConfig,
   moduleKey: string,
@@ -77,31 +103,29 @@ export function resolveEditorPresentation(
 ): EditorPresentation {
   const financeLayout = isFinanceDocumentModule(moduleKey)
   const wizardFooterVisible = usesWizardOverlayFooter(config)
-  /*
-   * 用户把按钮位置设成「底部」时，等价于财务单据那种常驻 footer 的形态：
-   * 无论有没有明细区、当前在哪个页签，保存入口都在右下角，不会被滚动或页签切走。
-   */
-  const bottomActions = options.actionPlacement === 'bottom'
+  const overlayFooterVisible = resolveEditorShowsOverlayFooter(
+    moduleKey,
+    config,
+    options,
+  )
+  const overlayClassName = financeLayout
+    ? 'workspace-overlay-panel--finance-editor'
+    : usesFormDialogOverlay(moduleKey, config)
+      ? 'workspace-overlay-panel--form-dialog'
+      : undefined
   return {
     financeLayout,
-    overlayClassName: financeLayout
-      ? 'workspace-overlay-panel--finance-editor'
-      : undefined,
+    overlayClassName,
     /*
-     * 财务布局（收付款单）与启用向导的无明细模块（项目资料 / 物流商）不给表单区顶部按钮：
-     * 它们的向导导航与取消/保存统一收口在弹层 footer 槽里。
-     * 其余有明细区的模块把按钮放在明细工具栏（见 resolveEditorShowsOverlayFooter），
-     * 由明细区在「货物明细 / 附加费用」两个页签都渲染工具栏来保证不丢入口。
-     * 无明细区且未启用向导的模块才把按钮放在表单标题右侧。
-     * 用户选了「底部」时，以上位置一律让位给 footer，避免出现两条按钮。
+     * 默认统一由弹层常驻 footer 承载取消/保存/保存并审核，保证所有编辑器保存入口位置一致；
+     * 仅当用户显式将偏好切回 `top` 且模块既非财务/向导也没有明细区时，才回退到表单标题右侧。
      */
     formActionsVisible:
       !financeLayout &&
       !wizardFooterVisible &&
       !config.itemColumns?.length &&
-      !bottomActions,
-    overlayFooterVisible:
-      resolveEditorShowsOverlayFooter(moduleKey, config) || bottomActions,
+      !overlayFooterVisible,
+    overlayFooterVisible,
     wizardFooterVisible,
     layoutVariant: financeLayout ? 'finance' : 'default',
   }
@@ -111,15 +135,20 @@ export function resolveEditorPresentation(
  * 取消 / 保存 / 保存并审核是否渲染到 `WorkspaceOverlay` 的 footer 槽 —— **唯一来源**。
  *
  * <p>口径：</p>
- * - 财务单据（收付款单）保持 footer 常驻；
- * - 启用 `formSteps` 的无明细模块（项目资料 / 物流商等）由 footer 统一承载向导导航与保存按钮；
- * - 其余**有明细区**的模块把按钮放回明细工具栏，且 `ModuleEditorItemsSection` 在两个页签
- *   都渲染工具栏；
- * - 无明细区且非向导的模块保持按钮在表单区（footer 为空），避免出现两条按钮。
+ * - 财务单据（收付款单）与启用 `formSteps` 的无明细模块始终由 footer 常驻承载；
+ * - 其余模块默认同样走常驻 footer（`actionPlacement` 缺省 `'bottom'`），避免保存按钮在不同
+ *   模块间跳位或在长单据滚动时滚出视野；
+ * - 仅当调用方显式传入 `actionPlacement: 'top'` 时，非财务/非向导模块才退回顶部/明细工具栏。
  */
 export function resolveEditorShowsOverlayFooter(
   moduleKey: string,
   config?: Pick<ModulePageConfig, 'formSteps' | 'itemColumns'>,
+  options?: EditorPresentationOptions,
 ) {
-  return isFinanceDocumentModule(moduleKey) || usesWizardOverlayFooter(config)
+  if (isFinanceDocumentModule(moduleKey) || usesWizardOverlayFooter(config)) {
+    return true
+  }
+  return (
+    (options?.actionPlacement ?? DEFAULT_EDITOR_ACTION_PLACEMENT) === 'bottom'
+  )
 }
