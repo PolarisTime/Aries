@@ -104,6 +104,7 @@ vi.mock('./useSheetsStore', () => ({
     redo: vi.fn(),
     setRows: vi.fn(),
     applyCollabRows: vi.fn(),
+    syncCollabVersion: vi.fn(),
     setActiveId: vi.fn(),
     patchSheet: vi.fn(),
     addSheet: vi.fn(),

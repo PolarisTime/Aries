@@ -143,22 +143,25 @@ describe('quote-sheet-doc 变化观察', () => {
     seedMissingQuoteSheetItems(doc, [[rowId(20), { ton: 30 }]])
 
     const [localChange, remoteChange, seedChange] = seen
-    expect(localChange).toEqual({
+    expect(localChange).toMatchObject({
       itemId: rowId(),
       remote: false,
       value: { ton: 12 },
     })
+    expect(localChange?.fields).toEqual(new Set(['ton']))
     expect(remoteChange?.itemId).toBe(rowId())
     expect(remoteChange?.remote).toBe(true)
     // ton 是并发写同一个键：值确定但具体是谁的由 Yjs 定序决定
     expect([12, 13]).toContain(remoteChange?.value.ton)
     // remark 只由远端写过，必然保留
     expect(remoteChange?.value.remark).toBe('远端')
-    expect(seedChange).toEqual({
+    expect(seedChange).toMatchObject({
       itemId: rowId(20),
       remote: false,
       value: { ton: 30 },
+      outerAdd: true,
     })
+    expect(seedChange?.fields).toEqual(new Set(['ton']))
     stop()
   })
 

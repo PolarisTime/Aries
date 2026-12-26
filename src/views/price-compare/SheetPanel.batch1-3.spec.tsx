@@ -154,9 +154,14 @@ describe('SheetPanel 品牌列排序持久化与协作/编辑锁协同', () => {
     canRedo?: boolean
     onUndo?: () => void
     onRedo?: () => void
+    initialRows?: PriceRow[]
   }) => {
+    let latestRows: PriceRow[] = options?.initialRows ?? [{ ...ROW }]
     function Harness() {
-      const [rows, setRows] = useState<PriceRow[]>([{ ...ROW }])
+      const [rows, setRows] = useState<PriceRow[]>(
+        () => options?.initialRows ?? [{ ...ROW }],
+      )
+      latestRows = rows
       return createElement(SheetPanel, {
         sheet: SHEET,
         data: null,
@@ -190,6 +195,7 @@ describe('SheetPanel 品牌列排序持久化与协作/编辑锁协同', () => {
         ),
       )
     })
+    return { getRows: () => latestRows }
   }
 
   it('品牌列顺序从用户列偏好恢复，支持在列设置里「恢复默认顺序」', async () => {
@@ -321,7 +327,7 @@ describe('SheetPanel 品牌列排序持久化与协作/编辑锁协同', () => {
     expect(document.activeElement).toBe(lastRowInput)
   })
 
-  it('他人持编辑锁(readOnly=true)但实时协作可写时，吨位与备注仍可协同编辑，结构操作保持禁用', () => {
+  it('他人持编辑锁(readOnly=true)但实时协作可写时，已落库行的吨位与备注走协同编辑，临时 ID 行回退 REST 且结构操作保持禁用', () => {
     // 备注列默认隐藏：显式开启备注列以验证其协同编辑
     window.localStorage.setItem(
       'aries-list-column-settings:anonymous:price-compare-sheet:p-order',
@@ -343,7 +349,14 @@ describe('SheetPanel 品牌列排序持久化与协作/编辑锁协同', () => {
     }
     const bridgeSpy = vi.fn()
 
-    renderPanel({ readOnly: true, onCollabStateChange: bridgeSpy })
+    const { getRows } = renderPanel({
+      readOnly: true,
+      onCollabStateChange: bridgeSpy,
+      initialRows: [
+        { ...ROW, id: '2001' },
+        { ...ROW, id: 'tmp12a', ton: 5, remark: '临时行' },
+      ],
+    })
 
     // 上报给 PriceCompareView 的协作桥接表明可协同写 ton/remark
     expect(bridgeSpy).toHaveBeenCalledWith(
@@ -352,13 +365,15 @@ describe('SheetPanel 品牌列排序持久化与协作/编辑锁协同', () => {
 
     // 吨位与备注保持可编辑
     const tonInput = container.querySelector<HTMLInputElement>(
-      'input[data-ton="r1"]',
+      'input[data-ton="2001"]',
     )
-    const remarkInput = container.querySelector<HTMLInputElement>(
+    const remarkInputs = container.querySelectorAll<HTMLInputElement>(
       'input.price-compare-row-remark',
     )
+    const persistedRemarkInput = remarkInputs[0]
+    const tempRemarkInput = remarkInputs[1]
     expect(tonInput?.disabled).toBe(false)
-    expect(remarkInput?.disabled).toBe(false)
+    expect(persistedRemarkInput?.disabled).toBe(false)
 
     // 结构操作（添加一行）仍然因编辑锁保持禁用
     const addRowBtn = Array.from(container.querySelectorAll('button')).find(
@@ -366,16 +381,34 @@ describe('SheetPanel 品牌列排序持久化与协作/编辑锁协同', () => {
     )
     expect(addRowBtn?.disabled).toBe(true)
 
-    // 修改备注走协作 patchItem，不走 REST
+    // 已落库雪花 ID 行修改备注走协作 patchItem，不走 REST
     act(() => {
       const setValue = Object.getOwnPropertyDescriptor(
         window.HTMLInputElement.prototype,
         'value',
-      )?.set?.bind(remarkInput)
+      )?.set?.bind(persistedRemarkInput)
       setValue?.('协同备注')
-      remarkInput?.dispatchEvent(new Event('input', { bubbles: true }))
-      remarkInput?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+      persistedRemarkInput?.dispatchEvent(new Event('input', { bubbles: true }))
+      persistedRemarkInput?.dispatchEvent(
+        new FocusEvent('focusout', { bubbles: true }),
+      )
     })
-    expect(patchItem).toHaveBeenCalledWith('r1', { remark: '协同备注' })
+    expect(patchItem).toHaveBeenCalledWith('2001', { remark: '协同备注' })
+
+    // 尚未完成首次 REST 落库的临时 ID 行必须走 REST（setRows），绝不发往 collab.patchItem 被边车丢弃
+    patchItem.mockClear()
+    act(() => {
+      const setValue = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        'value',
+      )?.set?.bind(tempRemarkInput)
+      setValue?.('本地暂存备注')
+      tempRemarkInput?.dispatchEvent(new Event('input', { bubbles: true }))
+      tempRemarkInput?.dispatchEvent(
+        new FocusEvent('focusout', { bubbles: true }),
+      )
+    })
+    expect(patchItem).not.toHaveBeenCalled()
+    expect(getRows()[1]?.remark).toBe('本地暂存备注')
   })
 })

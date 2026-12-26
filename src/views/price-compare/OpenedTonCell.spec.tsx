@@ -105,7 +105,16 @@ describe('OpenedTonCell 已开货单元格与选择浮层', () => {
 
     renderCell({ row: { ...baseRow, ton: 30, openedTon: 35 } })
     expect(triggerButton()?.getAttribute('data-open-status')).toBe('full')
-    expect(triggerButton()?.textContent?.trim()).toBe('已开 35')
+    expect(triggerButton()?.getAttribute('data-over-opened')).toBe('true')
+    expect(triggerButton()?.textContent?.trim()).toBe('超开 35')
+    expect(triggerButton()?.getAttribute('title')).toContain('已超开 5 吨')
+  })
+
+  it('未填报单吨位时部分已开不渲染假的 50% 进度条', () => {
+    renderCell({ row: { ...baseRow, ton: undefined, openedTon: 12 } })
+    expect(triggerButton()?.getAttribute('data-open-status')).toBe('partial')
+    expect(triggerButton()?.textContent?.trim()).toBe('已开 12')
+    expect(container.querySelector('.price-compare-opened-bar')).toBeNull()
   })
 
   it('点击后可一键「全部已开」并关闭弹层', () => {
@@ -121,16 +130,20 @@ describe('OpenedTonCell 已开货单元格与选择浮层', () => {
     expect(props.onOpenedTonChange).toHaveBeenCalledWith(30)
   })
 
-  it('支持快捷选择预设吨位、累加步进与精确提交', () => {
+  it('支持快捷选择预设吨位、累加步进与精确提交（预设与累加统一更新草稿再点确定）', () => {
     const props = renderCell({ row: { ...baseRow, ton: 40 } })
     act(() => {
       triggerButton()?.click()
     })
-    // 40 吨的 50% 预设应为 20，点击立即提交
+    // 40 吨的 50% 预设应为 20，点击先写入草稿，再点确定提交（与 +5/+10 交互一致）
     const halfPreset = findPopoverButton('20')
     expect(halfPreset).toBeDefined()
     act(() => {
       halfPreset?.click()
+    })
+    expect(props.onOpenedTonChange).not.toHaveBeenCalled()
+    act(() => {
+      findPopoverButton('确定(20)')?.click()
     })
     expect(props.onOpenedTonChange).toHaveBeenCalledWith(20)
 
@@ -187,7 +200,7 @@ describe('OpenedTonCell 已开货单元格与选择浮层', () => {
     expect(document.activeElement).toBe(triggerButton())
   })
 
-  it('部分已开时显示「+补齐剩余」，已开完时降级并禁用一键全开按钮', () => {
+  it('部分已开时显示「+补齐剩余」，已开完与超开时均禁用一键全开按钮（超开不反向缩减）', () => {
     // 1. 部分已开（报单 30，已开 12，剩 18）：展示主按钮「+补齐剩余 (18)」并一键补齐到 30
     const partialProps = renderCell({
       row: { ...baseRow, ton: 30, openedTon: 12 },
@@ -213,6 +226,23 @@ describe('OpenedTonCell 已开货单元格与选择浮层', () => {
     expect(fullBtn).toBeDefined()
     expect(fullBtn?.disabled).toBe(true)
     expect(fullBtn?.className).not.toContain('ant-btn-primary')
+  })
+
+  it('超开状态禁用「全部已开」不反向缩减，且弹层摘要显式标注超开吨位', () => {
+    const overProps = renderCell({
+      row: { ...baseRow, ton: 30, openedTon: 35 },
+    })
+    act(() => {
+      triggerButton()?.click()
+    })
+    const overBtn = findPopoverButton('全部已开(30)')
+    expect(overBtn).toBeDefined()
+    expect(overBtn?.disabled).toBe(true)
+    const summaryText = document.querySelector(
+      '.price-compare-opened-popover-summary',
+    )?.textContent
+    expect(summaryText).toContain('超开 5 吨')
+    expect(overProps.onOpenedTonChange).not.toHaveBeenCalled()
   })
 
   it('已开行支持一键「标为未开」清零', () => {
@@ -241,6 +271,9 @@ describe('OpenedTonCell 已开货单元格与选择浮层', () => {
     expect(preset10).toBeDefined()
     act(() => {
       preset10?.click()
+    })
+    act(() => {
+      findPopoverButton('确定(10)')?.click()
     })
     expect(props.onOpenedTonChange).toHaveBeenCalledWith(10)
   })

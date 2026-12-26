@@ -235,6 +235,25 @@ describe('quote-sheets API', () => {
     expect(record.specQuantityLocked).toBe(false)
   })
 
+  it('归一化 lockedFreight（数值、显式 null 与缺省三态区分）', async () => {
+    apiGetMock.mockResolvedValue({
+      ...page,
+      content: [
+        { ...page.content[0], id: '1', lockedFreight: '25.50' },
+        { ...page.content[0], id: '2', lockedFreight: null },
+        { ...page.content[0], id: '3' },
+      ],
+    })
+
+    const records = await fetchQuoteSheets()
+
+    expect(records[0].lockedFreight).toBe(25.5)
+    expect(records[1].lockedFreight).toBeNull()
+    expect('lockedFreight' in records[1]).toBe(true)
+    expect(records[2].lockedFreight).toBeUndefined()
+    expect('lockedFreight' in records[2]).toBe(false)
+  })
+
   it('保留服务端创建/更新时间, 供保存时间展示', async () => {
     apiGetMock.mockResolvedValue({
       ...page,

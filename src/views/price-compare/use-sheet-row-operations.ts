@@ -16,19 +16,24 @@ interface SheetRowOperationsParams {
   setSelectedIds: Dispatch<SetStateAction<string[]>>
 }
 
-/** 复制一份 inputs 并清掉这些行在所有品牌下的现货/供应商输入。 */
+/** 复制一份 inputs 并清掉这些行在所有品牌下的现货/供应商输入；若无匹配键则返回 null。 */
 function withoutRowInputs(
   sheet: PriceSheet,
   brands: Brand[],
   rowIds: Iterable<string>,
 ) {
+  let changed = false
   const nextInputs = { ...sheet.inputs }
   for (const brand of brands) {
     for (const rowId of rowIds) {
-      delete nextInputs[`${brand.name}:${rowId}`]
+      const key = `${brand.name}:${rowId}`
+      if (key in nextInputs) {
+        delete nextInputs[key]
+        changed = true
+      }
     }
   }
-  return nextInputs
+  return changed ? nextInputs : null
 }
 
 /**
@@ -52,7 +57,8 @@ export function useSheetRowOperations({
     const ids = new Set(selectedIds)
     if (!ids.size) return
     setRows((list) => list.filter((row) => !ids.has(row.id)))
-    patchSheet(sheet.id, { inputs: withoutRowInputs(sheet, brands, ids) })
+    const nextInputs = withoutRowInputs(sheet, brands, ids)
+    if (nextInputs) patchSheet(sheet.id, { inputs: nextInputs })
     setSelectedIds([])
   }
 
@@ -118,7 +124,8 @@ export function useSheetRowOperations({
   /** 删除单行: 与「删除所选行」同一口径, 连带清理该行各品牌的现货/供应商输入。 */
   const deleteRow = (rowId: string) => {
     setRows((list) => list.filter((row) => row.id !== rowId))
-    patchSheet(sheet.id, { inputs: withoutRowInputs(sheet, brands, [rowId]) })
+    const nextInputs = withoutRowInputs(sheet, brands, [rowId])
+    if (nextInputs) patchSheet(sheet.id, { inputs: nextInputs })
     setSelectedIds((current) => current.filter((id) => id !== rowId))
   }
 

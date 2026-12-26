@@ -65,9 +65,10 @@ export function importLowestQuotes(
 ): { inputs: SheetInputs; stats: ImportLowestQuotesStats } {
   const allowFallback = options.allowHrb400eFallback ?? false
 
-  // 品牌 + 商品键 → 最低价报价；同一键出现多条时取价格更低者，结果与入参顺序无关
+  // 品牌 + 商品键 → 最低价报价；严格排除 <= 0 的非法价，同一键出现多条时取价格更低者，结果与入参顺序无关
   const byKey = new Map<string, BrandLowestQuote>()
   for (const quote of quotes) {
+    if (!Number.isFinite(quote.price) || quote.price <= 0) continue
     const key = `${quote.brandName}\u0000${productKeyOf(quote)}`
     const existing = byKey.get(key)
     if (!existing || quote.price < existing.price) {
@@ -117,7 +118,7 @@ export function importLowestQuotes(
         }
       }
 
-      // 未匹配：整格清空（价 + 供应商 + 代取来源 + 改价时间），不留"价格表里已不存在"的残值。
+      // 未匹配：整格清空（价 + 供应商 + 代取来源 + 改价时间 + 条件/并列信息），不留"价格表里已不存在"的残值。
       if (!quote) {
         if (prev === undefined) continue
         if (prev.spot !== undefined) stats.cleared += 1
@@ -154,6 +155,15 @@ export function importLowestQuotes(
       if (quote.supplierShortName)
         next.supplierShortName = quote.supplierShortName
       else delete next.supplierShortName
+      if (quote.priceStatus) next.spotPriceStatus = quote.priceStatus
+      else delete next.spotPriceStatus
+      if (quote.remark) next.spotRemark = quote.remark
+      else delete next.spotRemark
+      if (quote.tiedSuppliers && quote.tiedSuppliers.length > 0) {
+        next.tiedSuppliers = quote.tiedSuppliers
+      } else {
+        delete next.tiedSuppliers
+      }
       if (sourceMaterial) {
         next.spotSourceMaterial = sourceMaterial
         stats.substituted += 1

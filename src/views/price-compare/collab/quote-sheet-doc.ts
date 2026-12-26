@@ -46,12 +46,18 @@ export type QuoteSheetMeta = {
   version: number | null
 }
 
+export type QuoteSheetItemField = 'ton' | 'openedTon' | 'remark'
+
 /** 一次行值变化。 */
 export type QuoteSheetItemChange = {
   itemId: string
   value: QuoteSheetItemValue
   /** 是否来自远端（provider 应用的其他人的 update）。 */
   remote: boolean
+  /** 本次事件实际变更的字段集合；缺省表示整行同步（如外层删除或全量回放）。 */
+  fields?: ReadonlySet<QuoteSheetItemField>
+  /** 是否由外层 itemsMap 新增 Y.Map 触发（新建未播种行时仅含写入字段，不得抹掉同行未写入字段）。 */
+  outerAdd?: boolean
 }
 
 function itemsOf(doc: Y.Doc): Y.Map<Y.Map<unknown>> {
@@ -75,6 +81,10 @@ function toPositiveNumber(value: unknown): number | undefined {
 
 function toOptionalText(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined
+}
+
+function isItemField(key: string): key is QuoteSheetItemField {
+  return key === 'ton' || key === 'openedTon' || key === 'remark'
 }
 
 /** 读一行；`null` = 文档里还没有这一行（应回退到 REST/本地值）。 */
@@ -161,6 +171,19 @@ export function readQuoteSheetMeta(doc: Y.Doc): QuoteSheetMeta {
   }
 }
 
+/** 观察 meta 变化（主要用于接收协作边车物化后回写的 `meta.version`，避免后续 REST 写撞 412）。 */
+export function observeQuoteSheetMeta(
+  doc: Y.Doc,
+  listener: (meta: QuoteSheetMeta) => void,
+): () => void {
+  const map = quoteSheetMetaOf(doc)
+  const handler = () => {
+    listener(readQuoteSheetMeta(doc))
+  }
+  map.observe(handler)
+  return () => map.unobserve(handler)
+}
+
 /** 文档里还没有任何行（= 新建房间，需要从当前 rows 播种）。 */
 export function isQuoteSheetDocEmpty(doc: Y.Doc): boolean {
   return itemsOf(doc).size === 0
@@ -238,21 +261,66 @@ export function observeQuoteSheetItems(
       transaction.origin !== COLLAB_SEED_ORIGIN &&
       transaction.origin !== COLLAB_INDEXEDDB_ORIGIN
     const itemIds = new Set<string>()
+    const fieldsByItem = new Map<string, Set<QuoteSheetItemField>>()
+    const outerAddedItems = new Set<string>()
+    const fullReplaceItems = new Set<string>()
+
     for (const event of events) {
       const [pathRoot] = event.path
       if (typeof pathRoot === 'string') {
         itemIds.add(pathRoot)
+        if (event instanceof Y.YMapEvent) {
+          let fields = fieldsByItem.get(pathRoot)
+          if (!fields) {
+            fields = new Set()
+            fieldsByItem.set(pathRoot, fields)
+          }
+          for (const key of event.keysChanged) {
+            if (isItemField(key)) fields.add(key)
+          }
+        }
         continue
       }
       if (event instanceof Y.YMapEvent) {
-        for (const key of event.keysChanged) itemIds.add(key)
+        for (const key of event.keysChanged) {
+          itemIds.add(key)
+          const change = event.changes.keys.get(key)
+          if (change?.action === 'add') {
+            outerAddedItems.add(key)
+          } else {
+            fullReplaceItems.add(key)
+          }
+        }
       }
     }
-    const changes: QuoteSheetItemChange[] = [...itemIds].map((itemId) => ({
-      itemId,
-      value: readQuoteSheetItem(doc, itemId) ?? {},
-      remote,
-    }))
+
+    const changes: QuoteSheetItemChange[] = [...itemIds].map((itemId) => {
+      const value = readQuoteSheetItem(doc, itemId) ?? {}
+      const outerAdd =
+        outerAddedItems.has(itemId) && !fullReplaceItems.has(itemId)
+      let fields: Set<QuoteSheetItemField> | undefined
+      if (!fullReplaceItems.has(itemId)) {
+        const innerFields = fieldsByItem.get(itemId)
+        if (outerAdd) {
+          fields = new Set<QuoteSheetItemField>(innerFields)
+          const item = itemsOf(doc).get(itemId)
+          if (item) {
+            for (const key of item.keys()) {
+              if (isItemField(key)) fields.add(key)
+            }
+          }
+        } else if (innerFields && innerFields.size > 0) {
+          fields = innerFields
+        }
+      }
+      return {
+        itemId,
+        value,
+        remote,
+        ...(fields ? { fields } : {}),
+        ...(outerAdd ? { outerAdd: true } : {}),
+      }
+    })
     if (changes.length) listener(changes)
   }
   const items = itemsOf(doc)

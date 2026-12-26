@@ -1,3 +1,4 @@
+import { isSeparatorRow, normalizeOpenedTon } from './core'
 import type { PriceSheet, ProjectConfig } from './types'
 
 /**
@@ -111,8 +112,7 @@ export function takeRedoSnapshot(
 /**
  * 当前激活单据是否锁定了规格和数量。
  *
- * <p>锁定期间撤销/重做会回退规格/吨位，被后端 422 拒绝后本地与服务端不一致，
- * 因此该判断是撤销/重做可用性的唯一出口。</p>
+ * <p>锁定期间规格/吨位/行结构受保护不可回滚，但允许撤销/重做已开货吨位（`openedTon`）。</p>
  */
 export function isSpecQuantityLocked(snapshot: SheetSnapshot): boolean {
   const activeSheet = snapshot.sheets.find(
@@ -149,7 +149,8 @@ function isSheetContentEqual(a: PriceSheet, b: PriceSheet): boolean {
       left.spec !== right.spec ||
       left.length !== right.length ||
       left.ton !== right.ton ||
-      left.openedTon !== right.openedTon ||
+      normalizeOpenedTon(left.openedTon) !==
+        normalizeOpenedTon(right.openedTon) ||
       left.remark !== right.remark ||
       left.locked !== right.locked
     ) {
@@ -159,35 +160,51 @@ function isSheetContentEqual(a: PriceSheet, b: PriceSheet): boolean {
   return true
 }
 
+export type GuardedHistoryTransition = {
+  snapshot: SheetSnapshot
+  changedSheetIds: string[]
+  changedConfigProjectIds: string[]
+  hasEffectiveChange: boolean
+}
+
 /**
  * 撤销/重做保护锁态单据：
  * <ul>
- *   <li>任意单据当前处于 `specQuantityLocked=true` 时，整张单据原样保留当前版本（不回滚其行/规格/吨位），
- *       避免跨批次撤销/重做在非当前已锁批次上触发后端 422；</li>
- *   <li>未锁单据仍保留当前的并发锁字段（`locked` / `specQuantityLocked`），避免历史回滚覆盖锁开关。</li>
+ *   <li>任意单据当前处于 `specQuantityLocked=true` 时，保留当前版本的表头、行结构、规格、
+ *       报单吨位与行级锁（绝不回滚以免触发后端 422），但**允许回滚/重做已开货吨位（`openedTon`）**；</li>
+ *   <li>未锁单据仍保留当前的并发锁字段（`locked` / `specQuantityLocked` / `lockedFreight`），
+ *       避免历史回滚覆盖锁开关。</li>
  * </ul>
  */
 export function protectLockedSheetsInSnapshot(
   current: SheetSnapshot,
   candidate: SheetSnapshot,
-): {
-  snapshot: SheetSnapshot
-  changedSheetIds: string[]
-  changedConfigProjectIds: string[]
-  hasEffectiveChange: boolean
-} {
+): GuardedHistoryTransition {
   const currentById = new Map(current.sheets.map((sheet) => [sheet.id, sheet]))
   const protectedSheets: PriceSheet[] = candidate.sheets.map((sheet) => {
     const cur = currentById.get(sheet.id)
     if (!cur) return sheet
     if (cur.specQuantityLocked) {
-      // 该单据已被规格数量锁定：跨批次撤销/重做绝不允许回滚其行数据
-      return cur
+      // 该单据已被规格数量锁定：保持表头/行结构/规格/报单吨位不变，仅允许回滚/重做已开货吨位
+      const candidateRowById = new Map(sheet.rows.map((row) => [row.id, row]))
+      let openedChanged = false
+      const nextRows = cur.rows.map((curRow) => {
+        if (isSeparatorRow(curRow)) return curRow
+        const candRow = candidateRowById.get(curRow.id)
+        if (!candRow || isSeparatorRow(candRow)) return curRow
+        const curOpened = normalizeOpenedTon(curRow.openedTon)
+        const candOpened = normalizeOpenedTon(candRow.openedTon)
+        if (curOpened === candOpened) return curRow
+        openedChanged = true
+        return { ...curRow, openedTon: candOpened }
+      })
+      return openedChanged ? { ...cur, rows: nextRows } : cur
     }
     return {
       ...sheet,
       locked: cur.locked,
       specQuantityLocked: cur.specQuantityLocked,
+      lockedFreight: cur.lockedFreight,
     }
   })
 
@@ -201,7 +218,6 @@ export function protectLockedSheetsInSnapshot(
 
   const changedSheetIds: string[] = []
   for (const nextSheet of protectedSheets) {
-    if (nextSheet.specQuantityLocked) continue
     const cur = currentById.get(nextSheet.id)
     if (!cur || !isSheetContentEqual(cur, nextSheet)) {
       changedSheetIds.push(nextSheet.id)
@@ -244,4 +260,80 @@ export function protectLockedSheetsInSnapshot(
     changedConfigProjectIds,
     hasEffectiveChange,
   }
+}
+
+/** 检查历史栈中是否存在至少一条具备实际有效差异的条目（驱动撤销/重做按钮可用性）。 */
+export function hasEffectiveHistoryEntry(
+  current: SheetSnapshot,
+  entries: readonly SheetSnapshot[],
+): boolean {
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    if (
+      protectLockedSheetsInSnapshot(current, entries[index]).hasEffectiveChange
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * 弹出并应用下一条有效撤销快照：
+ * 遇到无实际差异的空操作快照（例如仅含已锁定规格变更或冗余快照）时直接弹出丢弃，
+ * 避免堵死整个撤销栈。
+ */
+export function consumeEffectiveUndo(
+  history: SheetHistory,
+  current: SheetSnapshot,
+): GuardedHistoryTransition | undefined {
+  while (history.past.length > 0) {
+    const candidate = history.past[history.past.length - 1]
+    history.past = history.past.slice(0, -1)
+    history.lastKey = ''
+    const guarded = protectLockedSheetsInSnapshot(current, candidate)
+    if (!guarded.hasEffectiveChange) continue
+    history.future = [current, ...history.future].slice(0, HISTORY_LIMIT)
+    return guarded
+  }
+  return undefined
+}
+
+/**
+ * 弹出并应用下一条有效重做快照：丢弃无实际差异的空操作条目，避免重做栈卡死。
+ */
+export function consumeEffectiveRedo(
+  history: SheetHistory,
+  current: SheetSnapshot,
+): GuardedHistoryTransition | undefined {
+  while (history.future.length > 0) {
+    const candidate = history.future[0]
+    history.future = history.future.slice(1)
+    history.lastKey = ''
+    const guarded = protectLockedSheetsInSnapshot(current, candidate)
+    if (!guarded.hasEffectiveChange) continue
+    history.past = [...history.past.slice(-(HISTORY_LIMIT - 1)), current]
+    return guarded
+  }
+  return undefined
+}
+
+/** 从撤销/重做历史中剔除已永久删除的单据，避免删除发往服务端后被 Ctrl+Z 复活。 */
+export function pruneSheetFromHistory(
+  history: SheetHistory,
+  sheetId: string,
+): void {
+  const prune = (snapshots: SheetSnapshot[]): SheetSnapshot[] =>
+    snapshots
+      .map((snap) => {
+        if (!snap.sheets.some((sheet) => sheet.id === sheetId)) return snap
+        const sheets = snap.sheets.filter((sheet) => sheet.id !== sheetId)
+        if (!sheets.length) return null
+        const activeId =
+          snap.activeId === sheetId ? sheets[0].id : snap.activeId
+        return { ...snap, sheets, activeId }
+      })
+      .filter((snap): snap is SheetSnapshot => snap !== null)
+  history.past = prune(history.past)
+  history.future = prune(history.future)
+  history.lastKey = ''
 }

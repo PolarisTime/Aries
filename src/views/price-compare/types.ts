@@ -1,3 +1,5 @@
+import type { TiedSupplier } from '@/api/market/supplier-price-lists'
+
 /** 行情数据源: 日期 -> 时段 -> 品牌 -> "品种|材质" -> 规格 -> 网价 */
 export type PriceData = Record<
   string,
@@ -88,6 +90,12 @@ export type SheetInput = {
   supplierName?: string
   /** 供应商简称（价格表取价时一并带出）；缺省时展示端回退全称。 */
   supplierShortName?: string
+  /** 最低价条目的报价状态（NORMAL / BUNDLED / PENDING / NEGOTIABLE）；实时派生，不落库。 */
+  spotPriceStatus?: string
+  /** 最低价条目的备注（来自供应商价格表）；实时派生，不落库。 */
+  spotRemark?: string
+  /** 同最低价的全部供应商（按更新新鲜度倒序；len > 1 时界面支持悬停展示）。 */
+  tiedSuppliers?: TiedSupplier[]
   /**
    * 现货价的**来源材质**：该格是按替代牌号代取来的（如行材质 HRB400、按 HRB400E 取价）。
    *
@@ -119,6 +127,8 @@ export type PriceSheet = {
   locked?: boolean
   /** 锁定规格和数量: 商品选择与数量输入只读 */
   specQuantityLocked?: boolean
+  /** 规格数量锁定时固化的运费快照（解锁时为 null）；未锁定或历史单据缺省。 */
+  lockedFreight?: number | null
   lengthPremium: number
   inputs: SheetInputs
   rows: PriceRow[]

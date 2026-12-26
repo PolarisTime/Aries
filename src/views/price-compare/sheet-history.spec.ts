@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   COALESCE_MS,
+  consumeEffectiveRedo,
+  consumeEffectiveUndo,
   createSheetHistory,
   HISTORY_LIMIT,
+  hasEffectiveHistoryEntry,
   isSpecQuantityLocked,
   protectLockedSheetsInSnapshot,
+  pruneSheetFromHistory,
   recordHistoryCommit,
   type SheetSnapshot,
   shouldCoalesceHistory,
@@ -208,7 +212,7 @@ describe('撤销/重做历史(sheet-history)', () => {
     expect(result.snapshot.sheets[0]?.specQuantityLocked).toBe(true)
     expect(result.snapshot.sheets[1]?.name).toBe('旧名')
 
-    // 若候选快照只改了已锁批次，则 hasEffectiveChange 为 false，不触发任何写回
+    // 若候选快照只改了已锁批次的规格/吨位，则 hasEffectiveChange 为 false，不触发任何写回
     const onlyLockedDiff = protectLockedSheetsInSnapshot(
       { sheets: [lockedNow, unlockedNow], activeId: 'open-2', configs: {} },
       {
@@ -218,5 +222,94 @@ describe('撤销/重做历史(sheet-history)', () => {
     )
     expect(onlyLockedDiff.hasEffectiveChange).toBe(false)
     expect(onlyLockedDiff.changedSheetIds).toEqual([])
+  })
+
+  it('P0-1：规格数量锁定时允许撤销/重做 openedTon，同时保护规格与报单吨位不变', () => {
+    const lockedCurrent: SheetSnapshot = {
+      sheets: [
+        makeSheet({
+          id: 'locked-1',
+          specQuantityLocked: true,
+          rows: [
+            {
+              id: 'r1',
+              category: '螺纹钢',
+              material: 'HRB400E',
+              spec: 12,
+              length: '9米',
+              ton: 50,
+              openedTon: 25,
+            },
+          ],
+        }),
+      ],
+      activeId: 'locked-1',
+      configs: {},
+    }
+    const priorWithOlderTonAndOpened: SheetSnapshot = {
+      sheets: [
+        makeSheet({
+          id: 'locked-1',
+          specQuantityLocked: false,
+          rows: [
+            {
+              id: 'r1',
+              category: '螺纹钢',
+              material: 'HRB400E',
+              spec: 14,
+              length: '12米',
+              ton: 10,
+              openedTon: 5,
+            },
+          ],
+        }),
+      ],
+      activeId: 'locked-1',
+      configs: {},
+    }
+    const guarded = protectLockedSheetsInSnapshot(
+      lockedCurrent,
+      priorWithOlderTonAndOpened,
+    )
+    expect(guarded.hasEffectiveChange).toBe(true)
+    expect(guarded.changedSheetIds).toEqual(['locked-1'])
+    const nextRow = guarded.snapshot.sheets[0]?.rows[0]
+    expect(nextRow?.spec).toBe(12)
+    expect(nextRow?.length).toBe('9米')
+    expect(nextRow?.ton).toBe(50)
+    expect(nextRow?.openedTon).toBe(5)
+  })
+
+  it('P0-1：consumeEffectiveUndo/Redo 弹出并丢弃空操作快照，绝不堵死撤销栈', () => {
+    const history = createSheetHistory()
+    const realOld = snapshot('最早有效名')
+    const current = snapshot('当前名')
+    // 栈顶塞入两条与 current 无差异的空操作快照
+    recordHistoryCommit(history, realOld, 'k1', 1000)
+    recordHistoryCommit(history, current, 'k2', 2000)
+    recordHistoryCommit(history, { ...current }, 'k3', 3000)
+
+    expect(hasEffectiveHistoryEntry(current, history.past)).toBe(true)
+    const undone = consumeEffectiveUndo(history, current)
+    expect(undone?.hasEffectiveChange).toBe(true)
+    expect(undone?.snapshot.sheets[0]?.name).toBe('最早有效名')
+    expect(history.past).toHaveLength(0)
+
+    const redone = consumeEffectiveRedo(history, undone!.snapshot)
+    expect(redone?.snapshot.sheets[0]?.name).toBe('当前名')
+  })
+
+  it('pruneSheetFromHistory 从历史栈中剔除已删除的单据，防止撤销复活', () => {
+    const history = createSheetHistory()
+    const snap: SheetSnapshot = {
+      sheets: [makeSheet({ id: 's1' }), makeSheet({ id: 's2' })],
+      activeId: 's1',
+      configs: {},
+    }
+    recordHistoryCommit(history, snap, 'k1', 1000)
+    pruneSheetFromHistory(history, 's1')
+    expect(history.past).toHaveLength(1)
+    expect(history.past[0]?.sheets.map((sheet) => sheet.id)).toEqual(['s2'])
+    expect(history.past[0]?.activeId).toBe('s2')
   })
 })

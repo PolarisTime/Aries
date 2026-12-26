@@ -76,4 +76,15 @@ describe('运费草稿', () => {
       isFreightDraftDirty(current, { brands: ['中天'], freightMap: {} }),
     ).toBe(true)
   })
+
+  it('主动清空运费（null）保存为 0 而非弹回默认 30，且脏检查识别为已修改', () => {
+    const current = config()
+    const clearedDraft = {
+      brands: ['中天', '沙钢'],
+      freightMap: { 中天: null, 沙钢: 25 },
+    }
+    expect(isFreightDraftDirty(current, clearedDraft)).toBe(true)
+    const next = applyFreightDraft(current, clearedDraft)
+    expect(next.brands.map((brand) => brand.freight)).toEqual([0, 25])
+  })
 })

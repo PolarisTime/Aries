@@ -72,6 +72,30 @@ export function isPersistable(
   return sheet.rows.some(isCompleteRow)
 }
 
+/** 新建单据已录入完整商品行，但因项目未配置任何参与品牌而无法落库。 */
+export function isMissingBrandsForCreate(
+  sheet: PriceSheet,
+  config: ProjectConfig,
+): boolean {
+  return (
+    Boolean(sheet.orderDate && sheet.refDate && sheet.refPeriod) &&
+    config.brands.length === 0 &&
+    sheet.rows.some(isCompleteRow)
+  )
+}
+
+/** 单据是否包含「未选商品但用户已录入吨位/已开/备注」的半成品行（区别于空白占位行）。 */
+export function hasEditedIncompleteRow(sheet: PriceSheet): boolean {
+  return sheet.rows.some(
+    (row) =>
+      !isSeparatorRow(row) &&
+      !isCompleteRow(row) &&
+      (row.ton !== undefined ||
+        (row.openedTon !== undefined && row.openedTon > 0) ||
+        Boolean(row.remark?.trim())),
+  )
+}
+
 /** 组装后端保存请求体; 不可持久化时返回 null。 */
 export function buildPayload(
   sheet: PriceSheet,
@@ -340,6 +364,9 @@ export function toPriceSheet(record: QuoteSheetRecord): PriceSheet {
     refPeriod: record.refPeriod,
     locked: record.locked,
     specQuantityLocked: record.specQuantityLocked,
+    ...(record.lockedFreight !== undefined
+      ? { lockedFreight: record.lockedFreight }
+      : {}),
     lengthPremium: record.lengthPremium,
     inputs,
     rows,

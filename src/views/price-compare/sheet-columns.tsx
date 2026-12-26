@@ -20,15 +20,16 @@ import {
   MoreOutlined,
   UnlockOutlined,
 } from '@ant-design/icons'
-import { Button, Checkbox, Input, Select, Tooltip } from 'antd'
+import { Button, Checkbox, Input, Popover, Select, Tooltip } from 'antd'
 import type { MenuProps } from 'antd/es/menu'
 import type { ColumnsType } from 'antd/es/table'
 import type { TFunction } from 'i18next'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TiedSupplier } from '@/api/market/supplier-price-lists'
 import { ColumnHeaderMenu } from '@/components/ColumnHeaderMenu'
 import { ContextMenu } from '@/components/ContextMenu'
-import { modal } from '@/utils/antd-app'
+import { message, modal } from '@/utils/antd-app'
 import {
   applyRowLock,
   buildVarietyOptions,
@@ -42,6 +43,7 @@ import {
   netPriceWithFallback,
   normalizeOpenedTon,
   pickBestDiffBrands,
+  resolveBrandFreight,
   resolveLock,
   resolveRowOpenStatus,
   resolveSpotSourceMaterial,
@@ -91,6 +93,94 @@ export function FallbackBadge({ label }: { label?: string }) {
   )
 }
 
+/** 供应商报价条件态（非 NORMAL 时在现货格内展示紧凑标记与悬停说明）。 */
+function resolvePriceStatusMeta(
+  status: string | null | undefined,
+  t: TFunction,
+): { shortLabel: string; label: string; tone: string } | null {
+  switch (status) {
+    case 'BUNDLED':
+      return {
+        shortLabel: t('priceCompare.sheet.priceStatus.bundledShort'),
+        label: t('priceCompare.sheet.priceStatus.bundledLabel'),
+        tone: 'bundled',
+      }
+    case 'PENDING':
+      return {
+        shortLabel: t('priceCompare.sheet.priceStatus.pendingShort'),
+        label: t('priceCompare.sheet.priceStatus.pendingLabel'),
+        tone: 'pending',
+      }
+    case 'NEGOTIABLE':
+      return {
+        shortLabel: t('priceCompare.sheet.priceStatus.negotiableShort'),
+        label: t('priceCompare.sheet.priceStatus.negotiableLabel'),
+        tone: 'negotiable',
+      }
+    default:
+      return null
+  }
+}
+
+/** 同最低价多供应商悬停浮层内容（按更新时间倒序，首项标「最新」）。 */
+function renderTiedSuppliersPopoverContent(
+  tiedSuppliers: readonly TiedSupplier[],
+  t: TFunction,
+) {
+  return (
+    <ul className="price-compare-tied-list">
+      {tiedSuppliers.map((item, index) => {
+        const displayName = item.shortName || item.supplierName
+        const showFullName = Boolean(
+          item.shortName &&
+            item.supplierName &&
+            item.shortName !== item.supplierName,
+        )
+        const statusMeta = resolvePriceStatusMeta(item.priceStatus, t)
+        return (
+          <li
+            key={`${item.supplierId}:${item.priceListId}`}
+            className="price-compare-tied-item"
+          >
+            <div className="price-compare-tied-item-main">
+              <span className="price-compare-tied-item-name">
+                {displayName}
+              </span>
+              {index === 0 ? (
+                <span className="price-compare-tied-primary-tag">
+                  {t('priceCompare.sheet.tiedSupplierPrimaryBadge')}
+                </span>
+              ) : null}
+              {statusMeta ? (
+                <span
+                  className={`price-compare-spot-status-badge is-${statusMeta.tone}`}
+                >
+                  {statusMeta.label}
+                </span>
+              ) : null}
+              {item.updatedAt ? (
+                <span className="price-compare-tied-item-time">
+                  {formatSpotUpdatedAt(item.updatedAt)}
+                </span>
+              ) : null}
+            </div>
+            {showFullName ? (
+              <div className="price-compare-tied-item-sub">
+                {item.supplierName}
+              </div>
+            ) : null}
+            {item.remark ? (
+              <div className="price-compare-tied-item-remark">
+                {item.remark}
+              </div>
+            ) : null}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 /* ------------------------------------------------------------------ 列定义 */
 
 export type ColumnContext = {
@@ -104,6 +194,8 @@ export type ColumnContext = {
    * 协作已连接且票据可写时为 false，即使他人持有结构编辑锁也不阻断协同编辑吨位、已开与备注。
    */
   collabFieldsReadOnly?: boolean
+  /** 是否开启「仅看未开完」筛选（筛选态禁用行右键上移/下移与插入隔断）。 */
+  onlyUnopened?: boolean
   /** 仅看未开完筛选中暂停拖拽重排的原因提示（非空时拖拽手柄置灰并提示原因）。 */
   dragDisabledReason?: string
   refDate: string
@@ -123,6 +215,8 @@ export type ColumnContext = {
   getSpot: (brandName: string, rowId: string) => number | undefined
   getInput: (brandName: string, rowId: string) => SheetInput | undefined
   patchRow: (rowId: string, patch: Partial<PriceRow>) => void
+  /** 切换商品规格并重置已开吨位时同步清理协作文档中的 openedTon，避免远端回灌旧值。 */
+  onResetCollabOpenedTon?: (rowId: string) => void
   moveFocusTon: (rowId: string, delta: number) => boolean
   onReorderBrands: (from: number, to: number) => void
   /** 隐藏/显示整组品牌列(与「列显示」弹层共用同一份显隐状态)。 */
@@ -217,12 +311,17 @@ type RowActionsCellProps = {
   rowLabel: string
   /** 行级锁 `row.locked`: 只影响该行的规格/吨位与关联前置条件。 */
   rowLocked: boolean
-  /** 只读(被他人签出): 整个入口不可用, 由外层 Tooltip 说明原因。 */
+  /** 整个菜单不可用（他人签出且非协作可写席位）: 由外层 Tooltip 说明原因。 */
   disabled: boolean
+  /** 仅结构编辑只读（他人持有结构编辑锁，但协作可写允许标记已开货）。 */
+  structuralReadOnly?: boolean
   /** 「锁定规格和数量」是否生效: 只禁用会改动规格/数量的菜单项, 菜单本身仍可打开。 */
   specQuantityLocked: boolean
+  /** 「仅看未开完」筛选生效: 禁用上移/下移与插入隔断并展示禁用原因。 */
+  onlyUnopened?: boolean
+  onlyUnopenedHint?: string
   tooltip: string
-  /** 全局锁定期间菜单顶部展示的原因说明(不可点击)。 */
+  /** 全局锁定或结构只读期间菜单顶部展示的原因说明(不可点击)。 */
   lockReason: string
   /**
    * 触发器只对读屏/键盘可见(sr-only): 行操作列已并入勾选列, 视觉上不再单独占一列宽度,
@@ -256,24 +355,15 @@ type RowActionsCellProps = {
  * 勾选列后视觉隐藏(`aries-sr-only`), 但仍然可 Tab 聚焦; 为避免焦点落在看不见的位置
  * (WCAG 2.4.7), `.aries-sr-only:focus-visible` 会在键盘聚焦时把它还原为可见小按钮
  * (见 `src/styles/loading.css` 与 `price-compare.css` 的浮层落位)。
- *
- * <p>锁定层级与菜单可用性的关系(全局 > 行 > 单元格):</p>
- * <ul>
- *   <li>`readOnly`(他人签出): 整表不可写, 按钮禁用; 外层用原生 `title` +
- *       Tooltip 给出原因, 避免"静默禁用";</li>
- *   <li>`rowLocked` 与 `specQuantityLocked` 是同一套「锁定规格和数量」的两种范围(行 / 整单):
- *       入口图标与状态文案都按**有效锁定**取, 行级锁不影响打开菜单;</li>
- *   <li>`specQuantityLocked`(全局锁): 菜单**仍可打开**, 但会改动规格/数量的项
- *       (行级锁定开关、复制该行、上移/下移、插入行/隔断、删除该行)逐项禁用, 并在菜单顶部
- *       说明原因 —— 用户点得开、看得见为什么点不动; 已开货标记不受规格数量锁限制，仍可操作;</li>
- *   <li>行级锁 `row.locked`: 只影响图标与文案(状态可见), 解锁入口保持可用。</li>
- * </ul>
  */
 function RowActionsCell({
   rowLabel,
   rowLocked,
   disabled,
+  structuralReadOnly = false,
   specQuantityLocked,
+  onlyUnopened = false,
+  onlyUnopenedHint,
   tooltip,
   lockReason,
   srOnlyTrigger,
@@ -324,10 +414,15 @@ function RowActionsCell({
           ? 'priceCompare.sheet.unlockRow'
           : 'priceCompare.sheet.lockRow',
       )
-  /** 全局锁定时统一禁用会改动规格/数量的项; 行级锁状态本身也由全局锁保护。 */
-  const mutationDisabled = specQuantityLocked
-  /** 单据级锁生效时, 行锁入口已被"整单锁定"接管, 保持禁用且不重复展示解锁动作。 */
+  /** 全局锁定或结构只读时统一禁用会改动规格/数量/结构的项; 已开货动作仍可正常操作。 */
+  const mutationDisabled = specQuantityLocked || structuralReadOnly
+  const effectiveLockReason = structuralReadOnly
+    ? t('priceCompare.sheet.readOnlyHint')
+    : lockReason
+  /** 单据级锁或结构只读生效时, 行锁入口不可操作。 */
   const toggleDisabled = mutationDisabled || specQuantityLocked
+  /** 仅看未开完筛选中禁用上下移动与插入隔断，避免把隐藏行错排到意料之外的位置。 */
+  const filterMutationDisabled = mutationDisabled || onlyUnopened
   const openedMenuItems: NonNullable<MenuProps['items']> = [
     ...(onMarkOpenedFull && markOpenedFullLabel
       ? [
@@ -355,12 +450,21 @@ function RowActionsCell({
       ? [
           {
             key: 'lock-reason',
-            label: lockReason,
+            label: effectiveLockReason,
             disabled: true,
           },
           { type: 'divider' as const },
         ]
-      : []),
+      : onlyUnopened && onlyUnopenedHint
+        ? [
+            {
+              key: 'filter-reason',
+              label: onlyUnopenedHint,
+              disabled: true,
+            },
+            { type: 'divider' as const },
+          ]
+        : []),
     {
       key: 'toggle-row-lock',
       icon: effectiveLocked ? <UnlockOutlined /> : <LockOutlined />,
@@ -382,13 +486,13 @@ function RowActionsCell({
       key: 'move-row-up',
       icon: <ArrowUpOutlined />,
       label: t('priceCompare.sheet.contextMenu.moveRowUp'),
-      disabled: mutationDisabled || !canMoveUp,
+      disabled: filterMutationDisabled || !canMoveUp,
     },
     {
       key: 'move-row-down',
       icon: <ArrowDownOutlined />,
       label: t('priceCompare.sheet.contextMenu.moveRowDown'),
-      disabled: mutationDisabled || !canMoveDown,
+      disabled: filterMutationDisabled || !canMoveDown,
     },
     { type: 'divider' },
     {
@@ -407,7 +511,7 @@ function RowActionsCell({
       key: 'insert-separator-below',
       icon: <MinusOutlined />,
       label: t('priceCompare.sheet.contextMenu.insertSeparatorBelow'),
-      disabled: mutationDisabled,
+      disabled: filterMutationDisabled,
     },
     { type: 'divider' },
     {
@@ -434,10 +538,10 @@ function RowActionsCell({
         onDuplicateRow?.()
         break
       case 'move-row-up':
-        onMoveUp()
+        if (!filterMutationDisabled) onMoveUp()
         break
       case 'move-row-down':
-        onMoveDown()
+        if (!filterMutationDisabled) onMoveDown()
         break
       case 'insert-row-above':
         onInsertRowAbove()
@@ -446,7 +550,7 @@ function RowActionsCell({
         onInsertRowBelow()
         break
       case 'insert-separator-below':
-        onInsertSeparatorBelow()
+        if (!filterMutationDisabled) onInsertSeparatorBelow()
         break
       case 'delete-row':
         confirmRowDelete()
@@ -725,7 +829,8 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
         : undefined
       const spot = getSpot(brand.name, row.row.id)
       if (price === undefined || spot === undefined) continue
-      cands.push({ brand: brand.name, diff: price - spot - brand.freight })
+      const { freight } = resolveBrandFreight(brand, sheet)
+      cands.push({ brand: brand.name, diff: price - spot - freight })
     }
     const best: ReadonlySet<string> = new Set(pickBestDiffBrands(cands))
     bestCache.set(row.rowId, best)
@@ -783,13 +888,20 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
     const canClearOpened =
       !collabFieldsReadOnly &&
       normalizeOpenedTon(row.row.openedTon) !== undefined
+    // 他人持有结构编辑锁但实时协作可写时，仍允许右键打开菜单操作「已开货」，结构变更项在菜单内保持禁用
+    const menuDisabled = readOnly && collabFieldsReadOnly
     return (
       <RowActionsCell
         srOnlyTrigger
         rowLabel={rowLabelOf(row)}
         rowLocked={rowLocked}
-        disabled={readOnly}
+        disabled={menuDisabled}
+        structuralReadOnly={readOnly}
         specQuantityLocked={specQuantityLocked}
+        onlyUnopened={Boolean(ctx.onlyUnopened)}
+        onlyUnopenedHint={t(
+          'priceCompare.sheet.opened.onlyUnopenedMenuDisabledHint',
+        )}
         lockReason={rowLockedHint}
         tooltip={
           readOnly
@@ -1055,12 +1167,28 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
                 onChange={(key) => {
                   const target = varietyByLabel.get(key)
                   if (!target) return
+                  const productChanged =
+                    current.category !== target.category ||
+                    current.material !== target.material ||
+                    current.spec !== target.spec ||
+                    current.length !== target.length
+                  const hadOpened =
+                    normalizeOpenedTon(current.openedTon) !== undefined
                   patchRow(row.rowId, {
                     category: target.category,
                     material: target.material,
                     spec: target.spec,
                     length: target.length,
+                    ...(productChanged && hadOpened
+                      ? { openedTon: undefined }
+                      : {}),
                   })
+                  if (productChanged && hadOpened) {
+                    ctx.onResetCollabOpenedTon?.(row.rowId)
+                    message.info(
+                      t('priceCompare.sheet.opened.resetOnSpecChange'),
+                    )
+                  }
                   // 选完规格后若该行尚未填吨位且未锁，自动把焦点流转到报单吨位输入，减少鼠标切格
                   if (
                     current.ton === undefined &&
@@ -1099,6 +1227,25 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
 
     ...brands.flatMap((brand, brandIndex): ColumnsType<GridRow> => {
       if (hiddenBrandSet.has(brand.name)) return []
+      const freightInfo = resolveBrandFreight(brand, sheet)
+      const effectiveFreight = freightInfo.freight
+      const freightDiverged =
+        freightInfo.locked && effectiveFreight !== freightInfo.liveFreight
+      const showFreightTag =
+        (Number.isFinite(effectiveFreight) && effectiveFreight > 0) ||
+        freightDiverged
+      const freightTooltip = freightInfo.locked
+        ? freightDiverged
+          ? t('priceCompare.sheet.brandFreightLockedDivergedTooltip', {
+              freight: effectiveFreight,
+              liveFreight: freightInfo.liveFreight,
+            })
+          : t('priceCompare.sheet.brandFreightLockedTooltip', {
+              freight: effectiveFreight,
+            })
+        : t('priceCompare.sheet.brandFreightTooltip', {
+            freight: effectiveFreight,
+          })
       const visibleIndex = visibleBrandNames.indexOf(brand.name)
       const prevVisibleBrand =
         visibleIndex > 0 ? visibleBrandNames[visibleIndex - 1] : undefined
@@ -1189,21 +1336,21 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
                   {brand.name}
                 </span>
               </ColumnHeaderMenu>
-              {Number.isFinite(brand.freight) && brand.freight > 0 ? (
-                <Tooltip
-                  title={t('priceCompare.sheet.brandFreightTooltip', {
-                    freight: brand.freight,
-                  })}
-                >
+              {showFreightTag ? (
+                <Tooltip title={freightTooltip}>
                   <span
-                    className="price-compare-brand-freight"
+                    className={`price-compare-brand-freight${freightInfo.locked ? ' is-locked' : ''}${freightDiverged ? ' is-diverged' : ''}`}
                     role="img"
-                    aria-label={t('priceCompare.sheet.brandFreightTooltip', {
-                      freight: brand.freight,
-                    })}
+                    aria-label={freightTooltip}
                   >
+                    {freightInfo.locked ? (
+                      <LockOutlined
+                        aria-hidden="true"
+                        className="price-compare-brand-freight-lock"
+                      />
+                    ) : null}
                     {t('priceCompare.sheet.brandFreightTag', {
-                      freight: brand.freight,
+                      freight: effectiveFreight,
                     })}
                   </span>
                 </Tooltip>
@@ -1286,13 +1433,23 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
                       supplier: spotInput?.supplierName ?? '',
                     })
                   : ''
+                const statusMeta = resolvePriceStatusMeta(
+                  spotInput?.spotPriceStatus,
+                  t,
+                )
+                const tiedSuppliers = spotInput?.tiedSuppliers
+                const hasTiedSuppliers = Boolean(
+                  spot !== undefined &&
+                    tiedSuppliers &&
+                    tiedSuppliers.length > 1,
+                )
                 /*
                  * 现货价只读：唯一来源是**供应商价格表实时派生**，格子里不接受任何
                  * 手工输入（默认禁止手动改价，无例外）。`data-spot` 保留在原位置，
                  * 供 e2e 与测试按「品牌:行」定位；空格子保持空白。
                  *
-                 * 悬停提示 = 价格 ｜ 供应商 ｜ 该价最后修改时间：实时派生后价格不再是
-                 * "我导入时的快照"，用户必须能判断这个价是供应商什么时候报的。
+                 * 悬停提示 = 价格 ｜ 报价状态 ｜ 供应商 ｜ 该价最后修改时间 ｜ 备注：实时派生后价格不再是
+                 * "我导入时的快照"，用户必须能判断这个价是供应商什么时候报的、是否带条件。
                  */
                 const spotUpdatedLabel = spotInput?.spotUpdatedAt
                   ? t('priceCompare.sheet.spotUpdatedAt', {
@@ -1306,23 +1463,55 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
                   undefined
                 const spotTitle = [
                   spot === undefined ? undefined : String(spot),
+                  statusMeta?.label,
                   supplierLabel,
                   spotUpdatedLabel,
+                  spotInput?.spotRemark,
                 ]
                   .filter(Boolean)
                   .join(' ｜ ')
-                const spotNode = (
+                const spotSpan = (
                   <span
                     className={`price-compare-spot price-compare-num${isDimmed(row, brand.name) ? ' price-compare-dim' : ''}${spot === undefined ? ' price-compare-empty' : ''}`}
                     data-spot={`${brand.name}:${current.id}`}
                     title={spotTitle || undefined}
                   >
                     {spot === undefined ? null : spot}
+                    {statusMeta ? (
+                      <span
+                        className={`price-compare-spot-status-badge is-${statusMeta.tone}`}
+                        role="img"
+                        aria-label={statusMeta.label}
+                        title={statusMeta.label}
+                      >
+                        {statusMeta.shortLabel}
+                      </span>
+                    ) : null}
                     {spotSource ? (
                       <FallbackBadge label={spotBadgeLabel} />
                     ) : null}
                   </span>
                 )
+                const spotNode =
+                  hasTiedSuppliers && tiedSuppliers && spot !== undefined ? (
+                    <Popover
+                      trigger="hover"
+                      placement="top"
+                      classNames={{ root: 'price-compare-tied-popover' }}
+                      title={t('priceCompare.sheet.tiedSuppliersTitle', {
+                        count: tiedSuppliers.length,
+                        price: spot,
+                      })}
+                      content={renderTiedSuppliersPopoverContent(
+                        tiedSuppliers,
+                        t,
+                      )}
+                    >
+                      {spotSpan}
+                    </Popover>
+                  ) : (
+                    spotSpan
+                  )
                 return isFirst ? (
                   <span ref={ctx.spotRef}>{spotNode}</span>
                 ) : (
@@ -1352,7 +1541,7 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
                 if (price === undefined || spot === undefined) {
                   return null
                 }
-                const diff = price - spot - brand.freight
+                const diff = price - spot - effectiveFreight
                 const signedDiff = formatSignedDiff(diff)
                 const cls =
                   diff > 0 ? 'is-pos' : diff < 0 ? 'is-neg' : 'is-zero'
@@ -1364,7 +1553,7 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
                 const diffTooltip = t('priceCompare.sheet.diffFormulaTooltip', {
                   net: price,
                   spot,
-                  freight: brand.freight,
+                  freight: effectiveFreight,
                   diff: signedDiff,
                   summary,
                 })
@@ -1393,18 +1582,60 @@ export function buildSheetColumns(ctx: ColumnContext): ColumnsType<GridRow> {
                  * 展示**简称**（md_supplier.short_name），全称放 title：列宽有限，
                  * 「浙江企坤集团有限公司（融诚支付）」这种全称在「简称」列里会把列撑开、
                  * 也读不出是哪家；没有简称时回退全称，不留空白。
+                 * 同最低价有多家供应商时追加 `+N` 并支持悬停查看全部并列供应商。
                  */
                 const supplierInput = getInput(brand.name, row.row.id)
                 const supplierName = supplierInput?.supplierName
                 const supplierShortName = supplierInput?.supplierShortName
-                return (
+                const tiedSuppliers = supplierInput?.tiedSuppliers
+                const tiedExtraCount =
+                  tiedSuppliers && tiedSuppliers.length > 1
+                    ? tiedSuppliers.length - 1
+                    : 0
+                const supplierSpan = (
                   <span
-                    className={`price-compare-supplier${isDimmed(row, brand.name) ? ' price-compare-dim' : ''}`}
+                    className={`price-compare-supplier${isDimmed(row, brand.name) ? ' price-compare-dim' : ''}${tiedExtraCount > 0 ? ' is-tied' : ''}`}
                     title={supplierName || undefined}
                   >
                     {supplierShortName || supplierName || null}
+                    {tiedExtraCount > 0 ? (
+                      <span
+                        className="price-compare-tied-badge"
+                        role="img"
+                        aria-label={t(
+                          'priceCompare.sheet.tiedSuppliersExtraAria',
+                          { count: tiedExtraCount },
+                        )}
+                      >
+                        +{tiedExtraCount}
+                      </span>
+                    ) : null}
                   </span>
                 )
+                if (
+                  tiedExtraCount > 0 &&
+                  tiedSuppliers &&
+                  supplierInput?.spot !== undefined
+                ) {
+                  return (
+                    <Popover
+                      trigger="hover"
+                      placement="top"
+                      classNames={{ root: 'price-compare-tied-popover' }}
+                      title={t('priceCompare.sheet.tiedSuppliersTitle', {
+                        count: tiedSuppliers.length,
+                        price: supplierInput.spot,
+                      })}
+                      content={renderTiedSuppliersPopoverContent(
+                        tiedSuppliers,
+                        t,
+                      )}
+                    >
+                      {supplierSpan}
+                    </Popover>
+                  )
+                }
+                return supplierSpan
               },
               {
                 key: `${brand.name}:supplier`,

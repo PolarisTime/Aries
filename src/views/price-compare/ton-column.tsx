@@ -2,8 +2,11 @@ import type { ColumnType } from 'antd/es/table'
 import type { TFunction } from 'i18next'
 import { message } from '@/utils/antd-app'
 import {
+  formatTonValue,
   isSeparatorRow,
   LOCK_REASON_KEYS,
+  normalizeOpenedTon,
+  OPENED_TON_EPSILON,
   resolveLock,
   type SHEET_COLUMN_WIDTH,
 } from './core'
@@ -87,6 +90,19 @@ export function buildTonColumn(ctx: TonColumnContext): ColumnType<GridRow> {
             if (warnPositive) {
               message.warning(t('priceCompare.sheet.tonPositive'))
               return
+            }
+            const opened = normalizeOpenedTon(row.row.openedTon)
+            if (
+              opened !== undefined &&
+              value !== undefined &&
+              value + OPENED_TON_EPSILON < opened
+            ) {
+              message.warning(
+                t('priceCompare.sheet.tonBelowOpenedWarning', {
+                  ton: formatTonValue(value),
+                  opened: formatTonValue(opened),
+                }),
+              )
             }
             ctx.patchRow(row.rowId, { ton: value })
           }}

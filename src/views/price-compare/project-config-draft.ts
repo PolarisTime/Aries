@@ -15,14 +15,14 @@ export const DEFAULT_FREIGHT = 30
 export type FreightDraft = {
   /** 品牌清单（只读，顺序即服务端顺序）。 */
   brands: string[]
-  /** 品牌 → 运费（元/吨）。 */
-  freightMap: Record<string, number>
+  /** 品牌 → 运费（元/吨）；`null` 表示用户主动清空，保存时落为 0。 */
+  freightMap: Record<string, number | null>
 }
 
 /** 项目配置 → 运费草稿（缺省运费补齐 `DEFAULT_FREIGHT`）。 */
 export function createFreightDraft(config: ProjectConfig): FreightDraft {
   const brands = config.brands.map((brand) => brand.name)
-  const freightMap: Record<string, number> = {}
+  const freightMap: Record<string, number | null> = {}
   for (const brand of config.brands) {
     freightMap[brand.name] = brand.freight
   }
@@ -32,8 +32,8 @@ export function createFreightDraft(config: ProjectConfig): FreightDraft {
 /**
  * 运费草稿 → 项目配置。
  *
- * <p>只改回运费；品牌清单在没有草稿值时才回退 `DEFAULT_FREIGHT`。其它字段原样保留 ——
- * 前端不参与它们的保存（PUT 只发运费），但本地状态仍用于渲染。</p>
+ * <p>只改回运费；用户显式清空（`null`）落为 `0`，仅在草稿缺失该品牌键（`undefined`）时
+ * 回退配置值或 `DEFAULT_FREIGHT`。其它字段原样保留 —— 前端不参与它们的保存。</p>
  */
 export function applyFreightDraft(
   config: ProjectConfig,
@@ -41,9 +41,16 @@ export function applyFreightDraft(
 ): ProjectConfig {
   const brands: Brand[] = draft.brands.map((name) => {
     const current = config.brands.find((brand) => brand.name === name)
+    const draftValue = draft.freightMap[name]
+    const freight =
+      draftValue === null
+        ? 0
+        : draftValue !== undefined
+          ? draftValue
+          : (current?.freight ?? DEFAULT_FREIGHT)
     return {
       name,
-      freight: draft.freightMap[name] ?? current?.freight ?? DEFAULT_FREIGHT,
+      freight,
       ...(current?.categories ? { categories: current.categories } : {}),
     }
   })
@@ -57,7 +64,9 @@ export function isFreightDraftDirty(
 ): boolean {
   const current = createFreightDraft(config)
   if (current.brands.join('|') !== draft.brands.join('|')) return true
-  return draft.brands.some(
-    (name) => (current.freightMap[name] ?? 0) !== (draft.freightMap[name] ?? 0),
-  )
+  return draft.brands.some((name) => {
+    const draftValue = draft.freightMap[name]
+    const resolved = draftValue === null ? 0 : (draftValue ?? 0)
+    return (current.freightMap[name] ?? 0) !== resolved
+  })
 }

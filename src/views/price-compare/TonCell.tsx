@@ -59,9 +59,10 @@ function parseTonInput(raw: string): {
   value: number | undefined
   warnPositive: boolean
 } {
-  if (raw === '') return { value: undefined, warnPositive: false }
-  const value = Number(raw)
-  if (Number.isNaN(value)) return { value: undefined, warnPositive: true }
+  const trimmed = raw.trim()
+  if (trimmed === '') return { value: undefined, warnPositive: false }
+  const value = Number(trimmed)
+  if (!Number.isFinite(value)) return { value: undefined, warnPositive: true }
   return { value, warnPositive: value <= 0 }
 }
 

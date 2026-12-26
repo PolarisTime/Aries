@@ -1603,71 +1603,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 表尾品牌汇总格：覆盖率、均差、差价总额（保持等宽数字与轻视觉层级） */
-.price-compare-summary-coverage {
-  display: inline-block;
-  font-size: var(--app-font-size-xs);
-  font-weight: 500;
-  color: var(--price-compare-head-muted, #6b7482);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.price-compare-summary-diff {
-  display: inline-block;
-  font-size: inherit;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.price-compare-summary-diff.is-pos {
-  color: var(--color-success-active, #389e0d);
-}
-
-.price-compare-summary-diff.is-neg {
-  color: var(--color-danger-active, #cf1322);
-}
-
-.price-compare-summary-diff.is-zero {
-  color: var(--text-secondary);
-}
-
-.price-compare-summary-amount {
-  display: inline-block;
-  max-width: 100%;
-  font-size: var(--app-font-size-xs);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.price-compare-summary-amount.is-pos {
-  color: var(--color-success-active, #389e0d);
-}
-
-.price-compare-summary-amount.is-neg {
-  color: var(--color-danger-active, #cf1322);
-}
-
-.price-compare-summary-amount.is-zero {
-  color: var(--text-secondary);
-}
-
-/* 部分商品行缺价的品牌汇总：用虚线下划线与警示色温和提示覆盖不完整 */
-.price-compare-summary-coverage.price-compare-summary-incomplete {
-  color: var(--color-warning-active, #d48806);
-  text-decoration: underline dotted;
-  text-underline-offset: 2px;
-}
-
-.price-compare-summary-diff.price-compare-summary-incomplete,
-.price-compare-summary-amount.price-compare-summary-incomplete {
-  opacity: 0.78;
-}
-
 /* 勾选行吨位小计：使用等宽小字 */
 .price-compare-selected-summary {
   font-size: var(--app-font-size-xs);
@@ -1945,4 +1880,161 @@
   padding: var(--space-md) var(--space-sm);
   color: var(--text-secondary);
   font-size: var(--app-font-size-xs);
+}
+
+/* 规格数量锁固化运费角标（与项目实时运费不同时给出轻量琥珀提醒） */
+.price-compare-brand-freight.is-locked {
+  gap: 2px;
+  color: var(--text-primary);
+  border-color: var(--price-compare-grid-strong, #d3d9e3);
+}
+
+.price-compare-brand-freight.is-diverged {
+  color: var(--status-tag-gold-text, #874d00);
+  background: var(--ant-color-warning-bg, #fffbe6);
+  border-color: var(--ant-color-warning-border, #ffe58f);
+}
+
+.price-compare-brand-freight-lock {
+  font-size: var(--app-font-size-3xs);
+}
+
+/* 现货价条件态角标（搭 / 待 / 议） */
+.price-compare-spot-status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-inline-start: 2px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  font-size: var(--app-font-size-3xs);
+  font-weight: 600;
+  line-height: 1;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
+.price-compare-spot-status-badge.is-bundled {
+  color: var(--status-tag-gold-text, #874d00);
+  background: var(--ant-color-warning-bg, #fffbe6);
+  border: 1px solid var(--ant-color-warning-border, #ffe58f);
+}
+
+.price-compare-spot-status-badge.is-pending {
+  color: var(--theme-primary-text, #0958d9);
+  background: var(--theme-primary-soft, #e6f4ff);
+  border: 1px solid var(--theme-highlight-border, #91caff);
+}
+
+.price-compare-spot-status-badge.is-negotiable {
+  color: #531dab;
+  background: #f9f0ff;
+  border: 1px solid #d3adf7;
+}
+
+[data-theme="dark"] .price-compare-spot-status-badge.is-negotiable {
+  color: #b37feb;
+  background: rgb(114 46 209 / 18%);
+  border-color: rgb(146 84 222 / 45%);
+}
+
+/* 同最低价多供应商 +N 指示与悬停浮层列表 */
+.price-compare-supplier.is-tied {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.price-compare-tied-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0 3px;
+  height: 15px;
+  border-radius: 4px;
+  font-size: var(--app-font-size-3xs);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--theme-primary-text, #0958d9);
+  background: var(--theme-primary-soft, #e6f4ff);
+  border: 1px solid var(--theme-highlight-border, #91caff);
+}
+
+.price-compare-tied-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 220px;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.price-compare-tied-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--price-compare-grid, #e3e7ee);
+}
+
+.price-compare-tied-item:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.price-compare-tied-item-main {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.price-compare-tied-item-name {
+  font-size: var(--app-font-size-xs);
+  font-weight: 600;
+  color: var(--theme-overlay-text, rgba(0, 0, 0, 0.88));
+}
+
+.price-compare-tied-primary-tag {
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: var(--app-font-size-3xs);
+  font-weight: 600;
+  color: var(--status-tag-green-text, #237804);
+  background: var(--color-success-bg, #f6ffed);
+  border: 1px solid var(--color-success-border, #b7eb8f);
+}
+
+.price-compare-tied-item-time {
+  margin-inline-start: auto;
+  font-size: var(--app-font-size-3xs);
+  color: var(--theme-overlay-text-muted, rgba(0, 0, 0, 0.55));
+  font-variant-numeric: tabular-nums;
+}
+
+.price-compare-tied-item-sub,
+.price-compare-tied-item-remark {
+  font-size: var(--app-font-size-3xs);
+  color: var(--theme-overlay-text-muted, rgba(0, 0, 0, 0.65));
+  word-break: break-word;
+}
+
+/* 超开货触发芯片：琥珀警告态，视觉上与正常已开完（绿色）和部分已开（蓝色）清晰区分 */
+.price-compare-opened-trigger.is-full.is-over-opened {
+  color: var(--status-tag-gold-text, #874d00);
+  background: var(--ant-color-warning-bg, #fffbe6);
+  border-color: var(--ant-color-warning-border, #ffe58f);
+}
+
+.price-compare-opened-trigger.is-full.is-over-opened:not(:disabled):hover {
+  background: color-mix(
+    in srgb,
+    var(--ant-color-warning-bg, #fffbe6) 72%,
+    var(--ant-color-warning-border, #ffe58f)
+  );
 }

@@ -30,21 +30,31 @@ export async function runSerializedTask(
   pending: Set<string>,
   key: string,
   task: () => Promise<void>,
+  pendingTasks?: Map<string, () => Promise<void>>,
 ): Promise<void> {
   if (inflight.has(key)) {
     pending.add(key)
+    pendingTasks?.set(key, task)
     return
   }
   inflight.add(key)
   try {
     // 循环排空 pending 补跑：确保外层 await（如 flushPendingSaves / 释放编辑锁前收尾）
-    // 真正等待所有排队的补跑保存全部落库后才返回。
+    // 真正等待所有排队的补跑保存全部落库后才返回；若有最新待执行闭包，优先运行最新闭包。
+    let nextTask = task
     do {
       pending.delete(key)
-      await task()
+      pendingTasks?.delete(key)
+      await nextTask()
+      if (pending.has(key)) {
+        nextTask = pendingTasks?.get(key) ?? nextTask
+      }
     } while (pending.has(key))
   } finally {
     inflight.delete(key)
+    if (!pending.has(key)) {
+      pendingTasks?.delete(key)
+    }
   }
 }
 

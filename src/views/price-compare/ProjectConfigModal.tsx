@@ -1,6 +1,7 @@
 import { Button, Flex, InputNumber, Modal, Typography } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useTabOpen } from '@/layouts/tabs/use-tab-open'
 import { modal } from '@/utils/antd-app'
 import {
   applyFreightDraft,
@@ -31,6 +32,7 @@ type Props = {
  */
 export function ProjectConfigModal({ open, config, onClose, onSave }: Props) {
   const { t } = useTranslation()
+  const openTab = useTabOpen()
   const [draft, setDraft] = useState<FreightDraft>(() =>
     createFreightDraft(config),
   )
@@ -49,7 +51,7 @@ export function ProjectConfigModal({ open, config, onClose, onSave }: Props) {
       ...current,
       freightMap: {
         ...current.freightMap,
-        [brand]: value === null ? DEFAULT_FREIGHT : value,
+        [brand]: value === null ? null : value,
       },
     }))
   }
@@ -64,6 +66,23 @@ export function ProjectConfigModal({ open, config, onClose, onSave }: Props) {
       okText: t('priceCompare.config.abandon'),
       cancelText: t('priceCompare.config.continueEditing'),
       onOk: onClose,
+    })
+  }
+
+  const handleGotoProject = () => {
+    const go = () => {
+      onClose()
+      openTab({ pathname: '/project' })
+    }
+    if (!isFreightDraftDirty(config, draft)) {
+      go()
+      return
+    }
+    modal.confirm({
+      title: t('priceCompare.config.discardTitle'),
+      okText: t('priceCompare.config.abandon'),
+      cancelText: t('priceCompare.config.continueEditing'),
+      onOk: go,
     })
   }
 
@@ -94,9 +113,9 @@ export function ProjectConfigModal({ open, config, onClose, onSave }: Props) {
         <Text type="secondary">{t('priceCompare.config.freightIntro')}</Text>
         <Button
           className="price-compare-config-goto-project"
-          href="/project"
           size="small"
           type="link"
+          onClick={handleGotoProject}
         >
           {t('priceCompare.config.gotoProject')}
         </Button>
@@ -121,6 +140,7 @@ export function ProjectConfigModal({ open, config, onClose, onSave }: Props) {
                   aria-label={`${brand} ${t('priceCompare.config.freight')}`}
                   className="pc-freight-input"
                   min={0}
+                  placeholder="0"
                   precision={2}
                   step={1}
                   suffix={
@@ -128,7 +148,11 @@ export function ProjectConfigModal({ open, config, onClose, onSave }: Props) {
                       {t('priceCompare.config.freightUnit')}
                     </span>
                   }
-                  value={draft.freightMap[brand] ?? DEFAULT_FREIGHT}
+                  value={
+                    draft.freightMap[brand] === undefined
+                      ? DEFAULT_FREIGHT
+                      : draft.freightMap[brand]
+                  }
                   onChange={(value) => setFreight(brand, value)}
                 />
               </div>

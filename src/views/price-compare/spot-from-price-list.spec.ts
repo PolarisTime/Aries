@@ -457,4 +457,42 @@ describe('importLowestQuotes 锁定行与幂等', () => {
     expect(inputs['中天:a'].ton).toBe(12.5)
     expect(inputs['中天:a'].spot).toBe(3420)
   })
+
+  it('User Rule 3：透传 priceStatus、remark 与 tiedSuppliers，且严格忽略 <= 0 的非法价', () => {
+    const tied = [
+      {
+        supplierId: '77',
+        supplierName: '物产中大集团有限公司',
+        shortName: '物产中大',
+        priceListId: '900',
+        updatedAt: '2026-10-22T10:00:00',
+        priceStatus: 'BUNDLED',
+        remark: '需搭盘螺',
+      },
+      {
+        supplierId: '88',
+        supplierName: '杭州建发钢铁有限公司',
+        shortName: '建发',
+        priceListId: '901',
+        updatedAt: '2026-10-22T09:00:00',
+        priceStatus: 'NORMAL',
+        remark: null,
+      },
+    ]
+    const { inputs } = importLowestQuotes(sheet(), [
+      quote('中天', 12, 0, { supplierId: '1', supplierName: '非法零价' }),
+      quote('中天', 12, -100, { supplierId: '2', supplierName: '非法负价' }),
+      quote('中天', 12, 3420, {
+        priceStatus: 'BUNDLED',
+        remark: '需搭盘螺',
+        tiedSuppliers: tied,
+      }),
+    ])
+    expect(inputs['中天:a']).toMatchObject({
+      spot: 3420,
+      spotPriceStatus: 'BUNDLED',
+      spotRemark: '需搭盘螺',
+      tiedSuppliers: tied,
+    })
+  })
 })

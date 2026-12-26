@@ -250,8 +250,20 @@ function lengthPremiumOf(
     : 0
 }
 
+/** 西本无品牌虚拟品牌名（按规格+定尺独立报价，前后端统一标识）。 */
+export const STEELX_VIRTUAL_BRAND = '基准价'
+
+/** 归一化匹配定尺：空串/空白/`-` 统一为 `-`，去除空格（如 `"12 米"` → `"12米"`）。 */
+export function normalizeMatchLength(
+  length: string | null | undefined,
+): string {
+  const trimmed = (length ?? '').trim().replace(/\s+/g, '')
+  return !trimmed || trimmed === '-' ? '-' : trimmed
+}
+
 /**
- * 网价: 参照日期+时段, 命中则返回并叠加定尺加价。
+ * 网价: 参照日期+时段, 优先命中带定尺的完整匹配价（如西本 9米/12米独立价或后端已含定尺加价的匹配行，
+ * 不再二次叠加定尺加价），未命中时回退无定尺基准价并叠加定尺加价。
  *
  * @param lengthPremiums 定尺名称 → 每吨加价（来自定尺主数据）；空表时走迁移兜底。
  * @param legacyPremium 迁移兜底用的旧「项目级 12 米加价」，仅在主数据为空时可能生效。
@@ -268,8 +280,13 @@ export function netPrice(
   if (!data || row.spec === null || !row.material) return undefined
   const key = dataKeyOf(row)
   if (!key) return undefined
-  const base =
-    data[refDate]?.[refPeriod]?.[brandName]?.[key]?.[String(row.spec)]
+  const specMap = data[refDate]?.[refPeriod]?.[brandName]?.[key]
+  if (!specMap) return undefined
+  const specKey = String(row.spec)
+  const exactWithLength =
+    specMap[`${specKey}|${normalizeMatchLength(row.length)}`]
+  if (exactWithLength !== undefined) return exactWithLength
+  const base = specMap[specKey]
   if (base === undefined) return undefined
   return base + lengthPremiumOf(row, lengthPremiums, legacyPremium)
 }
@@ -529,13 +546,22 @@ export type MaterialMatchLike = {
   category?: string | null
   material?: string | null
   spec?: string | null
+  length?: string | null
   status?: string | null
   quoteDate?: string | null
   period?: string | null
   basePrice?: string | number | null
+  price?: string | number | null
+  priceType?: string | null
 }
 
-/** 商品行情匹配结果 -> data[日期][时段][品牌][类别|材质][规格] = 网价(不含长度加价)。 */
+/**
+ * 商品行情匹配结果 -> data[日期][时段][品牌][类别|材质][规格(|定尺)] = 网价。
+ *
+ * <p>当匹配行带有定尺且具备含定尺价（或西本无品牌按定尺独立报价）时，写入
+ * `规格|归一化定尺` 键作为最终网价，彻底避免西本 9米/12米互相覆盖及双重叠加定尺加价；
+ * 非西本源仍保留无定尺 `规格` 基准价作为兜底。</p>
+ */
 export function matchesToData(rows: MaterialMatchLike[]): PriceData {
   const patch: PriceData = {}
   for (const row of rows) {
@@ -553,14 +579,34 @@ export function matchesToData(rows: MaterialMatchLike[]): PriceData {
       continue
     const category = canonicalCategory(row.category)
     const spec = String(Number(String(row.spec).replace(/[^0-9.]/g, '')))
-    const price = Number(row.basePrice)
-    if (!spec || Number.isNaN(price)) continue
+    const basePrice = Number(row.basePrice)
+    if (!spec || Number.isNaN(basePrice)) continue
+    const finalPrice =
+      row.price !== null && row.price !== undefined && row.price !== ''
+        ? Number(row.price)
+        : Number.NaN
     const key = `${category}|${row.material}`
     patch[row.quoteDate] ??= {}
     patch[row.quoteDate][row.period] ??= {}
     patch[row.quoteDate][row.period][row.brand] ??= {}
     patch[row.quoteDate][row.period][row.brand][key] ??= {}
-    patch[row.quoteDate][row.period][row.brand][key][spec] = price
+    const specMap = patch[row.quoteDate][row.period][row.brand][key]
+    const hasExplicitLength = row.length !== undefined
+    if (hasExplicitLength) {
+      const len = normalizeMatchLength(row.length)
+      if (Number.isFinite(finalPrice)) {
+        specMap[`${spec}|${len}`] = finalPrice
+        if (row.brand !== STEELX_VIRTUAL_BRAND) {
+          specMap[spec] = basePrice
+        }
+      } else if (row.brand === STEELX_VIRTUAL_BRAND) {
+        specMap[`${spec}|${len}`] = basePrice
+      } else {
+        specMap[spec] = basePrice
+      }
+    } else {
+      specMap[spec] = basePrice
+    }
   }
   return patch
 }
@@ -773,6 +819,12 @@ export function buildVarietyOptions(
  * <p>「未配置过品种的品牌」默认值 = **数据里出现过的类别全选**（{@link categoriesOf}），
  * 不再套写死的四类 —— 否则数据新增类别时这些品牌会默认把它排除掉。</p>
  */
+function canonicalProductKey(key: string): string {
+  const sepIndex = key.indexOf('|')
+  if (sepIndex <= 0) return key
+  return `${canonicalCategory(key.slice(0, sepIndex))}${key.slice(sepIndex)}`
+}
+
 export function filterVarieties(
   varieties: Variety[],
   brands: Brand[],
@@ -785,15 +837,18 @@ export function filterVarieties(
   } else {
     for (const brand of brands) {
       const list = brand.categories?.length ? brand.categories : categories
-      for (const category of list) enabledCategories.add(category)
+      for (const category of list)
+        enabledCategories.add(canonicalCategory(category))
     }
   }
-  const allowedProductSet = new Set(allowedProducts)
+  const allowedProductSet = new Set(
+    (allowedProducts ?? []).map(canonicalProductKey),
+  )
   return varieties.filter(
     (item) =>
       enabledCategories.has(canonicalCategory(item.category)) &&
       (allowedProductSet.size === 0 ||
-        allowedProductSet.has(varietyKeyOf(item))),
+        allowedProductSet.has(canonicalProductKey(varietyKeyOf(item)))),
   )
 }
 
@@ -1098,9 +1153,12 @@ export interface OpenedTonSummary {
   totalTon: number
   openedTon: number
   remainingTon: number
+  /** 超出报单吨位的累计超开量（仅统计已填报单吨位且已开 > 报单的行，避免隐瞒总30=开15+剩20的差额）。 */
+  overOpenedTon: number
   totalTonText: string
   openedTonText: string
   remainingTonText: string
+  overOpenedTonText: string
   productCount: number
   fullCount: number
   partialCount: number
@@ -1115,6 +1173,7 @@ export function summarizeOpenedTons(
   let totalTon = 0
   let openedTon = 0
   let remainingTon = 0
+  let overOpenedTon = 0
   let productCount = 0
   let fullCount = 0
   let partialCount = 0
@@ -1123,12 +1182,17 @@ export function summarizeOpenedTons(
   for (const row of rows) {
     if (isSeparatorRow(row)) continue
     productCount += 1
-    if (row.ton !== undefined && Number.isFinite(row.ton) && row.ton > 0) {
-      totalTon += row.ton
+    const hasTon =
+      row.ton !== undefined && Number.isFinite(row.ton) && row.ton > 0
+    if (hasTon) {
+      totalTon += row.ton as number
     }
     const opened = normalizeOpenedTon(row.openedTon)
     if (opened !== undefined) {
       openedTon += opened
+      if (hasTon && opened > (row.ton as number) + OPENED_TON_EPSILON) {
+        overOpenedTon += opened - (row.ton as number)
+      }
     }
     const remaining = remainingTonOf(row)
     if (remaining !== undefined) {
@@ -1144,15 +1208,54 @@ export function summarizeOpenedTons(
     totalTon: Number(totalTon.toFixed(8)),
     openedTon: Number(openedTon.toFixed(8)),
     remainingTon: Number(remainingTon.toFixed(8)),
+    overOpenedTon: Number(overOpenedTon.toFixed(8)),
     totalTonText: formatTonValue(totalTon),
     openedTonText: formatTonValue(openedTon),
     remainingTonText: formatTonValue(remainingTon),
+    overOpenedTonText: formatTonValue(overOpenedTon),
     productCount,
     fullCount,
     partialCount,
     unopenedCount,
     pendingCount: productCount - fullCount,
   }
+}
+
+export type ResolvedBrandFreight = {
+  /** 本批次实际计入差价的有效运费（元/吨）。 */
+  freight: number
+  /** 是否采用规格数量锁定时的固化运费快照。 */
+  locked: boolean
+  /** 项目当前实时配置的运费（供对比提示快照与实时值差异）。 */
+  liveFreight: number
+}
+
+/**
+ * 解析品牌在本批次的有效运费（表头展示、差价列、差价最优高亮共用唯一出口）：
+ * - 未锁定规格数量：使用项目当前配置的实时运费；
+ * - 已锁定规格数量：优先采用单据冻结的品牌快照运费（`sheet.brands`），
+ *   缺失时回退单据级 `sheet.lockedFreight`，两者皆缺省时才回退项目实时运费。
+ */
+export function resolveBrandFreight(
+  brand: Pick<Brand, 'name' | 'freight'>,
+  sheet: Pick<PriceSheet, 'specQuantityLocked' | 'lockedFreight' | 'brands'>,
+): ResolvedBrandFreight {
+  const liveFreight = Number.isFinite(brand.freight) ? brand.freight : 0
+  if (!sheet.specQuantityLocked) {
+    return { freight: liveFreight, locked: false, liveFreight }
+  }
+  const frozenBrand = sheet.brands?.find((item) => item.name === brand.name)
+  if (frozenBrand && Number.isFinite(frozenBrand.freight)) {
+    return { freight: frozenBrand.freight, locked: true, liveFreight }
+  }
+  if (
+    sheet.lockedFreight !== null &&
+    sheet.lockedFreight !== undefined &&
+    Number.isFinite(sheet.lockedFreight)
+  ) {
+    return { freight: sheet.lockedFreight, locked: true, liveFreight }
+  }
+  return { freight: liveFreight, locked: false, liveFreight }
 }
 
 /**
@@ -1189,283 +1292,4 @@ export function formatSignedDiff(value: number, maxDecimals = 2): string {
   const rounded = Math.round(value * factor) / factor
   const normalized = Object.is(rounded, -0) ? 0 : rounded
   return `${normalized > 0 ? '+' : ''}${normalized}`
-}
-
-/** 格式化带千分位与正负号的差价总额（元）。 */
-export function formatSignedAmount(value: number): string {
-  if (!Number.isFinite(value)) return '0'
-  const rounded = Math.round(value * 100) / 100
-  const normalized = Object.is(rounded, -0) ? 0 : rounded
-  const abs = Math.abs(normalized).toLocaleString('en-US', {
-    maximumFractionDigits: 2,
-  })
-  if (normalized > 0) return `+${abs}`
-  if (normalized < 0) return `-${abs}`
-  return '0'
-}
-
-/** 判断一行是否为已选商品的有效比价行（排除隔断行与未选规格的空行）。 */
-function isPricedProductRow(row: PriceRow): boolean {
-  return !isSeparatorRow(row) && Boolean(dataKeyOf(row)) && row.spec !== null
-}
-
-/** 单品牌在表尾汇总行里的统计结果。 */
-export interface BrandSummary {
-  brandName: string
-  /** 本单已选商品的有效行数（用于判断报价覆盖度，避免缺价品牌虚高误导）。 */
-  totalProductRows: number
-  /** 该品牌同时具备有效网价与现货价的行数。 */
-  coveredRows: number
-  /** 已覆盖且已填正吨位的行吨位之和。 */
-  coveredTon: number
-  /** 已覆盖行的总差价金额 Σ(ton × diff)，仅在存在正吨位时有值。 */
-  totalDiffAmount: number | undefined
-  /** 吨位加权平均差价（元/吨）；尚未填吨位时退化为已覆盖行的算术平均差价。 */
-  weightedAvgDiff: number | undefined
-  /** `true` = 吨位加权平均，`false` = 未填吨位按行算术平均。 */
-  isTonWeighted: boolean
-}
-
-export interface BrandPricingContext {
-  rows: readonly PriceRow[]
-  brands: readonly Brand[]
-  data: PriceData | null
-  refDate: string
-  refPeriod: string
-  lengthPremiums: Readonly<Record<string, number>>
-  lengthPremium: number
-  allowHrb400eFallback: boolean
-  getInput: (brandName: string, rowId: string) => SheetInput | undefined
-}
-
-/**
- * 按品牌汇总整张报单的差价表现与报价覆盖率（表尾汇总行的唯一计算出口）。
- *
- * <p>同时输出总差价金额（`Σ ton × diff`）、吨位加权均差（`Σ(ton × diff) / Σton`，
- * 未填吨位时回退算术均差）以及覆盖率 `coveredRows / totalProductRows`：
- * 缺价品牌若只凭 1 行高差价就显得最划算会误导决策，因此覆盖率必须与差价同源算出。</p>
- */
-export function summarizeBrands(
-  ctx: BrandPricingContext,
-): Map<string, BrandSummary> {
-  const productRows = ctx.rows.filter(isPricedProductRow)
-  const totalProductRows = productRows.length
-  const result = new Map<string, BrandSummary>()
-
-  for (const brand of ctx.brands) {
-    let coveredRows = 0
-    let coveredTon = 0
-    let sumDiff = 0
-    let weightedDiffSum = 0
-
-    for (const row of productRows) {
-      if (!isCategoryEnabled(brand, row.category)) continue
-      const net = netPriceWithFallback(
-        ctx.data,
-        ctx.refDate,
-        ctx.refPeriod,
-        brand.name,
-        row,
-        ctx.lengthPremiums,
-        ctx.allowHrb400eFallback,
-        ctx.lengthPremium,
-      ).value
-      const spot = ctx.getInput(brand.name, row.id)?.spot
-      if (net === undefined || spot === undefined) continue
-
-      const diff = net - spot - brand.freight
-      coveredRows += 1
-      sumDiff += diff
-      if (row.ton !== undefined && Number.isFinite(row.ton) && row.ton > 0) {
-        coveredTon += row.ton
-        weightedDiffSum += row.ton * diff
-      }
-    }
-
-    const isTonWeighted = coveredTon > 0
-    const totalDiffAmount = isTonWeighted
-      ? Math.round(weightedDiffSum * 100) / 100
-      : undefined
-    const weightedAvgDiff = isTonWeighted
-      ? Math.round((weightedDiffSum / coveredTon) * 10) / 10
-      : coveredRows > 0
-        ? Math.round((sumDiff / coveredRows) * 10) / 10
-        : undefined
-
-    result.set(brand.name, {
-      brandName: brand.name,
-      totalProductRows,
-      coveredRows,
-      coveredTon: Number(coveredTon.toFixed(8)),
-      totalDiffAmount,
-      weightedAvgDiff,
-      isTonWeighted,
-    })
-  }
-
-  return result
-}
-
-/** 最优采购清单的单条商品明细。 */
-export interface BestPurchaseEntry {
-  row: PriceRow
-  brandName: string
-  supplierName: string
-  spot: number
-  net: number
-  freight: number
-  diff: number
-  /** 本次应采购吨位（未开行 = 报单吨位；部分已开行 = 剩余未开吨位；未填报单吨位为 undefined）。 */
-  purchaseTon?: number
-  /** 该行已开吨位（仅部分已开时非空，供清单补充展示「原X/已开Y」）。 */
-  openedTon?: number
-  /** 与首推品牌差价并列的其它可见品牌名（不含 `brandName` 本身）。 */
-  tiedBrands: string[]
-}
-
-/** 按「品牌 + 供应商」归组后的最优采购清单分组。 */
-export interface BestPurchaseGroup {
-  brandName: string
-  supplierName: string
-  entries: BestPurchaseEntry[]
-  totalTon: number
-}
-
-/**
- * 按当前可见品牌计算每行差价最优的采购归属，并按「品牌 + 供应商」归组。
- *
- * <p>复用 {@link isCategoryEnabled}、{@link netPriceWithFallback}、{@link pickBestDiffBrands}
- * 与 {@link resolveRowOpenStatus} / {@link remainingTonOf}：自动跳过已全部开完的行，
- * 部分已开的行按剩余未开吨位汇总，保证与表格高亮与已开货口径完全一致。</p>
- */
-export function buildBestPurchaseGroups(
-  ctx: BrandPricingContext & { unspecifiedSupplierLabel: string },
-): BestPurchaseGroup[] {
-  const groups: BestPurchaseGroup[] = []
-  const byGroupKey = new Map<string, BestPurchaseGroup>()
-
-  for (const row of ctx.rows) {
-    if (!isPricedProductRow(row)) continue
-    if (resolveRowOpenStatus(row) === 'full') continue
-    const candidates: {
-      brand: Brand
-      net: number
-      spot: number
-      diff: number
-      input: SheetInput | undefined
-    }[] = []
-    for (const brand of ctx.brands) {
-      if (!isCategoryEnabled(brand, row.category)) continue
-      const net = netPriceWithFallback(
-        ctx.data,
-        ctx.refDate,
-        ctx.refPeriod,
-        brand.name,
-        row,
-        ctx.lengthPremiums,
-        ctx.allowHrb400eFallback,
-        ctx.lengthPremium,
-      ).value
-      const input = ctx.getInput(brand.name, row.id)
-      const spot = input?.spot
-      if (net === undefined || spot === undefined) continue
-      candidates.push({
-        brand,
-        net,
-        spot,
-        diff: net - spot - brand.freight,
-        input,
-      })
-    }
-
-    const bestNames = pickBestDiffBrands(
-      candidates.map((cand) => ({ brand: cand.brand.name, diff: cand.diff })),
-    )
-    if (!bestNames.length) continue
-    const chosen = candidates.find((cand) => cand.brand.name === bestNames[0])
-    if (!chosen) continue
-
-    const supplierName =
-      chosen.input?.supplierShortName ||
-      chosen.input?.supplierName ||
-      ctx.unspecifiedSupplierLabel
-    const groupKey = `${chosen.brand.name}\u0000${supplierName}`
-    let group = byGroupKey.get(groupKey)
-    if (!group) {
-      group = {
-        brandName: chosen.brand.name,
-        supplierName,
-        entries: [],
-        totalTon: 0,
-      }
-      byGroupKey.set(groupKey, group)
-      groups.push(group)
-    }
-    const purchaseTon = remainingTonOf(row)
-    const openedTon = normalizeOpenedTon(row.openedTon)
-    group.entries.push({
-      row,
-      brandName: chosen.brand.name,
-      supplierName,
-      spot: chosen.spot,
-      net: chosen.net,
-      freight: chosen.brand.freight,
-      diff: chosen.diff,
-      ...(purchaseTon !== undefined && purchaseTon > 0 ? { purchaseTon } : {}),
-      ...(openedTon !== undefined ? { openedTon } : {}),
-      tiedBrands: bestNames.slice(1),
-    })
-    if (purchaseTon !== undefined && purchaseTon > 0) {
-      group.totalTon = Number((group.totalTon + purchaseTon).toFixed(8))
-    }
-  }
-
-  return groups
-}
-
-export interface BestPurchaseListFormatter {
-  header: string
-  refSuffix?: string
-  formatRow: (entry: BestPurchaseEntry, productText: string) => string
-  formatGroupSubtotal: (tonText: string) => string
-  formatTotal: (count: number, tonText?: string) => string
-}
-
-/** 将最优采购清单分组格式化为可直接粘贴到微信/钉钉的纯文本。 */
-export function formatBestPurchaseList(
-  groups: readonly BestPurchaseGroup[],
-  formatter: BestPurchaseListFormatter,
-): string {
-  if (!groups.length) return ''
-  const lines: string[] = [`${formatter.header}${formatter.refSuffix ?? ''}`]
-  let totalCount = 0
-  let totalTon = 0
-
-  for (const group of groups) {
-    lines.push(`■ ${group.brandName}（${group.supplierName}）`)
-    for (const entry of group.entries) {
-      const productText = [
-        entry.row.category,
-        entry.row.material,
-        entry.row.spec,
-        entry.row.length === '-' ? '' : entry.row.length,
-      ]
-        .filter((part) => part !== '' && part !== null && part !== undefined)
-        .join(' ')
-      lines.push(formatter.formatRow(entry, productText))
-      totalCount += 1
-    }
-    if (group.totalTon > 0) {
-      lines.push(formatter.formatGroupSubtotal(formatTonValue(group.totalTon)))
-      totalTon = Number((totalTon + group.totalTon).toFixed(8))
-    }
-  }
-
-  lines.push(
-    formatter.formatTotal(
-      totalCount,
-      totalTon > 0 ? formatTonValue(totalTon) : undefined,
-    ),
-  )
-  return lines.join('\n')
 }

@@ -1663,7 +1663,7 @@ describe('SheetPanel 报单比价高频交互与汇总升级', () => {
     expect(summary?.textContent).toBe('已选 2 行 · 共 25.5 吨')
   })
 
-  it('表尾按可见品牌汇总覆盖率、加权均差与总差价金额', async () => {
+  it('表尾合计行仅保留总吨位与已开货汇总，品牌列不渲染覆盖率/均差/差价总额', async () => {
     lowestQuotesMock.mockResolvedValue([
       {
         brandName: '中天',
@@ -1671,35 +1671,11 @@ describe('SheetPanel 报单比价高频交互与汇总升级', () => {
         material: 'HRB400E',
         spec: 12,
         length: '9米',
-        price: 3320, // diff = 3400 - 3320 - 30 = +50 (10t -> +500)
+        price: 3320,
         priceListId: '1',
         supplierId: 's1',
         supplierName: '中天钢贸有限公司',
         supplierShortName: '中天钢贸',
-      },
-      {
-        brandName: '中天',
-        category: '螺纹钢',
-        material: 'HRB400E',
-        spec: 14,
-        length: '9米',
-        price: 3250, // diff = 3380 - 3250 - 30 = +100 (15.5t -> +1550)
-        priceListId: '1',
-        supplierId: 's1',
-        supplierName: '中天钢贸有限公司',
-        supplierShortName: '中天钢贸',
-      },
-      {
-        brandName: '沙钢',
-        category: '螺纹钢',
-        material: 'HRB400E',
-        spec: 12,
-        length: '9米',
-        price: 3340, // diff = 3400 - 3340 - 20 = +40 (10t -> +400); r2 缺价
-        priceListId: '2',
-        supplierId: 's2',
-        supplierName: '沙钢直销',
-        supplierShortName: '沙钢直销',
       },
     ])
     renderPanel()
@@ -1708,30 +1684,11 @@ describe('SheetPanel 报单比价高频交互与汇总升级', () => {
     })
 
     expect(
-      container.querySelector('[data-brand-summary-coverage="中天"]')
-        ?.textContent,
-    ).toBe('2/2')
-    // (500 + 1550) / 25.5 = 80.39 -> +80.4
-    expect(
-      container.querySelector('[data-brand-summary-diff="中天"]')?.textContent,
-    ).toBe('+80.4')
-    expect(
-      container.querySelector('[data-brand-summary-amount="中天"]')
-        ?.textContent,
-    ).toBe('+2,050元')
-
-    const shagangCov = container.querySelector(
-      '[data-brand-summary-coverage="沙钢"]',
-    )
-    expect(shagangCov?.textContent).toBe('1/2')
-    expect(shagangCov?.className).toContain('price-compare-summary-incomplete')
-    expect(
-      container.querySelector('[data-brand-summary-diff="沙钢"]')?.textContent,
-    ).toBe('+40')
-    expect(
-      container.querySelector('[data-brand-summary-amount="沙钢"]')
-        ?.textContent,
-    ).toBe('+400元')
+      container.querySelector('.price-compare-total-value')?.textContent,
+    ).toBe('25.5')
+    expect(container.querySelector('[data-brand-summary-coverage]')).toBeNull()
+    expect(container.querySelector('[data-brand-summary-diff]')).toBeNull()
+    expect(container.querySelector('[data-brand-summary-amount]')).toBeNull()
   })
 
   it('末行吨位输入有效正数按回车自动追加新行并聚焦其规格下拉；锁定时不追加', async () => {
@@ -1785,70 +1742,6 @@ describe('SheetPanel 报单比价高频交互与汇总升级', () => {
       container.querySelectorAll('button'),
     ).find((btn) => btn.textContent?.includes('差价最优'))
     expect(remountedBestBtn?.getAttribute('aria-pressed')).toBe('true')
-  })
-
-  it('点击「复制最优清单」按可见品牌汇总复制并提示成功；无有效价格时给出温和提示', async () => {
-    const writeText = vi.fn<(text: string) => Promise<void>>(() =>
-      Promise.resolve(),
-    )
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      configurable: true,
-    })
-
-    // 1. 无有效报价时弹出 info 提示，不写入剪贴板
-    renderPanel({ data: null })
-    const copyBtnEmpty = Array.from(container.querySelectorAll('button')).find(
-      (btn) => btn.textContent?.includes('复制最优清单'),
-    )
-    await act(async () => {
-      copyBtnEmpty?.click()
-      await new Promise((resolve) => setTimeout(resolve, 10))
-    })
-    expect(writeText).not.toHaveBeenCalled()
-    expect(messageApi.info).toHaveBeenCalledWith(
-      '当前没有包含有效网价和现货价的未开完商品行，无法生成最优采购清单',
-    )
-
-    // 2. 有有效报价时分组格式化并写入剪贴板
-    queryClient.clear()
-    lowestQuotesMock.mockResolvedValue([
-      {
-        brandName: '中天',
-        category: '螺纹钢',
-        material: 'HRB400E',
-        spec: 12,
-        length: '9米',
-        price: 3320,
-        priceListId: '1',
-        supplierId: 's1',
-        supplierName: '中天钢贸有限公司',
-        supplierShortName: '中天钢贸',
-      },
-    ])
-    act(() => root.unmount())
-    root = createRoot(container)
-    renderPanel({ rows: [row1] })
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 40))
-    })
-    const copyBtn = Array.from(container.querySelectorAll('button')).find(
-      (btn) => btn.textContent?.includes('复制最优清单'),
-    )
-    await act(async () => {
-      copyBtn?.click()
-      await new Promise((resolve) => setTimeout(resolve, 20))
-    })
-    expect(writeText).toHaveBeenCalledTimes(1)
-    const copiedText = String(writeText.mock.calls[0]?.[0] ?? '')
-    expect(copiedText).toContain('■ 中天（中天钢贸）')
-    expect(copiedText).toContain(
-      '螺纹钢 HRB400E 12 9米 × 10吨｜现货 3320｜差价 +50',
-    )
-    expect(copiedText).toContain('合计：10 吨（共 1 项）')
-    expect(messageApi.success).toHaveBeenCalledWith(
-      '已复制最优采购清单（共 1 项）',
-    )
   })
 
   it('锁定规格与数量及行锁时仍可标记已开货，支持「仅看未开完」筛选与空态恢复', () => {
@@ -2114,90 +2007,69 @@ describe('SheetPanel 报单比价高频交互与汇总升级', () => {
     expect(messageApi.success).toHaveBeenCalledWith('已取消 2 行的已开货标记')
   })
 
-  it('「复制最优清单」跳过已开完行、部分已开按剩余吨位输出，全开完时提示无需复制', async () => {
-    const writeText = vi.fn<(text: string) => Promise<void>>(() =>
-      Promise.resolve(),
-    )
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      configurable: true,
-    })
-    lowestQuotesMock.mockResolvedValue([
-      {
-        brandName: '中天',
-        category: '螺纹钢',
-        material: 'HRB400E',
-        spec: 12,
-        length: '9米',
-        price: 3320,
-        priceListId: '1',
-        supplierId: 's1',
-        supplierName: '中天钢贸有限公司',
-        supplierShortName: '中天钢贸',
-      },
-      {
-        brandName: '中天',
-        category: '螺纹钢',
-        material: 'HRB400E',
-        spec: 14,
-        length: '9米',
-        price: 3250,
-        priceListId: '1',
-        supplierId: 's1',
-        supplierName: '中天钢贸有限公司',
-        supplierShortName: '中天钢贸',
-      },
-    ])
-
+  it('P1：「仅看未开完」表尾改为「筛选小计」、0 商品行显示无商品空态、开启时清理隐藏行勾选，且调小吨位低于已开时预警', () => {
+    // 1. 0 商品行时开启仅看未开完：提示「当前批次暂无商品行」而非「已全部开完」
     renderPanel({
-      rows: [
-        { ...row1, ton: 10, openedTon: 10 }, // 已开完 -> 跳过
-        { ...row2, ton: 20, openedTon: 7.5 }, // 剩余 12.5 吨
-      ],
+      rows: [],
     })
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 40))
-    })
-    const copyBtn = Array.from(container.querySelectorAll('button')).find(
-      (btn) => btn.textContent?.includes('复制最优清单'),
-    )
-    await act(async () => {
-      copyBtn?.click()
-      await new Promise((resolve) => setTimeout(resolve, 20))
-    })
-    expect(writeText).toHaveBeenCalledTimes(1)
-    const copied = String(writeText.mock.calls[0]?.[0] ?? '')
-    expect(copied).not.toContain('HRB400E 12')
-    expect(copied).toContain(
-      '螺纹钢 HRB400E 14 9米 × 12.5吨｜现货 3250｜差价 +100（原20吨/已开7.5吨）',
-    )
-    expect(copied).toContain('合计：12.5 吨（共 1 项）')
+    const filterBtnEmpty = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button'),
+    ).find((btn) => btn.textContent?.includes('仅看未开完'))
+    act(() => filterBtnEmpty?.click())
+    expect(
+      container.querySelector('.price-compare-filtered-empty')?.textContent,
+    ).toContain('当前批次暂无商品行')
 
-    // 全部具备报价的行均已开完时给出专属提示
-    writeText.mockClear()
-    messageApi.info.mockClear()
-    queryClient.clear()
-    act(() => root.unmount())
-    root = createRoot(container)
-    renderPanel({
+    // 2. 有已开完行与未开行：勾选已开完行后切入筛选 → 隐藏行勾选被清理、表尾显示「筛选小计」、工具栏列设置图标为 TableOutlined（不与配置齿轮重复）
+    const observed = renderPanel({
       rows: [
         { ...row1, ton: 10, openedTon: 10 },
-        { ...row2, ton: 20, openedTon: 20 },
+        { ...row2, ton: 20, openedTon: 8 },
       ],
     })
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 40))
+    expect(
+      container.querySelector('.price-compare-total-label')?.textContent,
+    ).toBe('合计')
+    expect(
+      container.querySelector('button[aria-label*="列显示"] .anticon-table'),
+    ).not.toBeNull()
+
+    const firstRowCb = container.querySelectorAll<HTMLInputElement>(
+      '.ant-table-row input[type="checkbox"]',
+    )[0]
+    act(() => firstRowCb?.click())
+    expect(
+      container.querySelector('.price-compare-selection-bar'),
+    ).not.toBeNull()
+
+    const filterBtn = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button'),
+    ).find((btn) => btn.textContent?.includes('仅看未开完'))
+    act(() => filterBtn?.click())
+    expect(
+      container.querySelector('.price-compare-total-label')?.textContent,
+    ).toBe('筛选小计')
+    // 隐藏的 r1 勾选已被清理，关闭筛选后也不会复活幽灵勾选
+    expect(container.querySelector('.price-compare-selection-bar')).toBeNull()
+    act(() => filterBtn?.click())
+    expect(container.querySelector('.price-compare-selection-bar')).toBeNull()
+
+    // 3. 将 r2 的报单吨位从 20 改小到 5（小于已开 8 吨）：正常提交并触发超开预警
+    const r2TonInput = container.querySelector<HTMLInputElement>(
+      'input[data-ton="r2"]',
+    )
+    act(() => {
+      const setValue = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        'value',
+      )?.set?.bind(r2TonInput)
+      setValue?.('5')
+      r2TonInput?.dispatchEvent(new Event('input', { bubbles: true }))
+      r2TonInput?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
     })
-    const copyBtnAllOpened = Array.from(
-      container.querySelectorAll('button'),
-    ).find((btn) => btn.textContent?.includes('复制最优清单'))
-    await act(async () => {
-      copyBtnAllOpened?.click()
-      await new Promise((resolve) => setTimeout(resolve, 20))
-    })
-    expect(writeText).not.toHaveBeenCalled()
-    expect(messageApi.info).toHaveBeenCalledWith(
-      '当前具备有效报价的商品行均已全部开完，无需复制采购清单',
+    expect(observed.rows.find((row) => row.id === 'r2')?.ton).toBe(5)
+    expect(messageApi.warning).toHaveBeenCalledWith(
+      expect.stringContaining('小于已开吨位'),
     )
   })
 })

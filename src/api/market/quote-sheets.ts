@@ -72,6 +72,7 @@ const sheetSchema = z.looseObject({
   lengthPremium: z.union([z.number(), z.string()]).nullable().optional(),
   locked: z.boolean().nullable().optional(),
   specQuantityLocked: z.boolean().nullable().optional(),
+  lockedFreight: z.union([z.number(), z.string()]).nullable().optional(),
   status: z.string().nullable().optional(),
   remark: z.string().nullable().optional(),
   brands: z.array(brandSchema).nullable().optional(),
@@ -141,6 +142,7 @@ export type QuoteSheetRecord = {
   lengthPremium: number
   locked: boolean
   specQuantityLocked: boolean
+  lockedFreight?: number | null
   status?: string
   remark?: string
   brands: QuoteSheetBrandRecord[]
@@ -307,6 +309,7 @@ function normalizeSheet(
     (item, itemIndex) =>
       normalizeItem(item, `sheets[${index}].items[${itemIndex}]`),
   )
+  const lockedFreight = toOptionalNumber(raw.lockedFreight)
   return {
     id: parseEntityId(raw.id, `sheets[${index}].id`),
     name: raw.name,
@@ -316,6 +319,9 @@ function normalizeSheet(
     lengthPremium: toOptionalNumber(raw.lengthPremium) ?? 30,
     locked: Boolean(raw.locked),
     specQuantityLocked: Boolean(raw.specQuantityLocked),
+    ...(raw.lockedFreight !== undefined
+      ? { lockedFreight: lockedFreight ?? null }
+      : {}),
     brands: (raw.brands ?? []).map((brand, brandIndex) => ({
       brandName: brand.brandName,
       freight: toOptionalNumber(brand.freight) ?? 0,

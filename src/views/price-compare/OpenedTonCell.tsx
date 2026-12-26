@@ -52,26 +52,39 @@ function resolveCellPresentation(row: PriceRow, t: TranslateFn) {
       hasTon &&
       opened !== undefined &&
       opened > (row.ton as number) + OPENED_TON_EPSILON
+    const overAmount =
+      overOpened && opened !== undefined
+        ? formatTonValue(opened - (row.ton as number))
+        : ''
     return {
       status,
-      percent: 100,
+      overOpened,
+      percent: 100 as number | null,
       text: overOpened
         ? t('priceCompare.sheet.opened.overOpenedValue', { opened: openedText })
         : t('priceCompare.sheet.opened.full'),
-      tooltip: t('priceCompare.sheet.opened.tooltipFull', {
-        ton: tonText,
-        opened: openedText,
-      }),
+      tooltip: overOpened
+        ? t('priceCompare.sheet.opened.tooltipOverOpened', {
+            ton: tonText,
+            opened: openedText,
+            over: overAmount,
+          })
+        : t('priceCompare.sheet.opened.tooltipFull', {
+            ton: tonText,
+            opened: openedText,
+          }),
     }
   }
 
   if (status === 'partial' && opened !== undefined) {
+    // 报单吨位缺失时不展示假的 50% 进度条（避免误导用户以为恰好开了一半）
     const percent =
       hasTon && row.ton
         ? Math.min(100, Math.max(4, Math.round((opened / row.ton) * 100)))
-        : 50
+        : null
     return {
       status,
+      overOpened: false,
       percent,
       text: t('priceCompare.sheet.opened.partialValue', { opened: openedText }),
       tooltip: hasTon
@@ -88,7 +101,8 @@ function resolveCellPresentation(row: PriceRow, t: TranslateFn) {
 
   return {
     status,
-    percent: 0,
+    overOpened: false,
+    percent: null as number | null,
     text: t('priceCompare.sheet.opened.unopened'),
     tooltip: t('priceCompare.sheet.opened.tooltipUnopened'),
   }
@@ -125,15 +139,21 @@ function OpenedTonPopoverContent({
   const committedRemaining = remainingTonOf(row)
   const previewOpened =
     draft !== null && Number.isFinite(draft) && draft > 0 ? draft : 0
+  const previewOver =
+    plannedTon !== undefined && previewOpened > plannedTon + OPENED_TON_EPSILON
+      ? previewOpened - plannedTon
+      : 0
   const previewRemaining =
     plannedTon !== undefined ? Math.max(0, plannedTon - previewOpened) : null
   const presets = buildOpenedTonPresets(plannedTon)
   const hasCommittedOpened = committedOpened !== undefined
-  const isExactFull =
+  const isOverOpened =
     rowStatus === 'full' &&
     plannedTon !== undefined &&
     committedOpened !== undefined &&
-    Math.abs(committedOpened - plannedTon) <= OPENED_TON_EPSILON
+    committedOpened > plannedTon + OPENED_TON_EPSILON
+  // 已开完（含超开）均禁用「全部已开」按钮：防止超开状态下误点把已开吨位反向改小
+  const isAlreadyFull = rowStatus === 'full'
   const isPartialWithRemaining =
     rowStatus === 'partial' &&
     plannedTon !== undefined &&
@@ -205,14 +225,16 @@ function OpenedTonPopoverContent({
   const markAllTooltip =
     plannedTon === undefined
       ? t('priceCompare.sheet.opened.markAllNoTonTooltip')
-      : isExactFull
-        ? t('priceCompare.sheet.opened.alreadyFullTooltip')
-        : isPartialWithRemaining
-          ? t('priceCompare.sheet.opened.fillRemainingTooltip', {
-              remaining: formatTonValue(committedRemaining),
-              ton: formatTonValue(plannedTon),
-            })
-          : undefined
+      : isOverOpened
+        ? t('priceCompare.sheet.opened.alreadyOverOpenedTooltip')
+        : isAlreadyFull
+          ? t('priceCompare.sheet.opened.alreadyFullTooltip')
+          : isPartialWithRemaining
+            ? t('priceCompare.sheet.opened.fillRemainingTooltip', {
+                remaining: formatTonValue(committedRemaining),
+                ton: formatTonValue(plannedTon),
+              })
+            : undefined
   const markAllButtonType =
     plannedTon !== undefined && rowStatus !== 'full' ? 'primary' : 'default'
   const markAllButton = (
@@ -220,9 +242,9 @@ function OpenedTonPopoverContent({
       size="small"
       type={markAllButtonType}
       icon={<CheckOutlined />}
-      disabled={plannedTon === undefined || isExactFull}
+      disabled={plannedTon === undefined || isAlreadyFull}
       onClick={() => {
-        if (plannedTon !== undefined && !isExactFull) {
+        if (plannedTon !== undefined && !isAlreadyFull) {
           onCommitAndClose(plannedTon)
         }
       }}
@@ -246,11 +268,17 @@ function OpenedTonPopoverContent({
     >
       <div className="price-compare-opened-popover-summary">
         {plannedTon !== undefined
-          ? t('priceCompare.sheet.opened.popoverSummaryWithTon', {
-              ton: formatTonValue(plannedTon),
-              opened: formatTonValue(previewOpened),
-              remaining: formatTonValue(previewRemaining ?? 0),
-            })
+          ? previewOver > 0
+            ? t('priceCompare.sheet.opened.popoverSummaryOverOpened', {
+                ton: formatTonValue(plannedTon),
+                opened: formatTonValue(previewOpened),
+                over: formatTonValue(previewOver),
+              })
+            : t('priceCompare.sheet.opened.popoverSummaryWithTon', {
+                ton: formatTonValue(plannedTon),
+                opened: formatTonValue(previewOpened),
+                remaining: formatTonValue(previewRemaining ?? 0),
+              })
           : t('priceCompare.sheet.opened.popoverSummaryNoTon', {
               opened: formatTonValue(previewOpened),
             })}
@@ -303,7 +331,7 @@ function OpenedTonPopoverContent({
                   ? 'primary'
                   : 'default'
               }
-              onClick={() => onCommitAndClose(preset)}
+              onClick={() => onDraftChange(preset)}
             >
               {formatTonValue(preset)}
             </Button>
@@ -411,11 +439,12 @@ export function OpenedTonCell({
       type="button"
       data-opened={rowId}
       data-open-status={presentation.status}
+      data-over-opened={presentation.overOpened ? 'true' : undefined}
       aria-label={`${openedCellLabel(t, row)}：${presentation.text}`}
       aria-expanded={open}
       disabled={disabled}
       title={tooltipTitle}
-      className={`price-compare-opened-trigger is-${presentation.status}`}
+      className={`price-compare-opened-trigger is-${presentation.status}${presentation.overOpened ? ' is-over-opened' : ''}`}
     >
       <span className="price-compare-opened-trigger-main">
         {presentation.status === 'full' ? (
@@ -426,7 +455,7 @@ export function OpenedTonCell({
         ) : null}
         <span className="price-compare-opened-text">{presentation.text}</span>
       </span>
-      {presentation.status === 'partial' ? (
+      {presentation.status === 'partial' && presentation.percent !== null ? (
         <span aria-hidden="true" className="price-compare-opened-bar">
           <span
             className="price-compare-opened-bar-fill"

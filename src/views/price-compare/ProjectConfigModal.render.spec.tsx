@@ -5,6 +5,13 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/i18n'
+
+const openTabMock = vi.hoisted(() => vi.fn())
+
+vi.mock('@/layouts/tabs/use-tab-open', () => ({
+  useTabOpen: () => openTabMock,
+}))
+
 import { ProjectConfigModal } from './ProjectConfigModal'
 import type { ProjectConfig } from './types'
 
@@ -29,6 +36,7 @@ describe('ProjectConfigModal：品牌只读 + 只写运费', () => {
   let root: Root
 
   beforeEach(async () => {
+    openTabMock.mockReset()
     await i18n.changeLanguage('zh-CN')
     if (!window.matchMedia) {
       window.matchMedia = (query: string) => ({
@@ -67,12 +75,12 @@ describe('ProjectConfigModal：品牌只读 + 只写运费', () => {
     container.remove()
   })
 
-  const render = (onSave = vi.fn()) => {
+  const render = (onSave = vi.fn(), onClose = vi.fn()) => {
     act(() => {
       root.render(
         createElement(ProjectConfigModal, {
           config: config(),
-          onClose: () => {},
+          onClose,
           onSave,
           open: true,
         }),
@@ -117,12 +125,21 @@ describe('ProjectConfigModal：品牌只读 + 只写运费', () => {
     expect(document.querySelectorAll('.pc-brand-row')).toHaveLength(2)
   })
 
-  it('顶部提示与「去项目资料维护」入口', () => {
-    render()
+  it('顶部提示与「去项目资料维护」入口（走应用内路由，不触发整页 href 刷新）', () => {
+    const onClose = vi.fn()
+    render(vi.fn(), onClose)
     const text = document.body.textContent ?? ''
     expect(text).toContain(i18n.t('priceCompare.config.freightOnlyHint'))
-    const link = document.querySelector('.price-compare-config-goto-project')
-    expect(link?.getAttribute('href')).toBe('/project')
+    const button = document.querySelector<HTMLButtonElement>(
+      '.price-compare-config-goto-project',
+    )
+    expect(button).not.toBeNull()
+    expect(button?.getAttribute('href')).toBeNull()
+    act(() => {
+      button?.click()
+    })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(openTabMock).toHaveBeenCalledWith({ pathname: '/project' })
   })
 
   it('保存只带回运费：其它配置字段保持调用方传入的值', () => {

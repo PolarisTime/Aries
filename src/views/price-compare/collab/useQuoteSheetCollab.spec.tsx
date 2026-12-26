@@ -426,4 +426,128 @@ describe('useQuoteSheetCollab', () => {
     act(() => rootB.unmount())
     containerB.remove()
   })
+
+  it('P0-2：监听 Y.Doc meta.version 变化并通过 onVersionChange 同步给外层 store', async () => {
+    const network = createFakeCollabNetwork()
+    const onVersionChange = vi.fn()
+    const docs: import('yjs').Doc[] = []
+    mount(
+      baseOptions({
+        onVersionChange,
+        enableOfflinePersistence: false,
+        transportFactory: (opts) => {
+          docs.push(opts.doc)
+          return network.createTransport(opts)
+        },
+      }),
+    )
+    await flush()
+
+    // 模拟协作边车物化回写 meta.version
+    act(() => {
+      docs[0]?.transact(() => {
+        docs[0]?.getMap('meta').set('version', 12)
+      }, 'server-sync')
+    })
+    await flush()
+    expect(onVersionChange).toHaveBeenCalledWith('12')
+
+    // 相同版本不重复通知，更高版本继续推进
+    act(() => {
+      docs[0]?.transact(() => {
+        docs[0]?.getMap('meta').set('version', 12)
+        docs[0]?.getMap('meta').set('version', 13)
+      }, 'server-sync')
+    })
+    await flush()
+    expect(onVersionChange).toHaveBeenCalledTimes(2)
+    expect(onVersionChange).toHaveBeenLastCalledWith('13')
+  })
+
+  it('P0-3：未播种行单字段 patchItem(openedTon) 先以完整本地字段播种，绝不抹掉同行 ton/remark', async () => {
+    const network = createFakeCollabNetwork()
+    const docs: import('yjs').Doc[] = []
+    // 先由另一客户端在房间内放入 r0，让房间非空；随后主客户端挂载时携带尚未在 Y.Doc 中的 r1
+    const preProbe: Probe = { collab: null, rows: [] }
+    const preContainer = document.createElement('div')
+    document.body.appendChild(preContainer)
+    const preRoot = createRoot(preContainer)
+    act(() => {
+      preRoot.render(
+        createElement(ProbeComponent, {
+          initialRows: [
+            {
+              id: 'r0',
+              category: '直条',
+              material: 'HRB400E',
+              spec: 10,
+              length: '9米',
+              ton: 10,
+            },
+          ],
+          options: baseOptions({
+            enableOfflinePersistence: false,
+            localUser: { id: 'u2', name: '李四' },
+            transportFactory: network.createTransport,
+          }),
+          probe: preProbe,
+        }),
+      )
+    })
+    await flush()
+
+    const probe = mount(
+      baseOptions({
+        enableOfflinePersistence: false,
+        transportFactory: (opts) => {
+          docs.push(opts.doc)
+          return network.createTransport(opts)
+        },
+      }),
+      [
+        {
+          id: 'r0',
+          category: '直条',
+          material: 'HRB400E',
+          spec: 10,
+          length: '9米',
+          ton: 10,
+        },
+        {
+          id: 'r1',
+          category: '直条',
+          material: 'HRB400E',
+          spec: 12,
+          length: '9米',
+          ton: 50,
+          remark: '急单',
+        },
+      ],
+    )
+    await flush()
+
+    // 确认 r1 在 Y.Doc 中确实尚未播种（因房间非空，seedIfNeeded 未跑）
+    expect(docs[0]?.getMap('items').has('r1')).toBe(false)
+
+    // 在未播种行上只更新 openedTon=20：必须先以完整本地字段播种再写入，绝不抹掉 ton=50 与 remark='急单'
+    act(() => {
+      probe.collab?.patchItem('r1', { openedTon: 20 })
+    })
+    await flush()
+
+    expect(probe.rows[1]).toMatchObject({
+      ton: 50,
+      openedTon: 20,
+      remark: '急单',
+    })
+    const docItem = docs[0]
+      ?.getMap<import('yjs').Map<unknown>>('items')
+      .get('r1')
+    expect(docItem?.get('ton')).toBe(50)
+    expect(docItem?.get('openedTon')).toBe(20)
+    expect(docItem?.get('remark')).toBe('急单')
+
+    act(() => preRoot.unmount())
+    preContainer.remove()
+  })
 })

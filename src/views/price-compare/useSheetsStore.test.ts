@@ -32,6 +32,7 @@ const api = vi.hoisted(() => ({
   reorderQuoteSheetItems: vi.fn(),
   fetchQuoteProjectConfig: vi.fn(),
   saveQuoteProjectConfig: vi.fn(),
+  updateQuoteProjectHrb400eFallback: vi.fn(),
   acquireQuoteSheetEditLock: vi.fn(),
   fetchQuoteSheetEditLock: vi.fn(),
   releaseQuoteSheetEditLock: vi.fn(),
@@ -59,6 +60,7 @@ vi.mock('@/api/market/quote-edit-locks', () => ({
 vi.mock('@/api/market/quote-project-configs', () => ({
   fetchQuoteProjectConfig: api.fetchQuoteProjectConfig,
   saveQuoteProjectConfig: api.saveQuoteProjectConfig,
+  updateQuoteProjectHrb400eFallback: api.updateQuoteProjectHrb400eFallback,
 }))
 
 vi.mock('@/utils/antd-app', () => ({
@@ -3112,6 +3114,334 @@ describe('useSheetsStore 服务端数据源', () => {
     })
     expect(store.current.sheets).toHaveLength(1)
     expect(store.current.activeId).toBe('9001')
+  })
+
+  it('P0-1：锁开关与 inputs 清理不卡死撤销栈；规格数量锁定时仍可撤销/重做 openedTon', async () => {
+    const store = renderStore()
+    await hydrate(store)
+
+    // 先做一次有效编辑，再切锁开关、清理 inputs：锁开关和 inputs 不应堵死撤销栈
+    act(() => {
+      store.current.patchSheet('9001', { remark: '新备注' })
+    })
+    act(() => {
+      store.current.patchSheet('9001', { locked: true })
+      store.current.patchSheet('9001', { inputs: {} })
+    })
+    expect(store.current.canUndo).toBe(true)
+    act(() => {
+      store.current.undo()
+    })
+    expect(store.current.active.remark).toBeUndefined()
+    expect(store.current.active.locked).toBe(true)
+
+    // 规格数量锁定后改 openedTon：canUndo 为 true，undo 只回滚 openedTon 且保留锁后吨位
+    act(() => {
+      store.current.patchSheet('9001', { specQuantityLocked: true })
+    })
+    expect(store.current.canUndo).toBe(false)
+    act(() => {
+      store.current.setRows((rows) =>
+        rows.map((row, idx) => (idx === 0 ? { ...row, openedTon: 8 } : row)),
+      )
+    })
+    expect(store.current.active.rows[0]?.openedTon).toBe(8)
+    expect(store.current.canUndo).toBe(true)
+
+    act(() => {
+      store.current.undo()
+    })
+    expect(store.current.active.rows[0]?.openedTon).toBeUndefined()
+    expect(store.current.active.specQuantityLocked).toBe(true)
+    expect(store.current.canRedo).toBe(true)
+
+    act(() => {
+      store.current.redo()
+    })
+    expect(store.current.active.rows[0]?.openedTon).toBe(8)
+  })
+
+  it('P2：removeSheet 发 DELETE 后不压入撤销栈且从历史中剔除，Ctrl+Z 绝不复活已删批次', async () => {
+    api.fetchQuoteSheets.mockResolvedValue([
+      sheetRecord({ id: '9001', name: '批次 1' }),
+      sheetRecord({ id: '9002', name: '批次 2' }),
+    ])
+    const store = renderStore()
+    await hydrate(store)
+
+    act(() => {
+      store.current.patchSheet('9001', { remark: '删前改动' })
+    })
+    act(() => {
+      store.current.removeSheet('9001')
+    })
+    expect(store.current.sheets.map((s) => s.id)).toEqual(['9002'])
+    expect(store.current.canUndo).toBe(false)
+
+    act(() => {
+      store.current.undo()
+    })
+    expect(store.current.sheets.map((s) => s.id)).toEqual(['9002'])
+  })
+
+  it('P0-2：syncCollabVersion 单调更新单据版本号且不污染撤销栈，后续 REST 写携带最新 X-Resource-Version', async () => {
+    const store = renderStore()
+    await hydrate(store)
+    expect(store.current.active.version).toBe('0')
+
+    act(() => {
+      store.current.syncCollabVersion('9001', '7')
+      // 过期旧版本不得回退
+      store.current.syncCollabVersion('9001', '5')
+    })
+    expect(store.current.active.version).toBe('7')
+    expect(store.current.canUndo).toBe(false)
+
+    api.updateQuoteSheetHeader.mockClear()
+    act(() => {
+      store.current.patchSheet('9001', { remark: '协作后改表头' })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+    expect(api.updateQuoteSheetHeader).toHaveBeenCalledWith(
+      '9001',
+      expect.objectContaining({ remark: '协作后改表头' }),
+      '7',
+    )
+  })
+
+  it('P0-6：HRB400E 开关快点 ON→OFF 合并最新意图不重发旧值，且跨项目运费防抖互不取消', async () => {
+    api.fetchQuoteSheets.mockResolvedValue([
+      sheetRecord({ id: '9001', projectId: '100', projectName: '项目A' }),
+      sheetRecord({ id: '9002', projectId: '200', projectName: '项目B' }),
+    ])
+    api.fetchQuoteProjectConfig.mockImplementation((projectId: string) =>
+      Promise.resolve({
+        projectId,
+        brands: [
+          { brandName: '中天', freight: 30, categories: [], sortOrder: 0 },
+        ],
+        products: [],
+        designatedBrands: [],
+        lengthPremium: 30,
+        hrb400eFallback: false,
+        version: '1',
+      }),
+    )
+    const store = renderStore()
+    await hydrate(store)
+
+    // 1. HRB400E 快点 ON → OFF：第一次请求挂起期间点 OFF，第二次补跑必须发 false 而非重发 true
+    let resolveFirst!: (value: unknown) => void
+    const hrbCalls: boolean[] = []
+    api.updateQuoteProjectHrb400eFallback.mockImplementation(
+      (_projectId: string, enabled: boolean) => {
+        hrbCalls.push(enabled)
+        if (hrbCalls.length === 1) {
+          return new Promise((resolve) => {
+            resolveFirst = resolve
+          })
+        }
+        return Promise.resolve({
+          projectId: '100',
+          brands: [
+            { brandName: '中天', freight: 30, categories: [], sortOrder: 0 },
+          ],
+          products: [],
+          designatedBrands: [],
+          lengthPremium: 30,
+          hrb400eFallback: enabled,
+          version: '3',
+        })
+      },
+    )
+    let firstPromise!: Promise<void>
+    let secondPromise!: Promise<void>
+    act(() => {
+      firstPromise = store.current.setHrb400eFallback(true)
+    })
+    act(() => {
+      secondPromise = store.current.setHrb400eFallback(false)
+    })
+    resolveFirst({
+      projectId: '100',
+      brands: [
+        { brandName: '中天', freight: 30, categories: [], sortOrder: 0 },
+      ],
+      products: [],
+      designatedBrands: [],
+      lengthPremium: 30,
+      hrb400eFallback: true,
+      version: '2',
+    })
+    await act(async () => {
+      await Promise.all([firstPromise, secondPromise])
+    })
+    expect(hrbCalls).toEqual([true, false])
+    expect(store.current.config.hrb400eFallback).toBe(false)
+
+    // 2. 800ms 内先后改项目 A 与项目 B 运费：按项目隔离 timer，两者都落库
+    api.saveQuoteProjectConfig.mockClear()
+    act(() => {
+      store.current.setConfig({ brands: [{ name: '中天', freight: 35 }] })
+    })
+    act(() => {
+      store.current.setActiveId('9002')
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
+    })
+    act(() => {
+      store.current.setConfig({ brands: [{ name: '中天', freight: 42 }] })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+    const savedProjectIds = api.saveQuoteProjectConfig.mock.calls.map(
+      (call) => call[0],
+    )
+    expect(savedProjectIds).toContain('100')
+    expect(savedProjectIds).toContain('200')
+  })
+
+  it('P0-8：在途保存期间产生更新编辑时，旧保存返回不得误清脏状态且会补跑新编辑', async () => {
+    const store = renderStore()
+    await hydrate(store)
+
+    let resolveFirst!: (value: unknown) => void
+    const savedRemarks: Array<string | undefined> = []
+    api.updateQuoteSheetHeader.mockImplementation(
+      (_id: string, payload: { remark?: string }) => {
+        savedRemarks.push(payload.remark)
+        if (savedRemarks.length === 1) {
+          return new Promise((resolve) => {
+            resolveFirst = resolve
+          })
+        }
+        return Promise.resolve(
+          sheetRecord({ version: '3', remark: payload.remark }),
+        )
+      },
+    )
+
+    act(() => {
+      store.current.patchSheet('9001', { remark: '第一版' })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(850)
+    })
+    expect(savedRemarks).toEqual(['第一版'])
+
+    // 第一版仍在途时立刻录入第二版
+    act(() => {
+      store.current.patchSheet('9001', { remark: '第二版' })
+    })
+    await act(async () => {
+      resolveFirst(sheetRecord({ version: '2', remark: '第一版' }))
+      await Promise.resolve()
+    })
+    // 旧请求返回时必须仍保持未保存（不得误报 saved）
+    expect(store.current.hasUnsavedChanges).toBe(true)
+    expect(store.current.saveStatus).not.toBe('saved')
+
+    // 防抖到期后自动落库第二版并收敛为 saved
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+    expect(savedRemarks).toEqual(['第一版', '第二版'])
+    expect(store.current.saveStatus).toBe('saved')
+    expect(store.current.hasUnsavedChanges).toBe(false)
+  })
+
+  it('P0-8：0 品牌项目录入完整商品行无法创建时弹出提示并保持未保存守卫', async () => {
+    api.fetchQuoteSheets.mockResolvedValue([])
+    api.fetchQuoteProjectConfig.mockResolvedValue({
+      projectId: '100',
+      brands: [],
+      products: [],
+      designatedBrands: [],
+      lengthPremium: 30,
+      hrb400eFallback: false,
+      version: '1',
+    })
+    const store = renderStore()
+    await hydrate(store)
+
+    act(() => {
+      store.current.addSheet(
+        '100',
+        '无品牌项目',
+        '2026-10-01',
+        '2026-10-01',
+        '上午',
+      )
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
+    })
+    act(() => {
+      store.current.setRows(() => [
+        {
+          id: 'r-new',
+          category: '螺纹钢',
+          material: 'HRB400E',
+          spec: 12,
+          length: '9米',
+          ton: 20,
+        },
+      ])
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900)
+    })
+
+    expect(api.createQuoteSheet).not.toHaveBeenCalled()
+    expect(store.current.hasUnsavedChanges).toBe(true)
+    expect(vi.mocked(message.warning)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: expect.stringMatching(/^sheet-no-brands:/),
+      }),
+    )
+  })
+
+  it('User Rule 4：锁定规格数量同步服务端 lockedFreight 与冻结品牌运费，解锁清为 null', async () => {
+    const store = renderStore()
+    await hydrate(store)
+
+    api.updateQuoteSheetHeader.mockResolvedValueOnce(
+      sheetRecord({
+        version: '2',
+        specQuantityLocked: true,
+        lockedFreight: 28,
+        brands: [{ brandName: '中天', freight: 28, sortOrder: 0 }],
+      }),
+    )
+    act(() => {
+      store.current.patchSheet('9001', { specQuantityLocked: true })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
+    })
+    expect(store.current.active.lockedFreight).toBe(28)
+    expect(store.current.active.brands?.[0]?.freight).toBe(28)
+
+    api.updateQuoteSheetHeader.mockResolvedValueOnce(
+      sheetRecord({
+        version: '3',
+        specQuantityLocked: false,
+        lockedFreight: null,
+        brands: [{ brandName: '中天', freight: 40, sortOrder: 0 }],
+      }),
+    )
+    act(() => {
+      store.current.patchSheet('9001', { specQuantityLocked: false })
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
+    })
+    expect(store.current.active.lockedFreight).toBeNull()
+    expect(store.current.active.brands?.[0]?.freight).toBe(40)
   })
 })
 

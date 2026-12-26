@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { BrandLowestQuote } from '@/api/market/supplier-price-lists'
 import {
   applyRowLock,
-  buildBestPurchaseGroups,
   buildOpenedTonPresets,
   buildVarietyOptions,
   canonicalCategory,
@@ -13,8 +12,6 @@ import {
   deriveSheetPricing,
   filterUnopenedRows,
   filterVarieties,
-  formatBestPurchaseList,
-  formatSignedAmount,
   formatSignedDiff,
   formatTonTotal,
   isCategoryEnabled,
@@ -32,13 +29,13 @@ import {
   pickBestDiffBrands,
   priceDataScopeKey,
   remainingTonOf,
+  resolveBrandFreight,
   resolveLock,
   resolveRowOpenStatus,
   SHEET_COLUMN_WIDTH,
   SHEET_WIDTH_BASE_FONT_SIZE,
   scaleSheetColumnWidth,
   sheetColumnWidths,
-  summarizeBrands,
   summarizeOpenedTons,
   TON_INPUT_WIDTH_EM,
   varietyKeyOf,
@@ -1232,7 +1229,7 @@ describe('cloneRow / cloneSheetRows / 格式化工具', () => {
     expect(cloneSheetRows([])).toHaveLength(1)
   })
 
-  it('formatTonTotal / formatSignedDiff / formatSignedAmount 消除浮点误差', () => {
+  it('formatTonTotal / formatSignedDiff 消除浮点误差', () => {
     expect(
       formatTonTotal([
         { ton: 0.1 },
@@ -1243,165 +1240,6 @@ describe('cloneRow / cloneSheetRows / 格式化工具', () => {
     expect(formatSignedDiff(50)).toBe('+50')
     expect(formatSignedDiff(-12.345, 1)).toBe('-12.3')
     expect(formatSignedDiff(-0)).toBe('0')
-    expect(formatSignedAmount(12500.5)).toBe('+12,500.5')
-    expect(formatSignedAmount(-800)).toBe('-800')
-    expect(formatSignedAmount(0)).toBe('0')
-  })
-})
-
-describe('summarizeBrands 与 buildBestPurchaseGroups / formatBestPurchaseList', () => {
-  const pricingData: PriceData = {
-    '2026-09-10': {
-      '9:30 上午': {
-        中天: { '螺纹钢|HRB400E': { '12': 3400, '16': 3380 } },
-        沙钢: { '螺纹钢|HRB400E': { '12': 3400, '16': 3380 } },
-      },
-    },
-  }
-  const r1: PriceRow = {
-    id: 'r1',
-    category: '螺纹钢',
-    material: 'HRB400E',
-    spec: 12,
-    length: '9米',
-    ton: 10,
-  }
-  const r2: PriceRow = {
-    id: 'r2',
-    category: '螺纹钢',
-    material: 'HRB400E',
-    spec: 16,
-    length: '9米',
-    ton: 30,
-  }
-  const testBrands: Brand[] = [
-    { name: '中天', freight: 30 },
-    { name: '沙钢', freight: 20 },
-  ]
-  const inputs: Record<
-    string,
-    { spot?: number; supplierShortName?: string; supplierName?: string }
-  > = {
-    // 中天 r1: 3400 - 3320 - 30 = +50 (10t -> +500)
-    '中天:r1': { spot: 3320, supplierShortName: '华东钢贸' },
-    // 中天 r2: 3380 - 3260 - 30 = +90 (30t -> +2700), 加权均差 = 3200/40 = +80
-    '中天:r2': { spot: 3260, supplierShortName: '华东钢贸' },
-    // 沙钢 r1: 3400 - 3330 - 20 = +50 (与中天并列最优); r2 缺现货（覆盖 1/2）
-    '沙钢:r1': { spot: 3330, supplierName: '沙钢直销' },
-  }
-
-  it('summarizeBrands 计算加权均差、总差价金额与覆盖率（隔断与空白行不污染分母）', () => {
-    const summaries = summarizeBrands({
-      rows: [r1, makeSeparatorRow(), r2, makeRow()],
-      brands: testBrands,
-      data: pricingData,
-      refDate: '2026-09-10',
-      refPeriod: '9:30 上午',
-      lengthPremiums: {},
-      lengthPremium: 0,
-      allowHrb400eFallback: false,
-      getInput: (brand, rowId) => inputs[`${brand}:${rowId}`],
-    })
-    expect(summaries.get('中天')).toEqual({
-      brandName: '中天',
-      totalProductRows: 2,
-      coveredRows: 2,
-      coveredTon: 40,
-      totalDiffAmount: 3200,
-      weightedAvgDiff: 80,
-      isTonWeighted: true,
-    })
-    expect(summaries.get('沙钢')).toEqual({
-      brandName: '沙钢',
-      totalProductRows: 2,
-      coveredRows: 1,
-      coveredTon: 10,
-      totalDiffAmount: 500,
-      weightedAvgDiff: 50,
-      isTonWeighted: true,
-    })
-
-    // 未填吨位时回退算术平均，不输出误导性的总金额
-    const noTon = summarizeBrands({
-      rows: [
-        { ...r1, ton: undefined },
-        { ...r2, ton: undefined },
-      ],
-      brands: [testBrands[0]],
-      data: pricingData,
-      refDate: '2026-09-10',
-      refPeriod: '9:30 上午',
-      lengthPremiums: {},
-      lengthPremium: 0,
-      allowHrb400eFallback: false,
-      getInput: (brand, rowId) => inputs[`${brand}:${rowId}`],
-    })
-    expect(noTon.get('中天')).toMatchObject({
-      coveredRows: 2,
-      totalDiffAmount: undefined,
-      weightedAvgDiff: 70,
-      isTonWeighted: false,
-    })
-  })
-
-  it('buildBestPurchaseGroups 按品牌+供应商归组并记录并列品牌，formatBestPurchaseList 输出清晰清单', () => {
-    const groups = buildBestPurchaseGroups({
-      rows: [r1, r2],
-      brands: testBrands,
-      data: pricingData,
-      refDate: '2026-09-10',
-      refPeriod: '9:30 上午',
-      lengthPremiums: {},
-      lengthPremium: 0,
-      allowHrb400eFallback: false,
-      getInput: (brand, rowId) => inputs[`${brand}:${rowId}`],
-      unspecifiedSupplierLabel: '未指定供应商',
-    })
-    expect(groups).toHaveLength(1)
-    expect(groups[0]?.brandName).toBe('中天')
-    expect(groups[0]?.supplierName).toBe('华东钢贸')
-    expect(groups[0]?.totalTon).toBe(40)
-    expect(groups[0]?.entries[0]?.tiedBrands).toEqual(['沙钢'])
-    expect(groups[0]?.entries[1]?.tiedBrands).toEqual([])
-
-    const text = formatBestPurchaseList(groups, {
-      header: '【项目A · 批次 1】最优采购清单',
-      refSuffix: '（参照 2026-09-10 9:30 上午）',
-      formatRow: (entry, productText) =>
-        `  - ${productText} × ${entry.row.ton}吨｜现货 ${entry.spot}｜差价 ${formatSignedDiff(entry.diff)}${entry.tiedBrands.length ? `（并列：${entry.tiedBrands.join(' / ')}）` : ''}`,
-      formatGroupSubtotal: (ton) => `  小计：${ton} 吨`,
-      formatTotal: (count, ton) => `合计：${ton} 吨（共 ${count} 项）`,
-    })
-    expect(text).toContain('■ 中天（华东钢贸）')
-    expect(text).toContain(
-      '螺纹钢 HRB400E 12 9米 × 10吨｜现货 3320｜差价 +50（并列：沙钢）',
-    )
-    expect(text).toContain('小计：40 吨')
-    expect(text).toContain('合计：40 吨（共 2 项）')
-  })
-
-  it('buildBestPurchaseGroups 跳过已开完行，部分已开行按剩余未开吨位汇总', () => {
-    const groups = buildBestPurchaseGroups({
-      rows: [
-        { ...r1, openedTon: 10 }, // 已开完 -> 跳过
-        { ...r2, openedTon: 12.5 }, // 报单 30 吨、已开 12.5 吨 -> 剩余 17.5 吨
-      ],
-      brands: testBrands,
-      data: pricingData,
-      refDate: '2026-09-10',
-      refPeriod: '9:30 上午',
-      lengthPremiums: {},
-      lengthPremium: 0,
-      allowHrb400eFallback: false,
-      getInput: (brand, rowId) => inputs[`${brand}:${rowId}`],
-      unspecifiedSupplierLabel: '未指定供应商',
-    })
-    expect(groups).toHaveLength(1)
-    expect(groups[0]?.entries).toHaveLength(1)
-    expect(groups[0]?.entries[0]?.row.id).toBe('r2')
-    expect(groups[0]?.entries[0]?.purchaseTon).toBe(17.5)
-    expect(groups[0]?.entries[0]?.openedTon).toBe(12.5)
-    expect(groups[0]?.totalTon).toBe(17.5)
   })
 })
 
@@ -1553,5 +1391,150 @@ describe('priceDataScopeKey / mergeScopedPriceData（B8 跨地区/跨数据源�
     expect(
       scoped[priceDataScopeKey({ quoteSource: 'STEELX', quoteRegion: '上海' })],
     ).toBeUndefined()
+  })
+})
+
+describe('P0-4 西本 9米/12米独立报价隔离且不重复叠加定尺加价', () => {
+  it('西本 9米与 12米同规格互不覆盖，netPrice 直接命中含定尺价且不再二次加 30', () => {
+    const patch = matchesToData([
+      {
+        brand: '基准价',
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: 'Φ12',
+        length: '9米',
+        status: '匹配',
+        quoteDate: '2026-12-25',
+        period: '上午',
+        basePrice: 3200,
+        price: 3200,
+      },
+      {
+        brand: '基准价',
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: 'Φ12',
+        length: '12米',
+        status: '匹配',
+        quoteDate: '2026-12-25',
+        period: '上午',
+        basePrice: 3250,
+        price: 3250,
+      },
+    ])
+
+    const row9m: PriceRow = {
+      id: 'r9',
+      category: '螺纹钢',
+      material: 'HRB400E',
+      spec: 12,
+      length: '9米',
+    }
+    const row12m: PriceRow = { ...row9m, id: 'r12', length: '12米' }
+    const premiums = { '12米': 30 }
+
+    expect(
+      netPrice(patch, '2026-12-25', '上午', '基准价', row9m, premiums),
+    ).toBe(3200)
+    expect(
+      netPrice(patch, '2026-12-25', '上午', '基准价', row12m, premiums),
+    ).toBe(3250)
+  })
+
+  it('西本仅有 9米报价时，12米行不误回退成 9米+加价', () => {
+    const patch = matchesToData([
+      {
+        brand: '基准价',
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: '12',
+        length: '9米',
+        status: '匹配',
+        quoteDate: '2026-12-25',
+        period: '上午',
+        basePrice: 3200,
+        price: 3200,
+      },
+    ])
+    const row12m: PriceRow = {
+      id: 'r12',
+      category: '螺纹钢',
+      material: 'HRB400E',
+      spec: 12,
+      length: '12米',
+    }
+    expect(
+      netPrice(patch, '2026-12-25', '上午', '基准价', row12m, { '12米': 30 }),
+    ).toBeUndefined()
+  })
+})
+
+describe('P0-7 filterVarieties 类别别名归一化（直条 ↔ 螺纹钢）', () => {
+  it('品牌启用类别写「直条」且白名单写「直条|...」时仍保留「螺纹钢」商品', () => {
+    const varieties: Variety[] = [
+      {
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: 12,
+        length: '9米',
+        label: '螺纹钢 HRB400E 12 9米',
+      },
+      {
+        category: '盘螺',
+        material: 'HRB400E',
+        spec: 8,
+        length: '-',
+        label: '盘螺 HRB400E 8 -',
+      },
+    ]
+    const filtered = filterVarieties(
+      varieties,
+      [{ name: '中天', freight: 30, categories: ['直条'] }],
+      ['直条|HRB400E|12|9米'],
+    )
+    expect(filtered.map((item) => item.label)).toEqual([
+      '螺纹钢 HRB400E 12 9米',
+    ])
+  })
+})
+
+describe('User Rule 4 resolveBrandFreight 与超开汇总 overOpenedTon', () => {
+  it('未锁定时取项目实时运费；锁定时优先取单据冻结品牌运费并支持 lockedFreight 回退', () => {
+    const brand: Brand = { name: '中天', freight: 50 }
+    expect(
+      resolveBrandFreight(brand, {
+        specQuantityLocked: false,
+        lockedFreight: 25,
+        brands: [{ name: '中天', freight: 30 }],
+      }),
+    ).toEqual({ freight: 50, locked: false, liveFreight: 50 })
+
+    expect(
+      resolveBrandFreight(brand, {
+        specQuantityLocked: true,
+        lockedFreight: 25,
+        brands: [{ name: '中天', freight: 30 }],
+      }),
+    ).toEqual({ freight: 30, locked: true, liveFreight: 50 })
+
+    expect(
+      resolveBrandFreight(brand, {
+        specQuantityLocked: true,
+        lockedFreight: 25,
+        brands: undefined,
+      }),
+    ).toEqual({ freight: 25, locked: true, liveFreight: 50 })
+  })
+
+  it('summarizeOpenedTons 单独统计累计超开量 overOpenedTon，同时单行剩余仍按 max(0, ton-opened) 累加', () => {
+    const summary = summarizeOpenedTons([
+      { ton: 10, openedTon: 15, rowType: 'PRODUCT' },
+      { ton: 20, openedTon: 0, rowType: 'PRODUCT' },
+    ])
+    expect(summary.totalTon).toBe(30)
+    expect(summary.openedTon).toBe(15)
+    expect(summary.remainingTon).toBe(20)
+    expect(summary.overOpenedTon).toBe(5)
+    expect(summary.overOpenedTonText).toBe('5')
   })
 })

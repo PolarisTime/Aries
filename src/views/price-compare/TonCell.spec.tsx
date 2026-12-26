@@ -232,6 +232,19 @@ describe('TonCell 报单吨位输入', () => {
     expect(props.onTonChange).toHaveBeenCalledWith(undefined, false)
   })
 
+  it('失焦或回车输入 Infinity / -Infinity / NaN 时拒绝并告警，输入框还原', () => {
+    const props = render()
+    const input = tonInput() as HTMLInputElement
+    for (const raw of ['Infinity', '-Infinity', 'NaN']) {
+      act(() => {
+        typeTon(input, raw)
+        input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+      })
+      expect(props.onTonChange).toHaveBeenLastCalledWith(undefined, true)
+      expect((tonInput() as HTMLInputElement).value).toBe('5')
+    }
+  })
+
   it('回车提交合法吨位：原样回传，随后的失焦不重复提交', () => {
     const props = render()
     const input = tonInput() as HTMLInputElement

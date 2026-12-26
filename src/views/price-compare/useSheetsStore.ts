@@ -33,7 +33,12 @@ import { message, modal } from '@/utils/antd-app'
 import { apiBaseUrl } from '@/utils/env'
 import { logger } from '@/utils/logger'
 import { getToken } from '@/utils/storage'
-import { DEFAULT_LENGTH_PREMIUM, isSeparatorRow, makeSheet } from './core'
+import {
+  DEFAULT_LENGTH_PREMIUM,
+  isSeparatorRow,
+  makeSheet,
+  STEELX_VIRTUAL_BRAND,
+} from './core'
 import {
   readLastPriceCompareSelection,
   resolveInitialActiveSheetId,
@@ -50,14 +55,14 @@ import {
   type SheetsConflict,
 } from './sheet-conflict-policy'
 import {
+  consumeEffectiveRedo,
+  consumeEffectiveUndo,
   createSheetHistory,
-  isSpecQuantityLocked,
-  protectLockedSheetsInSnapshot,
+  hasEffectiveHistoryEntry,
+  pruneSheetFromHistory,
   recordHistoryCommit,
   type SheetHistory,
   type SheetSnapshot,
-  takeRedoSnapshot,
-  takeUndoSnapshot,
 } from './sheet-history'
 import {
   deriveSaveStatus,
@@ -73,8 +78,10 @@ import {
   buildHeaderPayload,
   buildItemPayload,
   buildPayload,
+  hasEditedIncompleteRow,
   headerSignature,
   isCompleteRow,
+  isMissingBrandsForCreate,
   isPersistable,
   isPersistableRow,
   isServerId,
@@ -110,8 +117,8 @@ const LOCK_CONFLICT_TEXT = i18next.t('priceCompareStore.lockConflict')
 /** 本地快照: 单据列表 + 激活项 + 项目级配置(历史条目)。 */
 type Snapshot = SheetSnapshot
 
-/** 西本模式虚拟品牌名(无品牌, 按规格一个价)。 */
-export const STEELX_VIRTUAL_BRAND = '基准价'
+/** 西本模式虚拟品牌名(无品牌, 按规格一个价；单一真源在 core.ts)。 */
+export { STEELX_VIRTUAL_BRAND }
 
 /** 服务端项目配置记录 -> 本地配置(无品牌时回退单据品牌快照)。 */
 export function buildConfigFromRecord(
@@ -261,6 +268,8 @@ export type SheetsStore = {
     sheetId: string,
     updater: (rows: PriceRow[]) => PriceRow[],
   ) => void
+  /** 实时协作 meta.version 单调回填通道：同步边车物化后的权威版本号，避免后续结构 REST 写撞 412。 */
+  syncCollabVersion: (sheetId: string, version: string) => void
   setActiveId: (id: string) => void
   patchSheet: (
     id: string,
@@ -324,26 +333,42 @@ export function useSheetsStore(options?: {
   const [sheetsLoaded, setSheetsLoaded] = useState(false)
   const [, forceRender] = useState(0)
   /**
-   * 撤销/重做可用性镜像。
-   * historyRef 是可变的, 渲染期读取会破坏 React Compiler 的优化前提, 因此把深度同步到 state。
+   * 撤销/重做可用性镜像（基于 protectLockedSheetsInSnapshot 判定有效差异）。
+   * historyRef 是可变的, 渲染期读取会破坏 React Compiler 的优化前提, 因此同步到 state。
    */
-  const [historyDepth, setHistoryDepth] = useState({ past: 0, future: 0 })
+  const [historyAvailability, setHistoryAvailability] = useState({
+    canUndo: false,
+    canRedo: false,
+  })
   const stateRef = useRef(state)
   const historyRef = useRef<SheetHistory>(createSheetHistory())
-  /** 把 historyRef 的深度同步到 state(供渲染期判断撤销/重做可用性)。 */
-  const syncHistoryDepth = useCallback(() => {
-    setHistoryDepth({
-      past: historyRef.current.past.length,
-      future: historyRef.current.future.length,
-    })
+  /** 把 historyRef 的有效撤销/重做可用性同步到 state(供渲染期判断按钮状态)。 */
+  const syncHistoryDepth = useCallback((snapshot?: Snapshot) => {
+    const current = snapshot ?? stateRef.current
+    const canUndo = hasEffectiveHistoryEntry(current, historyRef.current.past)
+    const canRedo = hasEffectiveHistoryEntry(current, historyRef.current.future)
+    setHistoryAvailability((prev) =>
+      prev.canUndo === canUndo && prev.canRedo === canRedo
+        ? prev
+        : { canUndo, canRedo },
+    )
   }, [])
 
   /** 本地单据 id -> 服务端单据 id(新建成功后填充)。 */
   const serverIdRef = useRef<Map<string, string>>(new Map())
   /** 本地数据版本指纹: 每次提交/静默写入自增, 用于刷新期间检测新增编辑。 */
   const dataRevisionRef = useRef(0)
+  /** 单据级修订序号: 用于检测在途保存期间是否发生更新的编辑，避免旧请求完成时误清脏标记。 */
+  const sheetRevisionRef = useRef<Map<string, number>>(new Map())
+  const bumpSheetRevision = useCallback((sheetId: string) => {
+    sheetRevisionRef.current.set(
+      sheetId,
+      (sheetRevisionRef.current.get(sheetId) ?? 0) + 1,
+    )
+  }, [])
   const sheetTimersRef = useRef<Map<string, number>>(new Map())
-  const configTimerRef = useRef<number | null>(null)
+  /** 项目级运费防抖 timer 表（按 projectId 隔离，切换项目编辑运费不再互相取消）。 */
+  const configTimersRef = useRef<Map<string, number>>(new Map())
   const hydratedRef = useRef(false)
   /**
    * 已完成服务端加载的项目配置: projectId 集合。
@@ -392,6 +417,8 @@ export function useSheetsStore(options?: {
   /** 同一资源(单据/项目配置)串行保存, 避免并发 PUT 触发乐观锁 409。 */
   const inflightRef = useRef<Set<string>>(new Set())
   const pendingRef = useRef<Set<string>>(new Set())
+  /** 排队补跑的最新任务闭包，避免在途期间新闭包被丢弃而重跑旧闭包。 */
+  const pendingTasksRef = useRef<Map<string, () => Promise<void>>>(new Map())
   /** 资源键 → 当前在途串行链 Promise（包含 pending 补跑），供 flushPendingSaves 完整等待。 */
   const inflightPromisesRef = useRef<Map<string, Promise<void>>>(new Map())
   const [conflict, setConflict] = useState<SheetsConflict | null>(null)
@@ -403,8 +430,6 @@ export function useSheetsStore(options?: {
   const conflictQueueRef = useRef<SheetsConflict[]>([])
   /** 唯一冲突弹窗实例, 用于更新文案或关闭。 */
   const conflictModalRef = useRef<ConflictModalInstance | null>(null)
-  /** 项目配置防抖 timer 对应的项目 id(仅单 timer)。 */
-  const configTimerProjectRef = useRef<string | null>(null)
   /** 打开/收敛冲突弹窗的稳定引用, 供内部互调。 */
   const openConflictRef = useRef<(conflict: SheetsConflict) => void>(() => {})
   const settleConflictRef = useRef<(key: string) => void>(() => {})
@@ -524,6 +549,7 @@ export function useSheetsStore(options?: {
       let promise: Promise<void>
       if (existingChain) {
         pendingRef.current.add(key)
+        pendingTasksRef.current.set(key, task)
         promise = existingChain
       } else {
         promise = runSerializedTask(
@@ -531,6 +557,7 @@ export function useSheetsStore(options?: {
           pendingRef.current,
           key,
           task,
+          pendingTasksRef.current,
         )
         inflightPromisesRef.current.set(key, promise)
       }
@@ -560,15 +587,19 @@ export function useSheetsStore(options?: {
     [setSheetSaveOutcome],
   )
 
-  /** 静默写入状态(不进入撤销/重做历史), 用于回填服务端版本与刷新。 */
-  const mutate = useCallback((updater: (current: Snapshot) => Snapshot) => {
-    const next = updater(stateRef.current)
-    if (next === stateRef.current) return
-    dataRevisionRef.current += 1
-    stateRef.current = next
-    setState(next)
-    forceRender((version) => version + 1)
-  }, [])
+  /** 静默写入状态(不进入撤销/重做历史), 用于回填服务端版本、锁定切换与刷新。 */
+  const mutate = useCallback(
+    (updater: (current: Snapshot) => Snapshot) => {
+      const next = updater(stateRef.current)
+      if (next === stateRef.current) return
+      dataRevisionRef.current += 1
+      stateRef.current = next
+      setState(next)
+      syncHistoryDepth(next)
+      forceRender((version) => version + 1)
+    },
+    [syncHistoryDepth],
+  )
 
   useEffect(() => {
     stateRef.current = state
@@ -576,16 +607,16 @@ export function useSheetsStore(options?: {
 
   const commit = useCallback(
     (next: Snapshot, coalesceKey?: string) => {
-      const pushed = recordHistoryCommit(
+      recordHistoryCommit(
         historyRef.current,
         stateRef.current,
         coalesceKey,
         Date.now(),
       )
-      if (pushed) syncHistoryDepth()
       dataRevisionRef.current += 1
       stateRef.current = next
       setState(next)
+      syncHistoryDepth(next)
       forceRender((version) => version + 1)
     },
     [syncHistoryDepth],
@@ -647,19 +678,32 @@ export function useSheetsStore(options?: {
   }, [syncHistoryDepth])
 
   /**
-   * 回填单据服务端版本与保存时间(不进入撤销历史)。
+   * 回填单据服务端版本、保存时间与可选的锁定运费/品牌快照(不进入撤销历史)。
    * <p>行级写接口只回传版本、拿不到服务端 updatedAt, 因此没有 updatedAt 时用写成功的本地
    * 时刻兜底 —— 否则"只改单元格"的保存永远刷不出新的保存时间。</p>
    */
   const applySheetSaveMeta = useCallback(
-    (sheetId: string, version: string | undefined, updatedAt?: string) => {
-      if (!version && !updatedAt) return
+    (
+      sheetId: string,
+      version: string | undefined,
+      updatedAt?: string,
+      extras?: { lockedFreight?: number | null; brands?: Brand[] },
+    ) => {
+      if (!version && !updatedAt && !extras) return
       const savedAt = updatedAt ?? new Date().toISOString()
       mutate((current) => ({
         ...current,
         sheets: current.sheets.map((sheet) =>
           sheet.id === sheetId
-            ? { ...sheet, ...(version ? { version } : {}), savedAt }
+            ? {
+                ...sheet,
+                ...(version ? { version } : {}),
+                ...(version || updatedAt ? { savedAt } : {}),
+                ...(extras && 'lockedFreight' in extras
+                  ? { lockedFreight: extras.lockedFreight }
+                  : {}),
+                ...(extras?.brands ? { brands: extras.brands } : {}),
+              }
             : sheet,
         ),
       }))
@@ -721,16 +765,14 @@ export function useSheetsStore(options?: {
       }
     } else if (key.startsWith('config:')) {
       const projectId = key.slice('config:'.length)
-      if (
-        configTimerProjectRef.current === projectId &&
-        configTimerRef.current !== null
-      ) {
-        window.clearTimeout(configTimerRef.current)
-        configTimerRef.current = null
-        configTimerProjectRef.current = null
+      const timer = configTimersRef.current.get(projectId)
+      if (timer !== undefined) {
+        window.clearTimeout(timer)
+        configTimersRef.current.delete(projectId)
       }
     }
     pendingRef.current.delete(key)
+    pendingTasksRef.current.delete(key)
   }, [])
 
   /** 打开唯一冲突弹窗; 同一时刻只会存在一个 modal。 */
@@ -967,6 +1009,13 @@ export function useSheetsStore(options?: {
               saved = {
                 ...saved,
                 specQuantityLocked: true,
+                lockedFreight:
+                  relocked.lockedFreight !== undefined
+                    ? relocked.lockedFreight
+                    : saved.lockedFreight,
+                brands: relocked.brands?.length
+                  ? relocked.brands
+                  : saved.brands,
                 version: relocked.version ?? saved.version,
                 updatedAt: relocked.updatedAt ?? saved.updatedAt,
               }
@@ -974,7 +1023,19 @@ export function useSheetsStore(options?: {
           } else {
             saved = await updateQuoteSheet(serverId, payload, workingVersion)
           }
-          applySheetSaveMeta(sheetId, saved.version, saved.updatedAt)
+          applySheetSaveMeta(sheetId, saved.version, saved.updatedAt, {
+            ...(saved.lockedFreight !== undefined
+              ? { lockedFreight: saved.lockedFreight }
+              : {}),
+            ...(saved.brands?.length
+              ? {
+                  brands: saved.brands.map((brand) => ({
+                    name: brand.brandName,
+                    freight: brand.freight,
+                  })),
+                }
+              : {}),
+          })
           // 先按服务端明细回填行 id, 再基于对齐后的行重建基线:
           // 否则本地临时行 id 既留在行上, 又被基线记成"已保存", 之后的行级写会打到
           // items/{localId} 被后端判为参数非法(400), 且不会再有新增请求帮它对齐。
@@ -1077,12 +1138,48 @@ export function useSheetsStore(options?: {
 
   const saveSheetNow = useCallback(
     async (sheetId: string) => {
-      await runSerialized(`${SHEET_SAVE_KEY_PREFIX}${sheetId}`, async () => {
+      const saveKey = `${SHEET_SAVE_KEY_PREFIX}${sheetId}`
+      await runSerialized(saveKey, async () => {
         const sheet = stateRef.current.sheets.find(
           (item) => item.id === sheetId,
         )
         if (!sheet) return
+        const startRevision = sheetRevisionRef.current.get(sheet.id) ?? 0
         const markDirty = () => markSheetDirty(sheet.id)
+        const finalizeSaveState = () => {
+          const currentRevision = sheetRevisionRef.current.get(sheet.id) ?? 0
+          const hasNewerEdits =
+            currentRevision !== startRevision ||
+            sheetTimersRef.current.has(sheet.id) ||
+            pendingRef.current.has(saveKey)
+          if (hasNewerEdits) {
+            // 在途保存期间又产生了新的编辑：绝不清脏、不误报「已保存」，
+            // 若当前既无防抖定时器也未入 pending 队列，补一次待执行保存。
+            markSheetUnsaved(sheet.id)
+            setSheetSaveOutcome(sheet.id, null)
+            if (
+              !sheetTimersRef.current.has(sheet.id) &&
+              !pendingRef.current.has(saveKey)
+            ) {
+              pendingRef.current.add(saveKey)
+            }
+            return
+          }
+          const latestSheet = stateRef.current.sheets.find(
+            (item) => item.id === sheet.id,
+          )
+          if (latestSheet && hasEditedIncompleteRow(latestSheet)) {
+            // 仍存在用户已录入吨位/已开/备注但未选规格的半成品行：保留会话未保存守卫，
+            // 同时允许常规刷新（刷新时会由 mergeRowsPreservingIncomplete 保留该行）。
+            dirtySheetsRef.current.delete(sheet.id)
+            terminalErrorSheetsRef.current.delete(sheet.id)
+            markSheetUnsaved(sheet.id)
+            setSheetSaveOutcome(sheet.id, null)
+            return
+          }
+          clearSheetDirty(sheet.id)
+          setSheetSaveOutcome(sheet.id, 'saved')
+        }
         // 项目配置未加载完成: 跳过保存并登记补跑, 避免用空品牌清空服务端现货价
         if (sheet.projectId && !configLoadedRef.current.has(sheet.projectId)) {
           configBlockedSaveRef.current.set(sheet.id, sheet.projectId)
@@ -1112,11 +1209,32 @@ export function useSheetsStore(options?: {
 
         if (!serverId) {
           const created = buildPayload(sheet, config)
-          if (!created) return
+          if (!created) {
+            if (isMissingBrandsForCreate(sheet, config)) {
+              markSheetUnsaved(sheet.id)
+              message.warning({
+                content: i18next.t('priceCompareStore.noBrandsCannotSave'),
+                key: `sheet-no-brands:${sheet.id}`,
+              })
+            }
+            return
+          }
           try {
             const saved = await createQuoteSheet(created)
             bindSheetServerId(sheet.id, saved.id)
-            applySheetSaveMeta(sheet.id, saved.version, saved.updatedAt)
+            applySheetSaveMeta(sheet.id, saved.version, saved.updatedAt, {
+              ...(saved.lockedFreight !== undefined
+                ? { lockedFreight: saved.lockedFreight }
+                : {}),
+              ...(saved.brands?.length
+                ? {
+                    brands: saved.brands.map((brand) => ({
+                      name: brand.brandName,
+                      freight: brand.freight,
+                    })),
+                  }
+                : {}),
+            })
             // 先对齐行 id, 再基于对齐后的行重建基线(否则基线仍按本地 id 记账)
             const aligned = alignRowIds(sheet.id, saved.items ?? []) ?? sheet
             baselineRef.current.set(
@@ -1127,8 +1245,7 @@ export function useSheetsStore(options?: {
               }),
             )
             broadcastSaved()
-            clearSheetDirty(sheet.id)
-            setSheetSaveOutcome(sheet.id, 'saved')
+            finalizeSaveState()
             // create 只拿到 serverId 就返回, 不会触发依赖 serverIdRef 的切换 effect;
             // 若该单据仍是当前激活批次, 显式补一次签出, 避免新批次无编辑锁。
             // 已离开比价路由时不签出(否则会在后台续约占锁); 返回时由切换 effect 补签。
@@ -1184,7 +1301,19 @@ export function useSheetsStore(options?: {
               version,
             )
             version = saved.version ?? version
-            applySheetSaveMeta(sheet.id, version, saved.updatedAt)
+            applySheetSaveMeta(sheet.id, version, saved.updatedAt, {
+              ...(saved.lockedFreight !== undefined
+                ? { lockedFreight: saved.lockedFreight }
+                : {}),
+              ...(saved.brands?.length
+                ? {
+                    brands: saved.brands.map((brand) => ({
+                      name: brand.brandName,
+                      freight: brand.freight,
+                    })),
+                  }
+                : {}),
+            })
             if (overrideSpecLocked === undefined) {
               baseline.header = nextHeaderSignature
             }
@@ -1347,9 +1476,7 @@ export function useSheetsStore(options?: {
         }
 
         broadcastSaved()
-        // 全部内容已落库: 清除脏标记, 允许后续刷新覆盖
-        clearSheetDirty(sheet.id)
-        setSheetSaveOutcome(sheet.id, 'saved')
+        finalizeSaveState()
       })
     },
     [
@@ -1361,6 +1488,7 @@ export function useSheetsStore(options?: {
       configOf,
       handleConflict,
       markSheetDirty,
+      markSheetUnsaved,
       remapItemId,
       runSerialized,
       setSheetSaveOutcome,
@@ -1377,7 +1505,8 @@ export function useSheetsStore(options?: {
       if (
         sheet &&
         (serverIdRef.current.has(sheetId) ||
-          isPersistable(sheet, configOf(sheet.projectId)))
+          isPersistable(sheet, configOf(sheet.projectId)) ||
+          isMissingBrandsForCreate(sheet, configOf(sheet.projectId)))
       ) {
         markSheetUnsaved(sheetId)
       }
@@ -1429,13 +1558,13 @@ export function useSheetsStore(options?: {
   const scheduleSaveConfig = useCallback(
     (projectId: string) => {
       if (!projectId) return
-      if (configTimerRef.current) window.clearTimeout(configTimerRef.current)
-      configTimerProjectRef.current = projectId
-      configTimerRef.current = window.setTimeout(() => {
-        configTimerRef.current = null
-        configTimerProjectRef.current = null
+      const existing = configTimersRef.current.get(projectId)
+      if (existing !== undefined) window.clearTimeout(existing)
+      const timer = window.setTimeout(() => {
+        configTimersRef.current.delete(projectId)
         void saveConfigNow(projectId)
       }, SAVE_DEBOUNCE_MS)
+      configTimersRef.current.set(projectId, timer)
     },
     [saveConfigNow],
   )
@@ -1463,13 +1592,13 @@ export function useSheetsStore(options?: {
       const tasks: Promise<unknown>[] = sheetIds.map((sheetId) =>
         saveSheetNowRef.current(sheetId),
       )
-      if (configTimerRef.current !== null) {
-        window.clearTimeout(configTimerRef.current)
-        configTimerRef.current = null
+      const configProjectIds = [...configTimersRef.current.keys()]
+      for (const projectId of configProjectIds) {
+        const timer = configTimersRef.current.get(projectId)
+        if (timer !== undefined) window.clearTimeout(timer)
+        configTimersRef.current.delete(projectId)
+        tasks.push(saveConfigNowRef.current(projectId))
       }
-      const projectId = configTimerProjectRef.current
-      configTimerProjectRef.current = null
-      if (projectId) tasks.push(saveConfigNowRef.current(projectId))
       for (const inflight of inflightPromisesRef.current.values()) {
         tasks.push(inflight)
       }
@@ -1477,7 +1606,7 @@ export function useSheetsStore(options?: {
       await Promise.allSettled(tasks)
       if (
         sheetTimersRef.current.size === 0 &&
-        configTimerRef.current === null &&
+        configTimersRef.current.size === 0 &&
         inflightPromisesRef.current.size === 0 &&
         pendingRef.current.size === 0
       ) {
@@ -1597,14 +1726,16 @@ export function useSheetsStore(options?: {
   const refreshConfig = useCallback(
     async (projectId: string): Promise<boolean> => {
       if (!projectId) return true
+      const hasPendingConfig = () =>
+        configTimersRef.current.has(projectId) ||
+        inflightRef.current.has(`config:${projectId}`) ||
+        pendingRef.current.has(`config:${projectId}`) ||
+        inflightRef.current.has(`config-hrb400e:${projectId}`) ||
+        pendingRef.current.has(`config-hrb400e:${projectId}`)
       if (activeConflictRef.current || conflictQueueRef.current.length > 0) {
         return false
       }
-      if (
-        configTimerRef.current !== null ||
-        inflightRef.current.has(`config:${projectId}`) ||
-        pendingRef.current.has(`config:${projectId}`)
-      ) {
+      if (hasPendingConfig()) {
         return false
       }
       const revision = dataRevisionRef.current
@@ -1613,11 +1744,7 @@ export function useSheetsStore(options?: {
       if (activeConflictRef.current || conflictQueueRef.current.length > 0) {
         return false
       }
-      if (
-        configTimerRef.current !== null ||
-        inflightRef.current.has(`config:${projectId}`) ||
-        pendingRef.current.has(`config:${projectId}`)
-      ) {
+      if (hasPendingConfig()) {
         return false
       }
       const fresh = buildConfigFromRecord(record)
@@ -2146,9 +2273,9 @@ export function useSheetsStore(options?: {
       editLock,
       lockPendingServerId,
     })
-  /** 撤销/重做可用性来自 historyDepth 镜像(渲染期不读 historyRef)。 */
-  const canUndo = historyDepth.past > 0
-  const canRedo = historyDepth.future > 0
+  /** 撤销/重做可用性来自 historyAvailability 镜像(渲染期不读 historyRef)。 */
+  const canUndo = historyAvailability.canUndo
+  const canRedo = historyAvailability.canRedo
   const readOnlyRef = useRef(false)
   useEffect(() => {
     readOnlyRef.current = readOnly
@@ -2196,38 +2323,37 @@ export function useSheetsStore(options?: {
     (direction: 'undo' | 'redo') => {
       // 只读态(他人签出)禁用撤销/重做, 且不进入历史回滚
       if (readOnlyRef.current) return
-      // 规格数量锁定期间撤销/重做会回退规格/吨位, 被后端 422 拒绝后本地与服务端不一致, 直接禁用
-      if (isSpecQuantityLocked(stateRef.current)) return
       const current = stateRef.current
-      const peek =
+      const guarded =
         direction === 'undo'
-          ? historyRef.current.past[historyRef.current.past.length - 1]
-          : historyRef.current.future[0]
-      if (!peek) return
-      const guarded = protectLockedSheetsInSnapshot(current, peek)
-      if (!guarded.hasEffectiveChange) {
-        // 候选快照仅涉及已被「规格数量锁定」的其它批次：拦截跨批次写回，避免触发 422
+          ? consumeEffectiveUndo(historyRef.current, current)
+          : consumeEffectiveRedo(historyRef.current, current)
+      if (!guarded) {
+        // 遇到全为空操作快照时已全部弹空，同步按钮禁用态，彻底杜绝撤销栈卡死
+        syncHistoryDepth(current)
         return
       }
-      const snapshot =
-        direction === 'undo'
-          ? takeUndoSnapshot(historyRef.current, current)
-          : takeRedoSnapshot(historyRef.current, current)
-      if (!snapshot) return
       const target = guarded.snapshot
-      syncHistoryDepth()
+      dataRevisionRef.current += 1
       stateRef.current = target
       setState(target)
+      syncHistoryDepth(target)
       forceRender((version) => version + 1)
-      // 仅对实际变化且未锁定的单据/项目配置排期保存，避免跨批次撤销误触其它已锁单据 422
+      // 仅对实际变化（含已锁单据的 openedTon 回滚）排期保存，绝不回滚已锁单据的规格/吨位
       for (const sheetId of guarded.changedSheetIds) {
+        bumpSheetRevision(sheetId)
         scheduleSaveSheet(sheetId)
       }
       for (const projectId of guarded.changedConfigProjectIds) {
         scheduleSaveConfig(projectId)
       }
     },
-    [scheduleSaveConfig, scheduleSaveSheet, syncHistoryDepth],
+    [
+      bumpSheetRevision,
+      scheduleSaveConfig,
+      scheduleSaveSheet,
+      syncHistoryDepth,
+    ],
   )
 
   const undo = useCallback(
@@ -2254,8 +2380,8 @@ export function useSheetsStore(options?: {
   }
 
   /**
-   * 切换项目「HRB400E 代取」快捷开关：乐观更新界面，并直接调用 PATCH 持久化到项目资料
-   * (`md_project.quote_hrb400e_fallback`)；失败时回滚，避免刷新或 30s 轮询后弹回。
+   * 切换项目「HRB400E 代取」快捷开关：乐观更新界面，并走独立串行队列调用 PATCH 持久化到项目资料
+   * (`md_project.quote_hrb400e_fallback`)；与运费 PUT 分离队列且每次读取最新意图，避免快点被丢弃或冲掉待保存运费。
    */
   const setHrb400eFallback = useCallback(
     async (enabled: boolean) => {
@@ -2279,28 +2405,51 @@ export function useSheetsStore(options?: {
         }
       })
       if (!token) return
-      await runSerialized(`config:${projectId}`, async () => {
+      const hrbQueueKey = `config-hrb400e:${projectId}`
+      await runSerialized(hrbQueueKey, async () => {
+        const desired =
+          stateRef.current.configs[projectId]?.hrb400eFallback ?? enabled
         try {
           const saved = await updateQuoteProjectHrb400eFallback(
             projectId,
-            enabled,
+            desired,
           )
-          mutate((current) => ({
-            ...current,
-            configs: {
-              ...current.configs,
-              [projectId]: buildConfigFromRecord(saved),
-            },
-          }))
-          broadcastSaved()
-        } catch (error) {
+          const hasPendingFreight =
+            configTimersRef.current.has(projectId) ||
+            inflightRef.current.has(`config:${projectId}`) ||
+            pendingRef.current.has(`config:${projectId}`)
+          const hasQueuedToggle = pendingRef.current.has(hrbQueueKey)
           mutate((current) => {
             const prev = current.configs[projectId] ?? emptyConfig()
+            const fromServer = buildConfigFromRecord(saved)
+            const nextConfig: ProjectConfig = {
+              ...fromServer,
+              ...(hasPendingFreight
+                ? { brands: prev.brands, remark: prev.remark }
+                : {}),
+              ...(hasQueuedToggle
+                ? { hrb400eFallback: prev.hrb400eFallback }
+                : {}),
+            }
             return {
               ...current,
               configs: {
                 ...current.configs,
-                [projectId]: { ...prev, hrb400eFallback: previous },
+                [projectId]: nextConfig,
+              },
+            }
+          })
+          broadcastSaved()
+        } catch (error) {
+          mutate((current) => {
+            const prev = current.configs[projectId] ?? emptyConfig()
+            // 仅当状态仍停留在本次失败的目标值时才回滚，避免覆盖随后产生的新点击意图
+            if (prev.hrb400eFallback !== desired) return current
+            return {
+              ...current,
+              configs: {
+                ...current.configs,
+                [projectId]: { ...prev, hrb400eFallback: !desired },
               },
             }
           })
@@ -2332,12 +2481,22 @@ export function useSheetsStore(options?: {
   const updateActiveRows = (updater: (rows: PriceRow[]) => PriceRow[]) => {
     const activeId = stateRef.current.activeId
     if (readOnlyRef.current) return
-    apply((current) => ({
-      ...current,
-      sheets: current.sheets.map((sheet) =>
-        sheet.id === activeId ? { ...sheet, rows: updater(sheet.rows) } : sheet,
-      ),
-    }))
+    let changed = false
+    apply((current) => {
+      const target = current.sheets.find((sheet) => sheet.id === activeId)
+      if (!target) return current
+      const nextRows = updater(target.rows)
+      if (nextRows === target.rows) return current
+      changed = true
+      return {
+        ...current,
+        sheets: current.sheets.map((sheet) =>
+          sheet.id === activeId ? { ...sheet, rows: nextRows } : sheet,
+        ),
+      }
+    })
+    if (!changed) return
+    bumpSheetRevision(activeId)
     scheduleSaveSheet(activeId)
   }
 
@@ -2374,10 +2533,35 @@ export function useSheetsStore(options?: {
     [mutate],
   )
 
+  /**
+   * 实时协作 `meta.version` 单调回填通道：
+   * 边车把 ton/openedTon/remark 物化到 Postgres 后递增单据版本并广播到 Y.Doc，
+   * 前端必须同步最新版本，避免随后的结构性 REST 写入携带过期 `X-Resource-Version` 撞 412。
+   */
+  const syncCollabVersion = useCallback(
+    (sheetId: string, version: string) => {
+      const nextNum = Number(version)
+      if (!version || !Number.isFinite(nextNum)) return
+      mutate((current) => {
+        let changed = false
+        const sheets = current.sheets.map((sheet) => {
+          if (sheet.id !== sheetId && sheet.serverId !== sheetId) return sheet
+          const currentNum = Number(sheet.version)
+          if (Number.isFinite(currentNum) && nextNum <= currentNum) return sheet
+          changed = true
+          return { ...sheet, version }
+        })
+        return changed ? { ...current, sheets } : current
+      })
+    },
+    [mutate],
+  )
+
   const setActiveId = (id: string) => {
     const next = { ...stateRef.current, activeId: id }
     stateRef.current = next
     setState(next)
+    syncHistoryDepth(next)
   }
 
   const patchSheet = (
@@ -2386,6 +2570,19 @@ export function useSheetsStore(options?: {
     coalesceKey?: string,
   ) => {
     if (readOnlyRef.current && id === stateRef.current.activeId) return
+    const patchKeys = Object.keys(patch)
+    if (!patchKeys.length) return
+    // 仅清理/刷新派生缓存 inputs 不进入撤销历史，也不触发无意义的 REST 保存
+    const inputsOnlyPatch = patchKeys.every((key) => key === 'inputs')
+    if (inputsOnlyPatch) {
+      mutate((current) => ({
+        ...current,
+        sheets: current.sheets.map((sheet) =>
+          sheet.id === id ? { ...sheet, ...patch } : sheet,
+        ),
+      }))
+      return
+    }
     // 改项目后原项目的"被跳过保存"已失效: 清理后由新的保存流程按新项目重新登记
     if (patch.projectId !== undefined) configBlockedSaveRef.current.delete(id)
     const prevSheet = stateRef.current.sheets.find((sheet) => sheet.id === id)
@@ -2400,15 +2597,52 @@ export function useSheetsStore(options?: {
     ) {
       needsUnlockCycleRef.current.add(id)
     }
-    apply(
-      (current) => ({
-        ...current,
-        sheets: current.sheets.map((sheet) =>
-          sheet.id === id ? { ...sheet, ...patch } : sheet,
-        ),
-      }),
-      coalesceKey,
+    // 规格数量锁切换时乐观快照/清理运费，使界面立即显示冻结运费并在服务端返回后对齐权威值
+    let effectivePatch: Partial<PriceSheet> = patch
+    if (specLockToggled && prevSheet) {
+      if (patch.specQuantityLocked) {
+        const liveBrands = configOf(prevSheet.projectId).brands
+        effectivePatch = {
+          ...patch,
+          ...(liveBrands.length
+            ? {
+                brands: liveBrands.map((brand) => ({
+                  name: brand.name,
+                  freight: brand.freight,
+                })),
+              }
+            : {}),
+          lockedFreight:
+            patch.lockedFreight !== undefined
+              ? patch.lockedFreight
+              : (liveBrands[0]?.freight ?? prevSheet.lockedFreight ?? null),
+        }
+      } else {
+        effectivePatch = {
+          ...patch,
+          lockedFreight: null,
+        }
+      }
+    }
+    const lockOnlyPatch = patchKeys.every(
+      (key) =>
+        key === 'locked' ||
+        key === 'specQuantityLocked' ||
+        key === 'lockedFreight',
     )
+    const updater = (current: Snapshot): Snapshot => ({
+      ...current,
+      sheets: current.sheets.map((sheet) =>
+        sheet.id === id ? { ...sheet, ...effectivePatch } : sheet,
+      ),
+    })
+    // 纯锁开关不压入撤销栈（锁状态受 protectLockedSheetsInSnapshot 保护，压栈会造出空操作快照）
+    if (lockOnlyPatch) {
+      mutate(updater)
+    } else {
+      apply(updater, coalesceKey)
+    }
+    bumpSheetRevision(id)
     if (specLockToggled) {
       // 规格数量锁定切换立即落库，不参与 800ms 防抖折叠：
       // 避免「解锁→改行→再上锁」被折叠成 headerChanged=false 而触发后端 422。
@@ -2461,6 +2695,7 @@ export function useSheetsStore(options?: {
       sheets: [...current.sheets, sheet],
       activeId: sheet.id,
     }))
+    bumpSheetRevision(sheet.id)
     scheduleSaveSheet(sheet.id)
   }
 
@@ -2468,6 +2703,9 @@ export function useSheetsStore(options?: {
     apply((current) => {
       if (!projectId || !current.sheets.some((sheet) => !sheet.projectId))
         return current
+      for (const sheet of current.sheets) {
+        if (!sheet.projectId) bumpSheetRevision(sheet.id)
+      }
       return {
         ...current,
         sheets: current.sheets.map((sheet) =>
@@ -2480,6 +2718,7 @@ export function useSheetsStore(options?: {
     const serverId = serverIdRef.current.get(id)
     serverIdRef.current.delete(id)
     baselineRef.current.delete(id)
+    sheetRevisionRef.current.delete(id)
     // 清理待保存登记: 已删除单据不应再阻塞刷新或触发补跑
     configBlockedSaveRef.current.delete(id)
     if (serverId) configBlockedSaveRef.current.delete(serverId)
@@ -2505,6 +2744,7 @@ export function useSheetsStore(options?: {
       sheetTimersRef.current.delete(id)
     }
     pendingRef.current.delete(`sheet:${id}`)
+    pendingTasksRef.current.delete(`sheet:${id}`)
     // 清理指向该单据的冲突弹窗/队列, 避免弹窗指向已删除单据后重新加载 404
     const isSheetConflict = (item: SheetsConflict) =>
       item.kind !== 'config' && item.id === id
@@ -2522,7 +2762,9 @@ export function useSheetsStore(options?: {
       const nextConflict = conflictQueueRef.current.shift()
       if (nextConflict) openConflictRef.current(nextConflict)
     }
-    apply((current) => {
+    // 删除批次会直接向服务端发 DELETE，不可撤回：从历史中剔除该单据并使用 mutate，不压入撤销栈
+    pruneSheetFromHistory(historyRef.current, id)
+    mutate((current) => {
       const removedIndex = current.sheets.findIndex((sheet) => sheet.id === id)
       const removed = current.sheets[removedIndex]
       const next = current.sheets.filter((sheet) => sheet.id !== id)
@@ -2613,12 +2855,13 @@ export function useSheetsStore(options?: {
     setConfig,
     setHrb400eFallback,
     setBrands,
-    canUndo: canUndo && !readOnly && !active?.specQuantityLocked,
-    canRedo: canRedo && !readOnly && !active?.specQuantityLocked,
+    canUndo: canUndo && !readOnly,
+    canRedo: canRedo && !readOnly,
     undo,
     redo,
     setRows: updateActiveRows,
     applyCollabRows,
+    syncCollabVersion,
     setActiveId,
     patchSheet,
     addSheet,

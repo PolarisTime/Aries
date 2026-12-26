@@ -64,6 +64,7 @@ export function PriceCompareView() {
     redo,
     setRows,
     applyCollabRows,
+    syncCollabVersion,
     setActiveId,
     patchSheet,
     addSheet,
@@ -404,6 +405,7 @@ export function PriceCompareView() {
         patchSheet={patchSheet}
         setRows={setRows}
         applyCollabRows={applyCollabRows}
+        syncCollabVersion={syncCollabVersion}
         refPeriods={refPeriods}
         onRefreshPrice={onRefreshPrice}
         refreshing={refreshing}
@@ -464,6 +466,7 @@ function PriceCompareSheetArea({
   patchSheet,
   setRows,
   applyCollabRows,
+  syncCollabVersion,
   refPeriods,
   onRefreshPrice,
   refreshing,
@@ -494,6 +497,9 @@ function PriceCompareSheetArea({
   patchSheet: React.ComponentProps<typeof SheetPanel>['patchSheet']
   setRows: React.ComponentProps<typeof SheetPanel>['setRows']
   applyCollabRows: React.ComponentProps<typeof SheetPanel>['applyCollabRows']
+  syncCollabVersion?: React.ComponentProps<
+    typeof SheetPanel
+  >['syncCollabVersion']
   refPeriods: string[]
   onRefreshPrice: () => Promise<void> | void
   refreshing: boolean
@@ -553,6 +559,7 @@ function PriceCompareSheetArea({
       patchSheet={patchSheet}
       setRows={setRows}
       applyCollabRows={applyCollabRows}
+      syncCollabVersion={syncCollabVersion}
       periods={refPeriods}
       onRefresh={() => {
         void onRefreshPrice()

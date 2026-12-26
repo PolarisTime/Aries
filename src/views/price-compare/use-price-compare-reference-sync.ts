@@ -56,11 +56,13 @@ export function usePriceCompareReferenceSync({
   }, [patchSheet])
 
   useEffect(() => {
-    // 参照锁定期间不得程序化改写 refPeriod: 绕过锁定会被后端 422 拒绝
+    // 参照锁定期间不得程序化改写 refPeriod: 绕过锁定会被后端 422 拒绝；
+    // 已有 refPeriod 的单据打开时也不得静默改写并触发自动保存，仅在时段为空时补齐默认值。
     if (active?.locked) return
     if (!activeSheetId || !activeRefDate || !resolvedRefPeriod) return
-    if (resolvedRefPeriod !== activeRefPeriod)
+    if (!activeRefPeriod) {
       patchSheetRef.current(activeSheetId, { refPeriod: resolvedRefPeriod })
+    }
   }, [
     active?.locked,
     activeSheetId,

@@ -36,11 +36,14 @@ import {
   summarizeCollabState,
 } from './collab-status'
 import {
+  hasQuoteSheetItem,
   isQuoteSheetDocEmpty,
   observeQuoteSheetItems,
+  observeQuoteSheetMeta,
   type QuoteSheetItemChange,
   type QuoteSheetItemPatch,
   type QuoteSheetItemValue,
+  readQuoteSheetMeta,
   seedMissingQuoteSheetItems,
   seedQuoteSheetItems,
   writeQuoteSheetItem,
@@ -51,11 +54,11 @@ import {
  * 报单比价（报价单）的协作 hook：复用供应商报价页的传输/票据/状态/在线名单，
  * 只把「文档模型」换成 {@link import('./quote-sheet-doc')} 的 items。
  *
- * <p>协作范围只有**报单吨位与行备注**；价格是实时派生且只读，不进 CRDT。
+ * <p>协作范围只有**报单吨位、已开吨位与行备注**；价格是实时派生且只读，不进 CRDT。
  * 行结构（增删行/改规格/排序）仍走 REST —— 本 hook 不改结构，只在行集合变化后
- * 给文档补缺失行。</p>
+ * 给文档补缺失行，并监听 `meta.version` 同步单据版本，避免后续 REST 写撞 412。</p>
  *
- * <p>数据通路只有一条：**Y.Doc 是 ton/remark 的真相源**，文档变化经 `setRows` 回到
+ * <p>数据通路只有一条：**Y.Doc 是 ton/openedTon/remark 的真相源**，文档变化经 `setRows` 回到
  * 既有的 rows 状态（远端改动因此和本地输入走同一套渲染/保存链路，不产生两份状态）。</p>
  */
 
@@ -68,6 +71,8 @@ export type UseQuoteSheetCollabOptions = {
   rows: readonly PriceRow[]
   /** 既有的行状态写入口：远端 ton/remark 通过它回到 rows（单一数据通路）。 */
   setRows: (updater: (rows: PriceRow[]) => PriceRow[]) => void
+  /** 协作边车物化回写 `meta.version` 时的版本回填回调（避免后续结构 REST 保存触发 412）。 */
+  onVersionChange?: (version: string) => void
   /** 覆盖当前用户（默认取登录态；测试用来模拟不同人）。 */
   localUser?: { id: string; name: string; color?: string }
   /** 测试注入：传输工厂（默认动态加载 @hocuspocus/provider）。 */
@@ -76,7 +81,7 @@ export type UseQuoteSheetCollabOptions = {
   requestSession?: CollabSessionRequest
   /** 是否启用浏览器 IndexedDB 离线持久化（默认 true；无 indexedDB 环境自动降级 no-op）。 */
   enableOfflinePersistence?: boolean
-  /** 单据是否已锁定规格和数量：锁定时忽略协同通道的 ton 回灌与撤销/重做，仅放行 remark。 */
+  /** 单据是否已锁定规格和数量：锁定时忽略协同通道的 ton 回灌与撤销/重做，仅放行 remark/openedTon。 */
   specQuantityLocked?: boolean
 }
 
@@ -154,6 +159,7 @@ export function useQuoteSheetCollab(
   const fallbackRef = useRef<CollabConnectionState>('disabled')
   const rowsRef = useRef(options.rows)
   const setRowsRef = useRef(setRows)
+  const onVersionChangeRef = useRef(options.onVersionChange)
   const specQuantityLockedRef = useRef(Boolean(options.specQuantityLocked))
   const transportFactoryRef = useRef(options.transportFactory)
   const requestSessionRef = useRef<CollabSessionRequest>(
@@ -170,11 +176,13 @@ export function useQuoteSheetCollab(
   useEffect(() => {
     rowsRef.current = options.rows
     setRowsRef.current = options.setRows
+    onVersionChangeRef.current = options.onVersionChange
     specQuantityLockedRef.current = Boolean(options.specQuantityLocked)
     transportFactoryRef.current = options.transportFactory
     requestSessionRef.current =
       options.requestSession ?? requestQuoteSheetCollabSession
   }, [
+    options.onVersionChange,
     options.requestSession,
     options.rows,
     options.setRows,
@@ -195,23 +203,36 @@ export function useQuoteSheetCollab(
     [authUser?.id, authUser?.loginName, authUser?.userName, options.localUser],
   )
 
-  /** 文档变化 → rows（唯一数据通路）。播种产生的变化与当前 rows 相等，会被直接跳过。 */
+  /**
+   * 文档变化 → rows（唯一数据通路）。
+   * 仅更新本次事件实际变更的字段（或首同步时的全量快照），
+   * 防止未播种行单字段写入时把同行未触及的 ton/openedTon/remark 抹成 undefined。
+   */
   const applyChanges = useCallback(
-    (changes: readonly QuoteSheetItemChange[]) => {
-      const values = new Map<string, QuoteSheetItemValue>()
-      for (const change of changes) values.set(change.itemId, change.value)
-      if (!values.size) return
+    (changes: readonly QuoteSheetItemChange[], synced: boolean) => {
+      const changeMap = new Map<string, QuoteSheetItemChange>()
+      for (const change of changes) changeMap.set(change.itemId, change)
+      if (!changeMap.size) return
       setRowsRef.current((list) => {
         let touched = false
         const tonLocked = specQuantityLockedRef.current
         const next = list.map((row) => {
-          const value = values.get(row.id)
-          if (!value) return row
-          const nextTon = tonLocked ? row.ton : value.ton
+          const change = changeMap.get(row.id)
+          if (!change) return row
+          const { value, fields, outerAdd } = change
+          // 首同步（synced=false）期间收到远端外层 add 属于房间全量基线，覆盖全部 3 个协作字段；
+          // 稳态连接后收到内层单字段更新或外层未播种新增，仅合并本次变更/写入的字段，绝不误抹兄弟字段。
+          const applyAll = !fields || (outerAdd && !synced)
+          const applyTon = applyAll || fields.has('ton')
+          const applyOpenedTon = applyAll || fields.has('openedTon')
+          const applyRemark = applyAll || fields.has('remark')
+          const nextTon = tonLocked || !applyTon ? row.ton : value.ton
+          const nextOpenedTon = applyOpenedTon ? value.openedTon : row.openedTon
+          const nextRemark = applyRemark ? value.remark : row.remark
           if (
             row.ton === nextTon &&
-            row.openedTon === value.openedTon &&
-            row.remark === value.remark
+            row.openedTon === nextOpenedTon &&
+            row.remark === nextRemark
           ) {
             return row
           }
@@ -219,8 +240,8 @@ export function useQuoteSheetCollab(
           return {
             ...row,
             ton: nextTon,
-            openedTon: value.openedTon,
-            remark: value.remark,
+            openedTon: nextOpenedTon,
+            remark: nextRemark,
           }
         })
         return touched ? next : list
@@ -287,6 +308,19 @@ export function useQuoteSheetCollab(
         cleanup: () => {},
       }
 
+      let lastReportedVersion: number | null = null
+      const syncMetaVersion = (version: number | null) => {
+        if (
+          version === null ||
+          !Number.isFinite(version) ||
+          version === lastReportedVersion
+        ) {
+          return
+        }
+        lastReportedVersion = version
+        onVersionChangeRef.current?.(String(version))
+      }
+
       const onStack = () => bump()
       undoManager.on('stack-item-added', onStack)
       undoManager.on('stack-item-popped', onStack)
@@ -307,18 +341,26 @@ export function useQuoteSheetCollab(
 
       const unsubscribe = transport.subscribe(() => {
         created.state = roomStateOf(transport)
-        if (created.state === 'connected') seedIfNeeded()
+        if (created.state === 'connected') {
+          seedIfNeeded()
+          syncMetaVersion(readQuoteSheetMeta(doc).version)
+        }
         bump()
       })
 
       const stopObserve = observeQuoteSheetItems(doc, (changes) => {
-        applyChanges(changes)
+        applyChanges(changes, created.state === 'connected')
         bump()
+      })
+
+      const stopObserveMeta = observeQuoteSheetMeta(doc, (meta) => {
+        syncMetaVersion(meta.version)
       })
 
       created.cleanup = () => {
         unsubscribe()
         stopObserve()
+        stopObserveMeta()
         awareness?.off('change', bump)
         undoManager.off('stack-item-added', onStack)
         undoManager.off('stack-item-popped', onStack)
@@ -395,6 +437,14 @@ export function useQuoteSheetCollab(
   const patchItem = (itemId: string, patch: QuoteSheetItemPatch) => {
     const current = roomRef.current
     if (!current || current.state !== 'connected' || !current.writable) return
+    // 若该行在协作文档中尚未播种，先以本地完整字段（ton/openedTon/remark）播种，
+    // 避免单字段写入建出缺兄弟字段的 Y.Map 导致回读或边车物化抹掉另两列。
+    if (!hasQuoteSheetItem(current.doc, itemId)) {
+      const existingRow = rowsRef.current.find((row) => row.id === itemId)
+      if (existingRow) {
+        seedQuoteSheetItems(current.doc, [[itemId, itemValueOf(existingRow)]])
+      }
+    }
     if (specQuantityLockedRef.current && 'ton' in patch) {
       const { ton: _ignored, ...rest } = patch
       if (!Object.keys(rest).length) return

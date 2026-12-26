@@ -630,4 +630,97 @@ describe('品牌列头运费、差价算式 Tooltip 与隐藏品牌排除', () =
     expect(yonggangDiffHtml).not.toContain('is-best')
     expect(yonggangDiffHtml).toContain('price-compare-dim')
   })
+
+  it('User Rule 3：现货格显示条件态角标（搭/待/议），同最低价多家供应商在简称格展示 +N', () => {
+    const tiedSuppliers = [
+      {
+        supplierId: '1',
+        supplierName: '杭州物产有限公司',
+        shortName: '物产',
+        priceListId: '101',
+        updatedAt: '2026-10-31T10:00:00',
+        priceStatus: 'BUNDLED',
+        remark: '需搭配盘螺',
+      },
+      {
+        supplierId: '2',
+        supplierName: '浙江建发有限公司',
+        shortName: '建发',
+        priceListId: '102',
+        updatedAt: '2026-10-31T09:00:00',
+        priceStatus: 'NORMAL',
+        remark: null,
+      },
+      {
+        supplierId: '3',
+        supplierName: '上海宝钢贸易',
+        shortName: '宝贸',
+        priceListId: '103',
+        updatedAt: '2026-10-31T08:00:00',
+        priceStatus: 'NORMAL',
+        remark: null,
+      },
+    ]
+    const childCols = brandChildColumns({
+      brands: [{ name: '中天', freight: 0 }],
+      getSpot: () => 3320,
+      getInput: () => ({
+        spot: 3320,
+        supplierId: '1',
+        supplierName: '杭州物产有限公司',
+        supplierShortName: '物产',
+        spotPriceStatus: 'BUNDLED',
+        spotRemark: '需搭配盘螺',
+        tiedSuppliers,
+      }),
+    })
+    const spotHtml = cellHtml(childCols[1])
+    const supplierHtml = cellHtml(childCols[3])
+    expect(spotHtml).toContain('price-compare-spot-status-badge is-bundled')
+    expect(spotHtml).toContain('priceCompare.sheet.priceStatus.bundledShort')
+    expect(supplierHtml).toContain('物产')
+    expect(supplierHtml).toContain('price-compare-tied-badge')
+    expect(supplierHtml).toContain('+2')
+  })
+
+  it('User Rule 4：规格数量锁定时表头运费与差价按冻结快照计算，并展示锁定/偏离标识', () => {
+    const groups = columnsOf({
+      sheet: {
+        id: 's1',
+        name: '批次 1',
+        status: 'QUOTING',
+        projectId: 'p1',
+        projectName: '项目',
+        orderDate: '2026-10-31',
+        refDate: '2026-10-31',
+        refPeriod: '上午',
+        lengthPremium: 30,
+        specQuantityLocked: true,
+        lockedFreight: 20,
+        brands: [{ name: '中天', freight: 20 }],
+        inputs: {},
+        rows: [],
+      },
+      // 项目配置里当前实时运费已改为 50，但已锁定批次必须继续按冻结值 20 算差价
+      brands: [{ name: '中天', freight: 50 }],
+      data: {
+        '2026-10-31': {
+          上午: {
+            中天: { '螺纹钢|HRB400E': { '12': 3400 } },
+          },
+        },
+      },
+      getSpot: () => 3300,
+    }).filter((column) => column.children)
+    const headerHtml = renderToStaticMarkup(
+      <div>{groups[0]?.title as React.ReactNode}</div>,
+    )
+    expect(headerHtml).toContain(
+      'price-compare-brand-freight is-locked is-diverged',
+    )
+    expect(headerHtml).toContain('price-compare-brand-freight-lock')
+    const diffHtml = cellHtml(groups[0].children![2])
+    // 3400 - 3300 - 20 = +80（若误用项目实时运费 50 会算出 +50）
+    expect(diffHtml).toContain('+80')
+  })
 })
