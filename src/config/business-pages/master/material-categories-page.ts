@@ -42,7 +42,6 @@ export function createMaterialCategoriesPageConfig(): ModulePageConfig {
         title: i18next.t('modules.pages.materialCategories.categoryName'),
         dataIndex: 'categoryName',
         width: 180,
-        flex: 1,
       },
       {
         title: i18next.t('modules.pages.materialCategories.sortOrder'),

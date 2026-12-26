@@ -167,7 +167,6 @@ export function createProjectPageConfig(): ModulePageConfig {
         title: i18next.t('modules.pages.project.projectName'),
         dataIndex: 'projectName',
         width: 200,
-        flex: 1,
       },
       {
         title: i18next.t('modules.pages.project.projectNameAbbr'),
