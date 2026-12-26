@@ -16,11 +16,11 @@ import { PrintJobTemplateOptionsForm } from './PrintJobTemplateOptionsForm'
 import type { PrintJobFormValues } from './print-job-modal-state'
 
 /**
- * 打印选项区「明细方式」分段开关契约：将原「拆分打印」与「同款合并」两个复选框
- * 合并为一个原生 AntD Segmented 三态开关（同款合并 / 逐行明细 / 拆分打印），
- * 仅在布局声明 `options.merge` 或 `options.split` 的模块（当前为销售订单）出现。
+ * 顶部配置栏分层契约：顶部只保留「打印模板」与直接控制纸面内容的版面开关
+ * （不打印单价 / 不打印单据备注）；与下方明细表强联动的控制（同款合并、快捷分批、
+ * 替换打印品牌、直接勾选明细）全部归位到明细表工具栏与表格行内。
  */
-describe('打印选项区的「明细方式」分段开关', () => {
+describe('打印作业顶部版面配置栏', () => {
   let container: HTMLDivElement
   let root: Root
   let formRef: FormInstance<PrintJobFormValues> | undefined
@@ -42,27 +42,10 @@ describe('打印选项区的「明细方式」分段开关', () => {
     })
   }
 
-  const segmentedRoot = () =>
-    container.querySelector<HTMLElement>(
-      '.ant-segmented[aria-label="明细方式"]',
-    )
-
-  const segmentedOptionLabel = (text: string) =>
-    Array.from(
-      segmentedRoot()?.querySelectorAll<HTMLLabelElement>(
-        '.ant-segmented-item',
-      ) ?? [],
-    ).find((label) => (label.textContent ?? '').includes(text))
-
-  const segmentedRadio = (text: string) =>
-    segmentedOptionLabel(text)?.querySelector<HTMLInputElement>(
-      'input[type="radio"]',
-    )
-
-  const splitCountInput = () =>
-    container.querySelector<HTMLInputElement>(
-      'input[placeholder="请输入正整数"]',
-    )
+  const checkboxByText = (text: string) =>
+    Array.from(container.querySelectorAll('label'))
+      .find((label) => (label.textContent ?? '').includes(text))
+      ?.querySelector<HTMLInputElement>('input[type="checkbox"]')
 
   beforeEach(async () => {
     await i18n.changeLanguage('zh-CN')
@@ -101,59 +84,26 @@ describe('打印选项区的「明细方式」分段开关', () => {
     vi.unstubAllGlobals()
   })
 
-  it('销售订单布局：分段开关默认选中「同款合并」，不再渲染独立合并/拆分复选框', () => {
+  it('销售订单布局：顶部只展示不打印单价与不打印单据备注，不混入明细表操作开关', () => {
     render(getPrintJobLayout('sales-order').options)
 
-    expect(segmentedRoot()).toBeTruthy()
-    expect(segmentedRadio('同款合并')?.checked).toBe(true)
-    expect(segmentedOptionLabel('逐行明细')).toBeTruthy()
-    expect(segmentedOptionLabel('拆分打印')).toBeTruthy()
-    expect(formRef?.getFieldValue('itemGroupingMode')).toBe('merge')
-    expect(splitCountInput()).toBeNull()
+    expect(checkboxByText('不打印单价')).toBeTruthy()
+    expect(checkboxByText('不打印单据备注')).toBeTruthy()
+    expect(checkboxByText('同款合并')).toBeUndefined()
+    expect(checkboxByText('拆分打印')).toBeUndefined()
+    expect(checkboxByText('替换打印品牌')).toBeUndefined()
+    expect(checkboxByText('选择打印明细')).toBeUndefined()
 
-    const checkboxLabels = Array.from(
-      container.querySelectorAll('.ant-checkbox-wrapper'),
-    ).map((el) => el.textContent ?? '')
-    expect(checkboxLabels.some((text) => text.includes('同款合并'))).toBe(false)
-    expect(checkboxLabels.some((text) => text.includes('拆分打印'))).toBe(false)
+    act(() => {
+      checkboxByText('不打印单价')?.click()
+    })
+    expect(formRef?.getFieldValue('printOptions')).toEqual(['hideUnitPrice'])
   })
 
-  it('未声明 options.merge 与 options.split 的模块不出现该分段开关', () => {
-    expect(DEFAULT_PRINT_JOB_LAYOUT.options.merge).toBe(false)
-    expect(DEFAULT_PRINT_JOB_LAYOUT.options.split).toBe(false)
-
+  it('通用模块布局：只渲染布局声明的版面开关（不显示不打印单价）', () => {
     render(DEFAULT_PRINT_JOB_LAYOUT.options)
 
-    expect(segmentedRoot()).toBeNull()
-  })
-
-  const flush = () => new Promise((resolve) => setTimeout(resolve, 10))
-
-  it('切换「逐行明细」与「拆分打印」时联动表单值与每份件数输入框', async () => {
-    render(getPrintJobLayout('sales-order').options)
-
-    await act(async () => {
-      segmentedRadio('逐行明细')?.click()
-      await flush()
-    })
-    expect(segmentedRadio('逐行明细')?.checked).toBe(true)
-    expect(formRef?.getFieldValue('itemGroupingMode')).toBe('detail')
-    expect(splitCountInput()).toBeNull()
-
-    await act(async () => {
-      segmentedRadio('拆分打印')?.click()
-      await flush()
-    })
-    expect(segmentedRadio('拆分打印')?.checked).toBe(true)
-    expect(formRef?.getFieldValue('itemGroupingMode')).toBe('split')
-    expect(splitCountInput()).toBeTruthy()
-
-    await act(async () => {
-      segmentedRadio('同款合并')?.click()
-      await flush()
-    })
-    expect(segmentedRadio('同款合并')?.checked).toBe(true)
-    expect(formRef?.getFieldValue('itemGroupingMode')).toBe('merge')
-    expect(splitCountInput()).toBeNull()
+    expect(checkboxByText('不打印单价')).toBeUndefined()
+    expect(checkboxByText('不打印单据备注')).toBeTruthy()
   })
 })

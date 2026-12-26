@@ -11,7 +11,12 @@ import { isPdfTemplate } from '@/views/modules/components/print-job-modal-format
 import type { PendingOutputAction } from '@/views/modules/components/print-job-modal-state'
 
 interface Props {
+  batchCount?: number
+  batchTotalQuantity?: number
   canExportPrintXlsx: boolean
+  hasPartialBatch?: boolean
+  hasPrintedProgress?: boolean
+  hasRemainingAfterBatch?: boolean
   hasSelectedPrintItems: boolean
   pendingOutputAction?: PendingOutputAction
   selectedTemplate?: PrintTemplateRecord
@@ -22,7 +27,12 @@ interface Props {
 
 /** 打印作业弹窗底部操作区：xlsx 导出、PDF 下载、预览与直接打印。 */
 export function PrintJobModalFooter({
+  batchCount = 0,
+  batchTotalQuantity = 0,
   canExportPrintXlsx,
+  hasPartialBatch = false,
+  hasPrintedProgress = false,
+  hasRemainingAfterBatch = false,
   hasSelectedPrintItems,
   pendingOutputAction,
   selectedTemplate,
@@ -32,6 +42,16 @@ export function PrintJobModalFooter({
 }: Props) {
   const { t } = useTranslation()
   const disabled = !hasSelectedPrintItems || Boolean(pendingOutputAction)
+
+  const directPrintLabel =
+    hasPrintedProgress && hasRemainingAfterBatch && batchTotalQuantity > 0
+      ? t('modules.print.directPrintNextBatch', {
+          index: batchCount + 1,
+          quantity: batchTotalQuantity,
+        })
+      : hasPartialBatch && batchTotalQuantity > 0
+        ? t('modules.print.directPrintBatch', { quantity: batchTotalQuantity })
+        : t('modules.print.directPrint')
 
   return (
     <Flex justify="space-between" align="center" gap="small" wrap="wrap">
@@ -80,7 +100,7 @@ export function PrintJobModalFooter({
           onClick={() => onPrint('print')}
           type="primary"
         >
-          {t('modules.print.directPrint')}
+          {directPrintLabel}
         </Button>
       </Flex>
     </Flex>

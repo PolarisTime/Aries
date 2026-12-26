@@ -4,9 +4,10 @@ import { describe, expect, it, vi } from 'vitest'
 import type { SalesOrderPrintXlsxOptions } from '@/api/system/print-template'
 import type { PrintTemplateRecord } from '@/shared/schemas'
 import {
+  INITIAL_PRINT_JOB_MODAL_STATE,
   isValidSplitPieceCount,
-  resolvePrintItemGrouping,
-  resolveSplitPieceCount,
+  printJobModalReducer,
+  resolveMergeEquivalentItems,
 } from '@/views/modules/components/print-job-modal-state'
 import { createPrintJobOutputActions } from '@/views/modules/components/print-job-output-actions'
 
@@ -19,8 +20,11 @@ const template: PrintTemplateRecord = {
 
 function setup(
   overrides: {
-    splitPieceCount?: number
-    splitItemIds?: string[]
+    batchEnabled?: boolean
+    itemQuantitiesByItemId?: Record<string, number>
+    itemSelectionAvailable?: boolean
+    excludedItemCount?: number
+    selectedItemIds?: string[]
     onExportPrintXlsx?: (
       options?: SalesOrderPrintXlsxOptions,
     ) => Promise<boolean>
@@ -34,29 +38,29 @@ function setup(
     : vi.fn().mockResolvedValue(true)
   const dispatch = vi.fn()
   const actions = createPrintJobOutputActions({
+    batchEnabled: true,
     brandOverrideEnabled: false,
     brandOverridesByItemId: {},
     dispatch,
     hideRemark: false,
     hideUnitPrice: false,
-    itemSelectionEnabled: false,
+    itemSelectionAvailable: true,
     mergeEquivalentItems: true,
     mergeOptionEnabled: true,
     onPrint,
     orderedPrintItemIds: [],
-    selectedItemIds: [],
+    selectedItemIds: ['1001', '1002'],
     selectedTemplate: template,
     ...actionOverrides,
   })
-  return { actions, onPrint }
+  return { actions, dispatch, onPrint }
 }
 
-describe('拆分打印选项组装', () => {
-  it('勾选且件数有效时，渲染与 xlsx 选项都携带 splitPieceCount 与逐行拆分集合', async () => {
+describe('分批打印选项组装', () => {
+  it('设置本次打印件数覆写时，渲染与 xlsx 导出都携带 itemQuantitiesByItemId', async () => {
     const onExportPrintXlsx = vi.fn().mockResolvedValue(true)
     const { actions, onPrint } = setup({
-      splitPieceCount: 25,
-      splitItemIds: ['1001', '1002'],
+      itemQuantitiesByItemId: { '1001': 5 },
       onExportPrintXlsx,
     })
 
@@ -65,114 +69,104 @@ describe('拆分打印选项组装', () => {
       'preview',
       template,
       expect.objectContaining({
-        splitPieceCount: 25,
-        splitItemIds: ['1001', '1002'],
+        mergeEquivalentItems: true,
+        itemQuantitiesByItemId: { '1001': 5 },
       }),
     )
 
     await actions.handleExportPrintXlsx()
     expect(onExportPrintXlsx).toHaveBeenCalledWith(
       expect.objectContaining({
-        splitPieceCount: 25,
-        splitItemIds: ['1001', '1002'],
+        itemQuantitiesByItemId: { '1001': 5 },
       }),
     )
   })
 
-  it('勾选拆分但未勾选任何行时，splitItemIds 下传空数组表示不拆', async () => {
+  it('全选且无件数覆写时，不下传冗余的 selectedItemIds 与 itemQuantitiesByItemId', async () => {
     const { actions, onPrint } = setup({
-      splitPieceCount: 25,
-      splitItemIds: [],
+      excludedItemCount: 0,
+      itemQuantitiesByItemId: {},
+    })
+
+    await actions.handlePrint('preview')
+    const options = onPrint.mock.calls[0]?.[2] ?? {}
+    expect(options).not.toHaveProperty('selectedItemIds')
+    expect(options).not.toHaveProperty('itemQuantitiesByItemId')
+  })
+
+  it('取消勾选部分行时，下传 selectedItemIds 仅打印勾选行', async () => {
+    const { actions, onPrint } = setup({
+      excludedItemCount: 1,
+      selectedItemIds: ['1001'],
     })
 
     await actions.handlePrint('preview')
     expect(onPrint).toHaveBeenCalledWith(
       'preview',
       template,
-      expect.objectContaining({ splitPieceCount: 25, splitItemIds: [] }),
+      expect.objectContaining({ selectedItemIds: ['1001'] }),
     )
   })
+})
 
-  it('未勾选或件数无效时，选项不包含拆分字段', async () => {
-    const { actions, onPrint } = setup({ splitPieceCount: undefined })
+describe('printJobModalReducer 分批进度自动推进', () => {
+  it('10 件先打 5 件后自动记账并回填剩余 5 件，已完成行自动取消勾选', () => {
+    const afterBatch1 = printJobModalReducer(INITIAL_PRINT_JOB_MODAL_STATE, {
+      type: 'recordBatchOutput',
+      allItemIds: ['1001', '1002'],
+      batchEnabled: true,
+      orderQuantitiesByItemId: { '1001': 10, '1002': 6 },
+      printedDeltasByItemId: { '1001': 5, '1002': 6 },
+      printedItemIds: ['1001', '1002'],
+      historyEntry: {
+        batchIndex: 1,
+        itemCount: 2,
+        totalQuantity: 11,
+        hideUnitPrice: false,
+      },
+    })
 
-    await actions.handlePrint('preview')
-    const options = onPrint.mock.calls[0]?.[2] ?? {}
-    expect(options).not.toHaveProperty('splitPieceCount')
-    expect(options).not.toHaveProperty('splitItemIds')
+    expect(afterBatch1.printedQuantitiesByItemId).toEqual({
+      '1001': 5,
+      '1002': 6,
+    })
+    expect(afterBatch1.batchQuantitiesByItemId).toEqual({ '1001': 5 })
+    expect(afterBatch1.excludedPrintItemIds).toEqual(['1002'])
+    expect(afterBatch1.outputPrintItemIds).toEqual(['1002'])
+    expect(afterBatch1.batchHistory).toHaveLength(1)
+
+    // 打完第 2 批剩余 5 件后：全部完成，恢复默认全选以便按需重打
+    const afterBatch2 = printJobModalReducer(afterBatch1, {
+      type: 'recordBatchOutput',
+      allItemIds: ['1001', '1002'],
+      batchEnabled: true,
+      orderQuantitiesByItemId: { '1001': 10, '1002': 6 },
+      printedDeltasByItemId: { '1001': 5 },
+      printedItemIds: ['1001'],
+      historyEntry: {
+        batchIndex: 2,
+        itemCount: 1,
+        totalQuantity: 5,
+        hideUnitPrice: false,
+      },
+    })
+
+    expect(afterBatch2.printedQuantitiesByItemId).toEqual({
+      '1001': 10,
+      '1002': 6,
+    })
+    expect(afterBatch2.outputPrintItemIds).toEqual(['1002', '1001'])
+    expect(afterBatch2.batchQuantitiesByItemId).toEqual({})
+    expect(afterBatch2.excludedPrintItemIds).toEqual([])
+    expect(afterBatch2.batchHistory).toHaveLength(2)
   })
 })
 
-describe('resolvePrintItemGrouping', () => {
-  it('同时支持合并与拆分时：默认同款合并，三态互斥', () => {
-    expect(
-      resolvePrintItemGrouping(undefined, { merge: true, split: true }),
-    ).toEqual({
-      mode: 'merge',
-      defaultMode: 'merge',
-      mergeEquivalentItems: true,
-      splitPrintEnabled: false,
-    })
-    expect(
-      resolvePrintItemGrouping('detail', { merge: true, split: true }),
-    ).toEqual({
-      mode: 'detail',
-      defaultMode: 'merge',
-      mergeEquivalentItems: false,
-      splitPrintEnabled: false,
-    })
-    expect(
-      resolvePrintItemGrouping('split', { merge: true, split: true }),
-    ).toEqual({
-      mode: 'split',
-      defaultMode: 'merge',
-      mergeEquivalentItems: false,
-      splitPrintEnabled: true,
-    })
-  })
-
-  it('模块未声明对应能力时回退到默认模式并关闭不可用开关', () => {
-    expect(
-      resolvePrintItemGrouping('merge', { merge: false, split: false }),
-    ).toEqual({
-      mode: 'detail',
-      defaultMode: 'detail',
-      mergeEquivalentItems: false,
-      splitPrintEnabled: false,
-    })
-    expect(
-      resolvePrintItemGrouping('split', { merge: true, split: false }),
-    ).toEqual({
-      mode: 'merge',
-      defaultMode: 'merge',
-      mergeEquivalentItems: true,
-      splitPrintEnabled: false,
-    })
-    expect(
-      resolvePrintItemGrouping('split', { merge: false, split: true }),
-    ).toEqual({
-      mode: 'split',
-      defaultMode: 'detail',
-      mergeEquivalentItems: false,
-      splitPrintEnabled: true,
-    })
-  })
-})
-
-describe('resolveSplitPieceCount / isValidSplitPieceCount', () => {
-  it('处于拆分模式且件数为正整数时返回件数', () => {
-    expect(resolveSplitPieceCount(true, 1)).toBe(1)
-    expect(resolveSplitPieceCount(true, 25)).toBe(25)
-  })
-
-  it('未处于拆分模式时不返回件数', () => {
-    expect(resolveSplitPieceCount(false, 25)).toBeUndefined()
-  })
-
-  it('拆分模式但件数无效时不返回件数', () => {
-    for (const value of [undefined, null, 0, -3, 2.5, Number.NaN, '25']) {
-      expect(resolveSplitPieceCount(true, value)).toBeUndefined()
-    }
+describe('resolveMergeEquivalentItems / isValidSplitPieceCount', () => {
+  it('模块声明 merge 时默认开启，未声明时始终关闭', () => {
+    expect(resolveMergeEquivalentItems(undefined, true)).toBe(true)
+    expect(resolveMergeEquivalentItems(false, true)).toBe(false)
+    expect(resolveMergeEquivalentItems(true, false)).toBe(false)
   })
 
   it('isValidSplitPieceCount 仅接受 ≥1 的整数', () => {

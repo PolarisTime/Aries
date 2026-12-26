@@ -196,6 +196,138 @@ export function sumPrintItemDecimals(
   return total === null ? undefined : formatFixed(total, scale)
 }
 
+/**
+ * 按「本次打印件数」比例缩放单行明细（重量/金额与后端 PrintItemSplitter.scaleDecimal 同口径）。
+ * 目标件数 ≥ 订单件数或订单件数非法时返回原值，不引入舍入漂移。
+ */
+export function scalePrintItemForBatch(
+  item: PrintRecordItem,
+  targetQuantity: number,
+): PrintRecordItem {
+  const orderQuantity = parsePrintItemQuantity(item.quantity)
+  if (
+    orderQuantity === null ||
+    !Number.isSafeInteger(targetQuantity) ||
+    targetQuantity >= orderQuantity
+  ) {
+    return item
+  }
+  if (targetQuantity <= 0) {
+    return {
+      ...item,
+      quantity: '0',
+      weightTon: '0',
+      amount: '0',
+    }
+  }
+  const targetBig = BigInt(targetQuantity)
+  const orderBig = BigInt(orderQuantity)
+  const weightFixed = parseFixed(item.weightTon, PRINT_ITEM_WEIGHT_SCALE)
+  const amountFixed = parseFixed(item.amount, PRINT_ITEM_AMOUNT_SCALE)
+  return {
+    ...item,
+    quantity: String(targetQuantity),
+    weightTon:
+      weightFixed === null
+        ? item.weightTon
+        : formatFixed(
+            divideRoundHalfUp(weightFixed * targetBig, orderBig),
+            PRINT_ITEM_WEIGHT_SCALE,
+          ),
+    amount:
+      amountFixed === null
+        ? item.amount
+        : formatFixed(
+            divideRoundHalfUp(amountFixed * targetBig, orderBig),
+            PRINT_ITEM_AMOUNT_SCALE,
+          ),
+  }
+}
+
+export type QuickBatchStrategy =
+  { type: 'cap'; maxPieces: number } | { type: 'half' }
+
+/**
+ * 快捷按件分批（如「每份最多 5 件」或「均分一半」）：
+ * 在同款合并模式下按合并组总剩余件数分配，保证合并后整组正好凑出目标件数。
+ */
+export function computeQuickBatchQuantities(params: {
+  items: readonly PrintRecordItem[]
+  selectedItemIds: readonly string[]
+  printedQuantitiesByItemId: Record<string, number>
+  mergeGroups?: readonly (readonly string[])[]
+  strategy: QuickBatchStrategy
+}): {
+  batchQuantitiesByItemId: Record<string, number>
+  excludedPrintItemIds: string[]
+} {
+  const {
+    items,
+    selectedItemIds,
+    printedQuantitiesByItemId,
+    mergeGroups = [],
+    strategy,
+  } = params
+  const selectedSet = new Set(selectedItemIds)
+  const itemById = new Map(items.map((item) => [item.id, item]))
+  const remainingOf = (item: PrintRecordItem) => {
+    const orderQty = parsePrintItemQuantity(item.quantity) ?? 0
+    const printed = Math.max(0, printedQuantitiesByItemId[item.id] ?? 0)
+    const remaining = Math.max(0, orderQty - printed)
+    return remaining > 0 ? remaining : orderQty
+  }
+
+  // 把选中明细按合并组归簇，未入组的行各自独立成一组。
+  const groups: PrintRecordItem[][] = []
+  const visitedIds = new Set<string>()
+  for (const memberIds of mergeGroups) {
+    const selectedMembers = memberIds
+      .filter((id) => selectedSet.has(id))
+      .map((id) => itemById.get(id))
+      .filter((item): item is PrintRecordItem => item !== undefined)
+    if (!selectedMembers.length) continue
+    for (const member of selectedMembers) visitedIds.add(member.id)
+    groups.push(selectedMembers)
+  }
+  for (const item of items) {
+    if (!selectedSet.has(item.id) || visitedIds.has(item.id)) continue
+    visitedIds.add(item.id)
+    groups.push([item])
+  }
+
+  const batchQuantitiesByItemId: Record<string, number> = {}
+  const excludedSet = new Set(
+    items.filter((item) => !selectedSet.has(item.id)).map((item) => item.id),
+  )
+
+  for (const group of groups) {
+    const groupRemaining = group.reduce(
+      (sum, member) => sum + remainingOf(member),
+      0,
+    )
+    if (groupRemaining <= 0) continue
+    let quota =
+      strategy.type === 'half'
+        ? Math.max(1, Math.floor(groupRemaining / 2))
+        : Math.min(groupRemaining, Math.max(1, Math.floor(strategy.maxPieces)))
+    for (const member of group) {
+      const memberRemaining = remainingOf(member)
+      const take = Math.min(memberRemaining, quota)
+      if (take > 0) {
+        batchQuantitiesByItemId[member.id] = take
+        quota -= take
+      } else {
+        excludedSet.add(member.id)
+      }
+    }
+  }
+
+  return {
+    batchQuantitiesByItemId,
+    excludedPrintItemIds: Array.from(excludedSet),
+  }
+}
+
 /** 解析十进制字符串为定点整数；缺失或非数字返回 null，超出精度按 HALF_UP 舍入。 */
 function parseFixed(value: unknown, scale: number): bigint | null {
   if (value === null || value === undefined) {

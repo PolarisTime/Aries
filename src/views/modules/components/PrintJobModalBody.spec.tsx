@@ -53,17 +53,32 @@ const ITEMS = [buildItem(ITEM_A_ID, 'HRB400E'), buildItem(ITEM_B_ID, 'HPB300')]
 
 function buildItemState(): PrintJobItemsState {
   return {
-    effectiveSplitItemIds: [],
+    batchEnabled: true,
+    batchTotalQuantity: 4,
+    effectiveBatchQuantitiesByItemId: { [ITEM_A_ID]: 2, [ITEM_B_ID]: 2 },
+    handleApplyQuickBatch: vi.fn(),
     handleDragEnd: vi.fn(),
-    handleToggleSplitItem: vi.fn(),
+    handleFillRemainingBatch: vi.fn(),
+    handleResetBatchProgress: vi.fn(),
+    handleSetBatchQuantity: vi.fn(),
+    hasPartialBatchSelection: false,
+    hasPrintedProgress: false,
+    itemQuantitiesByItemId: {},
     mergeMarkersByItemId: {},
+    orderQuantitiesByItemId: { [ITEM_A_ID]: 2, [ITEM_B_ID]: 2 },
+    orderTotalQuantity: 4,
     orderedPrintItemIds: ITEMS.map((item) => item.id),
     orderedPrintItems: ITEMS,
     outputPrintItemIdSet: new Set<string>(),
+    printedDeltasByItemId: { [ITEM_A_ID]: 2, [ITEM_B_ID]: 2 },
+    printedQuantitiesByItemId: {},
+    printedTotalQuantity: 0,
+    remainingQuantitiesByItemId: { [ITEM_A_ID]: 2, [ITEM_B_ID]: 2 },
+    remainingTotalQuantity: 4,
+    scaledOrderedPrintItems: ITEMS,
+    scaledSelectedPrintItems: ITEMS,
     selectedPrintItems: ITEMS,
     showMergeGroup: false,
-    splitColumnEnabled: false,
-    splitPieceCount: undefined,
   }
 }
 
@@ -88,7 +103,6 @@ function BodyHarness({
       brandOverridesByItemId={{}}
       dispatch={() => undefined}
       form={form}
-      itemSelectionEnabled={false}
       itemState={buildItemState()}
       moduleKey={moduleKey}
       onDragEnd={() => undefined}
@@ -164,13 +178,12 @@ describe('打印明细区 DndContext 的读屏接线', () => {
     expect(text).not.toContain('To pick up a draggable item')
   })
 
-  it('同款合并与拆分打印已合并为打印选项区的分段开关: 明细区不再有旧按钮对', () => {
+  it('明细表工具栏渲染同款合并/逐行明细、快捷按件分批与替换打印品牌，表格行可直接勾选', () => {
     act(() => {
       root.render(createElement(BodyHarness))
     })
 
     const text = container.textContent ?? ''
-    // 旧的二选一按钮对已删除: 「拆分明细」文案只保留在历史版本里
     expect(text).not.toContain('拆分明细')
     const segmented = container.querySelector<HTMLElement>(
       '.ant-segmented[aria-label="明细方式"]',
@@ -178,11 +191,14 @@ describe('打印明细区 DndContext 的读屏接线', () => {
     expect(segmented).toBeTruthy()
     expect(segmented?.textContent).toContain('同款合并')
     expect(segmented?.textContent).toContain('逐行明细')
-    expect(segmented?.textContent).toContain('拆分打印')
-    const mergeButtons = Array.from(
-      container.querySelectorAll('button'),
-    ).filter((button) => (button.textContent ?? '').includes('同款'))
-    expect(mergeButtons).toHaveLength(0)
+    expect(text).toContain('快捷按件分批')
+    expect(text).toContain('替换打印品牌')
+    // 表格行勾选框直接可用，不再需要前置开关解锁
+    const rowCheckbox = container.querySelector<HTMLInputElement>(
+      'tbody tr[data-row-key] input[type="checkbox"]',
+    )
+    expect(rowCheckbox).toBeTruthy()
+    expect(rowCheckbox?.disabled).toBe(false)
   })
 
   it('每行渲染手动拖柄排序，不再渲染上移/下移箭头按钮', () => {

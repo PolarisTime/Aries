@@ -10,8 +10,9 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { TableProps } from 'antd'
 import {
-  Checkbox,
+  Button,
   Input,
+  InputNumber,
   Space,
   Table,
   Tag,
@@ -45,8 +46,6 @@ import {
   getPrintItemColumnWidth,
 } from '@/utils/print-module-config'
 import { sumColumnWidths } from '@/views/modules/components/business-grid-table-utils'
-import type { PrintItemSplitPart } from '@/views/modules/components/print-item-split'
-import { buildPrintItemSplitPreviews } from '@/views/modules/components/print-item-split'
 import {
   printItemRowName,
   resolvePrintItemRowNumber,
@@ -57,10 +56,7 @@ import {
 } from '@/views/modules/components/print-job-modal-format'
 import type { PrintJobModalAction } from '@/views/modules/components/print-job-modal-state'
 import type { PrintItemMergeMarker } from '@/views/modules/components/print-job-modal-utils'
-import {
-  buildPrintItemMergeGroups,
-  reorderPrintItemIds,
-} from '@/views/modules/components/print-job-modal-utils'
+import { reorderPrintItemIds } from '@/views/modules/components/print-job-modal-utils'
 import type { CustomerStatementItemGroup } from '@/views/modules/customer-statement-item-groups'
 import { groupCustomerStatementItems } from '@/views/modules/customer-statement-item-groups'
 import type { FreightStatementItemGroup } from '@/views/modules/freight-statement-item-groups'
@@ -82,12 +78,6 @@ const RowDragContext = createContext<RowDragContextValue | null>(null)
 function DragHandle({ label }: { label: string }) {
   const { token } = theme.useToken()
   const context = useContext(RowDragContext)
-  /*
-   * 直接把 context 里的 ref setter 交给 JSX 的 ref 属性, 编译器会把整个 context 值
-   * 推断成 ref, 于是渲染期读取 dragAttributes/dragListeners 都会报「Cannot access refs
-   * during render」; 这里包一层本地回调: 回调引用随 context 变化(它在 SortableRow 里已
-   * 被 memo), 行为与直接透传 setActivatorNodeRef 完全一致。
-   */
   const attachActivatorNode = useCallback(
     (element: HTMLElement | null) => {
       context?.activatorNodeRef(element)
@@ -136,11 +126,6 @@ function SortableRow({ children, ...props }: SortableRowProps) {
   )
   return (
     <RowDragContext.Provider value={contextValue}>
-      {/*
-       * 行容器交给 RowContextMenuRow: 右键 / Shift+F10 打开的「上移 / 下移」是
-       * WCAG 2.2 SC 2.5.7 要求的单指针非拖动替代(只挂 KeyboardSensor 不算替代),
-       * 与提货单明细行共用同一套行菜单口径。
-       */}
       <RowContextMenuRow
         {...props}
         ref={setNodeRef}
@@ -157,6 +142,65 @@ function SortableRow({ children, ...props }: SortableRowProps) {
   )
 }
 
+/** 行内「本次打印件数」输入与快捷拆半按钮（仅在支持分批打印的模块渲染）。 */
+function PrintJobBatchQtyCell({
+  batchQty,
+  disabled,
+  itemLabel,
+  onChange,
+  orderQty,
+  remainingQty,
+}: {
+  batchQty: number
+  disabled: boolean
+  itemLabel: string
+  onChange: (value?: number) => void
+  orderQty: number
+  remainingQty: number
+}) {
+  const { t } = useTranslation()
+  if (orderQty <= 0) {
+    return <Typography.Text type="secondary">-</Typography.Text>
+  }
+  const baseQty = remainingQty > 0 ? remainingQty : orderQty
+  const canSplitHalf = baseQty >= 2
+
+  return (
+    <Space size={4}>
+      <InputNumber
+        aria-label={t('modules.print.batchQuantityAriaLabel', {
+          label: itemLabel,
+        })}
+        className="tabular-nums"
+        disabled={disabled}
+        max={orderQty}
+        min={1}
+        precision={0}
+        size="small"
+        style={{ width: 68 }}
+        value={batchQty}
+        onChange={(value) =>
+          onChange(typeof value === 'number' ? value : undefined)
+        }
+      />
+      {canSplitHalf ? (
+        <Tooltip title={t('modules.print.splitHalfHint')}>
+          <Button
+            aria-label={t('modules.print.splitHalfAriaLabel', {
+              label: itemLabel,
+            })}
+            disabled={disabled}
+            size="small"
+            onClick={() => onChange(Math.max(1, Math.floor(baseQty / 2)))}
+          >
+            ½
+          </Button>
+        </Tooltip>
+      ) : null}
+    </Space>
+  )
+}
+
 /** 明细行菜单的「上移 / 下移」键: 与拖动共用同一份顺序写回口径。 */
 const PRINT_ITEM_MOVE_UP = 'moveUp'
 const PRINT_ITEM_MOVE_DOWN = 'moveDown'
@@ -164,26 +208,30 @@ const PRINT_ITEM_MOVE_FIRST = 'moveFirst'
 const PRINT_ITEM_MOVE_LAST = 'moveLast'
 
 interface Props {
-  moduleKey: string
-  printItems: PrintRecordItem[]
-  orderedPrintItems: PrintRecordItem[]
-  orderedPrintItemIds: string[]
-  selectedPrintItems: PrintRecordItem[]
-  outputPrintItemIdSet: Set<string>
-  mergeMarkersByItemId: Record<string, PrintItemMergeMarker>
-  showMergeGroup: boolean
+  batchEnabled?: boolean
   brandOverrideEnabled: boolean
   brandOverridesByItemId: Record<string, string>
   dispatch: Dispatch<PrintJobModalAction>
+  effectiveBatchQuantitiesByItemId?: Record<string, number>
+  hasPrintedProgress?: boolean
   isStatementPrintModule: boolean
-  itemSelectionEnabled: boolean
-  printItemFields: PrintItemFieldSpec[]
-  printItemsError: boolean
+  itemSelectionAvailable: boolean
+  mergeMarkersByItemId: Record<string, PrintItemMergeMarker>
+  moduleKey: string
   onRetryPrintItems: () => void
-  splitColumnEnabled: boolean
-  splitPieceCount?: number
-  splitItemIds: string[]
-  onToggleSplitItem: (itemId: string) => void
+  onSetBatchQuantity?: (itemId: string, quantity?: number) => void
+  orderQuantitiesByItemId?: Record<string, number>
+  orderedPrintItemIds: string[]
+  orderedPrintItems: PrintRecordItem[]
+  outputPrintItemIdSet: Set<string>
+  printItemFields: PrintItemFieldSpec[]
+  printItems: PrintRecordItem[]
+  printItemsError: boolean
+  printedQuantitiesByItemId?: Record<string, number>
+  remainingQuantitiesByItemId?: Record<string, number>
+  scaledOrderedPrintItems?: PrintRecordItem[]
+  selectedPrintItems: PrintRecordItem[]
+  showMergeGroup: boolean
 }
 
 type PrintGroupItem = PrintRecordItem & Record<string, unknown>
@@ -191,6 +239,8 @@ type PrintGroupItem = PrintRecordItem & Record<string, unknown>
 type StatementPrintGroup =
   | CustomerStatementItemGroup<PrintGroupItem>
   | FreightStatementItemGroup<PrintGroupItem>
+
+const EMPTY_NUMBER_MAP: Record<string, number> = {}
 
 /** 打印明细按对账单模块注册的分组策略；未注册模块返回空数组，走平铺表格。 */
 const STATEMENT_PRINT_ITEM_GROUPINGS = {
@@ -224,168 +274,80 @@ function getStatementPrintItemGroups(
   )
 }
 
-/**
- * 合并/拆分预览表: 挂在代表行下方, 按实际存在的字段动态补出重量/金额列。
- * 抽成独立组件(而不是留在明细区里的渲染函数), 主组件才不会被撑成巨型组件。
- */
-function PrintJobSplitPartsTable({
-  itemId,
-  parts,
-}: {
-  itemId: string
-  parts: PrintItemSplitPart[]
-}) {
-  const { t } = useTranslation()
-  if (!parts.length) {
-    return (
-      <Typography.Text type="secondary">
-        {t('modules.print.splitNotNeeded')}
-      </Typography.Text>
-    )
-  }
-  const hasWeight = parts.some((part) => part.weightTon !== undefined)
-  const hasAmount = parts.some((part) => part.amount !== undefined)
-  return (
-    <Table<PrintItemSplitPart>
-      bordered
-      columns={[
-        {
-          key: 'part',
-          width: 96,
-          align: 'center',
-          className: 'tabular-nums',
-          title: t('modules.print.splitPartIndex'),
-          render: (_, part) => `${part.index} / ${part.total}`,
-        },
-        {
-          key: 'quantity',
-          width: 96,
-          align: 'right',
-          className: 'tabular-nums',
-          title: t('modules.print.itemQuantity'),
-          render: (_, part) => part.quantity,
-        },
-        ...(hasWeight
-          ? [
-              {
-                key: 'weightTon',
-                width: 120,
-                align: 'right' as const,
-                className: 'tabular-nums',
-                title: t('modules.print.itemWeight'),
-                render: (_: unknown, part: PrintItemSplitPart) =>
-                  part.weightTon ?? '-',
-              },
-            ]
-          : []),
-        ...(hasAmount
-          ? [
-              {
-                key: 'amount',
-                width: 120,
-                align: 'right' as const,
-                className: 'tabular-nums',
-                title: t('modules.print.itemAmount'),
-                render: (_: unknown, part: PrintItemSplitPart) =>
-                  part.amount ?? '-',
-              },
-            ]
-          : []),
-      ]}
-      dataSource={parts}
-      pagination={false}
-      rowKey={(part) => `${itemId}-${part.index}`}
-      size="small"
-    />
-  )
-}
-
-/** 打印作业弹窗的明细区：可拖拽行、品牌覆盖列、分组渲染与选择控制。 */
+/** 打印作业弹窗的明细区：可拖拽行、直接勾选、行内本次打印件数、品牌覆盖列与分组渲染。 */
 export function PrintJobItemsSection({
-  moduleKey,
-  printItems,
-  orderedPrintItems,
-  orderedPrintItemIds,
-  selectedPrintItems,
-  outputPrintItemIdSet,
-  mergeMarkersByItemId,
-  showMergeGroup,
+  batchEnabled = false,
   brandOverrideEnabled,
   brandOverridesByItemId,
   dispatch,
+  effectiveBatchQuantitiesByItemId = EMPTY_NUMBER_MAP,
+  hasPrintedProgress = false,
   isStatementPrintModule,
-  itemSelectionEnabled,
-  printItemFields,
-  printItemsError,
+  itemSelectionAvailable,
+  mergeMarkersByItemId,
+  moduleKey,
   onRetryPrintItems,
-  splitColumnEnabled,
-  splitPieceCount,
-  splitItemIds,
-  onToggleSplitItem,
+  onSetBatchQuantity,
+  orderQuantitiesByItemId = EMPTY_NUMBER_MAP,
+  orderedPrintItemIds,
+  orderedPrintItems,
+  outputPrintItemIdSet,
+  printItemFields,
+  printItems,
+  printItemsError,
+  printedQuantitiesByItemId = EMPTY_NUMBER_MAP,
+  remainingQuantitiesByItemId = EMPTY_NUMBER_MAP,
+  scaledOrderedPrintItems,
+  selectedPrintItems,
+  showMergeGroup,
 }: Props) {
   const { t } = useTranslation()
   const { token } = theme.useToken()
-  const splitItemIdSet = useMemo(() => new Set(splitItemIds), [splitItemIds])
-  // 合并模式下后端先合并再拆分：预览按合并组汇总件数/重量/金额，拆分份挂在组内代表行（首行）。
-  const splitPartsByItemId = useMemo(() => {
-    if (!splitColumnEnabled || !splitPieceCount) return {}
-    return buildPrintItemSplitPreviews(
-      selectedPrintItems,
-      splitItemIds,
-      splitPieceCount,
-      showMergeGroup
-        ? buildPrintItemMergeGroups(selectedPrintItems, brandOverridesByItemId)
-        : [],
-    )
-  }, [
-    brandOverridesByItemId,
-    selectedPrintItems,
-    showMergeGroup,
-    splitColumnEnabled,
-    splitItemIds,
-    splitPieceCount,
-  ])
 
-  const rowSelection: TableProps<PrintRecordItem>['rowSelection'] = {
-    align: 'center',
-    columnWidth: 40,
-    /*
-     * 明细行复选框必须带可访问名：否则读屏在每一行都只念「复选框」，
-     * 用户无法判断勾的是哪一条物料（WCAG 4.1.2）。名称带行内物料标识。
-     */
-    getCheckboxProps: (record) => ({
-      disabled: !itemSelectionEnabled,
-      'aria-label': t('modules.print.selectItemRow', {
-        // PrintRecordItem 没有 materialName/Code：用 品牌+材质+规格 拼出可辨认的行标识
-        label: [record.brand, record.material, record.spec]
-          .filter(Boolean)
-          .join(' / '),
-      }),
-    }),
-    getTitleCheckboxProps: () => ({
-      disabled: !itemSelectionEnabled,
-      'aria-label': t('modules.print.selectAllItemRows'),
-    }),
-    preserveSelectedRowKeys: true,
-    selectedRowKeys: selectedPrintItems.map((item) => item.id),
-    onChange: (keys) => {
-      const selectedKeySet = new Set(keys.map(String))
-      // 单次遍历收集未选中的明细，避免 filter+map 两次扫描。
-      const excludedItemIds: string[] = []
-      for (const item of printItems) {
-        if (!selectedKeySet.has(item.id)) excludedItemIds.push(item.id)
-      }
-      dispatch({ type: 'setExcludedPrintItemIds', itemIds: excludedItemIds })
-    },
-  }
+  const selectedItemIdSet = useMemo(
+    () => new Set(selectedPrintItems.map((item) => item.id)),
+    [selectedPrintItems],
+  )
 
-  /**
-   * 行号: 有序集合 → 明细原始位次 → 表格行号逐级兜底。
-   *
-   * <p>`orderedPrintItemIds.indexOf(id)` 在明细不在有序集合里时返回 -1, 直接 +1 会
-   * 让序号列显示「0」并让拖动按钮读成「拖动第 0 行」, 因此统一走
-   * {@link resolvePrintItemRowNumber}。</p>
-   */
+  const scaledItemById = useMemo(() => {
+    const map = new Map<string, PrintRecordItem>()
+    for (const item of scaledOrderedPrintItems ?? orderedPrintItems) {
+      map.set(item.id, item)
+    }
+    return map
+  }, [orderedPrintItems, scaledOrderedPrintItems])
+
+  const rowSelection: TableProps<PrintRecordItem>['rowSelection'] =
+    itemSelectionAvailable
+      ? {
+          align: 'center',
+          columnWidth: 40,
+          getCheckboxProps: (record) => ({
+            'aria-label': t('modules.print.selectItemRow', {
+              label: [record.brand, record.material, record.spec]
+                .filter(Boolean)
+                .join(' / '),
+            }),
+          }),
+          getTitleCheckboxProps: () => ({
+            'aria-label': t('modules.print.selectAllItemRows'),
+          }),
+          preserveSelectedRowKeys: true,
+          selectedRowKeys: selectedPrintItems.map((item) => item.id),
+          onChange: (keys) => {
+            const selectedKeySet = new Set(keys.map(String))
+            const excludedItemIds: string[] = []
+            for (const item of printItems) {
+              if (!selectedKeySet.has(item.id)) excludedItemIds.push(item.id)
+            }
+            dispatch({
+              type: 'setExcludedPrintItemIds',
+              itemIds: excludedItemIds,
+            })
+          },
+        }
+      : undefined
+
   const printItemRowNumber = useCallback(
     (itemId: string, tableRowIndex: number) =>
       resolvePrintItemRowNumber(
@@ -397,10 +359,6 @@ export function PrintJobItemsSection({
     [orderedPrintItemIds, printItems],
   )
 
-  /**
-   * 行菜单里的「上移 / 下移」: 与拖动落位共用 {@link reorderPrintItemIds},
-   * 因此不会出现「菜单能移、拖动不能移」的口径漂移。
-   */
   const movePrintItem = useCallback(
     (itemId: string, delta: -1 | 1) => {
       const fromIndex = orderedPrintItemIds.indexOf(itemId)
@@ -415,10 +373,6 @@ export function PrintJobItemsSection({
     [dispatch, orderedPrintItemIds],
   )
 
-  /**
-   * 菜单里的「移到最前 / 最后」: 与上移/下移共用 {@link reorderPrintItemIds},
-   * 一步到目标位次; 已经在该位次时不动(避免无意义 dispatch)。
-   */
   const movePrintItemToEdge = useCallback(
     (itemId: string, edge: 'first' | 'last') => {
       const targetId =
@@ -434,21 +388,10 @@ export function PrintJobItemsSection({
     [dispatch, orderedPrintItemIds],
   )
 
-  /**
-   * 明细行右键菜单(与提货单明细行同一套口径): 顺序调整的**非拖动替代**。
-   *
-   * <p>WCAG 2.2 SC 2.5.7 要求拖动功能能用单指针在不拖动的情况下完成 —— 右键点开菜单
-   * 选「上移 / 下移」即满足; 边界项按位次禁用, 元素上的键位说明由
-   * `RowContextMenuRow` 补 Shift+F10。</p>
-   *
-   * <p>「移到最前 / 最后」是给长距离调整用的: 一屏十几行时不用一行行点箭头,
-   * 也不必精确拖拽 —— 直接落到首/末位。</p>
-   */
   const rowMenus = useMemo<RowContextMenuMap>(() => {
     const menus: RowContextMenuMap = new Map()
     orderedPrintItems.forEach((item, index) => {
       menus.set(item.id, {
-        // 可访问名带行名, 读屏用户能区分是「哪一行」的菜单
         ariaLabel: t('modules.print.rowContextMenuLabel', {
           name: printItemRowName(item, t),
         }),
@@ -524,40 +467,7 @@ export function PrintJobItemsSection({
         </Space>
       ),
     },
-    ...(splitColumnEnabled
-      ? [
-          {
-            key: 'split',
-            width: 64,
-            align: 'center' as const,
-            title: t('modules.print.itemSplit'),
-            render: (_: unknown, item: PrintRecordItem) => (
-              <Tooltip
-                title={
-                  splitPieceCount
-                    ? undefined
-                    : t('modules.print.splitPieceCountRequired')
-                }
-              >
-                <span className="inline-flex">
-                  <Checkbox
-                    checked={splitItemIdSet.has(item.id)}
-                    disabled={!splitPieceCount}
-                    onChange={() => onToggleSplitItem(item.id)}
-                  />
-                </span>
-              </Tooltip>
-            ),
-          },
-        ]
-      : []),
     ...printItemFields.flatMap((field: PrintItemFieldSpec) => {
-      /*
-       * 是否省略交给唯一判定（utils/table-column-ellipsis）：
-       * 短值列（品牌/类别/材质/规格/长度/数量/数量单位/件重/重量/单价/金额）不省略 ——
-       * 「盘螺调直」截成「盘螺…」、`12345678.90` 截成 `123456…` 既读不出含义也比不了大小；
-       * 放不下就让表格横向滚动。长文本的单号列仍然省略，全文进 title。
-       */
       const columnEllipsis = getPrintItemColumnEllipsis(field)
       const columnAlign = getPrintItemColumnAlign(field, moduleKey)
       const itemColumn = {
@@ -569,7 +479,14 @@ export function PrintJobItemsSection({
         title: t(field.labelKey),
         render: (_: unknown, item: PrintRecordItem) => {
           if (field.key !== 'brand') {
-            return printItemCellText(field.key, item[field.key])
+            // 分批模式下重量与金额随勾选行的「本次打印件数」实时联动，所见即所打。
+            const sourceItem =
+              batchEnabled &&
+              (field.key === 'weightTon' || field.key === 'amount') &&
+              selectedItemIdSet.has(item.id)
+                ? (scaledItemById.get(item.id) ?? item)
+                : item
+            return printItemCellText(field.key, sourceItem[field.key])
           }
           const mergeMarker = showMergeGroup
             ? mergeMarkersByItemId[item.id]
@@ -585,7 +502,6 @@ export function PrintJobItemsSection({
                   {mergeMarker.groupIndex}
                 </Tag>
               ) : null}
-              {/* 内层截断跟着列口径走：列不省略时这里也不截，避免「列没截、内容却截了」 */}
               <Typography.Text
                 ellipsis={columnEllipsis ? { tooltip: true } : undefined}
                 style={{ minWidth: 0, flex: 1 }}
@@ -596,12 +512,13 @@ export function PrintJobItemsSection({
           )
         },
       }
-      if (field.key !== 'brand' || !brandOverrideEnabled) {
-        return [itemColumn]
-      }
-      return [
-        itemColumn,
-        {
+
+      const trailingColumns: NonNullable<
+        TableProps<PrintRecordItem>['columns']
+      > = [itemColumn]
+
+      if (field.key === 'brand' && brandOverrideEnabled) {
+        trailingColumns.push({
           key: 'brandOverrideTo',
           width: 132,
           align: 'left' as const,
@@ -622,8 +539,66 @@ export function PrintJobItemsSection({
               variant="filled"
             />
           ),
-        },
-      ]
+        })
+      }
+
+      if (field.key === 'quantity' && batchEnabled) {
+        if (hasPrintedProgress) {
+          trailingColumns.push({
+            key: 'batchProgress',
+            width: 112,
+            align: 'right' as const,
+            className: 'tabular-nums',
+            title: t('modules.print.batchProgressColumn'),
+            render: (_: unknown, item: PrintRecordItem) => {
+              const printed = printedQuantitiesByItemId[item.id] ?? 0
+              const remaining = remainingQuantitiesByItemId[item.id] ?? 0
+              if (remaining <= 0 && printed > 0) {
+                return (
+                  <Tag className="m-0" color="success">
+                    {t('modules.print.batchRowDone')}
+                  </Tag>
+                )
+              }
+              if (printed > 0) {
+                return (
+                  <Tag className="m-0" color="warning">
+                    {t('modules.print.batchRowPartial', { printed, remaining })}
+                  </Tag>
+                )
+              }
+              return (
+                <Typography.Text type="secondary">
+                  {t('modules.print.batchRowRemaining', { remaining })}
+                </Typography.Text>
+              )
+            },
+          })
+        }
+        trailingColumns.push({
+          key: 'batchQuantity',
+          width: 120,
+          align: 'right' as const,
+          className: 'tabular-nums',
+          title: t('modules.print.batchQuantityColumn'),
+          render: (_: unknown, item: PrintRecordItem) => (
+            <PrintJobBatchQtyCell
+              batchQty={
+                effectiveBatchQuantitiesByItemId[item.id] ??
+                orderQuantitiesByItemId[item.id] ??
+                0
+              }
+              disabled={!selectedItemIdSet.has(item.id)}
+              itemLabel={printItemRowName(item, t)}
+              orderQty={orderQuantitiesByItemId[item.id] ?? 0}
+              remainingQty={remainingQuantitiesByItemId[item.id] ?? 0}
+              onChange={(value) => onSetBatchQuantity?.(item.id, value)}
+            />
+          ),
+        })
+      }
+
+      return trailingColumns
     }),
   ]
 
@@ -644,29 +619,12 @@ export function PrintJobItemsSection({
     <EmptyState type="no-data" title={t('modules.print.noPrintItems')} />
   )
 
-  const expandedSplitRowKeys = Object.keys(splitPartsByItemId)
-  const splitExpandable: TableProps<PrintRecordItem>['expandable'] =
-    splitColumnEnabled
-      ? {
-          expandedRowKeys: expandedSplitRowKeys,
-          expandedRowRender: (item) => (
-            <PrintJobSplitPartsTable
-              itemId={item.id}
-              parts={splitPartsByItemId[item.id] ?? []}
-            />
-          ),
-          rowExpandable: (item) => item.id in splitPartsByItemId,
-          showExpandColumn: false,
-        }
-      : undefined
-
   const printItemsTable = (items: PrintRecordItem[]) => (
     <Table<PrintRecordItem>
       bordered
       columns={columns}
       components={{ body: { row: SortableRow } }}
       dataSource={items}
-      expandable={splitExpandable}
       locale={{ emptyText: tableEmptyText }}
       pagination={false}
       rowKey={(item) => item.id}
@@ -728,7 +686,6 @@ export function PrintJobItemsSection({
       printItemsTable(orderedPrintItems)
     )
 
-  // 行菜单挂在行容器上(components.body.row), 由行按 data-row-key 取用, 故按行 key 注入。
   return (
     <RowContextMenuContext.Provider value={rowMenus}>
       {table}

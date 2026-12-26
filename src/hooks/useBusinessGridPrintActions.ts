@@ -39,6 +39,8 @@ export interface PrintRenderOptions {
   splitPieceCount?: number
   /** 逐行勾选拆分的明细 ID；空数组表示没有任何行需要拆分。 */
   splitItemIds?: string[]
+  /** 逐行「本次打印件数」覆写（分批打印场景：仅传小于原订单件数的正整数）。 */
+  itemQuantitiesByItemId?: Record<string, number>
 }
 
 function extractErrorMessage(value: unknown) {

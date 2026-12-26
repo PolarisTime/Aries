@@ -19,18 +19,22 @@ import { QUERY_KEYS } from '@/constants/query-keys'
 import type { PrintRenderOptions } from '@/hooks/useBusinessGridPrintActions'
 import type { PrintActionMode, PrintTemplateRecord } from '@/shared/schemas'
 import type { ModuleRecord } from '@/types/module-page'
-import { message } from '@/utils/antd-app'
 import { confirmDanger } from '@/utils/confirm-danger'
 import { getPrintJobLayout } from '@/utils/print-job-layout'
 import { PrintJobModalBody } from '@/views/modules/components/PrintJobModalBody'
 import { PrintJobModalFooter } from '@/views/modules/components/PrintJobModalFooter'
-import { recordProjectId } from '@/views/modules/components/print-job-modal-format'
+import {
+  formatAmount,
+  formattedTotal,
+  numericAmountTotal,
+  numericTotal,
+  recordProjectId,
+} from '@/views/modules/components/print-job-modal-format'
 import {
   INITIAL_PRINT_JOB_MODAL_STATE,
   type PrintJobFormValues,
   printJobModalReducer,
-  resolvePrintItemGrouping,
-  resolveSplitPieceCount,
+  resolveMergeEquivalentItems,
 } from '@/views/modules/components/print-job-modal-state'
 import { createPrintJobOutputActions } from '@/views/modules/components/print-job-output-actions'
 import { usePrintJobModalItems } from '@/views/modules/components/use-print-job-modal-items'
@@ -59,14 +63,7 @@ interface Props {
 }
 
 /**
- * 打印作业弹窗：查询待打印明细、编排打印选项与输出动作。
- *
- * <p>本轮重构的目标是同时摘掉 no-giant-component (>300 行) 与
- * no-high-complexity-react-function 两个告警，做法是把内容区拆成
- * PrintJobModalBody、页头拆成 PrintJobHeader、明细派生状态抽成
- * usePrintJobModalItems、模板偏好抽成 usePrintTemplatePreference。
- * 弹窗自身只保留「查询 + 表单选项 + 输出动作 + Modal 外壳」，
- * 关闭确认、防重入与拆分件数校验的语义完全不变。</p>
+ * 打印作业弹窗：查询待打印明细、编排打印选项、分批件数进度与输出动作。
  */
 export function PrintJobModal({
   open,
@@ -92,7 +89,6 @@ export function PrintJobModal({
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, {
-      // 拾起/放下/取消的键位与行上 aria-keyshortcuts 同源(row-drag-config 的单一键位模型)
       keyboardCodes: rowDragKeyboardCodes(),
       coordinateGetter: sortableKeyboardCoordinates,
     }),
@@ -113,30 +109,21 @@ export function PrintJobModal({
   const templateIdFromForm = Form.useWatch('templateId', form)
   const printOptionsFromForm =
     Form.useWatch('printOptions', form) ?? EMPTY_PRINT_OPTIONS
-  const splitPieceCountFromForm = Form.useWatch('splitPieceCount', form)
-  const itemGroupingModeFromForm = Form.useWatch('itemGroupingMode', form)
   const printOptionSet = useMemo(
     () => new Set(printOptionsFromForm),
     [printOptionsFromForm],
   )
   const hideUnitPrice = printOptionSet.has('hideUnitPrice')
   const hideRemark = printOptionSet.has('hideRemark')
-  const brandOverrideEnabled = printOptionSet.has('enableBrandOverride')
-  const itemSelectionEnabled = printOptionSet.has('enableItemSelection')
-  const layoutOptions = getPrintJobLayout(moduleKey).options
+  const layout = getPrintJobLayout(moduleKey)
+  const layoutOptions = layout.options
   const mergeOptionEnabled = layoutOptions.merge
-  const {
-    mode: itemGroupingMode,
-    defaultMode: defaultItemGroupingMode,
-    mergeEquivalentItems,
-    splitPrintEnabled,
-  } = resolvePrintItemGrouping(itemGroupingModeFromForm, layoutOptions)
-  const splitPieceCount = resolveSplitPieceCount(
-    splitPrintEnabled,
-    splitPieceCountFromForm,
+  const mergeEquivalentItems = resolveMergeEquivalentItems(
+    state.mergeEquivalentItems,
+    mergeOptionEnabled,
   )
-  const splitPieceCountInvalid =
-    splitPrintEnabled && splitPieceCount === undefined
+  const brandOverrideEnabled =
+    layoutOptions.brandOverride && state.brandOverrideEnabled
 
   const primaryRecord = selectedRows[0]
   const projectId = recordProjectId(primaryRecord)
@@ -163,31 +150,46 @@ export function PrintJobModal({
   }, [form, open, selectionKey])
 
   const itemState = usePrintJobModalItems({
+    batchEnabled: layoutOptions.split,
+    batchQuantitiesByItemId: state.batchQuantitiesByItemId,
     brandOverrideEnabled,
     brandOverridesByItemId: state.brandOverridesByItemId,
     dispatch: dispatchPrintJobModal,
     excludedPrintItemIds: state.excludedPrintItemIds,
-    itemSelectionEnabled,
+    itemSelectionAvailable: layoutOptions.itemSelection,
     mergeEquivalentItems,
     mergeOptionEnabled,
     orderedPrintItemIds: state.orderedPrintItemIds,
     outputPrintItemIds: state.outputPrintItemIds,
     printItems,
-    splitItemIds: state.splitItemIds,
-    splitPieceCount,
-    splitPrintEnabled,
+    printedQuantitiesByItemId: state.printedQuantitiesByItemId,
   })
+
+  const batchSummary = layoutOptions.split
+    ? (() => {
+        const weight = numericTotal(
+          itemState.scaledSelectedPrintItems.map((item) => item.weightTon),
+        )
+        const amount = numericAmountTotal(
+          itemState.scaledSelectedPrintItems.map((item) => item.amount),
+        )
+        return {
+          totalQuantity: itemState.batchTotalQuantity,
+          totalWeight: weight == null ? undefined : formattedTotal(weight),
+          totalAmount: amount == null ? undefined : formatAmount(amount),
+        }
+      })()
+    : undefined
 
   const currentConfigSnapshot = JSON.stringify({
     templateId: selectedTemplate?.id ?? '',
     printOptions: [...printOptionsFromForm].toSorted(),
-    itemGroupingMode,
     mergeEquivalentItems: mergeOptionEnabled ? mergeEquivalentItems : true,
-    splitPieceCount: splitPieceCountFromForm ?? null,
+    brandOverrideEnabled,
+    brandOverridesByItemId: state.brandOverridesByItemId,
     orderedPrintItemIds: state.orderedPrintItemIds,
     excludedPrintItemIds: state.excludedPrintItemIds,
-    splitItemIds: state.splitItemIds,
-    brandOverridesByItemId: state.brandOverridesByItemId,
+    batchQuantitiesByItemId: state.batchQuantitiesByItemId,
   })
 
   const hasBrandOverrides = Object.values(state.brandOverridesByItemId).some(
@@ -201,23 +203,27 @@ export function PrintJobModal({
   const hasCustomPrintConfig =
     state.orderedPrintItemIds.length > 0 ||
     state.excludedPrintItemIds.length > 0 ||
-    state.splitItemIds.length > 0 ||
+    Object.keys(state.batchQuantitiesByItemId).length > 0 ||
     hasBrandOverrides ||
     printOptionsFromForm.length > 0 ||
-    itemGroupingMode !== defaultItemGroupingMode ||
-    (splitPieceCountFromForm !== undefined &&
-      splitPieceCountFromForm !== null) ||
+    (mergeOptionEnabled && !mergeEquivalentItems) ||
     hasCustomTemplate
   const hasUnsavedPrintConfig =
     hasCustomPrintConfig && lastOutputSnapshot !== currentConfigSnapshot
 
   const { handleExportPrintXlsx, handlePrint } = createPrintJobOutputActions({
+    allItemIds: itemState.orderedPrintItemIds,
+    batchEnabled: layoutOptions.split,
+    batchHistoryCount: state.batchHistory.length,
+    batchSummary,
     brandOverrideEnabled,
     brandOverridesByItemId: state.brandOverridesByItemId,
     dispatch: dispatchPrintJobModal,
+    excludedItemCount: state.excludedPrintItemIds.length,
     hideRemark,
     hideUnitPrice,
-    itemSelectionEnabled,
+    itemQuantitiesByItemId: itemState.itemQuantitiesByItemId,
+    itemSelectionAvailable: layoutOptions.itemSelection,
     mergeEquivalentItems,
     mergeOptionEnabled,
     onExportPrintXlsx: onExportPrintXlsx
@@ -237,11 +243,11 @@ export function PrintJobModal({
       return ok
     },
     onTemplateUsed: rememberTemplateUsed,
+    orderQuantitiesByItemId: itemState.orderQuantitiesByItemId,
     orderedPrintItemIds: itemState.orderedPrintItemIds,
+    printedDeltasByItemId: itemState.printedDeltasByItemId,
     selectedItemIds: itemState.selectedPrintItems.map((item) => item.id),
     selectedTemplate,
-    splitItemIds: itemState.effectiveSplitItemIds,
-    splitPieceCount,
   })
 
   const closeAndReset = () => {
@@ -256,7 +262,6 @@ export function PrintJobModal({
       closeAndReset()
       return
     }
-    // 仅在用户修改了打印设置/排序/拆分且尚未输出时提示关闭确认，默认焦点留在「继续」
     confirmDanger({
       title: t('modules.print.closeConfirmTitle'),
       content: t('modules.print.closeConfirmContent'),
@@ -266,17 +271,10 @@ export function PrintJobModal({
     })
   }
 
-  const ensureValidSplitPieceCount = () => {
-    if (!splitPieceCountInvalid) return true
-    message.warning(t('modules.print.splitPieceCountPlaceholder'))
-    return false
-  }
-
-  // 套打 Excel 入口只看调用方是否提供了导出能力；它与「同款合并」开关无关。
   const canExportPrintXlsx = Boolean(onExportPrintXlsx)
   const pendingOutputAction = state.pendingOutputAction
   const hasSelectedPrintItems =
-    !itemSelectionEnabled ||
+    !layoutOptions.itemSelection ||
     printItems.length === 0 ||
     itemState.selectedPrintItems.length > 0
 
@@ -287,17 +285,20 @@ export function PrintJobModal({
       destroyOnHidden
       footer={
         <PrintJobModalFooter
+          batchCount={state.batchHistory.length}
+          batchTotalQuantity={itemState.batchTotalQuantity}
           canExportPrintXlsx={canExportPrintXlsx}
+          hasPartialBatch={itemState.hasPartialBatchSelection}
+          hasPrintedProgress={itemState.hasPrintedProgress}
+          hasRemainingAfterBatch={itemState.remainingTotalQuantity > 0}
           hasSelectedPrintItems={hasSelectedPrintItems}
           pendingOutputAction={pendingOutputAction}
           selectedTemplate={selectedTemplate}
           onExportPrintXlsx={() => {
-            if (!ensureValidSplitPieceCount()) return
             void handleExportPrintXlsx()
           }}
           onRequestClose={handleRequestClose}
           onPrint={(mode) => {
-            if (!ensureValidSplitPieceCount()) return
             void handlePrint(mode)
           }}
         />
@@ -312,12 +313,13 @@ export function PrintJobModal({
     >
       <PrintJobModalBody
         key={selectionKey}
+        batchHistory={state.batchHistory}
         brandOverrideEnabled={brandOverrideEnabled}
         brandOverridesByItemId={state.brandOverridesByItemId}
         dispatch={dispatchPrintJobModal}
         form={form}
-        itemSelectionEnabled={itemSelectionEnabled}
         itemState={itemState}
+        mergeEquivalentItems={mergeEquivalentItems}
         moduleKey={moduleKey}
         moduleTitle={moduleTitle}
         onDragEnd={itemState.handleDragEnd}

@@ -108,11 +108,10 @@ function Harness({
             }
           }}
           isStatementPrintModule={false}
-          itemSelectionEnabled={false}
+          itemSelectionAvailable={false}
           mergeMarkersByItemId={{}}
           moduleKey={moduleKey}
           onRetryPrintItems={() => undefined}
-          onToggleSplitItem={() => undefined}
           orderedPrintItemIds={ids}
           orderedPrintItems={rows}
           outputPrintItemIdSet={new Set()}
@@ -121,8 +120,6 @@ function Harness({
           printItemsError={false}
           selectedPrintItems={rows}
           showMergeGroup={false}
-          splitColumnEnabled={false}
-          splitItemIds={[]}
         />
       </SortableContext>
     </DndContext>

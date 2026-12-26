@@ -4,6 +4,7 @@ import type { PrintRenderOptions } from '@/hooks/useBusinessGridPrintActions'
 import type { PrintActionMode, PrintTemplateRecord } from '@/shared/schemas'
 import type {
   PendingOutputAction,
+  PrintBatchHistoryEntry,
   printJobModalReducer,
 } from '@/views/modules/components/print-job-modal-state'
 
@@ -14,12 +15,24 @@ import type {
  * 单独成文件后既便于被 spec 直接引用，也不再参与组件的热更新边界。
  */
 export interface PrintJobOutputActionsInput {
+  allItemIds?: string[]
+  batchEnabled?: boolean
+  batchHistoryCount?: number
+  batchSummary?: {
+    totalQuantity: number
+    totalWeight?: string
+    totalAmount?: string
+  }
   brandOverrideEnabled: boolean
   brandOverridesByItemId: Record<string, string>
   dispatch: Dispatch<Parameters<typeof printJobModalReducer>[1]>
+  excludedItemCount?: number
   hideRemark: boolean
   hideUnitPrice: boolean
-  itemSelectionEnabled: boolean
+  /** 逐行「本次打印件数」覆写（仅传小于原订单件数的正整数）。 */
+  itemQuantitiesByItemId?: Record<string, number>
+  /** 模块布局是否支持行勾选（开启后表格行复选框直接可用，有取消勾选时下传 selectedItemIds）。 */
+  itemSelectionAvailable?: boolean
   mergeEquivalentItems: boolean
   /** 模块布局的 options.merge：决定是否把合并开关随渲染选项下传。 */
   mergeOptionEnabled: boolean
@@ -33,30 +46,36 @@ export interface PrintJobOutputActionsInput {
   ) => Promise<boolean>
   /** 实际打印/导出成功后回调, 用于记忆项目级模板偏好(预览不记忆)。 */
   onTemplateUsed?: (templateId: string) => void
+  orderQuantitiesByItemId?: Record<string, number>
   orderedPrintItemIds: string[]
+  printedDeltasByItemId?: Record<string, number>
   selectedItemIds: string[]
   selectedTemplate?: PrintTemplateRecord
-  splitItemIds?: string[]
-  splitPieceCount?: number
 }
 
 export function createPrintJobOutputActions({
+  allItemIds = [],
+  batchEnabled = false,
+  batchHistoryCount = 0,
+  batchSummary,
   brandOverrideEnabled,
   brandOverridesByItemId,
   dispatch,
+  excludedItemCount = 0,
   hideRemark,
   hideUnitPrice,
-  itemSelectionEnabled,
+  itemQuantitiesByItemId,
+  itemSelectionAvailable = false,
   mergeEquivalentItems,
   mergeOptionEnabled,
   onExportPrintXlsx,
   onPrint,
   onTemplateUsed,
+  orderQuantitiesByItemId = {},
   orderedPrintItemIds,
+  printedDeltasByItemId = {},
   selectedItemIds,
   selectedTemplate,
-  splitItemIds,
-  splitPieceCount,
 }: PrintJobOutputActionsInput) {
   const currentBrandOverridesByItemId = () => {
     const normalizedBrandOverridesByItemId: Record<string, string> = {}
@@ -72,22 +91,31 @@ export function createPrintJobOutputActions({
       : undefined
   }
 
-  // 三通道共享的打印选项：hideRemark/选中项/行序/品牌覆盖全通道一致，
+  const normalizedQuantityOverrides = () => {
+    if (!batchEnabled || !itemQuantitiesByItemId) return undefined
+    const entries = Object.entries(itemQuantitiesByItemId).filter(
+      ([, qty]) => Number.isInteger(qty) && qty >= 1,
+    )
+    return entries.length ? Object.fromEntries(entries) : undefined
+  }
+
+  // 三通道共享的打印选项：hideRemark/选中项/行序/品牌覆盖/本次打印件数全通道一致，
   // mergeEquivalentItems 仅 LODOP/PDF 渲染通道支持（xlsx 导出无合并语义）。
   const currentOutputOptions = (): PrintRenderOptions &
     SalesOrderPrintXlsxOptions => {
+    const quantityOverrides = normalizedQuantityOverrides()
+    const brandOverrides = currentBrandOverridesByItemId()
     return {
       hideUnitPrice,
       hideRemark,
       ...(mergeOptionEnabled ? { mergeEquivalentItems } : {}),
-      ...(itemSelectionEnabled ? { selectedItemIds } : {}),
-      ...(orderedPrintItemIds.length ? { itemOrder: orderedPrintItemIds } : {}),
-      ...(currentBrandOverridesByItemId()
-        ? { brandOverridesByItemId: currentBrandOverridesByItemId() }
+      ...(itemSelectionAvailable && excludedItemCount > 0
+        ? { selectedItemIds }
         : {}),
-      // 拆分件数与逐行拆分集合必须成对下传：空数组表示勾选了拆分打印但没有勾选任何行。
-      ...(splitPieceCount
-        ? { splitPieceCount, splitItemIds: splitItemIds ?? [] }
+      ...(orderedPrintItemIds.length ? { itemOrder: orderedPrintItemIds } : {}),
+      ...(brandOverrides ? { brandOverridesByItemId: brandOverrides } : {}),
+      ...(quantityOverrides
+        ? { itemQuantitiesByItemId: quantityOverrides }
         : {}),
     }
   }
@@ -102,14 +130,23 @@ export function createPrintJobOutputActions({
     return xlsxOptions
   }
 
-  const markSelectedPrintItemsOutput = (itemIds: string[]) => {
-    if (!itemSelectionEnabled || !itemIds.length) return
-    dispatch({ type: 'markPrintItemsOutput', itemIds })
+  const buildHistoryEntry = (): PrintBatchHistoryEntry | undefined => {
+    if (!batchEnabled || !batchSummary || batchSummary.totalQuantity <= 0) {
+      return undefined
+    }
+    return {
+      batchIndex: batchHistoryCount + 1,
+      itemCount: selectedItemIds.length,
+      totalQuantity: batchSummary.totalQuantity,
+      totalWeight: batchSummary.totalWeight,
+      totalAmount: hideUnitPrice ? undefined : batchSummary.totalAmount,
+      hideUnitPrice,
+    }
   }
 
   /**
    * 三通道统一输出入口：preview/print/download 走渲染通道，xlsx 走导出通道。
-   * 防重入、已打印标记与状态清理逻辑单一实现。
+   * 防重入、已打印进度记账与状态清理逻辑单一实现。
    */
   const handleOutput = (mode: PendingOutputAction): Promise<void> => {
     const exportHandler = onExportPrintXlsx
@@ -119,10 +156,9 @@ export function createPrintJobOutputActions({
     if (mode === 'xlsx' && !exportHandler) {
       return Promise.resolve()
     }
-    // 守卫已保证：xlsx 分支必有 exportHandler、渲染分支必有 template；
-    // 先于 dispatch 捕获快照，避免重渲染后引用变化。
     const template = selectedTemplate
     const options = currentOutputOptions()
+    const historyEntry = buildHistoryEntry()
     dispatch({ type: 'setPendingOutputAction', value: mode })
     const run =
       mode === 'xlsx'
@@ -133,7 +169,20 @@ export function createPrintJobOutputActions({
     return run
       .then((succeeded) => {
         if (succeeded && mode !== 'preview') {
-          markSelectedPrintItemsOutput(selectedItemIds)
+          if (
+            (itemSelectionAvailable || batchEnabled) &&
+            selectedItemIds.length
+          ) {
+            dispatch({
+              type: 'recordBatchOutput',
+              allItemIds: allItemIds.length ? allItemIds : selectedItemIds,
+              batchEnabled,
+              historyEntry,
+              orderQuantitiesByItemId,
+              printedDeltasByItemId,
+              printedItemIds: selectedItemIds,
+            })
+          }
           if (template) onTemplateUsed?.(template.id)
         }
       })

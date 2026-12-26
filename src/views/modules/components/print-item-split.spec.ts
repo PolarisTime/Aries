@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { PrintRecordItem } from '@/api/system/print-template'
 import {
   buildPrintItemSplitPreviews,
+  computeQuickBatchQuantities,
   parsePrintItemQuantity,
+  scalePrintItemForBatch,
   splitPrintItemParts,
   sumPrintItemDecimals,
   sumPrintItemQuantities,
@@ -204,5 +206,65 @@ describe('parsePrintItemQuantity 件数解析', () => {
     ]) {
       expect(parsePrintItemQuantity(value)).toBeNull()
     }
+  })
+})
+
+describe('scalePrintItemForBatch / computeQuickBatchQuantities 分批打印计算', () => {
+  const buildRow = (
+    id: string,
+    quantity: string,
+    weightTon: string,
+    amount: string,
+  ): PrintRecordItem => ({
+    id,
+    recordId: '1',
+    brand: '中杭',
+    category: '螺纹钢',
+    material: 'HRB400E',
+    spec: '12',
+    length: '9',
+    quantity,
+    pieceWeightTon: '2.05',
+    weightTon,
+    unitPrice: '3600',
+    amount,
+  })
+
+  it('按本次打印件数比例缩放重量与金额，满量时原样返回避免舍入漂移', () => {
+    const row = buildRow('1', '10', '20.50000000', '73800.00')
+    const half = scalePrintItemForBatch(row, 5)
+    expect(half.quantity).toBe('5')
+    expect(half.weightTon).toBe('10.25000000')
+    expect(half.amount).toBe('36900.00')
+    expect(scalePrintItemForBatch(row, 10)).toBe(row)
+  })
+
+  it('同款合并模式下快捷按件分批按合并组总剩余量分配（6+4=10 拆 5 件）', () => {
+    const rowA = buildRow('a', '6', '12.3', '44280')
+    const rowB = buildRow('b', '4', '8.2', '29520')
+    const rowC = buildRow('c', '6', '12.3', '44280')
+
+    const plan = computeQuickBatchQuantities({
+      items: [rowA, rowB, rowC],
+      selectedItemIds: ['a', 'b', 'c'],
+      printedQuantitiesByItemId: {},
+      mergeGroups: [['a', 'b']],
+      strategy: { type: 'cap', maxPieces: 5 },
+    })
+
+    expect(plan.batchQuantitiesByItemId).toEqual({ a: 5, c: 5 })
+    expect(plan.excludedPrintItemIds).toEqual(['b'])
+  })
+
+  it('均分一半策略按剩余件数拆半', () => {
+    const row = buildRow('a', '10', '20.5', '73800')
+    const plan = computeQuickBatchQuantities({
+      items: [row],
+      selectedItemIds: ['a'],
+      printedQuantitiesByItemId: { a: 4 },
+      strategy: { type: 'half' },
+    })
+    expect(plan.batchQuantitiesByItemId).toEqual({ a: 3 })
+    expect(plan.excludedPrintItemIds).toEqual([])
   })
 })

@@ -350,4 +350,110 @@ describe('PrintJobModal 三重修复（C16）', () => {
       expect.objectContaining({ mergeEquivalentItems: false }),
     )
   })
+
+  it('分批按件打印与替换品牌：10 件先打 5 件后自动回填剩余 5 件并保留替换品牌', async () => {
+    listPrintRecordItemsMock.mockResolvedValue([
+      {
+        id: 'item-1',
+        recordId: 'order-1',
+        brand: '中杭',
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: '12',
+        length: '9',
+        quantity: '10',
+        pieceWeightTon: '2.05',
+        weightTon: '20.5',
+        unitPrice: '3600',
+        amount: '73800',
+      },
+    ])
+    const onPrint = vi.fn().mockResolvedValue(true)
+
+    await act(async () => {
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(PrintJobModal, {
+            open: true,
+            moduleKey: 'sales-order',
+            selectedCount: 1,
+            selectedRowKeys: ['order-1'],
+            selectedRows: [{ id: 'order-1', projectId: 'proj-1' }],
+            templates: TEMPLATES,
+            onClose: vi.fn(),
+            onPrint,
+          }),
+        ),
+      )
+      await flush()
+      await flush()
+    })
+
+    // 点行内「½」快捷将 10 件设为本次打 5 件
+    const splitHalfButton = document.body.querySelector<HTMLButtonElement>(
+      'button[aria-label*="拆成一半"]',
+    )
+    expect(splitHalfButton).toBeTruthy()
+    await act(async () => {
+      splitHalfButton?.click()
+      await flush()
+    })
+
+    // 开启「替换打印品牌」并填写新品牌
+    await act(async () => {
+      findButton(i18n.t('modules.print.enableBrandOverride'))?.click()
+      await flush()
+    })
+    const brandInput = document.body.querySelector<HTMLInputElement>(
+      `input[placeholder="${i18n.t('modules.print.brandOverridePlaceholder')}"]`,
+    )
+    expect(brandInput).toBeTruthy()
+    await act(async () => {
+      if (brandInput) {
+        const descriptor = Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          'value',
+        )
+        descriptor?.set?.call(brandInput, '今胜中杭')
+        brandInput.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+      await flush()
+    })
+
+    // 第 1 批：打 5 件
+    await act(async () => {
+      findButton('直接打印本批（5件）')?.click()
+      await flush()
+    })
+    expect(onPrint).toHaveBeenLastCalledWith(
+      'print',
+      expect.objectContaining({ id: 'tpl-1' }),
+      expect.objectContaining({
+        mergeEquivalentItems: true,
+        itemQuantitiesByItemId: { 'item-1': 5 },
+        brandOverridesByItemId: { 'item-1': '今胜中杭' },
+      }),
+    )
+
+    // 自动推进到第 2 批：剩余 5 件自动回填
+    expect(document.body.textContent).toContain('待打第 2 批')
+    expect(document.body.textContent).toContain('已打 5 / 剩 5')
+
+    await act(async () => {
+      findButton('直接打印（第2批·5件）')?.click()
+      await flush()
+    })
+    expect(onPrint).toHaveBeenLastCalledWith(
+      'print',
+      expect.objectContaining({ id: 'tpl-1' }),
+      expect.objectContaining({
+        mergeEquivalentItems: true,
+        itemQuantitiesByItemId: { 'item-1': 5 },
+        brandOverridesByItemId: { 'item-1': '今胜中杭' },
+      }),
+    )
+    expect(document.body.textContent).toContain('全部 2 批已打完')
+  })
 })
