@@ -11,6 +11,7 @@ import { CSS } from '@dnd-kit/utilities'
 import type { TableProps } from 'antd'
 import {
   Button,
+  Flex,
   Input,
   InputNumber,
   Space,
@@ -166,7 +167,7 @@ function PrintJobBatchQtyCell({
   const canSplitHalf = baseQty >= 2
 
   return (
-    <Space size={4}>
+    <Flex align="center" justify="flex-end" gap={4}>
       <InputNumber
         aria-label={t('modules.print.batchQuantityAriaLabel', {
           label: itemLabel,
@@ -177,7 +178,8 @@ function PrintJobBatchQtyCell({
         min={1}
         precision={0}
         size="small"
-        style={{ width: 68 }}
+        style={{ width: 64 }}
+        styles={{ input: { textAlign: 'right' } }}
         value={batchQty}
         onChange={(value) =>
           onChange(typeof value === 'number' ? value : undefined)
@@ -191,13 +193,20 @@ function PrintJobBatchQtyCell({
             })}
             disabled={disabled}
             size="small"
+            style={{ width: 28, paddingInline: 0, flexShrink: 0 }}
             onClick={() => onChange(Math.max(1, Math.floor(baseQty / 2)))}
           >
             ½
           </Button>
         </Tooltip>
-      ) : null}
-    </Space>
+      ) : (
+        <span
+          aria-hidden="true"
+          className="print-batch-qty-spacer"
+          style={{ display: 'inline-block', width: 28, flexShrink: 0 }}
+        />
+      )}
+    </Flex>
   )
 }
 

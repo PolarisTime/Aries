@@ -391,6 +391,28 @@ describe('PrintJobModal 三重修复（C16）', () => {
       await flush()
     })
 
+    // 默认未勾选「分批按件打印」时，不显示「本次件数」列与「½」按钮，保持整单界面整洁
+    expect(document.body.textContent).not.toContain(
+      i18n.t('modules.print.batchQuantityColumn'),
+    )
+    expect(
+      document.body.querySelector('button[aria-label*="拆成一半"]'),
+    ).toBeNull()
+
+    // 勾选「分批按件打印」启用逐行本次件数与快捷分批
+    const batchSplitCheckbox = findCheckboxByLabel(
+      i18n.t('modules.print.enableBatchSplit'),
+    )
+    expect(batchSplitCheckbox).toBeTruthy()
+    expect(batchSplitCheckbox?.checked).toBe(false)
+    await act(async () => {
+      batchSplitCheckbox?.click()
+      await flush()
+    })
+    expect(document.body.textContent).toContain(
+      i18n.t('modules.print.batchQuantityColumn'),
+    )
+
     // 点行内「½」快捷将 10 件设为本次打 5 件
     const splitHalfButton = document.body.querySelector<HTMLButtonElement>(
       'button[aria-label*="拆成一半"]',

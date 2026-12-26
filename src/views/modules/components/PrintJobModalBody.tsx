@@ -43,6 +43,7 @@ import type {
 
 interface Props {
   batchHistory?: PrintBatchHistoryEntry[]
+  batchSplitEnabled?: boolean
   brandOverrideEnabled: boolean
   brandOverridesByItemId: Record<string, string>
   dispatch: PrintJobModalDispatch
@@ -65,6 +66,7 @@ const EMPTY_BATCH_HISTORY: PrintBatchHistoryEntry[] = []
 
 export function PrintJobModalBody({
   batchHistory = EMPTY_BATCH_HISTORY,
+  batchSplitEnabled = false,
   brandOverrideEnabled,
   brandOverridesByItemId,
   dispatch,
@@ -231,6 +233,7 @@ export function PrintJobModalBody({
       <PrintJobModalSummaryBar infoItems={infoItems} totals={totals} />
       <PrintJobItemsToolbar
         batchCount={batchHistory.length}
+        batchSplitEnabled={batchSplitEnabled}
         batchTotalQuantity={itemState.batchTotalQuantity}
         brandOverrideEnabled={brandOverrideEnabled}
         hasPrintedProgress={itemState.hasPrintedProgress}
@@ -241,6 +244,7 @@ export function PrintJobModalBody({
         }
         onFillRemainingBatch={itemState.handleFillRemainingBatch}
         onResetBatchProgress={itemState.handleResetBatchProgress}
+        onToggleBatchSplit={() => dispatch({ type: 'toggleBatchSplit' })}
         onToggleBrandOverride={() => dispatch({ type: 'toggleBrandOverride' })}
         options={layout.options}
         remainingTotalQuantity={itemState.remainingTotalQuantity}

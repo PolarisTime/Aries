@@ -160,6 +160,28 @@ describe('printJobModalReducer 分批进度自动推进', () => {
     expect(afterBatch2.excludedPrintItemIds).toEqual([])
     expect(afterBatch2.batchHistory).toHaveLength(2)
   })
+
+  it('toggleBatchSplit 默认关闭，开启后再取消勾选自动清空本次件数覆写', () => {
+    expect(INITIAL_PRINT_JOB_MODAL_STATE.batchSplitEnabled).toBe(false)
+
+    const enabled = printJobModalReducer(INITIAL_PRINT_JOB_MODAL_STATE, {
+      type: 'toggleBatchSplit',
+    })
+    expect(enabled.batchSplitEnabled).toBe(true)
+
+    const withOverrides = printJobModalReducer(enabled, {
+      type: 'setBatchItemQuantity',
+      itemId: '1001',
+      quantity: 3,
+    })
+    expect(withOverrides.batchQuantitiesByItemId).toEqual({ '1001': 3 })
+
+    const disabled = printJobModalReducer(withOverrides, {
+      type: 'toggleBatchSplit',
+    })
+    expect(disabled.batchSplitEnabled).toBe(false)
+    expect(disabled.batchQuantitiesByItemId).toEqual({})
+  })
 })
 
 describe('resolveMergeEquivalentItems / isValidSplitPieceCount', () => {

@@ -719,7 +719,6 @@ export const enUS = {
       splitPartCountInvalid: 'Part count must be an integer from 2 to {{max}}',
       splitTotal: '{{total}} pieces in total',
       splitPreview: 'Split preview',
-      splitPartShort: 'Part {{index}}: {{quantity}} pcs',
       splitPartShortWithWeight:
         'Part {{index}}: {{quantity}} pcs · {{weight}} t',
       splitPartTotal: '{{count}} parts (~{{pieceWeight}} t each piece)',
@@ -1020,6 +1019,7 @@ export const enUS = {
       allBatchesCompletedTag: 'All {{count}} batch(es) printed',
       fillRemainingBatch: 'Fill remaining',
       resetBatchProgress: 'Reset progress',
+      enableBatchSplit: 'Batch split by qty',
       quickSplitButton: 'Quick split',
       quickSplitTitle: 'Set batch print quantities',
       quickSplitDescription:

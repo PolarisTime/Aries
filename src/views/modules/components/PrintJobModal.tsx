@@ -124,6 +124,7 @@ export function PrintJobModal({
   )
   const brandOverrideEnabled =
     layoutOptions.brandOverride && state.brandOverrideEnabled
+  const batchSplitEnabled = layoutOptions.split && state.batchSplitEnabled
 
   const primaryRecord = selectedRows[0]
   const projectId = recordProjectId(primaryRecord)
@@ -150,7 +151,7 @@ export function PrintJobModal({
   }, [form, open, selectionKey])
 
   const itemState = usePrintJobModalItems({
-    batchEnabled: layoutOptions.split,
+    batchEnabled: batchSplitEnabled,
     batchQuantitiesByItemId: state.batchQuantitiesByItemId,
     brandOverrideEnabled,
     brandOverridesByItemId: state.brandOverridesByItemId,
@@ -165,7 +166,7 @@ export function PrintJobModal({
     printedQuantitiesByItemId: state.printedQuantitiesByItemId,
   })
 
-  const batchSummary = layoutOptions.split
+  const batchSummary = batchSplitEnabled
     ? (() => {
         const weight = numericTotal(
           itemState.scaledSelectedPrintItems.map((item) => item.weightTon),
@@ -185,11 +186,14 @@ export function PrintJobModal({
     templateId: selectedTemplate?.id ?? '',
     printOptions: [...printOptionsFromForm].toSorted(),
     mergeEquivalentItems: mergeOptionEnabled ? mergeEquivalentItems : true,
+    batchSplitEnabled,
     brandOverrideEnabled,
     brandOverridesByItemId: state.brandOverridesByItemId,
     orderedPrintItemIds: state.orderedPrintItemIds,
     excludedPrintItemIds: state.excludedPrintItemIds,
-    batchQuantitiesByItemId: state.batchQuantitiesByItemId,
+    batchQuantitiesByItemId: batchSplitEnabled
+      ? state.batchQuantitiesByItemId
+      : {},
   })
 
   const hasBrandOverrides = Object.values(state.brandOverridesByItemId).some(
@@ -203,7 +207,8 @@ export function PrintJobModal({
   const hasCustomPrintConfig =
     state.orderedPrintItemIds.length > 0 ||
     state.excludedPrintItemIds.length > 0 ||
-    Object.keys(state.batchQuantitiesByItemId).length > 0 ||
+    (batchSplitEnabled &&
+      Object.keys(state.batchQuantitiesByItemId).length > 0) ||
     hasBrandOverrides ||
     printOptionsFromForm.length > 0 ||
     (mergeOptionEnabled && !mergeEquivalentItems) ||
@@ -213,7 +218,7 @@ export function PrintJobModal({
 
   const { handleExportPrintXlsx, handlePrint } = createPrintJobOutputActions({
     allItemIds: itemState.orderedPrintItemIds,
-    batchEnabled: layoutOptions.split,
+    batchEnabled: batchSplitEnabled,
     batchHistoryCount: state.batchHistory.length,
     batchSummary,
     brandOverrideEnabled,
@@ -314,6 +319,7 @@ export function PrintJobModal({
       <PrintJobModalBody
         key={selectionKey}
         batchHistory={state.batchHistory}
+        batchSplitEnabled={batchSplitEnabled}
         brandOverrideEnabled={brandOverrideEnabled}
         brandOverridesByItemId={state.brandOverridesByItemId}
         dispatch={dispatchPrintJobModal}

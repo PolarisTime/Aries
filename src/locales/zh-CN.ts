@@ -689,7 +689,6 @@ export const zhCN = {
       splitPartCountInvalid: '拆成份数需为 2 至 {{max}} 之间的整数',
       splitTotal: '当前共 {{total}} 件',
       splitPreview: '拆分预览',
-      splitPartShort: '第 {{index}} 份：{{quantity}} 件',
       splitPartShortWithWeight:
         '第 {{index}} 份：{{quantity}} 件 · {{weight}} 吨',
       splitPartTotal: '共 {{count}} 份（每件约 {{pieceWeight}} 吨）',
@@ -997,6 +996,7 @@ export const zhCN = {
       allBatchesCompletedTag: '全部 {{count}} 批已打完',
       fillRemainingBatch: '填入剩余',
       resetBatchProgress: '重置进度',
+      enableBatchSplit: '分批按件打印',
       quickSplitButton: '快捷按件分批',
       quickSplitTitle: '批量设定「本次打印件数」',
       quickSplitDescription:

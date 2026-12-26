@@ -35,6 +35,7 @@ export function isValidSplitPieceCount(value: unknown): value is number {
 }
 
 export interface PrintJobModalState {
+  batchSplitEnabled: boolean
   brandOverrideEnabled: boolean
   brandOverridesByItemId: Record<string, string>
   mergeEquivalentItems: boolean
@@ -52,6 +53,7 @@ export interface PrintJobModalState {
 
 export type PrintJobModalAction =
   | { type: 'setMergeEquivalentItems'; value: boolean }
+  | { type: 'toggleBatchSplit' }
   | { type: 'toggleBrandOverride' }
   | { type: 'setBrandOverride'; itemId: string; value: string }
   | { type: 'setOrderedPrintItemIds'; itemIds: string[] }
@@ -82,6 +84,7 @@ export type PrintJobModalAction =
   | { type: 'reset' }
 
 export const INITIAL_PRINT_JOB_MODAL_STATE: PrintJobModalState = {
+  batchSplitEnabled: false,
   brandOverrideEnabled: false,
   brandOverridesByItemId: {},
   mergeEquivalentItems: true,
@@ -131,6 +134,14 @@ export function printJobModalReducer(
         ...state,
         mergeEquivalentItems: action.value,
       }
+    case 'toggleBatchSplit': {
+      const nextEnabled = !state.batchSplitEnabled
+      return {
+        ...state,
+        batchSplitEnabled: nextEnabled,
+        ...(nextEnabled ? {} : { batchQuantitiesByItemId: {} }),
+      }
+    }
     case 'toggleBrandOverride':
       return {
         ...state,

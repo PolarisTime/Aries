@@ -51,9 +51,9 @@ function buildItem(id: string, material: string): PrintRecordItem {
 
 const ITEMS = [buildItem(ITEM_A_ID, 'HRB400E'), buildItem(ITEM_B_ID, 'HPB300')]
 
-function buildItemState(): PrintJobItemsState {
+function buildItemState(batchEnabled = false): PrintJobItemsState {
   return {
-    batchEnabled: true,
+    batchEnabled,
     batchTotalQuantity: 4,
     effectiveBatchQuantitiesByItemId: { [ITEM_A_ID]: 2, [ITEM_B_ID]: 2 },
     handleApplyQuickBatch: vi.fn(),
@@ -84,9 +84,11 @@ function buildItemState(): PrintJobItemsState {
 
 /** 与 PrintJobModal 的接线一致: 传感器由外层创建后传入内容区。 */
 function BodyHarness({
+  batchSplitEnabled = false,
   moduleKey = 'sales-order',
   primaryRecord,
 }: {
+  batchSplitEnabled?: boolean
   moduleKey?: string
   primaryRecord?: ModuleRecord
 } = {}) {
@@ -99,11 +101,12 @@ function BodyHarness({
   )
   return (
     <PrintJobModalBody
+      batchSplitEnabled={batchSplitEnabled}
       brandOverrideEnabled={false}
       brandOverridesByItemId={{}}
       dispatch={() => undefined}
       form={form}
-      itemState={buildItemState()}
+      itemState={buildItemState(batchSplitEnabled)}
       moduleKey={moduleKey}
       onDragEnd={() => undefined}
       onRetryPrintItems={() => undefined}
@@ -178,27 +181,37 @@ describe('打印明细区 DndContext 的读屏接线', () => {
     expect(text).not.toContain('To pick up a draggable item')
   })
 
-  it('明细表工具栏渲染同款合并/逐行明细、快捷按件分批与替换打印品牌，表格行可直接勾选', () => {
+  it('明细表工具栏默认展示分批勾选框与替换打印品牌，未勾选时隐藏本次件数列与快捷分批，勾选后展示', () => {
     act(() => {
       root.render(createElement(BodyHarness))
     })
 
-    const text = container.textContent ?? ''
-    expect(text).not.toContain('拆分明细')
+    const defaultText = container.textContent ?? ''
+    expect(defaultText).not.toContain('拆分明细')
     const segmented = container.querySelector<HTMLElement>(
       '.ant-segmented[aria-label="明细方式"]',
     )
     expect(segmented).toBeTruthy()
     expect(segmented?.textContent).toContain('同款合并')
     expect(segmented?.textContent).toContain('逐行明细')
-    expect(text).toContain('快捷按件分批')
-    expect(text).toContain('替换打印品牌')
+    expect(defaultText).toContain('分批按件打印')
+    expect(defaultText).not.toContain('快捷按件分批')
+    expect(defaultText).not.toContain('本次件数')
+    expect(defaultText).toContain('替换打印品牌')
     // 表格行勾选框直接可用，不再需要前置开关解锁
     const rowCheckbox = container.querySelector<HTMLInputElement>(
       'tbody tr[data-row-key] input[type="checkbox"]',
     )
     expect(rowCheckbox).toBeTruthy()
     expect(rowCheckbox?.disabled).toBe(false)
+
+    // 勾选启用分批按件打印后，展示「快捷按件分批」与「本次件数」列
+    act(() => {
+      root.render(<BodyHarness batchSplitEnabled />)
+    })
+    const enabledText = container.textContent ?? ''
+    expect(enabledText).toContain('快捷按件分批')
+    expect(enabledText).toContain('本次件数')
   })
 
   it('每行渲染手动拖柄排序，不再渲染上移/下移箭头按钮', () => {

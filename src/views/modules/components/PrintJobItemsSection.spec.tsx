@@ -71,6 +71,10 @@ interface HarnessProps {
   orderedIds?: string[]
   /** 模块 key: 决定打印明细的列集合(默认销售订单, 全量 11 列)。 */
   moduleKey?: string
+  batchEnabled?: boolean
+  orderQuantitiesByItemId?: Record<string, number>
+  effectiveBatchQuantitiesByItemId?: Record<string, number>
+  remainingQuantitiesByItemId?: Record<string, number>
   onDispatch: (action: PrintJobModalAction) => void
   onDragStart?: () => void
   onDragEnd?: () => void
@@ -81,6 +85,10 @@ function Harness({
   items,
   orderedIds,
   moduleKey = 'sales-order',
+  batchEnabled = false,
+  orderQuantitiesByItemId,
+  effectiveBatchQuantitiesByItemId,
+  remainingQuantitiesByItemId,
   onDispatch,
   onDragStart,
   onDragEnd,
@@ -95,6 +103,7 @@ function Harness({
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <PrintJobItemsSection
+          batchEnabled={batchEnabled}
           brandOverrideEnabled={false}
           brandOverridesByItemId={{}}
           dispatch={(action) => {
@@ -107,17 +116,20 @@ function Harness({
               )
             }
           }}
+          effectiveBatchQuantitiesByItemId={effectiveBatchQuantitiesByItemId}
           isStatementPrintModule={false}
           itemSelectionAvailable={false}
           mergeMarkersByItemId={{}}
           moduleKey={moduleKey}
           onRetryPrintItems={() => undefined}
+          orderQuantitiesByItemId={orderQuantitiesByItemId}
           orderedPrintItemIds={ids}
           orderedPrintItems={rows}
           outputPrintItemIdSet={new Set()}
           printItemFields={getPrintItemFields(moduleKey)}
           printItems={rows}
           printItemsError={false}
+          remainingQuantitiesByItemId={remainingQuantitiesByItemId}
           selectedPrintItems={rows}
           showMergeGroup={false}
         />
@@ -455,6 +467,37 @@ describe('打印明细行的非拖动重排替代', () => {
       const label = i18n.t('modules.columns.quantityUnit')
       // 表头「数量单位」49 + 单元格左右 padding 24 = 73
       expect(renderedColumnWidth(label)).toBeGreaterThanOrEqual(73)
+    })
+
+    it('开启分批按件打印后，件数为 1 的行用等宽占位替代 ½ 按钮，避免输入框右偏错位', () => {
+      const SINGLE_QTY_ITEM = buildItem({
+        id: SNOWFLAKE_B,
+        category: '盘螺',
+        material: 'HPB300',
+        spec: '8',
+        quantity: '1',
+      })
+      render({
+        items: [ITEM_A, SINGLE_QTY_ITEM],
+        batchEnabled: true,
+        orderQuantitiesByItemId: { [SNOWFLAKE_A]: 2, [SNOWFLAKE_B]: 1 },
+        effectiveBatchQuantitiesByItemId: {
+          [SNOWFLAKE_A]: 2,
+          [SNOWFLAKE_B]: 1,
+        },
+        remainingQuantitiesByItemId: { [SNOWFLAKE_A]: 2, [SNOWFLAKE_B]: 1 },
+      })
+
+      const cellA = dataCell(0, i18n.t('modules.print.batchQuantityColumn'))
+      const cellB = dataCell(1, i18n.t('modules.print.batchQuantityColumn'))
+      expect(cellA?.querySelector('button')?.textContent).toBe('½')
+      expect(cellA?.querySelector('.print-batch-qty-spacer')).toBeNull()
+      expect(cellB?.querySelector('button')).toBeNull()
+      const spacer = cellB?.querySelector<HTMLElement>(
+        '.print-batch-qty-spacer',
+      )
+      expect(spacer).not.toBeNull()
+      expect(spacer?.style.width).toBe('28px')
     })
   })
 })

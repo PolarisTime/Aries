@@ -316,7 +316,7 @@ export function usePrintJobModalItems({
       batchEnabled &&
       (excludedPrintItemIds.length > 0 ||
         Object.keys(itemQuantitiesByItemId).length > 0),
-    hasPrintedProgress: printedTotalQuantity > 0,
+    hasPrintedProgress: batchEnabled && printedTotalQuantity > 0,
     itemQuantitiesByItemId,
     mergeMarkersByItemId,
     orderQuantitiesByItemId,

@@ -1,6 +1,7 @@
 import { ScissorOutlined, SwapOutlined, UndoOutlined } from '@ant-design/icons'
 import {
   Button,
+  Checkbox,
   Flex,
   InputNumber,
   Popover,
@@ -19,6 +20,7 @@ type MergeModeValue = 'merge' | 'detail'
 
 interface Props {
   batchCount: number
+  batchSplitEnabled?: boolean
   batchTotalQuantity: number
   brandOverrideEnabled: boolean
   hasPrintedProgress: boolean
@@ -27,6 +29,7 @@ interface Props {
   onChangeMergeEquivalentItems: (merge: boolean) => void
   onFillRemainingBatch: () => void
   onResetBatchProgress: () => void
+  onToggleBatchSplit?: () => void
   onToggleBrandOverride: () => void
   options: PrintJobOptionsSpec
   remainingTotalQuantity: number
@@ -36,10 +39,11 @@ interface Props {
 
 /**
  * 打印作业明细表工具栏：把所有改变下方明细表形态的操作（同款合并/逐行明细、
- * 快捷按件分批、替换打印品牌）集中在表格正上方，所见即所得、互不冲突。
+ * 勾选启用分批按件打印、替换打印品牌）集中在表格正上方，默认整单简洁展示，按需勾选开启分批。
  */
 export function PrintJobItemsToolbar({
   batchCount,
+  batchSplitEnabled = false,
   batchTotalQuantity,
   brandOverrideEnabled,
   hasPrintedProgress,
@@ -48,6 +52,7 @@ export function PrintJobItemsToolbar({
   onChangeMergeEquivalentItems,
   onFillRemainingBatch,
   onResetBatchProgress,
+  onToggleBatchSplit,
   onToggleBrandOverride,
   options,
   remainingTotalQuantity,
@@ -73,18 +78,19 @@ export function PrintJobItemsToolbar({
     [t],
   )
 
-  const statusText = options.split
-    ? t('modules.print.batchSelectionSummary', {
-        selected: selectedCount,
-        total: totalCount,
-        quantity: batchTotalQuantity,
-      })
-    : options.itemSelection
-      ? t('modules.print.selectedItemsOfTotal', {
+  const statusText =
+    options.split && batchSplitEnabled
+      ? t('modules.print.batchSelectionSummary', {
           selected: selectedCount,
           total: totalCount,
+          quantity: batchTotalQuantity,
         })
-      : t('modules.print.totalItemsCount', { count: totalCount })
+      : options.itemSelection
+        ? t('modules.print.selectedItemsOfTotal', {
+            selected: selectedCount,
+            total: totalCount,
+          })
+        : t('modules.print.totalItemsCount', { count: totalCount })
 
   const handleApplyCap = () => {
     const cap =
@@ -142,7 +148,7 @@ export function PrintJobItemsToolbar({
         <Typography.Text type="secondary" className="tabular-nums">
           {statusText}
         </Typography.Text>
-        {options.split && hasPrintedProgress ? (
+        {options.split && batchSplitEnabled && hasPrintedProgress ? (
           <Space size="small" wrap>
             <Tag
               className="m-0 tabular-nums"
@@ -184,6 +190,14 @@ export function PrintJobItemsToolbar({
           />
         ) : null}
         {options.split ? (
+          <Checkbox
+            checked={batchSplitEnabled}
+            onChange={() => onToggleBatchSplit?.()}
+          >
+            {t('modules.print.enableBatchSplit')}
+          </Checkbox>
+        ) : null}
+        {options.split && batchSplitEnabled ? (
           <Popover
             content={quickSplitContent}
             destroyOnHidden
