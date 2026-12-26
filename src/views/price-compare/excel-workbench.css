@@ -1,0 +1,303 @@
+/*
+ * 类 Excel 高频工作台共享设计层（仅限「报单比价」与「供应商价格表」使用）。
+ *
+ * 职责边界：
+ * - 统一两张高频电子表格的网格细线、表头/角标/行头表面、选区与聚焦蓝框、行高/留白节奏、
+ *   等宽数字（tabular-nums）、不可用斜纹占位与克制语义决策色；
+ * - 浅色 / 深色主题完整对齐，所有字号与行高随 --app-font-size 等比缩放（零写死 px 字号）；
+ * - 周边工具栏、下拉、弹窗、浮层、页签交由原生 AntD v6 令牌体系渲染，不在此重复造轮子。
+ */
+
+:is(
+  .excel-sheet-page,
+  .excel-sheet-card,
+  .excel-sheet-grid,
+  .price-compare-page,
+  .price-compare-sheet-shell,
+  .supplier-price-page,
+  .supplier-price-board
+) {
+  /* 网格与表面令牌（浅色） */
+  --sheet-grid: #e3e7ee;
+  --sheet-grid-strong: #d3d9e3;
+  --sheet-header-bg: #f8fafc;
+  --sheet-corner-bg: #f4f7fb;
+  --sheet-spec-bg: #fbfcfe;
+  --sheet-row-hover: #f1f5fb;
+  --sheet-head-text: #2b3444;
+  --sheet-head-muted: #6b7482;
+  --sheet-spec-text: #3c4553;
+
+  /* 选区与聚焦环 */
+  --sheet-selection-ring: var(--ant-color-primary, #0958d9);
+  --sheet-selection-bg: #e8f2ff;
+  --sheet-selection-border: #7cb0ff;
+
+  /* 不可用品类/定尺斜纹占位 */
+  --sheet-na-bg-a: #fbfcfe;
+  --sheet-na-bg-b: #f3f6fa;
+  --sheet-na-text: #cbd3df;
+
+  /* 克制语义决策色（仅用于关键业务决策点：最优差价 / 已开完 / 异常价 / 缺货 / 编辑反馈） */
+  --sheet-best-bg: var(--ant-color-primary-bg, #e6f4ff);
+  --sheet-best-text: var(--theme-primary-text, #0958d9);
+  --sheet-opened-full-bg: #f4fbf5;
+  --sheet-opened-full-hover: #eaf7ec;
+  --sheet-outlier-bg: var(--color-warning-bg, #fffbe6);
+  --sheet-oos-bg: #f8f1f3;
+  --sheet-oos-text: #8c6d73;
+  --sheet-oos-badge-bg: var(--color-danger-bg, #fff1f0);
+  --sheet-oos-badge-border: var(--color-danger-border, #ffccc7);
+  --sheet-oos-badge-text: var(--status-tag-red-text, #b32430);
+  --sheet-above-peer-dot: #94a3b8;
+  --sheet-saved-flash: #ecfdf3;
+  --sheet-error-flash: #fff1f0;
+  --sheet-dirty: var(--color-warning, #faad14);
+  --sheet-saved: var(--color-success, #52c41a);
+  --sheet-error: var(--color-danger, #ff4d4f);
+
+  /* 电子表格卡片阴影 */
+  --sheet-card-shadow:
+    0 1px 2px rgb(16 24 40 / 4%), 0 4px 14px rgb(16 24 40 / 5%);
+
+  /* 行高与单元格留白：严格随个人设置 --app-font-size 缩放（14px 下行高 28px） */
+  --sheet-em: var(--app-font-size, 14px);
+  --sheet-row-height: calc(var(--sheet-em) * 2);
+  --sheet-cell-pad-block: calc(var(--sheet-em) * 0.1);
+  --sheet-cell-pad-inline: calc(var(--sheet-em) * 0.3);
+}
+
+[data-theme="dark"]
+  :is(
+    .excel-sheet-page,
+    .excel-sheet-card,
+    .excel-sheet-grid,
+    .price-compare-page,
+    .price-compare-sheet-shell,
+    .supplier-price-page,
+    .supplier-price-board
+  ) {
+  --sheet-grid: #30363d;
+  --sheet-grid-strong: #424a54;
+  --sheet-header-bg: #1d222b;
+  --sheet-corner-bg: #181c24;
+  --sheet-spec-bg: #1a1f28;
+  --sheet-row-hover: #242b36;
+  --sheet-head-text: rgb(255 255 255 / 88%);
+  --sheet-head-muted: rgb(255 255 255 / 62%);
+  --sheet-spec-text: rgb(255 255 255 / 85%);
+  --sheet-selection-ring: var(--focus-ring-color, #58a6ff);
+  --sheet-selection-bg: rgb(31 111 235 / 22%);
+  --sheet-selection-border: #3c89e8;
+  --sheet-na-bg-a: #1a1e26;
+  --sheet-na-bg-b: #222731;
+  --sheet-na-text: rgb(255 255 255 / 28%);
+  --sheet-opened-full-bg: #142218;
+  --sheet-opened-full-hover: #192d1f;
+  --sheet-outlier-bg: rgb(250 173 20 / 16%);
+  --sheet-oos-bg: rgb(255 77 79 / 12%);
+  --sheet-oos-text: rgb(255 255 255 / 55%);
+  --sheet-oos-badge-bg: rgb(255 77 79 / 22%);
+  --sheet-oos-badge-border: rgb(255 120 117 / 45%);
+  --sheet-oos-badge-text: #ff7875;
+  --sheet-above-peer-dot: rgb(148 163 184 / 70%);
+  --sheet-saved-flash: rgb(82 196 26 / 20%);
+  --sheet-error-flash: rgb(255 77 79 / 20%);
+  --sheet-card-shadow: 0 1px 2px rgb(0 0 0 / 28%), 0 4px 14px rgb(0 0 0 / 32%);
+}
+
+/* 工作台页内统一留白：顶 12px / 左右 16px / 底 24px */
+.excel-sheet-page {
+  padding: var(--space-sm, 12px) var(--space-md, 16px) var(--space-lg, 24px);
+}
+
+/* 电子表格独立圆角白卡：紧贴列宽（fit-content），去掉内部 Table 外框避免双线 */
+.excel-sheet-card {
+  display: inline-flex;
+  flex-direction: column;
+  width: fit-content;
+  max-width: 100%;
+  background: var(--ant-color-bg-container, #fff);
+  border: 1px solid var(--sheet-grid);
+  border-radius: var(--ant-border-radius-lg, 8px);
+  box-shadow: var(--sheet-card-shadow);
+}
+
+.excel-sheet-card
+  .ant-table-wrapper
+  .ant-table.ant-table-bordered
+  > .ant-table-container {
+  border: 0;
+  border-radius: 0;
+}
+
+/* 卡片右缘已有 1px 外框：末列去掉右边框，避免双线 */
+.excel-sheet-card
+  .ant-table-wrapper
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > :is(.ant-table-content, .ant-table-header, .ant-table-body)
+  > table
+  > :is(thead, tbody, tfoot)
+  > tr
+  > :is(th, td):last-child {
+  border-inline-end: 0;
+}
+
+/* 通过 AntD v6 原生 Table CSS 变量接管网格线、表头底色、悬停色与紧凑留白 */
+.excel-sheet-grid .ant-table-css-var {
+  --ant-table-border-color: var(--sheet-grid);
+  --ant-table-header-bg: var(--sheet-header-bg);
+  --ant-table-header-color: var(--sheet-head-text);
+  --ant-table-row-hover-bg: var(--sheet-row-hover);
+  --ant-table-cell-padding-block-sm: var(--sheet-cell-pad-block);
+  --ant-table-cell-padding-inline-sm: var(--sheet-cell-pad-inline);
+  --ant-table-header-border-radius: 0;
+}
+
+/* 取消 rc-table 内联 style="min-width: 100%"，让表宽严格等于列宽之和（窄屏横向滚动、宽屏自然收束） */
+.excel-sheet-grid table {
+  min-width: 0 !important;
+}
+
+/* 统一单元格紧凑节奏与等宽数字 */
+.excel-sheet-grid
+  .ant-table-wrapper
+  .ant-table.ant-table-small
+  :is(
+    .ant-table-thead > tr > th,
+    .ant-table-tbody > tr:not(.ant-table-measure-row) > td,
+    .ant-table-summary > tr > td
+  ) {
+  padding: var(--sheet-cell-pad-block) var(--sheet-cell-pad-inline);
+  vertical-align: middle;
+  line-height: 1.45;
+}
+
+.excel-sheet-grid
+  .ant-table-wrapper
+  .ant-table-tbody
+  > tr:not(.ant-table-measure-row)
+  > td {
+  height: var(--sheet-row-height);
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+
+/* AntD sticky 表头会在 tbody 首行注入测宽行，清零高度/内边距/边框避免表头下方出现幽灵细缝 */
+.excel-sheet-grid
+  .ant-table-wrapper
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > :is(.ant-table-content, .ant-table-body)
+  > table
+  > tbody
+  > tr.ant-table-measure-row
+  > td {
+  height: 0;
+  padding: 0;
+  border: 0;
+  line-height: 0;
+}
+
+/* 两级表头：首行分组名深色加粗，次行子列名中性灰弱化一级 */
+.excel-sheet-grid .ant-table-wrapper .ant-table-thead > tr > th {
+  font-size: var(--app-font-size-xs);
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.excel-sheet-grid
+  .ant-table-wrapper
+  .ant-table-thead
+  > tr
+  > th[scope="colgroup"] {
+  font-weight: 650;
+}
+
+.excel-sheet-grid .ant-table-wrapper .ant-table-thead > tr:nth-child(2) > th {
+  color: var(--sheet-head-muted);
+  font-size: var(--app-font-size-2xs);
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+/* 不可填/不可经营单元格统一斜纹占位（配 title / aria-label，WCAG 1.4.1） */
+.excel-sheet-cell-na,
+.price-compare-cell-na,
+.supplier-price-cell-na {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--sheet-row-height);
+  color: var(--sheet-na-text);
+  font-size: var(--app-font-size-2xs);
+  text-align: center;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--sheet-na-bg-a),
+    var(--sheet-na-bg-a) 5px,
+    var(--sheet-na-bg-b) 5px,
+    var(--sheet-na-bg-b) 10px
+  );
+  cursor: not-allowed;
+}
+
+/* 工作台分区标题（品类标题 / 独立态项目名） */
+.price-compare-sheet-title,
+.supplier-price-sheet-category-name {
+  font-size: var(--app-font-size);
+  font-weight: 650;
+  letter-spacing: 0.3px;
+  color: var(--ant-color-text);
+}
+
+/* 两张工作台共用的保存状态指示灯（PriceCompareSaveStatus） */
+.price-compare-save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--app-font-size-xs);
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.price-compare-save-status-row {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 20px;
+  margin-top: var(--space-sm);
+}
+
+.price-compare-save-status-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.price-compare-save-status-dirty .price-compare-save-status-icon,
+.price-compare-save-status-conflict .price-compare-save-status-icon {
+  color: var(--color-warning-active);
+}
+
+.price-compare-save-status-saving .price-compare-save-status-icon {
+  color: var(--color-info-active);
+}
+
+.price-compare-save-status-saved .price-compare-save-status-icon {
+  color: var(--color-success-active);
+}
+
+.price-compare-save-status-error,
+.price-compare-save-status-error .price-compare-save-status-icon {
+  color: var(--color-danger-active);
+}
+
+.price-compare-save-status .ant-btn {
+  padding-inline: 0;
+  font-size: var(--app-font-size-xs);
+  height: calc(var(--app-font-size) + 6px);
+}

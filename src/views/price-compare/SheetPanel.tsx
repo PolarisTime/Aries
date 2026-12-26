@@ -93,6 +93,7 @@ import type {
 import { useSheetColumnWidths } from './use-sheet-column-widths'
 import { useSheetPanelInputActions } from './use-sheet-panel-inputs'
 import { useSheetRowOperations } from './use-sheet-row-operations'
+import './excel-workbench.css'
 import './price-compare.css'
 
 const { Text } = Typography
@@ -466,7 +467,7 @@ function SheetTable(props: SheetTableProps) {
   )
 
   return (
-    <section className="price-compare-sheet-card">
+    <section className="price-compare-sheet-card excel-sheet-card excel-sheet-grid">
       {selectionBarSlot}
       <Table<GridRow>
         className="price-compare-table"
@@ -1211,67 +1212,69 @@ function SheetDateFields({
               </Text>
             </Tooltip>
           </label>
-          <DatePicker
-            id={refDateId}
-            size="small"
-            style={{ width: 156 }}
-            className={
-              sheet.locked && !readOnly
-                ? 'price-compare-locked-field'
-                : undefined
-            }
-            value={refDate ? dayjs(refDate) : null}
-            format={dateFormat}
-            allowClear={false}
-            disabled={readOnly || Boolean(sheet.locked)}
-            cellRender={(current, info) => {
-              if (info.type !== 'date') return info.originNode
-              const key = (current as dayjs.Dayjs).format('YYYY-MM-DD')
-              const periods = availability[key] ?? []
-              return (
-                <div className="price-compare-cal-cell">
-                  {info.originNode}
-                  <div className="price-compare-cal-dots">
-                    {['上午', '中午', '下午'].map((period) => (
-                      <i
-                        key={period}
-                        className={periods.includes(period) ? 'is-on' : ''}
-                      />
-                    ))}
+          <Space.Compact size="small">
+            <DatePicker
+              id={refDateId}
+              size="small"
+              style={{ width: 156 }}
+              className={
+                sheet.locked && !readOnly
+                  ? 'price-compare-locked-field'
+                  : undefined
+              }
+              value={refDate ? dayjs(refDate) : null}
+              format={dateFormat}
+              allowClear={false}
+              disabled={readOnly || Boolean(sheet.locked)}
+              cellRender={(current, info) => {
+                if (info.type !== 'date') return info.originNode
+                const key = (current as dayjs.Dayjs).format('YYYY-MM-DD')
+                const periods = availability[key] ?? []
+                return (
+                  <div className="price-compare-cal-cell">
+                    {info.originNode}
+                    <div className="price-compare-cal-dots">
+                      {['上午', '中午', '下午'].map((period) => (
+                        <i
+                          key={period}
+                          className={periods.includes(period) ? 'is-on' : ''}
+                        />
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )
-            }}
-            onChange={(value) => {
-              if (!value) return
-              const nextDate = value.format('YYYY-MM-DD')
-              const nextPeriods = availability[nextDate]
-              const periodPatch =
-                nextPeriods?.length && !nextPeriods.includes(refPeriod)
-                  ? { refPeriod: nextPeriods[0] }
-                  : {}
-              patchSheet(sheet.id, { refDate: nextDate, ...periodPatch })
-            }}
-          />
-          <Select
-            size="small"
-            style={{ width: 110 }}
-            aria-label={t('priceCompare.sheet.a11y.refPeriod')}
-            className={
-              sheet.locked && !readOnly
-                ? 'price-compare-locked-field'
-                : undefined
-            }
-            value={refPeriod || undefined}
-            disabled={readOnly || Boolean(sheet.locked)}
-            /* 同一契约: 固定窄宽选择器不限制下拉宽度(时段名将来变长也不会被截断)。 */
-            popupMatchSelectWidth={false}
-            onChange={(value) => patchSheet(sheet.id, { refPeriod: value })}
-            options={periods.map((period) => ({
-              value: period,
-              label: period,
-            }))}
-          />
+                )
+              }}
+              onChange={(value) => {
+                if (!value) return
+                const nextDate = value.format('YYYY-MM-DD')
+                const nextPeriods = availability[nextDate]
+                const periodPatch =
+                  nextPeriods?.length && !nextPeriods.includes(refPeriod)
+                    ? { refPeriod: nextPeriods[0] }
+                    : {}
+                patchSheet(sheet.id, { refDate: nextDate, ...periodPatch })
+              }}
+            />
+            <Select
+              size="small"
+              style={{ width: 110 }}
+              aria-label={t('priceCompare.sheet.a11y.refPeriod')}
+              className={
+                sheet.locked && !readOnly
+                  ? 'price-compare-locked-field'
+                  : undefined
+              }
+              value={refPeriod || undefined}
+              disabled={readOnly || Boolean(sheet.locked)}
+              /* 同一契约: 固定窄宽选择器不限制下拉宽度(时段名将来变长也不会被截断)。 */
+              popupMatchSelectWidth={false}
+              onChange={(value) => patchSheet(sheet.id, { refPeriod: value })}
+              options={periods.map((period) => ({
+                value: period,
+                label: period,
+              }))}
+            />
+          </Space.Compact>
         </Space>
         {allowHrb400eFallback ? (
           <Tooltip title={t('priceCompare.sheet.fallbackTooltip')}>
@@ -1426,31 +1429,33 @@ function SheetActionRow({
       wrap="wrap"
       className="price-compare-action-row"
     >
-      <Flex align="center" gap={4} wrap="wrap">
+      <Flex align="center" gap={6} wrap="wrap">
         {onUndo || onRedo ? (
           <>
-            {onUndo ? (
-              <Tooltip title={t('priceCompare.sheet.undoTooltip')}>
-                <Button
-                  size="small"
-                  icon={<UndoOutlined />}
-                  aria-label={t('priceCompare.sheet.undoTooltip')}
-                  disabled={!canUndo}
-                  onClick={onUndo}
-                />
-              </Tooltip>
-            ) : null}
-            {onRedo ? (
-              <Tooltip title={t('priceCompare.sheet.redoTooltip')}>
-                <Button
-                  size="small"
-                  icon={<RedoOutlined />}
-                  aria-label={t('priceCompare.sheet.redoTooltip')}
-                  disabled={!canRedo}
-                  onClick={onRedo}
-                />
-              </Tooltip>
-            ) : null}
+            <Space.Compact size="small">
+              {onUndo ? (
+                <Tooltip title={t('priceCompare.sheet.undoTooltip')}>
+                  <Button
+                    size="small"
+                    icon={<UndoOutlined />}
+                    aria-label={t('priceCompare.sheet.undoTooltip')}
+                    disabled={!canUndo}
+                    onClick={onUndo}
+                  />
+                </Tooltip>
+              ) : null}
+              {onRedo ? (
+                <Tooltip title={t('priceCompare.sheet.redoTooltip')}>
+                  <Button
+                    size="small"
+                    icon={<RedoOutlined />}
+                    aria-label={t('priceCompare.sheet.redoTooltip')}
+                    disabled={!canRedo}
+                    onClick={onRedo}
+                  />
+                </Tooltip>
+              ) : null}
+            </Space.Compact>
             <Divider
               className="price-compare-toolbar-divider"
               orientation="vertical"
@@ -1497,7 +1502,7 @@ function SheetActionRow({
         </Tooltip>
       </Flex>
 
-      <Flex align="center" gap={4} wrap="wrap">
+      <Flex align="center" gap={6} wrap="wrap">
         <Button
           size="small"
           icon={<ReloadOutlined />}

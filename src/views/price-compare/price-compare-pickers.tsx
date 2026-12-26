@@ -23,6 +23,7 @@ import { ProjectConfigModal } from './ProjectConfigModal'
 import { resolveProjectSelection } from './price-compare-support'
 import { PriceCompareTour } from './price-compare-tour'
 import type { Brand, PriceData, PriceSheet, ProjectOption } from './types'
+import './excel-workbench.css'
 import './price-compare-context-bar.css'
 
 type ProjectGroup = {

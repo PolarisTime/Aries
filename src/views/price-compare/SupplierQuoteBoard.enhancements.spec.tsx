@@ -506,7 +506,7 @@ describe('SupplierQuoteBoard 批1与批3增强能力', () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
     })
     const saveBtn = Array.from(
-      document.body.querySelectorAll('.workspace-overlay-footer button'),
+      document.body.querySelectorAll('.ant-modal-footer button'),
     ).find((btn) =>
       btn.textContent?.includes(
         i18n.t('priceCompare.supplierPrice.basePriceRuleSave'),

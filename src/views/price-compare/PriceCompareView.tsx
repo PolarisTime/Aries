@@ -32,6 +32,7 @@ import {
 } from './usePriceCompareData'
 import { usePriceComparePricing } from './usePriceComparePricing'
 import { useSheetsStore } from './useSheetsStore'
+import './excel-workbench.css'
 import './price-compare.css'
 
 /** 报单比价页: 顶部胶囊(项目/批次) + 单据表格。 */
@@ -319,14 +320,17 @@ export function PriceCompareView() {
 
   if (loading) {
     return (
-      <div className="price-compare-page">
+      <div className="price-compare-page excel-sheet-page">
         <Skeleton active />
       </div>
     )
   }
 
   return (
-    <div id="price-compare-root" className="price-compare-page">
+    <div
+      id="price-compare-root"
+      className="price-compare-page excel-sheet-page"
+    >
       {/* 顶部面包屑已呈现页面标题，此处仅保留无障碍 h1 并把落库元信息并入项目上下文行，释放顶部垂直空间。 */}
       <h1 className="aries-sr-only">{t('priceCompare.view.title')}</h1>
 
@@ -526,11 +530,7 @@ function PriceCompareSheetArea({
         })
       : noBatchLabel
     return (
-      <Flex
-        justify="center"
-        className="price-compare-empty-state"
-        style={{ padding: 40 }}
-      >
+      <Flex justify="center" className="price-compare-empty-state">
         <Empty description={emptyDescription}>
           {emptyProject ? (
             <Button

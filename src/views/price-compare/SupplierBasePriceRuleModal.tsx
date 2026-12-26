@@ -6,6 +6,7 @@ import {
   Flex,
   Input,
   InputNumber,
+  Modal,
   Popconfirm,
   Radio,
   Segmented,
@@ -29,7 +30,6 @@ import {
 import { normalizeSupplierPriceLength } from '@/api/market/supplier-price-lists'
 import type { EntityId } from '@/types/entity-id'
 import { message, modal } from '@/utils/antd-app'
-import { WorkspaceOverlay } from '@/views/modules/components/WorkspaceOverlay'
 import {
   matchesBaseRuleRef,
   ruleKeyOfRef,
@@ -175,21 +175,27 @@ export function SupplierBasePriceRuleModal({
   }
 
   return (
-    <WorkspaceOverlay
-      className="workspace-overlay-panel--form-dialog"
-      onClose={onClose}
+    <Modal
+      centered
+      destroyOnHidden
+      footer={null}
+      mask={{ blur: true }}
+      onCancel={onClose}
       open={open}
       title={title}
       width={760}
+      styles={{ body: { paddingTop: 12 } }}
     >
       {rulesQuery.isError ? (
         <Typography.Text type="danger">
           {t('priceCompare.supplierPrice.rulesLoadFailed')}
         </Typography.Text>
       ) : (
-        <Spin />
+        <Flex justify="center" style={{ padding: '32px 0' }}>
+          <Spin />
+        </Flex>
       )}
-    </WorkspaceOverlay>
+    </Modal>
   )
 }
 
@@ -549,8 +555,9 @@ function RuleEditorOverlay({
     (initialRules.base === null && initialRules.items.length === 0)
 
   return (
-    <WorkspaceOverlay
-      className="workspace-overlay-panel--form-dialog"
+    <Modal
+      centered
+      destroyOnHidden
       footer={
         <RuleEditorFooter
           clearDisabled={clearDisabled}
@@ -565,12 +572,14 @@ function RuleEditorOverlay({
           onSave={() => saveMutation.mutate('save')}
         />
       }
-      onClose={handleRequestClose}
+      mask={{ blur: true }}
+      onCancel={handleRequestClose}
       open={open}
       title={title}
       width={760}
+      styles={{ body: { paddingTop: 8 } }}
     >
-      <Flex vertical gap={8}>
+      <Flex vertical gap={12}>
         <Typography.Text type="secondary">
           {t('priceCompare.supplierPrice.basePriceRuleHint')}
         </Typography.Text>
@@ -584,9 +593,13 @@ function RuleEditorOverlay({
           />
         ) : null}
         {editorRows.length === 0 ? (
-          <Empty description={t('priceCompare.supplierPrice.empty')} />
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={t('priceCompare.supplierPrice.empty')}
+          />
         ) : (
           <Table<EditorRow>
+            bordered
             columns={columns}
             dataSource={filteredRows}
             pagination={false}
@@ -596,6 +609,6 @@ function RuleEditorOverlay({
           />
         )}
       </Flex>
-    </WorkspaceOverlay>
+    </Modal>
   )
 }

@@ -1,4 +1,4 @@
-import { Button, Flex, InputNumber, Modal, Typography } from 'antd'
+import { Button, Empty, Flex, InputNumber, Modal, Typography } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTabOpen } from '@/layouts/tabs/use-tab-open'
@@ -88,10 +88,12 @@ export function ProjectConfigModal({ open, config, onClose, onSave }: Props) {
 
   return (
     <Modal
+      centered
       title={t('priceCompare.config.title')}
       open={open}
       width={560}
       destroyOnHidden
+      mask={{ blur: true }}
       okText={t('common.save')}
       cancelText={t('common.cancel')}
       onOk={() => {
@@ -103,25 +105,37 @@ export function ProjectConfigModal({ open, config, onClose, onSave }: Props) {
         body: {
           maxHeight: '64vh',
           overflowY: 'auto',
+          paddingTop: 8,
           paddingRight: 'var(--space-xs)',
         },
       }}
     >
-      <Flex gap={8} vertical>
-        <Text type="secondary">{t('priceCompare.config.freightOnlyHint')}</Text>
-        {/* 只有数字没有计量口径时，用户不知道「30」是运费、加价还是别的什么 */}
-        <Text type="secondary">{t('priceCompare.config.freightIntro')}</Text>
-        <Button
-          className="price-compare-config-goto-project"
-          size="small"
-          type="link"
-          onClick={handleGotoProject}
-        >
-          {t('priceCompare.config.gotoProject')}
-        </Button>
+      <Flex gap={12} vertical>
+        <Flex gap={4} vertical>
+          <Text type="secondary">
+            {t('priceCompare.config.freightOnlyHint')}
+          </Text>
+          {/* 只有数字没有计量口径时，用户不知道「30」是运费、加价还是别的什么 */}
+          <Flex align="center" justify="space-between" gap={8} wrap="wrap">
+            <Text type="secondary">
+              {t('priceCompare.config.freightIntro')}
+            </Text>
+            <Button
+              className="price-compare-config-goto-project"
+              size="small"
+              type="link"
+              onClick={handleGotoProject}
+            >
+              {t('priceCompare.config.gotoProject')}
+            </Button>
+          </Flex>
+        </Flex>
 
         {draft.brands.length === 0 ? (
-          <Text type="secondary">{t('priceCompare.config.noBrands')}</Text>
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={t('priceCompare.config.noBrands')}
+          />
         ) : (
           <div className="pc-freight-table">
             {/* 列头：品牌 / 运费(元/吨)。没有它，输入框里的 30.00 看不出是什么口径 */}

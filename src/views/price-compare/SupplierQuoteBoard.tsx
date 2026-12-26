@@ -16,6 +16,7 @@ import {
   Popover,
   Select,
   Skeleton,
+  Space,
   Switch,
   Table,
   Tabs,
@@ -191,6 +192,7 @@ import {
   writeOnlyQuotedPref,
   writeSupplierTabs,
 } from './supplier-quote-view-prefs'
+import './excel-workbench.css'
 import './supplier-price.css'
 
 /** 一列的保存状态：安静地告诉用户「存了没」，不需要点保存按钮。 */
@@ -4625,7 +4627,10 @@ export function SupplierQuoteBoard() {
         items={selectionMenuItems}
         onClick={handleSelectionMenuClick}
       >
-        <section className="supplier-price-sheet-material" key={sheet.material}>
+        <section
+          className="supplier-price-sheet-material excel-sheet-card"
+          key={sheet.material}
+        >
           <Table<SpecRow>
             bordered
             columns={sheetColumns}
@@ -4860,7 +4865,7 @@ export function SupplierQuoteBoard() {
                 {groupIndex === 0 ? (
                   <>
                     {canEdit ? (
-                      <>
+                      <Space.Compact size="small">
                         <Tooltip
                           title={t('priceCompare.supplierPrice.undoTooltip')}
                         >
@@ -4887,7 +4892,7 @@ export function SupplierQuoteBoard() {
                             onClick={redo}
                           />
                         </Tooltip>
-                      </>
+                      </Space.Compact>
                     ) : null}
                     {canUpdate && brandNames.length === 1 ? (
                       <Button
@@ -5111,6 +5116,7 @@ export function SupplierQuoteBoard() {
     <>
       {/* 切换供应商前的三选一：草稿保存失败或离线协作仍有未同步改价时出现。 */}
       <Modal
+        centered
         cancelText={t('common.cancel')}
         footer={[
           <Button key="cancel" onClick={() => setPendingLeave(null)}>
@@ -5134,6 +5140,7 @@ export function SupplierQuoteBoard() {
             {t('priceCompare.supplierPrice.retry')}
           </Button>,
         ]}
+        mask={{ blur: true }}
         onCancel={() => setPendingLeave(null)}
         open={Boolean(pendingLeave)}
         title={t('priceCompare.supplierPrice.discardTitle')}
@@ -5159,11 +5166,14 @@ export function SupplierQuoteBoard() {
        * 不合法时**不关弹窗**，让用户就地改；调完/没可调的格子才关。
        */}
       <Modal
+        centered
         cancelText={t('common.cancel')}
         destroyOnHidden
+        mask={{ blur: true }}
         okButtonProps={{ disabled: !batchText.trim() }}
         okText={t('priceCompare.supplierPrice.batchAdjust')}
         open={batchOpen}
+        styles={{ body: { paddingTop: 8 } }}
         title={t('priceCompare.supplierPrice.batchAdjustTitle', {
           count: selectionWritableCount,
         })}
@@ -5333,7 +5343,7 @@ export function SupplierQuoteBoard() {
        * 一屏只能看到二十来行，就是「不像 Excel」的直接原因。
        */
       <div
-        className="supplier-price-sheet supplier-price-sheet-shell supplier-price-board"
+        className="supplier-price-sheet supplier-price-sheet-shell supplier-price-board excel-sheet-grid"
         onCopy={handleCopy}
         onKeyDownCapture={handleBoardKeyDown}
         onPaste={handlePaste}
@@ -5453,7 +5463,12 @@ export function SupplierQuoteBoard() {
 
   if (!supplierId) {
     return (
-      <Flex vertical gap={12} className="supplier-price-page" ref={pageRef}>
+      <Flex
+        vertical
+        gap={12}
+        className="supplier-price-page excel-sheet-page"
+        ref={pageRef}
+      >
         {supplierSelector}
         <Typography.Text type="secondary">
           {t('priceCompare.supplierPrice.pickSupplier')}
@@ -5463,7 +5478,12 @@ export function SupplierQuoteBoard() {
   }
 
   return (
-    <Flex vertical gap={12} className="supplier-price-page" ref={pageRef}>
+    <Flex
+      vertical
+      gap={12}
+      className="supplier-price-page excel-sheet-page"
+      ref={pageRef}
+    >
       {supplierSelector}
       {/* 按 supplierId 重挂载报价表主体，确保切换供应商后格内临时编辑态不会跨供应商残留。 */}
       <div className="supplier-price-board-container" key={supplierId}>

@@ -1,23 +1,16 @@
 /*
- * 供应商报价表：Excel 式报价网格。
- *
- * <p>目标是「看起来像表格软件」：行号列、紧凑单元格、数字右对齐且等宽数字（便于按列纵向扫读）。
- * 表格边框由 antd 的 `bordered` 提供，这里只补密度与数字排版。</p>
+ * 供应商价格表专用样式（共享电子表格网格/令牌/保存状态见 excel-workbench.css）。
+ * 周边控件（Select / Switch / Button / Tag / Modal / Popover）交由原生 AntD v6 渲染。
  */
+
 .supplier-price-page {
-  /* 页面本身是纵向 flex：顶部供应商选择器固定，表格区吃掉剩余高度，表体自己滚动，表头固定 */
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  /*
-   * 页内留白：报价表与供应商选择栏不再贴着内容区左边缘。
-   * 左右 16px 与其它业务页一致，顶部 12px 承接面包屑，底部 24px 给最后一行留呼吸。
-   */
-  padding: var(--space-sm, 12px) var(--space-md, 16px) var(--space-lg, 24px);
 }
 
-/* 顶部供应商单选下拉栏：左放「供应商 + 单选 Select」，右侧按需跟随协作状态。 */
+/* 顶部供应商切换栏与只看已报开关 */
 .supplier-price-supplier-bar {
   flex: 0 0 auto;
   min-width: 0;
@@ -30,7 +23,7 @@
 
 .supplier-price-supplier-label {
   flex: 0 0 auto;
-  color: var(--ant-color-text-secondary, rgb(0 0 0 / 65%));
+  color: var(--text-secondary);
   font-size: var(--app-font-size);
   line-height: 1.4;
   white-space: nowrap;
@@ -61,7 +54,19 @@
   font-size: var(--app-font-size-xs);
 }
 
-/* 主体容器：承接页面剩余高度并向下传给报价表外壳，让表体在容器内滚动。 */
+.supplier-price-only-quoted-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6, 6px);
+  color: var(--text-secondary);
+  font-size: var(--app-font-size-xs);
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* 报价表主体与品类平铺材质布局 */
 .supplier-price-board-container {
   display: flex;
   flex: 1 1 auto;
@@ -71,10 +76,6 @@
   min-height: 0;
 }
 
-/*
- * 报价表撑满内容区：外壳占满剩余高度，**表体在容器内滚动**（每个品类一张表，
- * 不能再给单张表定高 —— 那样第二张表会直接看不见）。
- */
 .supplier-price-page .supplier-price-sheet-shell {
   display: flex;
   flex: 1 1 auto;
@@ -90,327 +91,31 @@
   overflow: auto;
 }
 
-.supplier-price-sheet-category + .supplier-price-sheet-category {
-  margin-top: var(--space-md, 16px);
-}
-
-/*
- * 行高与内边距都由 `--app-font-size`（个人设置里的字号）换算 —— **跟随字号自动调整**。
- *
- * 之前写死 `height: 30px` + antd 默认 `padding: 8px`，一行 49px，一屏放不下几行；
- * 而写死 px 还有个隐患：字号调大后单元格还是那么高，数字会被挤（或反过来留一片空白）。
- * 现在行高 = 字号 × 2（14px 字号约 28px，整行约 30px），字号调到 20px 时整行自动变 40px。
- *
- * 内边距必须带 `!important`：antd 6 的表格内边距是 css-in-js 注入的，与本节选择器同特异性时
- * 它后注入会赢（实测 padding 一直是 8px，旧规则从未生效）。这里只覆盖 padding，不用它改颜色字体。
- */
-.supplier-price-sheet {
-  --supplier-price-em: var(--app-font-size, 14px);
-  --supplier-price-row-height: calc(var(--supplier-price-em) * 2);
-  --supplier-price-cell-pad-block: calc(var(--supplier-price-em) * 0.1);
-  --supplier-price-cell-pad-inline: calc(var(--supplier-price-em) * 0.3);
-}
-
-.supplier-price-sheet .ant-table-wrapper .ant-table-thead > tr > th,
-.supplier-price-sheet .ant-table-wrapper .ant-table-tbody > tr > td {
-  padding: var(--supplier-price-cell-pad-block)
-    var(--supplier-price-cell-pad-inline) !important;
-  /* 垂直居中：价格输入框与「类别 / 材质」合并格在同一水平线上 */
-  vertical-align: middle;
-  line-height: 1.45;
-}
-
-/*
- * 框线统一为报价表设计稿的浅灰（#e3e7ee，见 `.supplier-price-board` 里的局部变量）。
- *
- * antd 6 的表格边框读的是组件级 CSS 变量 `--ant-table-border-color`（默认取
- * `colorBorderSecondary` = #f0f0f0），几乎看不见行列分界；直接在单元格上写 `border-color`
- * 又抢不过 antd 的规则，所以把**变量本身**在这个表格实例上改写。
- * 变量声明在 `.ant-table-css-var` 上（antd 就是在这里注入 token 的），因此需要同元素选择器。
- */
-.supplier-price-sheet .ant-table-css-var {
-  --ant-table-border-color: var(
-    --supplier-price-grid,
-    var(--ant-color-border, #d9d9d9)
-  );
-}
-
-.supplier-price-sheet .ant-input-number {
-  width: 100%;
-}
-
-/* 输入框高度跟行高同一个变量：字号变大时两者一起长，不会出现"行变高、框没变" */
-.supplier-price-sheet .ant-input-number,
-.supplier-price-sheet .ant-input-number-input {
-  height: var(--supplier-price-row-height, 25px);
-  line-height: var(--supplier-price-row-height, 25px);
-  font-size: inherit;
-}
-
-.supplier-price-sheet .ant-input-number-input {
-  padding-block: 0;
-  /* 输入框内边距压到 0.25em：5 位数在 76px 列宽里不裁字 */
-  padding-inline: 0.25em;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-/*
- * rc-table 给滚动表格强制 `min-width: 100%`，即使传了固定 scroll.x 也会把列按容器拉伸
- * （实测 4 列被拉到满屏）。这里取消这个下限，让表宽 = 列宽之和：窄屏横向滚动、宽屏右侧留白，
- * 这才是表格软件的观感。
- */
-.supplier-price-sheet table {
-  min-width: 0 !important;
-}
-
-/*
- * 不可填格子：商品资料里没有这个「品牌 + 材质 + 定尺 + 规格」组合。
- *
- * <p>必须**看得见**而不是留白：留白会让人以为数据没加载；斜纹 + 「—」明确表达
- * "这一格不能报价"。原因写在 `title` / `aria-label` 里（无此定尺 / 无此规格），
- * 不靠颜色单独承载语义（WCAG 1.4.1）。同一套口径也用于「该规格没有这个定尺」
- * （例如盘螺没有 9米/12米），避免出现可编辑的空框。</p>
- */
-.supplier-price-cell-na {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: var(--supplier-price-row-height, 25px);
-  color: var(--supplier-price-na-text, #cbd3df);
-  font-size: var(--app-font-size-2xs);
-  text-align: center;
-  background: repeating-linear-gradient(
-    135deg,
-    var(--supplier-price-na-bg-a, #fbfcfe),
-    var(--supplier-price-na-bg-a, #fbfcfe) 5px,
-    var(--supplier-price-na-bg-b, #f3f6fa) 5px,
-    var(--supplier-price-na-bg-b, #f3f6fa) 10px
-  );
-  cursor: not-allowed;
-}
-
-/* 整列不可填（该品牌没有这个定尺）：表头划线，和格子斜纹一起表达同一件事 */
-.supplier-price-col-head-na {
-  color: var(--ant-color-text-quaternary);
-  text-decoration: line-through;
-}
-
-/* 基价规格：用左色条标出「这格是基价」，不再在窄列里塞 Tag 挤占输入宽度 */
-.supplier-price-sheet .ant-input-number.supplier-price-base-cell {
-  border-inline-start: 3px solid var(--theme-primary);
-}
-
-/*
- * 品类名与最后编辑并进材质 tab 栏的两侧（antd `tabBarExtraContent`）。
- *
- * <p>原来品类名独占一行（还带「N 个材质 · x/y 格已填」计数），最后一个编辑时间再占
- * 一条常驻工具栏 —— 一屏因此少看两三行报价。现在：品类名在 tab 栏左侧、最后编辑在右侧，
- * 三项同处一行，计数降级为品类名的 `title`（悬停可见），信息不丢但不占版面。</p>
- *
- * <p>交接给 antd 而不是自己拼 flex：tab 栏本身就是「一行 + 下划线」，extra content 与
- * tab 文字天然同基线；自己拼一行会把 tab 内容区的表格也卷进那一行。</p>
- */
-.supplier-price-material-tabs .supplier-price-sheet-category-name {
-  /* 与 tab 文字之间留一点距离，避免和第一个 tab 贴在一起 */
-  margin-inline-end: var(--space-sm, 12px);
-}
-
-.supplier-price-tabs-extras {
-  /* 与最后一个 tab 之间的距离 */
-  margin-inline-start: var(--space-sm, 12px);
-}
-
-/*
- * tab 栏右侧内容（已选 N 格 / 批量调价 / 最后编辑）改为**紧跟 tab 之后左对齐**。
- *
- * <p>antd 默认让 `.ant-tabs-nav-wrap` 撑满剩余宽度，右侧 extra content 就被顶到页面最右端 ——
- * 表格只有 570px 宽时，这些状态离表格一千多像素，读起来像另一块区域的东西。
- * 把 wrap 收回成「按需宽度」后，extra content 紧贴最后一个 tab，整行从左侧排起。</p>
- */
-.supplier-price-page .supplier-price-material-tabs .ant-tabs-nav-wrap {
-  /* 三个类压过 antd 自己的 `.ant-tabs-top > .ant-tabs-nav .ant-tabs-nav-wrap` */
-  flex: 0 1 auto;
-}
-
-.supplier-price-sheet-category-name {
-  font-size: var(--app-font-size);
-  font-weight: 650;
-  letter-spacing: 0.3px;
-  color: var(--ant-color-text);
-}
-
-/*
- * 供应商报价工作台：金额与表头一律居中。
- *
- * 通用规则把价格输入框右对齐（`.ant-input-number-input { text-align: right }`，那是给
- * 报单比价的数字列用的）。报价表这里列头是「材质 / 定尺」，金额跟着列头中轴走更整齐，
- * 所以用 `.supplier-price-board` 修饰类单独覆盖，不影响其它用 `.supplier-price-sheet` 的页面。
- *
- * 垂直居中：通用规则已给 th/td 设了 `vertical-align: middle`，但 antd 会给分组表头
- * （`ant-table-thead th`）加自己的行高；这里再显式声明一次，避免分组表头在窄列里贴顶。
- */
-.supplier-price-board .ant-table-thead > tr > th,
-.supplier-price-board .ant-table-tbody > tr > td {
-  text-align: center;
-  vertical-align: middle;
-}
-
-.supplier-price-board .ant-input-number-input {
-  text-align: center;
-}
-
-/* 表头允许两行（品牌名 + 保存状态）时不换行挤压 */
-.supplier-price-board .ant-table-thead > tr > th {
-  white-space: nowrap;
-}
-
-/*
- * 报价工作台：类别（直条 / 盘螺）左右并排，而不是上下堆叠。
- *
- * 两类商品互不相干，上下排会让用户滚过一整张直条表才看到盘螺；并排后一屏同时看得到。
- * 每栏宽度按内容走（价格列固定 64px），不拉伸；栏内各自滚动，互不影响。
- */
 .supplier-price-board-columns {
   flex-direction: column;
   align-items: stretch;
   gap: var(--space-lg, 24px);
 }
 
-.supplier-price-board-columns > .supplier-price-sheet-category {
+.supplier-price-sheet-category {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   min-width: 0;
 }
 
-/* 上下堆叠时由 gap 提供间距，去掉相邻类别的额外 margin */
-.supplier-price-board-columns
-  > .supplier-price-sheet-category
-  + .supplier-price-sheet-category {
-  margin-top: 0;
-}
-
-/*
- * 报价表配色（对齐报价表设计稿）：浅灰表头、极浅蓝斜纹、细网格线。
- * 集中成局部变量，避免色值散落；带回退值，变量缺失时仍是可读的中性色。
- */
-.supplier-price-board {
-  --supplier-price-grid: #e3e7ee;
-  --supplier-price-grid-strong: #d3d9e3;
-  --supplier-price-header-bg: #f8fafc;
-  --supplier-price-corner-bg: #f4f7fb;
-  --supplier-price-spec-bg: #fbfcfe;
-  --supplier-price-row-hover: #f1f5fb;
-  --supplier-price-head-text: #2b3444;
-  --supplier-price-head-muted: #6b7482;
-  --supplier-price-spec-text: #3c4553;
-  --supplier-price-na-bg-a: #fbfcfe;
-  --supplier-price-na-bg-b: #f3f6fa;
-  --supplier-price-na-text: #cbd3df;
-  --supplier-price-sel-bg: #e8f2ff;
-  --supplier-price-sel-border: #7cb0ff;
-  --supplier-price-outlier-bg: #fffbe6;
-  --supplier-price-saved-flash: #ecfdf3;
-  --supplier-price-error-flash: #fff1f0;
-  /* 交互反馈色：待保存 / 保存成功 / 输入错误 */
-  --supplier-price-dirty: #faad14;
-  --supplier-price-saved: #52c41a;
-  --supplier-price-error: #ff4d4f;
-  /* 缺货态（保留原价可读）与同行最低价弱提示 */
-  --supplier-price-oos-bg: #f8f1f3;
-  --supplier-price-oos-text: #8c6d73;
-  --supplier-price-oos-badge-bg: #fff1f0;
-  --supplier-price-oos-badge-border: #ffccc7;
-  --supplier-price-oos-badge-text: #cf1322;
-  --supplier-price-above-peer-dot: #94a3b8;
-}
-
-[data-theme="dark"] .supplier-price-board {
-  --supplier-price-grid: #30363d;
-  --supplier-price-grid-strong: #424a54;
-  --supplier-price-header-bg: #1d222b;
-  --supplier-price-corner-bg: #181c24;
-  --supplier-price-spec-bg: #1a1f28;
-  --supplier-price-row-hover: #242b36;
-  --supplier-price-head-text: rgb(255 255 255 / 88%);
-  --supplier-price-head-muted: rgb(255 255 255 / 62%);
-  --supplier-price-spec-text: rgb(255 255 255 / 85%);
-  --supplier-price-na-bg-a: #1a1e26;
-  --supplier-price-na-bg-b: #222731;
-  --supplier-price-na-text: rgb(255 255 255 / 28%);
-  --supplier-price-sel-bg: rgb(22 119 255 / 22%);
-  --supplier-price-sel-border: #3c89e8;
-  --supplier-price-outlier-bg: rgb(250 173 20 / 16%);
-  --supplier-price-saved-flash: rgb(82 196 26 / 20%);
-  --supplier-price-error-flash: rgb(255 77 79 / 20%);
-  --supplier-price-oos-bg: rgb(255 77 79 / 12%);
-  --supplier-price-oos-text: rgb(255 255 255 / 55%);
-  --supplier-price-oos-badge-bg: rgb(255 77 79 / 22%);
-  --supplier-price-oos-badge-border: rgb(255 120 117 / 45%);
-  --supplier-price-oos-badge-text: #ff7875;
-  --supplier-price-above-peer-dot: rgb(148 163 184 / 70%);
-}
-
-/*
- * 材质卡片：材质名收在左上角，整张表做成一张白卡（圆角 + 细边 + 轻投影）。
- * 表格自带的外框去掉，避免卡片边框与表格边框叠成双线。
- */
 .supplier-price-sheet-material {
-  display: inline-flex;
-  flex-direction: column;
-  /* 卡片贴合表格宽度（像设计稿）；列多时由 max-width + 表体横向滚动兜底 */
-  width: fit-content;
-  max-width: 100%;
   overflow: hidden;
-  background: var(--ant-color-bg-container, #fff);
-  border: 1px solid var(--supplier-price-grid, #e3e7ee);
-  border-radius: 8px;
-  box-shadow:
-    0 1px 2px rgb(16 24 40 / 4%),
-    0 4px 14px rgb(16 24 40 / 5%);
 }
 
 .supplier-price-sheet-material + .supplier-price-sheet-material {
   margin-top: var(--space-sm, 12px);
 }
 
-/* 材质卡片是 inline-flex（贴合表格宽度），品类容器负责让卡片纵向排列 */
-.supplier-price-sheet-category {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+.supplier-price-tabs-extras {
+  margin-inline-start: var(--space-sm, 12px);
 }
 
-/*
- * 材质 tab（直条 HRB400 / HRB400E / HRB500E，盘螺 HRB400 / HRB400E）。
- *
- * 一个品类下只显示当前材质的表；tab 用 line 型（供应商页签已是 card 型，
- * 再套一层 card 会变成"盒子里套盒子"）。选中态靠主色文字 + 下划线表达。
- */
-.supplier-price-material-tabs {
-  width: 100%;
-}
-
-.supplier-price-material-tabs .ant-tabs-nav {
-  margin-bottom: var(--space-xs, 8px);
-}
-
-.supplier-price-material-tabs .ant-tabs-tab {
-  padding-block: 4px;
-  font-size: calc(var(--app-font-size) * 0.893);
-  font-weight: 600;
-  color: var(--supplier-price-head-muted, #6b7482);
-}
-
-.supplier-price-material-tabs .ant-tabs-tab-active .ant-tabs-tab-btn {
-  color: var(--ant-color-primary, #1677ff);
-}
-
-/*
- * 平铺材质区（demo）：多材质不再用 tab 切换，改为「左表 / 竖向分隔线 / 右表」并排。
- *
- * <p>两张表各自是独立卡片，同屏对照；分隔线用 1px 渐变线（上下淡出），
- * 不画满整列，避免把页面切成硬邦邦的两块。窄屏时横向滚动，不压缩表格列宽。</p>
- */
 .supplier-price-material-row {
   width: 100%;
 }
@@ -442,54 +147,49 @@
   background: linear-gradient(
     to bottom,
     transparent 0,
-    var(--supplier-price-grid-strong, #d3d9e3) 10%,
-    var(--supplier-price-grid-strong, #d3d9e3) 90%,
+    var(--sheet-grid-strong) 10%,
+    var(--sheet-grid-strong) 90%,
     transparent 100%
   );
 }
 
-.supplier-price-sheet-material .ant-table-container {
-  border: 0;
+/* 表头角标（材质/规格）、品牌列头与规格行头列 */
+.supplier-price-board .ant-table-tbody > tr > td {
+  text-align: center;
 }
 
-/* 表头：浅灰底 + 深色品牌名；第一列（材质/规格）再浅一档 */
-.supplier-price-board .ant-table-thead > tr > th {
-  background: var(--supplier-price-header-bg, #f8fafc);
-  color: var(--supplier-price-head-text, #48505e);
-  font-weight: 600;
-  border-color: var(--supplier-price-grid, #e3e7ee);
+.supplier-price-board.excel-sheet-grid
+  .ant-table-wrapper
+  .ant-table-thead
+  > tr
+  > th:first-child {
+  background: var(--sheet-corner-bg);
 }
 
-.supplier-price-board .ant-table-thead > tr > th:first-child {
-  background: var(--supplier-price-corner-bg, #f4f7fb);
-}
-
-/* 组表头第二行（定尺）：比品牌名弱一级 */
-.supplier-price-board .ant-table-thead > tr:nth-child(2) > th {
-  font-weight: 500;
-  font-size: var(--app-font-size-2xs);
-  color: var(--supplier-price-head-muted, #6b7482);
-}
-
-/* 规格列（第一列）：浅底 + 加粗数字，像表格软件的行号列 */
-.supplier-price-board .ant-table-tbody > tr > td:first-child {
-  background: var(--supplier-price-spec-bg, #fbfcfe);
+.supplier-price-board.excel-sheet-grid
+  .ant-table-wrapper
+  .ant-table.ant-table-bordered
+  > .ant-table-container
+  > :is(.ant-table-content, .ant-table-body)
+  > table
+  > tbody
+  > tr
+  > td:first-child {
+  background: var(--sheet-spec-bg);
   font-size: var(--app-font-size-xs);
   font-weight: 600;
-  color: var(--supplier-price-spec-text, #3c4553);
-  border-inline-end-color: var(--supplier-price-grid-strong, #d3d9e3);
+  color: var(--sheet-spec-text);
+  border-inline-end-color: var(--sheet-grid-strong);
 }
 
-.supplier-price-board .ant-table-tbody > tr:hover > td:first-child {
-  background: var(--supplier-price-row-hover, #f1f5fb);
+.supplier-price-board.excel-sheet-grid
+  .ant-table-wrapper
+  .ant-table-tbody
+  > tr:hover
+  > td:first-child {
+  background: var(--sheet-row-hover);
 }
 
-/*
- * 左上角单元格：材质 + 规格。
- *
- * 材质是这张表的分区键，规格是第一列的含义；两行文字放进同一个表头格，
- * 既不占额外一行，又不会让第一列变成无标题的数字列。
- */
 .supplier-price-corner {
   display: inline-flex;
   flex-direction: column;
@@ -501,7 +201,7 @@
 .supplier-price-corner-material {
   font-size: calc(var(--app-font-size) * 0.893);
   font-weight: 650;
-  color: var(--supplier-price-head-text, #2b3444);
+  color: var(--sheet-head-text);
   white-space: nowrap;
 }
 
@@ -511,10 +211,6 @@
   color: var(--ant-color-text-tertiary);
 }
 
-/*
- * 品牌列头：只有一行品牌名（状态点、⋯ 菜单、列宽把手都已移除）。
- * 表头总行数：多定尺 = 品牌行 + 定尺行（2 行），单定尺 = 品牌行（1 行）。
- */
 .supplier-price-brand-head {
   position: relative;
   display: flex;
@@ -528,26 +224,47 @@
 .supplier-price-brand-head-title {
   display: block;
   max-width: 100%;
-  padding-inline: 0;
   font-size: var(--app-font-size-xs);
   font-weight: 650;
-  color: var(--supplier-price-head-text, #2b3444);
+  color: var(--sheet-head-text);
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/*
- * 价格格：Excel 式**文本输入**（可以直接敲算式 `3200+50`），因此不再是 antd 的 InputNumber。
- *
- * 视觉对齐报价表设计稿：**扁平无边框**，只有聚焦/选中才出现描边。
- * 每格都画一个输入框边框会让整张表像表单而不是表格软件；空格与可填格子的区别
- * 由「能否输入 + 悬停浅底」表达，不靠常驻边框。
- */
+.supplier-price-brand-head-stale .supplier-price-brand-head-title {
+  color: var(--status-tag-gold-text, #874d00);
+  text-decoration: underline dashed var(--ant-color-warning, #faad14);
+  text-underline-offset: 3px;
+}
+
+.supplier-price-col-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 22px;
+}
+
+.supplier-price-col-head-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.supplier-price-col-head-na {
+  color: var(--ant-color-text-quaternary);
+  text-decoration: line-through;
+}
+
+/* Excel 式扁平无边框价格输入与选区/聚焦反馈 */
 .supplier-price-board .ant-input.supplier-price-sheet-input {
   width: 100%;
-  height: var(--supplier-price-row-height, 25px);
+  height: var(--sheet-row-height);
   padding-block: 0;
   padding-inline: 0.25em;
   font-size: inherit;
@@ -560,98 +277,60 @@
 }
 
 .supplier-price-board .ant-input.supplier-price-sheet-input:hover {
-  background: var(--supplier-price-row-hover, #f1f5fb);
+  background: var(--sheet-row-hover);
 }
 
 .supplier-price-board .ant-input.supplier-price-sheet-input:focus {
   background: var(--ant-color-bg-container, #fff);
-  box-shadow: inset 0 0 0 2px var(--ant-color-primary, #1677ff);
+  box-shadow: inset 0 0 0 2px var(--sheet-selection-ring);
 }
 
-/*
- * 选中态（区域选择 / Shift 扩展 / 拖拽框选）。
- *
- * 用 primary 的浅色底 + 主题色描边，而不是半透明遮罩：报价表里每个格子都是一个输入框，
- * 遮罩会挡住数字本身。声明在价格格基础样式之后：选中态颜色覆盖基础底色。
- */
 .supplier-price-board
   .ant-input.supplier-price-sheet-input.supplier-price-cell-selected {
-  background: var(--supplier-price-sel-bg, #e8f2ff);
-  box-shadow: inset 0 0 0 1px var(--supplier-price-sel-border, #7cb0ff);
+  background: var(--sheet-selection-bg);
+  box-shadow: inset 0 0 0 1px var(--sheet-selection-border);
 }
 
-/* 选中且正在编辑的格子：聚焦描边优先，避免两层描边叠在一起 */
 .supplier-price-board
   .ant-input.supplier-price-sheet-input.supplier-price-cell-selected:focus {
-  box-shadow: inset 0 0 0 2px var(--ant-color-primary, #1677ff);
+  box-shadow: inset 0 0 0 2px var(--sheet-selection-ring);
 }
 
-/*
- * 输入价格的交互反馈（自动保存是静默的，必须给用户一个肉眼可见的落点）：
- *
- * 1. 有未保存改动 → 输入框左侧 2px 琥珀细条；保存成功后草稿清掉，细条自动消失；
- * 2. 保存成功 → 本次真正写库的格子浅绿闪一下 + 工具栏短暂显示「已保存」；
- * 3. 算式求值失败 → 该格红色闪一下（同时 message.warning 说明原因）。
- *
- * 全部是短促动画/细条，不占表头、不弹常驻提示，也不阻塞继续输入。
- */
-/*
- * 未保存改动画在**单元格（td）左侧**而不是输入框上：输入框聚焦时是 2px 内描边，
- * 画在框上会被聚焦环盖住；td 边缘比输入框靠外，聚焦时也始终看得见。
- * 用 :has 由格子上的状态类驱动，避免再往列定义里复制一遍「草稿是否等于已落库值」的判断。
- */
+/* 未保存草稿在 td 左侧画 2px 琥珀细条（聚焦时不被输入框内描边盖住） */
 .supplier-price-board
   .ant-table-tbody
   > tr
   > td:has(.supplier-price-cell-dirty) {
-  box-shadow: inset 2px 0 0 var(--supplier-price-dirty, #faad14);
+  box-shadow: inset 2px 0 0 var(--sheet-dirty);
 }
 
-@keyframes supplier-price-saved-flash {
-  0% {
-    background-color: var(--supplier-price-saved-flash, #ecfdf3);
-    box-shadow: inset 0 0 0 1px var(--supplier-price-saved, #52c41a);
-  }
-
-  100% {
-    background-color: transparent;
-    box-shadow: none;
-  }
-}
-
-.supplier-price-board
-  .ant-input.supplier-price-sheet-input.supplier-price-cell-saved {
-  animation: supplier-price-saved-flash 900ms ease-out;
-}
-
-/* 报价表：基价规格（左主题色细条，兼容扁平文本输入框） */
+/* 基价规格左主色细条 */
 .supplier-price-board
   .ant-input.supplier-price-sheet-input.supplier-price-base-cell {
-  box-shadow: inset 3px 0 0 var(--ant-color-primary, #1677ff);
+  box-shadow: inset 3px 0 0 var(--sheet-selection-ring);
 }
 
 .supplier-price-board
   .ant-input.supplier-price-sheet-input.supplier-price-base-cell:focus {
-  box-shadow: inset 0 0 0 2px var(--ant-color-primary, #1677ff);
+  box-shadow: inset 0 0 0 2px var(--sheet-selection-ring);
 }
 
-/* 同行最低价弱提示：右下角极细微斜角点，不喧宾夺主，悬停/聚焦 Tooltip 说明具体同行最低价 */
+/* 决策点语义提示：同行最低价弱角点 / 异常价预警 / 三态缺货（WCAG 1.4.1） */
 .supplier-price-board
   .ant-input.supplier-price-sheet-input.supplier-price-cell-above-peer {
   background-image: linear-gradient(
     315deg,
-    var(--supplier-price-above-peer-dot, #94a3b8) 0 4px,
+    var(--sheet-above-peer-dot) 0 4px,
     transparent 4px
   );
 }
 
-/* 异常价预警：柔和琥珀底 + 右上角斜角三角（配 Tooltip，不靠颜色单打独斗） */
 .supplier-price-board
   .ant-input.supplier-price-sheet-input.supplier-price-cell-outlier {
   background: linear-gradient(
     225deg,
     var(--ant-color-warning, #faad14) 0 6px,
-    var(--supplier-price-outlier-bg, #fffbe6) 6px
+    var(--sheet-outlier-bg) 6px
   );
 }
 
@@ -661,10 +340,6 @@
   box-shadow: inset 0 0 0 2px var(--ant-color-warning, #faad14);
 }
 
-/*
- * 缺货单元格（OUT_OF_STOCK）：保留原价可读（弱化文字 + 删除线 + 柔和浅红中性底），
- * 右上角叠放紧凑「缺」角标（WCAG 1.4.1：不靠颜色单独承载语义；pointer-events: none 不挡框选/点击）。
- */
 .supplier-price-cell-oos-wrap {
   position: relative;
   display: block;
@@ -676,26 +351,26 @@
   padding-inline-start: 0.25em;
   padding-inline-end: 1.55em;
   text-align: start;
-  color: var(--supplier-price-oos-text, #8c6d73);
+  color: var(--sheet-oos-text);
   text-decoration: line-through;
-  background: var(--supplier-price-oos-bg, #f8f1f3);
+  background: var(--sheet-oos-bg);
 }
 
 .supplier-price-board
   .ant-input.supplier-price-sheet-input.supplier-price-cell-oos:hover {
-  background: var(--supplier-price-oos-bg, #f8f1f3);
+  background: var(--sheet-oos-bg);
 }
 
 .supplier-price-board
   .ant-input.supplier-price-sheet-input.supplier-price-cell-oos.supplier-price-cell-selected {
-  background: var(--supplier-price-sel-bg, #e8f2ff);
-  box-shadow: inset 0 0 0 1px var(--supplier-price-sel-border, #7cb0ff);
+  background: var(--sheet-selection-bg);
+  box-shadow: inset 0 0 0 1px var(--sheet-selection-border);
 }
 
 .supplier-price-board
   .ant-input.supplier-price-sheet-input.supplier-price-cell-oos:focus {
   background: var(--ant-color-bg-container, #fff);
-  box-shadow: inset 0 0 0 2px var(--ant-color-primary, #1677ff);
+  box-shadow: inset 0 0 0 2px var(--sheet-selection-ring);
 }
 
 .supplier-price-board
@@ -721,15 +396,14 @@
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.02em;
-  color: var(--supplier-price-oos-badge-text, #cf1322);
-  background: var(--supplier-price-oos-badge-bg, #fff1f0);
-  border: 1px solid var(--supplier-price-oos-badge-border, #ffccc7);
+  color: var(--sheet-oos-badge-text);
+  background: var(--sheet-oos-badge-bg);
+  border: 1px solid var(--sheet-oos-badge-border);
   border-radius: 2px;
   pointer-events: none;
   user-select: none;
 }
 
-/* 无价缺货（price=null, OUT_OF_STOCK）：不显示假价格，单元格居中呈现干净「缺货」徽标 */
 .supplier-price-board
   .ant-input.supplier-price-sheet-input.supplier-price-cell-oos-blank {
   padding-inline: 0.25em;
@@ -749,37 +423,28 @@
   font-size: var(--app-font-size-3xs);
 }
 
-/* 报价过期列头：非今日更新的品牌列用高对比琥珀色 + 虚线下划线 */
-.supplier-price-brand-head-stale .supplier-price-brand-head-title {
-  color: var(--status-tag-gold-text, #874d00);
-  text-decoration: underline dashed var(--ant-color-warning, #faad14);
-  text-underline-offset: 3px;
+/* 短促保存/报错动效反馈 */
+@keyframes supplier-price-saved-flash {
+  0% {
+    background-color: var(--sheet-saved-flash);
+    box-shadow: inset 0 0 0 1px var(--sheet-saved);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: none;
+  }
 }
 
-.supplier-price-stale-tag {
-  margin-inline-end: 0;
-}
-
-.supplier-price-outlier-btn {
-  color: var(--status-tag-gold-text, #874d00);
-  border-color: var(--ant-color-warning-border, #ffe58f);
-  background: var(--supplier-price-outlier-bg, #fffbe6);
-}
-
-.supplier-price-shortcuts-list {
-  margin: 0;
-  padding-inline-start: 16px;
-  max-width: 340px;
-  font-size: var(--app-font-size-xs);
-  line-height: 1.75;
+.supplier-price-board
+  .ant-input.supplier-price-sheet-input.supplier-price-cell-saved {
+  animation: supplier-price-saved-flash 900ms ease-out;
 }
 
 @keyframes supplier-price-error-flash {
   0% {
-    background-color: var(--supplier-price-error-flash, #fff1f0);
-    box-shadow: inset 0 0 0 2px var(--supplier-price-error, #ff4d4f);
+    background-color: var(--sheet-error-flash);
+    box-shadow: inset 0 0 0 2px var(--sheet-error);
   }
-
   100% {
     background-color: transparent;
     box-shadow: none;
@@ -791,7 +456,6 @@
   animation: supplier-price-error-flash 900ms ease-out;
 }
 
-/* 工具栏「已保存」：淡入 + 轻微上移，出现即说明这批改动已落库 */
 .supplier-price-saved-hint {
   animation: supplier-price-saved-hint 900ms ease-out;
 }
@@ -801,47 +465,34 @@
     opacity: 0;
     transform: translateY(2px);
   }
-
   100% {
     opacity: 1;
     transform: none;
   }
 }
 
-/* 叶子表头（定尺）：单行居中，文字超宽省略 */
-.supplier-price-col-head {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 22px;
+/* 工具栏辅助态、快捷键说明与批量调价弹窗预览 */
+.supplier-price-stale-tag {
+  margin-inline-end: 0;
 }
 
-.supplier-price-col-head-label {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.supplier-price-outlier-btn {
+  color: var(--status-tag-gold-text, #874d00);
+  border-color: var(--color-warning-border, #ffe58f);
+  background: var(--sheet-outlier-bg);
+}
+
+.supplier-price-shortcuts-list {
+  margin: 0;
+  padding-inline-start: 16px;
+  max-width: 340px;
+  font-size: var(--app-font-size-xs);
+  line-height: 1.75;
 }
 
 .supplier-price-last-edited {
   white-space: nowrap;
   font-size: var(--app-font-size-xs);
-}
-
-/* 顶部「只看已报/缺货」紧凑开关与过滤空态 */
-.supplier-price-only-quoted-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-6, 6px);
-  color: var(--ant-color-text-secondary, rgb(0 0 0 / 65%));
-  font-size: var(--app-font-size-xs);
-  line-height: 1.4;
-  white-space: nowrap;
-  cursor: pointer;
-  user-select: none;
 }
 
 .supplier-price-only-quoted-empty {
@@ -854,7 +505,6 @@
   font-size: var(--app-font-size-xs);
 }
 
-/* 批量调价弹窗快捷步进与预览 */
 .supplier-price-batch-steps {
   font-size: var(--app-font-size-xs);
 }

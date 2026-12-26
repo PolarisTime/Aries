@@ -271,7 +271,7 @@ describe('基价加价规则弹窗', () => {
     })
 
     const save = Array.from(
-      document.body.querySelectorAll('.workspace-overlay-footer button'),
+      document.body.querySelectorAll('.ant-modal-footer button'),
     ).find((button) =>
       (button.textContent ?? '').includes(
         i18n.t('priceCompare.supplierPrice.basePriceRuleSave'),
@@ -328,7 +328,7 @@ describe('基价加价规则弹窗', () => {
 
     const saveBtn = () =>
       Array.from(
-        document.body.querySelectorAll('.workspace-overlay-footer button'),
+        document.body.querySelectorAll('.ant-modal-footer button'),
       ).find((button) =>
         (button.textContent ?? '').includes(
           i18n.t('priceCompare.supplierPrice.basePriceRuleSave'),
@@ -358,12 +358,10 @@ describe('基价加价规则弹窗', () => {
     await render()
 
     // 操作按钮落在 WorkspaceOverlay 的 footer 槽位，不随长表格滚动消失
-    expect(
-      document.body.querySelector('.workspace-overlay-footer'),
-    ).not.toBeNull()
+    expect(document.body.querySelector('.ant-modal-footer')).not.toBeNull()
 
     const clear = Array.from(
-      document.body.querySelectorAll('.workspace-overlay-footer button'),
+      document.body.querySelectorAll('.ant-modal-footer button'),
     ).find((button) =>
       (button.textContent ?? '').includes(
         i18n.t('priceCompare.supplierPrice.clearRules'),
@@ -439,7 +437,7 @@ describe('基价加价规则弹窗', () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
     const cancel = Array.from(
-      document.body.querySelectorAll('.workspace-overlay-footer button'),
+      document.body.querySelectorAll('.ant-modal-footer button'),
     ).find((button) =>
       (button.textContent ?? '')
         .replace(/\s+/g, '')

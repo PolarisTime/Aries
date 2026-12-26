@@ -63,6 +63,7 @@ export function RenameBatchModal({
 
   return (
     <Modal
+      centered
       open={open}
       title={t('priceCompare.picker.renameTitle')}
       okText={t('common.save')}
@@ -71,6 +72,8 @@ export function RenameBatchModal({
       onOk={submit}
       onCancel={onCancel}
       destroyOnHidden
+      mask={{ blur: true }}
+      styles={{ body: { paddingTop: 8 } }}
     >
       {/* label 方向全站统一 vertical（见 AGENTS.md 排版规范） */}
       <Form layout="vertical">

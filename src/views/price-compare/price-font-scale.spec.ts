@@ -3,19 +3,18 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 /**
- * 报单比价 / 供应商报价表的**字号跟随**契约。
+ * 报单比价 / 供应商报价表 / 共享工作台层的**字号跟随**契约。
  *
  * <p>背景：个人设置「字体大小」（11/12/13/14/16/18px）会改写 `--app-font-size` 与 antd 主题
- * token，但这两个页面的样式里曾经写死 33 处 `font-size: 12px` 一类绝对值 —— 结果是
- * "正文和表头变大了，价格数字还卡在 12px"，同一行里两种字号并存。</p>
- *
- * <p>因此这里把"不许再出现绝对字号"变成可执行断言：新增/回退代码里只要有人再写
- * `font-size: 13px`，这条用例就会红。</p>
+ * token，业务样式绝不允许写死 `font-size: 12px` 一类绝对值 —— 否则正文放大后表格内次要文字
+ * 仍卡在旧字号。</p>
  */
 const cssFiles = [
+  './excel-workbench.css',
   './price-compare.css',
   './supplier-price.css',
   './price-compare-context-bar.css',
+  './collab/collab.css',
 ] as const
 
 const readCss = (file: string) =>
@@ -35,7 +34,6 @@ describe('比价页面：字号必须随个人设置缩放', () => {
     const source = readCss(file)
     const declarations = source.match(/font-size:\s*[^;]+;/g) ?? []
     for (const declaration of declarations) {
-      // `inherit` 天然跟随父级（父级字号就是个人设置字号），不需要换成变量
       if (/font-size:\s*inherit;/.test(declaration)) continue
       expect(declaration).toMatch(/--app-font-size/)
     }
@@ -55,7 +53,6 @@ describe('比价页面：字号必须随个人设置缩放', () => {
     ]) {
       expect(variables, `缺少字号变量 ${token}`).toContain(`${token}:`)
     }
-    // 次级字号必须是 calc(--app-font-size × 比例) 或 + 偏移，不能是死值
     expect(variables).toMatch(
       /--app-font-size-xs:\s*calc\(var\(--app-font-size\)/,
     )
@@ -64,29 +61,36 @@ describe('比价页面：字号必须随个人设置缩放', () => {
     )
   })
 
-  it('表格行高与输入框高度随字号缩放（与供应商报价表同源，大字号下不裁字）', () => {
-    const source = readCss('./price-compare.css')
-    const tokenBlock = source.slice(
-      source.indexOf('--price-compare-em:'),
-      source.indexOf('}', source.indexOf('--price-compare-em:')),
+  it('表格行高与输入框高度随字号缩放（两张工作台共用 --sheet-row-height，大字号下不裁字）', () => {
+    const shared = readCss('./excel-workbench.css')
+    const tokenBlock = shared.slice(
+      shared.indexOf('--sheet-em:'),
+      shared.indexOf('}', shared.indexOf('--sheet-em:')),
     )
     expect(tokenBlock).toContain('var(--app-font-size')
-    expect(tokenBlock).toContain('--price-compare-row-height: calc(')
+    expect(tokenBlock).toContain('--sheet-row-height: calc(')
 
-    const inputBlock = source.slice(
-      source.indexOf('.price-compare-table .ant-table-small .ant-input {'),
+    const priceCompare = readCss('./price-compare.css')
+    const pcInputBlock = priceCompare.slice(
+      priceCompare.indexOf(
+        '.price-compare-table .ant-table-small .ant-input {',
+      ),
     )
-    expect(inputBlock.slice(0, 220)).toContain(
-      'height: var(--price-compare-row-height)',
+    expect(pcInputBlock.slice(0, 220)).toContain(
+      'height: var(--sheet-row-height)',
+    )
+
+    const supplierPrice = readCss('./supplier-price.css')
+    const spInputBlock = supplierPrice.slice(
+      supplierPrice.indexOf(
+        '.supplier-price-board .ant-input.supplier-price-sheet-input {',
+      ),
+    )
+    expect(spInputBlock.slice(0, 220)).toContain(
+      'height: var(--sheet-row-height)',
     )
   })
 
-  /*
-   * 同一行里「网价 / 现货 / 差价」三个数字是同一组读数。
-   *
-   * 对齐供应商报价表的清晰等宽数字（14px / 400），由表头品牌名与左侧规格列加粗锚定层级；
-   * 契约：三者字重一致（均为 400），差价只额外保留语义色与最优胶囊高亮。
-   */
   it('网价 / 现货 / 差价三个数字同字重（对齐供应商报价表常规 400，不靠字重区分）', () => {
     const source = readCss('./price-compare.css')
     const blockOf = (selector: string) => {
@@ -97,9 +101,9 @@ describe('比价页面：字号必须随个人设置缩放', () => {
       return source.slice(open, close)
     }
     for (const selector of [
-      '.price-compare-net',
-      '.price-compare-spot',
-      '.price-compare-diff',
+      '.price-compare-net {',
+      '.price-compare-spot {',
+      '.price-compare-diff {',
     ]) {
       expect(blockOf(selector), `${selector} 的字重应与网价一致`).toContain(
         'font-weight: 400',
@@ -107,10 +111,6 @@ describe('比价页面：字号必须随个人设置缩放', () => {
     }
   })
 
-  /*
-   * 现货格必须是 block：它的 DOM 多一层行内包装（td > span > span.spot），inline-block 会让文本
-   * 按父行盒 strut 对齐，实测比网价/差价高 2.19px —— 截图里三个数字不在同一水平线。
-   */
   it('现货价格用块级盒（否则比网价/差价高 2px，三个数字不在同一水平线）', () => {
     const source = readCss('./price-compare.css')
     const start = source.indexOf('.price-compare-spot {')
