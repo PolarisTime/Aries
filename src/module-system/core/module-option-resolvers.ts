@@ -214,16 +214,33 @@ export const getCustomerProjectOptions = tagSmartSelectDomain(
 
 export function findProjectOption(
   projectId: unknown,
-  customerId: unknown,
+  customerId?: unknown,
 ): ProjectOption | undefined {
   const normalizedProjectId = optionalId(projectId, 'projectId')
-  const normalizedCustomerId = optionalId(customerId, 'customerId')
-  if (!normalizedProjectId || !normalizedCustomerId) {
+  if (!normalizedProjectId) {
     return undefined
   }
-  return getCustomerProjectOptions({ customerId: normalizedCustomerId }).find(
+  const normalizedCustomerId = optionalId(customerId, 'customerId')
+  if (normalizedCustomerId) {
+    const scoped = getCustomerProjectOptions({
+      customerId: normalizedCustomerId,
+    }).find(
+      (row) =>
+        row.id === normalizedProjectId &&
+        row.customerId === normalizedCustomerId,
+    )
+    if (scoped) {
+      return scoped
+    }
+  }
+  // 直搜项目免先选客户：未选客户（或客户缓存尚未落位）时从全量启用项目缓存命中。
+  const allProjects = cachedOptions<ProjectOption>(
+    QUERY_KEYS.masterOptions.projectBase,
+  )
+  return allProjects.find(
     (row) =>
-      row.id === normalizedProjectId && row.customerId === normalizedCustomerId,
+      row.id === normalizedProjectId &&
+      (!normalizedCustomerId || row.customerId === normalizedCustomerId),
   )
 }
 

@@ -357,11 +357,11 @@ export const customerStatementPageConfig: ModulePageConfig = {
     },
   ],
   /*
-   * 客户对账单表头（AntD v6 纵向布局 + 顶部单据标识条）：
-   * - 标识条（row 1）：对账单号 + 关联销售订单（自动上浮至 EditorDocumentMetaStrip）；
-   * - 往来行（row 2，24 栅格）：客户(6) + 项目(8) + 结算主体(6) + 客户编码(4)；
-   * - 汇总行（row 3，24 栅格）：起止日期 + 销售/期末金额 + 方向 + 状态（6 × 4 = 24）；
-   * - 备注行（row 4，24 栅格）：备注整行。
+   * 融合推荐版客户对账单表头（AntD v6 纵向布局，零置灰假输入框）：
+   * - 顶栏元信息（row 1/3）：对账单号 + 关联销售订单 + 结算主体 + 客户编码 + 方向 + 对账期间（自动上浮至弹层顶栏）；
+   * - 唯一录入行（row 2，24 栅格）：客户(10) + 项目(14，支持直搜反带客户)；
+   * - 底栏汇总（row 3）：销售金额 + 期末余额（仅隐藏保值，由固定底栏实时展示）；
+   * - 底部备注（row 4）：自动下沉至明细表下方。
    */
   formFields: [
     {
@@ -371,7 +371,7 @@ export const customerStatementPageConfig: ModulePageConfig = {
       required: true,
       disabled: true,
       row: 1,
-      colSpan: 12,
+      colSpan: 6,
     },
     {
       key: 'sourceOrderNos',
@@ -379,7 +379,24 @@ export const customerStatementPageConfig: ModulePageConfig = {
       type: 'input',
       disabled: true,
       row: 1,
-      colSpan: 12,
+      colSpan: 6,
+    },
+    {
+      key: 'settlementCompanyId',
+      label: SETTLEMENT_COMPANY_LABEL,
+      type: 'select',
+      options: getSettlementCompanyOptions,
+      disabled: true,
+      row: 1,
+      colSpan: 6,
+    },
+    {
+      key: 'customerCode',
+      label: i18next.t('modules.pages.customerStatement.customerCode'),
+      type: 'input',
+      disabled: true,
+      row: 1,
+      colSpan: 6,
     },
     {
       key: 'customerId',
@@ -388,7 +405,7 @@ export const customerStatementPageConfig: ModulePageConfig = {
       required: true,
       options: getCustomerOptions,
       row: 2,
-      colSpan: 6,
+      colSpan: 10,
     },
     {
       key: 'projectId',
@@ -396,25 +413,11 @@ export const customerStatementPageConfig: ModulePageConfig = {
       type: 'select',
       required: true,
       options: getCustomerProjectOptions,
+      placeholder: i18next.t(
+        'modules.pages.salesOrder.placeholderProjectDirectSearch',
+      ),
       row: 2,
-      colSpan: 8,
-    },
-    {
-      key: 'settlementCompanyId',
-      label: SETTLEMENT_COMPANY_LABEL,
-      type: 'select',
-      options: getSettlementCompanyOptions,
-      disabled: true,
-      row: 2,
-      colSpan: 6,
-    },
-    {
-      key: 'customerCode',
-      label: i18next.t('modules.pages.customerStatement.customerCode'),
-      type: 'input',
-      disabled: true,
-      row: 2,
-      colSpan: 4,
+      colSpan: 14,
     },
     {
       key: 'startDate',

@@ -46,6 +46,7 @@ import {
   resolveEditorCustomerId,
   resolveEditorPresentation,
   resolveEditorSessionIds,
+  supportsDirectProjectSearch,
 } from './module-editor-workspace-presentation'
 
 interface Props<Key extends ModuleKey> {
@@ -229,6 +230,9 @@ export function ModuleEditorWorkspace<Key extends ModuleKey>({
     resolveMasterOptionRequirements(formFields),
     open,
     resolveEditorCustomerId(watchedCustomerId),
+    supportsDirectProjectSearch(moduleKey)
+      ? { loadAllProjectsWithoutCustomer: true }
+      : undefined,
   )
   const settlementAccountOptions = useModuleEditorSettlementAccounts({
     open,

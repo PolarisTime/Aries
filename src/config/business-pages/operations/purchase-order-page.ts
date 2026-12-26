@@ -354,13 +354,29 @@ export const purchaseOrdersPageConfig: ModulePageConfig = {
     },
   ],
   formFields: [
+    /*
+     * 融合推荐版表头：
+     * - 顶栏元信息（row 1）：订单编号 + 采购员（自动上浮至弹层顶栏）；
+     * - 唯一录入行（row 2，24 栅格）：供应商(10) + 结算主体(8) + 订单日期(6)；
+     * - 底栏汇总（row 3）：总重量 + 总金额（仅隐藏保值，由固定底栏实时展示）；
+     * - 底部备注（row 4）：自动下沉至明细表下方。
+     */
     {
       key: 'orderNo',
       label: i18next.t('modules.pages.purchaseOrder.colOrderNo'),
       type: 'input',
       required: true,
       row: 1,
-      colSpan: 24,
+      colSpan: 12,
+    },
+    {
+      key: 'buyerName',
+      label: i18next.t('modules.pages.purchaseOrder.colBuyer'),
+      type: 'input',
+      required: true,
+      disabled: true,
+      row: 1,
+      colSpan: 12,
     },
     {
       key: 'supplierId',
@@ -369,7 +385,7 @@ export const purchaseOrdersPageConfig: ModulePageConfig = {
       required: true,
       options: getSupplierOptions,
       row: 2,
-      colSpan: 8,
+      colSpan: 10,
     },
     {
       /* 结算主体紧跟供应商：两者回答同一个问题「这笔钱跟谁结算」。 */
@@ -379,7 +395,7 @@ export const purchaseOrdersPageConfig: ModulePageConfig = {
       required: true,
       options: getSettlementCompanyOptions,
       row: 2,
-      colSpan: 7,
+      colSpan: 8,
     },
     {
       key: 'orderDate',
@@ -387,16 +403,7 @@ export const purchaseOrdersPageConfig: ModulePageConfig = {
       type: 'date',
       required: true,
       row: 2,
-      colSpan: 5,
-    },
-    {
-      key: 'buyerName',
-      label: i18next.t('modules.pages.purchaseOrder.colBuyer'),
-      type: 'input',
-      required: true,
-      disabled: true,
-      row: 2,
-      colSpan: 4,
+      colSpan: 6,
     },
     {
       key: 'totalWeight',
@@ -404,7 +411,7 @@ export const purchaseOrdersPageConfig: ModulePageConfig = {
       type: 'input',
       disabled: true,
       row: 3,
-      colSpan: 5,
+      colSpan: 12,
     },
     {
       key: 'totalAmount',
@@ -412,14 +419,14 @@ export const purchaseOrdersPageConfig: ModulePageConfig = {
       type: 'input',
       disabled: true,
       row: 3,
-      colSpan: 5,
+      colSpan: 12,
     },
     {
       key: 'remark',
       label: i18next.t('modules.columns.remark'),
       type: 'input',
-      row: 3,
-      colSpan: 14,
+      row: 4,
+      colSpan: 24,
     },
   ],
   ...purchaseOrderItemColumnOutputs,

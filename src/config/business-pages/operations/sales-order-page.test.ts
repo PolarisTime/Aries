@@ -15,7 +15,7 @@ describe('销售订单报单日期配置', () => {
     ))
   })
 
-  it('表单提供必填的报单日期，且与交货日期、销售员、备注同处第 2 录入行（24 栅格满行）', () => {
+  it('表单提供必填的报单日期，且与客户、项目、交货日期同处唯一可录入行（24 栅格满行）', () => {
     const formFields = salesOrdersPageConfig.formFields ?? []
     const keys = formFields.map((field) => field.key)
 
@@ -24,8 +24,8 @@ describe('销售订单报单日期配置', () => {
         label: '报单日期',
         type: 'date',
         required: true,
-        row: 3,
-        colSpan: 5,
+        row: 2,
+        colSpan: 4,
       },
     )
     expect(keys.indexOf('orderDate')).toBeLessThan(keys.indexOf('deliveryDate'))
@@ -45,12 +45,12 @@ describe('销售订单报单日期配置', () => {
   })
 
   /**
-   * 表头顺序契约（AntD v6 重设计）：
-   * - 顶部单据标识条（row 1）：订单编号 + 采购订单号；
-   * - 第 1 录入行（row 2，10+14=24）：客户名称 → 项目名称；
-   * - 第 2 录入行（row 3，5+5+4+10=24）：报单日期 → 交货日期 → 销售员 → 备注。
+   * 表头顺序契约（融合推荐版）：
+   * - 顶栏元信息（row 1）：订单编号 + 采购订单号 + 销售员（上浮至弹层顶栏）；
+   * - 唯一录入行（row 2，7+9+4+4=24）：客户名称 → 项目名称 → 报单日期 → 交货日期；
+   * - 底部备注（row 3，24）：下沉至明细表下方。
    */
-  it('表头行内顺序符合 AntD v6 比例 24 栅格与标识条口径', () => {
+  it('表头行内顺序符合融合推荐版单行 24 栅格与顶栏元信息口径', () => {
     const formFields = salesOrdersPageConfig.formFields ?? []
     const ordered = moveDocumentNoFieldsToSectionEnd(
       formFields,
@@ -62,14 +62,14 @@ describe('销售订单报单日期配置', () => {
     const keysOfRow = (row: number) =>
       ordered.filter((field) => field.row === row).map((field) => field.key)
 
-    expect(keysOfRow(1)).toEqual(['orderNo', 'purchaseOrderNo'])
-    expect(keysOfRow(2)).toEqual(['customerId', 'projectId'])
-    expect(keysOfRow(3)).toEqual([
+    expect(keysOfRow(1)).toEqual(['salesName', 'orderNo', 'purchaseOrderNo'])
+    expect(keysOfRow(2)).toEqual([
+      'customerId',
+      'projectId',
       'orderDate',
       'deliveryDate',
-      'salesName',
-      'remark',
     ])
+    expect(keysOfRow(3)).toEqual(['remark'])
   })
 
   /**

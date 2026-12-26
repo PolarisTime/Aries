@@ -43,7 +43,7 @@ import { resolveEditorCustomerId } from '@/views/modules/components/module-edito
 
 const FIELDS = salesOrdersPageConfig.formFields ?? []
 const CUSTOMER_ID = '1001'
-const PROJECTS = [
+const PROJECTS: ProjectOption[] = [
   {
     id: '9001',
     value: '9001',
@@ -51,6 +51,8 @@ const PROJECTS = [
     customerId: CUSTOMER_ID,
     projectCode: 'XM001',
     projectName: '项目甲',
+    allowedBrands: [],
+    allowedMaterials: [],
   },
   {
     id: '9002',
@@ -59,6 +61,8 @@ const PROJECTS = [
     customerId: CUSTOMER_ID,
     projectCode: 'XM002',
     projectName: '项目乙',
+    allowedBrands: [],
+    allowedMaterials: [],
   },
 ]
 
@@ -203,6 +207,39 @@ describe('销售订单 客户→项目 下拉接线', () => {
     expect(state.projects).toHaveLength(2)
 
     const projectSelect = container.querySelectorAll('.ant-select')[1]
+    act(() => {
+      projectSelect?.dispatchEvent(
+        new MouseEvent('mousedown', { bubbles: true }),
+      )
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+    const optionLabels = Array.from(
+      document.querySelectorAll('.ant-select-item-option'),
+    ).map((node) => node.textContent)
+    expect(optionLabels).toEqual(['项目甲', '项目乙'])
+  })
+
+  it('未选客户但已预加载全量项目时，项目下拉直接展示全部可选项目（支撑直搜反带客户）', async () => {
+    const projectField = FIELDS.find((field) => field.key === 'projectId')
+    expect(projectField).toBeTruthy()
+    function DirectHarness() {
+      const [form] = Form.useForm()
+      return createElement(
+        Form,
+        { form },
+        createElement(FormFieldRenderer, {
+          field: projectField!,
+          projectOptions: PROJECTS,
+        }),
+      )
+    }
+
+    act(() => {
+      root.render(createElement(DirectHarness))
+    })
+    const projectSelect = container.querySelector('.ant-select')
     act(() => {
       projectSelect?.dispatchEvent(
         new MouseEvent('mousedown', { bubbles: true }),

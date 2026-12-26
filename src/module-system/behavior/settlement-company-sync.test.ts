@@ -135,6 +135,32 @@ describe('项目资料是单据结算主体的唯一来源', () => {
     expect(editorForm.settlementCompanyId).toBe('')
     expect(editorForm.settlementCompanyName).toBe('')
   })
+
+  it('未选客户直接选择项目时，自动反带客户快照与项目结算主体', () => {
+    vi.mocked(findCustomerOption).mockReturnValue(customerOption)
+    vi.mocked(findProjectOption).mockReturnValue(
+      projectOption({
+        customerId: '1001',
+        customerCode: 'KH001',
+        settlementCompanyId: '2002',
+        settlementCompanyName: '项目主体乙',
+      }),
+    )
+
+    const editorForm = syncEditorForm(
+      'sales-order',
+      { customerId: '', projectId: '3001' },
+      ['projectId'],
+    )
+
+    expect(editorForm.customerId).toBe('1001')
+    expect(editorForm.customerCode).toBe('KH001')
+    expect(editorForm.customerName).toBe('客户甲')
+    expect(editorForm.projectId).toBe('3001')
+    expect(editorForm.projectName).toBe('项目甲')
+    expect(editorForm.settlementCompanyId).toBe('2002')
+    expect(editorForm.settlementCompanyName).toBe('项目主体乙')
+  })
 })
 
 describe('项目资料表单选择客户不带出结算主体', () => {

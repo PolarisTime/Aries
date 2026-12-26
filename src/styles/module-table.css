@@ -354,11 +354,23 @@
   min-width: 0;
 }
 
-/* 交易单据顶部标识条（主单号 + 来源单号，与下方核心业务录入行清晰分层） */
+/* 交易单据只读元信息条（默认融入弹层顶栏；独立渲染时保留轻框回退） */
 .editor-doc-meta-strip {
   padding: var(--space-xs) var(--space-sm);
   margin-bottom: var(--space-sm);
   border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+}
+
+.editor-doc-meta-strip--header {
+  padding: 0;
+  margin-bottom: 0;
+  border: 0;
+  background: transparent;
+  min-width: 0;
+}
+
+.editor-doc-meta-strip__item {
+  min-width: 0;
 }
 
 .editor-doc-meta-strip__label {
@@ -370,6 +382,10 @@
   font-size: var(--app-font-size);
 }
 
+.editor-doc-meta-strip--header .editor-doc-meta-strip__value {
+  font-size: var(--app-font-size-xs);
+}
+
 .editor-doc-meta-strip__auto-tag.ant-tag {
   margin-inline-end: 0;
   font-size: var(--app-font-size-xs);
@@ -379,6 +395,36 @@
 .editor-doc-meta-strip__divider.ant-divider-vertical {
   height: 14px;
   margin-inline: 0;
+}
+
+/* 明细类交易单据下沉至明细表下方的单行备注栏 */
+.editor-bottom-remark {
+  margin-top: var(--space-sm);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+}
+
+.editor-bottom-remark__label {
+  flex: none;
+  font-size: var(--app-font-size-xs);
+  white-space: nowrap;
+}
+
+.editor-bottom-remark__input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 交易单据固定底栏左侧实时汇总条 */
+.editor-footer-summary {
+  font-size: var(--app-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.editor-footer-summary__emphasis {
+  font-size: var(--app-font-size-md);
+  font-weight: 600;
+  color: var(--ant-color-primary, #0958d9);
 }
 
 .editor-form-wizard-steps {

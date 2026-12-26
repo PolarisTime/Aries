@@ -134,8 +134,14 @@ describe('编辑器表单行宽守卫', () => {
         })
         expect(
           metaFields.length,
-          `${domain}/${pageKey} 应把主单号/来源单号拆离到单据标识条`,
+          `${domain}/${pageKey} 应把主单号/只读元信息拆离到弹层顶栏`,
         ).toBeGreaterThan(0)
+        expect(
+          bodyFields
+            .filter((field) => field.disabled === true)
+            .map((field) => field.key),
+          `${domain}/${pageKey} 可录入表头不得保留常驻 disabled 灰框字段`,
+        ).toEqual([])
 
         const rows = isWizard
           ? (config.formSteps ?? []).flatMap((_step, idx) =>

@@ -417,6 +417,21 @@ export const contributeEditorBehaviors: ModuleBehaviorContributor = (
             if (project) {
               editorForm.projectId = asString(project.id)
               editorForm.projectName = asString(project.projectName).trim()
+              // 直搜项目免先选客户：未选客户（或跨客户直选）时自动反带归属客户快照。
+              const projectCustomerId = asString(project.customerId).trim()
+              if (
+                projectCustomerId &&
+                asString(editorForm.customerId).trim() !== projectCustomerId
+              ) {
+                const customer = findCustomerOption(projectCustomerId)
+                editorForm.customerId = projectCustomerId
+                editorForm.customerCode = asString(
+                  customer?.customerCode ?? project.customerCode,
+                ).trim()
+                editorForm.customerName = asString(
+                  customer?.customerName,
+                ).trim()
+              }
               applyProjectSettlementCompany(editorForm, project)
             }
           }

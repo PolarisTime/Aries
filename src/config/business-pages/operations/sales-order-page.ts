@@ -480,10 +480,10 @@ export const salesOrdersPageConfig: ModulePageConfig = {
   ],
   formFields: [
     /*
-     * 交易单据表头（AntD v6 纵向布局 + 顶部单据标识条）：
-     * - 标识条（row 1）：订单编号 + 来源采购订单号（自动上浮至 EditorDocumentMetaStrip）；
-     * - 第 1 录入行（row 2，24 栅格）：客户名称(10) + 项目名称(14)；
-     * - 第 2 录入行（row 3，24 栅格）：报单日期(5) + 交货日期(5) + 销售员(4) + 备注(10)。
+     * 融合推荐版交易单据表头（AntD v6 纵向布局 + 顶栏元信息合一 + 底部备注）：
+     * - 顶栏元信息（row 1）：订单编号 + 来源采购订单号 + 销售员（及项目带出的结算主体，自动上浮至弹层顶栏）；
+     * - 唯一录入行（row 2，24 栅格）：客户名称(7) + 项目名称(9，支持直搜反带客户) + 报单日期(4) + 交货日期(4)；
+     * - 底部备注（row 3）：自动下沉至明细表下方。
      */
     {
       key: 'orderNo',
@@ -491,10 +491,10 @@ export const salesOrdersPageConfig: ModulePageConfig = {
       type: 'input',
       required: true,
       row: 1,
-      colSpan: 12,
+      colSpan: 8,
     },
     {
-      /* 来源单号与主单号相邻：两者同属「这是哪张单/从哪来」，统一进入顶部单据标识条。 */
+      /* 来源单号与主单号相邻：两者同属「这是哪张单/从哪来」，统一进入顶栏元信息。 */
       key: 'purchaseOrderNo',
       label: i18next.t('modules.pages.salesOrder.colPurchaseOrderNo'),
       type: 'input',
@@ -503,7 +503,16 @@ export const salesOrdersPageConfig: ModulePageConfig = {
         'modules.pages.salesOrder.placeholderPurchaseOrderNo',
       ),
       row: 1,
-      colSpan: 12,
+      colSpan: 8,
+    },
+    {
+      key: 'salesName',
+      label: i18next.t('modules.pages.salesOrder.colSalesName'),
+      type: 'input',
+      required: true,
+      disabled: true,
+      row: 1,
+      colSpan: 8,
     },
     {
       key: 'customerId',
@@ -513,7 +522,7 @@ export const salesOrdersPageConfig: ModulePageConfig = {
       options: getCustomerOptions,
       masterOptionRequirements: { customers: true },
       row: 2,
-      colSpan: 10,
+      colSpan: 7,
     },
     {
       key: 'projectId',
@@ -522,34 +531,28 @@ export const salesOrdersPageConfig: ModulePageConfig = {
       required: true,
       options: getCustomerProjectOptions,
       masterOptionRequirements: { customers: true, projects: true },
-      // 项目按客户过滤: 未选客户时下拉必然为空, 空态要说明这个前置条件, 不能只说"暂无数据"
+      placeholder: i18next.t(
+        'modules.pages.salesOrder.placeholderProjectDirectSearch',
+      ),
+      // 未选客户时支持直搜全部项目并自动反带客户；已选客户后按该客户过滤。
       emptyHint: i18next.t('modules.pages.salesOrder.projectEmptyHint'),
       row: 2,
-      colSpan: 14,
+      colSpan: 9,
     },
     {
       key: 'orderDate',
       label: i18next.t('modules.pages.salesOrder.colOrderDate'),
       type: 'date',
       required: true,
-      row: 3,
-      colSpan: 5,
+      row: 2,
+      colSpan: 4,
     },
     {
       key: 'deliveryDate',
       label: i18next.t('modules.pages.salesOrder.colDeliveryDate'),
       type: 'date',
       required: true,
-      row: 3,
-      colSpan: 5,
-    },
-    {
-      key: 'salesName',
-      label: i18next.t('modules.pages.salesOrder.colSalesName'),
-      type: 'input',
-      required: true,
-      disabled: true,
-      row: 3,
+      row: 2,
       colSpan: 4,
     },
     {
@@ -557,7 +560,7 @@ export const salesOrdersPageConfig: ModulePageConfig = {
       label: i18next.t('modules.columns.remark'),
       type: 'input',
       row: 3,
-      colSpan: 10,
+      colSpan: 24,
     },
   ],
   parentImport: {

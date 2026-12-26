@@ -1,22 +1,32 @@
 import type { FormInstance } from 'antd'
+import { Flex } from 'antd'
 import type { ComponentProps, Dispatch, RefObject, SetStateAction } from 'react'
 import { useEffect, useRef } from 'react'
 import type { ProjectOption } from '@/api/master/project-options'
+import { isEditorFieldDisabledForModule } from '@/module-system/adapter/module-adapter-editor'
 import type { ModuleKey } from '@/module-system/core/module-key'
 import type { SearchParams } from '@/types/api-raw'
 import type { ModulePageConfig } from '@/types/module-page'
+import {
+  partitionEditorDocumentHeaderFields,
+  resolveVisibleModuleFormFields,
+} from '@/views/modules/editor-wizard'
 import type { DocumentChargeItemDraft } from '@/views/modules/module-editor-draft-adapter'
 import type { EditorFormValues } from '@/views/modules/module-editor-workspace-support'
 import { useEditorWizard } from '@/views/modules/use-editor-wizard'
 import type { useModuleEditorExpenseItems } from '@/views/modules/use-module-editor-expense-items'
 import type { useModuleEditorItemControls } from '@/views/modules/use-module-editor-item-controls'
+import { EditorDocumentMetaStrip } from './EditorDocumentMetaStrip'
 import { EditorFooterActions } from './EditorFooterActions'
+import { EditorFooterSummary } from './EditorFooterSummary'
 import { EditorWizardFooter } from './EditorWizardFooter'
 import { ModuleEditorExtras } from './ModuleEditorExtras'
 import { ModuleEditorFormArea } from './ModuleEditorFormArea'
 import { ModuleEditorItemsArea } from './ModuleEditorItemsArea'
+import { ModuleEditorRemarkBar } from './ModuleEditorRemarkBar'
 import { ModuleEditorWorkspaceTitle } from './ModuleEditorWorkspaceTitle'
 import type { EditorPresentation } from './module-editor-workspace-presentation'
+import { isMasterDataModuleKey } from './save-result-overlay-utils'
 import { WorkspaceOverlay } from './WorkspaceOverlay'
 
 type ItemsAreaProps = ComponentProps<typeof ModuleEditorItemsArea>
@@ -133,6 +143,52 @@ export function ModuleEditorOverlay({
     }
   }, [wizard.focusInvalidField, wizardFocusRef])
 
+  const isMasterData = isMasterDataModuleKey(moduleKey)
+  const isLineItemTradingDoc =
+    !isMasterData && Boolean(config.itemColumns?.length) && !wizard.isWizard
+  const visibleFields = resolveVisibleModuleFormFields({
+    config,
+    moduleKey,
+    isEdit,
+    formValues: editorFormValues,
+  })
+  const headerPartition = partitionEditorDocumentHeaderFields({
+    config,
+    moduleKey,
+    visibleFields,
+  })
+  const showSettlementCompanySnapshot =
+    !isMasterData &&
+    !headerPartition.bodyFields.some(
+      (field) => field.key === 'settlementCompanyId',
+    ) &&
+    !headerPartition.metaFields.some(
+      (field) => field.key === 'settlementCompanyId',
+    )
+  const showHeaderMetaStrip =
+    headerPartition.metaFields.length > 0 || showSettlementCompanySnapshot
+
+  const footerRemarkField = headerPartition.footerRemarkField
+  const footerRemarkDisabled = footerRemarkField
+    ? isEditorFieldDisabledForModule(
+        moduleKey,
+        footerRemarkField.key,
+        Boolean(
+          footerRemarkField.disabled ||
+            footerRemarkField.disabledWhen?.(editorFormValues),
+        ),
+        canSave && !editorBusy,
+        lineItemsLocked,
+        config.primaryNoKey,
+        config.parentImport?.parentFieldKey,
+        {
+          ...editorFormValues,
+          id: recordId ?? String(editorFormValues.id ?? ''),
+        },
+        authoritativePrimaryNo,
+      )
+    : false
+
   const footer = presentation.wizardFooterVisible ? (
     <EditorWizardFooter
       currentStep={wizard.currentStep}
@@ -148,14 +204,39 @@ export function ModuleEditorOverlay({
       onSave={onSave}
     />
   ) : presentation.overlayFooterVisible ? (
-    <EditorFooterActions
-      canSave={canSave}
-      canAudit={canAudit}
-      auditLabel={auditLabel}
-      saving={editorBusy}
-      onCancel={onRequestClose}
-      onSave={onSave}
-    />
+    isLineItemTradingDoc ? (
+      <Flex
+        align="center"
+        justify="space-between"
+        wrap
+        gap={12}
+        className="editor-overlay-footer-bar"
+      >
+        <EditorFooterSummary
+          moduleKey={moduleKey}
+          items={items}
+          expenseItems={expenseItems}
+          formValues={editorFormValues}
+        />
+        <EditorFooterActions
+          canSave={canSave}
+          canAudit={canAudit}
+          auditLabel={auditLabel}
+          saving={editorBusy}
+          onCancel={onRequestClose}
+          onSave={onSave}
+        />
+      </Flex>
+    ) : (
+      <EditorFooterActions
+        canSave={canSave}
+        canAudit={canAudit}
+        auditLabel={auditLabel}
+        saving={editorBusy}
+        onCancel={onRequestClose}
+        onSave={onSave}
+      />
+    )
   ) : undefined
 
   return (
@@ -169,6 +250,19 @@ export function ModuleEditorOverlay({
           isEdit={isEdit}
           moduleKey={moduleKey}
         />
+      }
+      headerExtra={
+        showHeaderMetaStrip ? (
+          <EditorDocumentMetaStrip
+            variant="header"
+            fields={headerPartition.metaFields}
+            primaryNoKey={config.primaryNoKey}
+            sourceNoKeys={config.sourceNoKeys}
+            parentImport={config.parentImport}
+            formValues={editorFormValues}
+            showSettlementCompanySnapshot={showSettlementCompanySnapshot}
+          />
+        ) : undefined
       }
       onClose={onRequestClose}
       className={presentation.overlayClassName}
@@ -208,6 +302,8 @@ export function ModuleEditorOverlay({
         }
         initialTab={initialTab}
         tabFocusRef={tabFocusRef}
+        suppressMetaStrip={showHeaderMetaStrip}
+        sheetLayout={isLineItemTradingDoc}
         onValuesChange={onFormValuesChange}
       />
 
@@ -276,6 +372,16 @@ export function ModuleEditorOverlay({
         onToggleItemColumn={itemControls.toggleItemColumn}
         onItemsReorder={itemControls.handleRowReorder}
       />
+
+      {footerRemarkField ? (
+        <ModuleEditorRemarkBar
+          field={footerRemarkField}
+          form={form}
+          formValues={editorFormValues}
+          disabled={footerRemarkDisabled}
+          onValuesChange={onFormValuesChange}
+        />
+      ) : null}
     </WorkspaceOverlay>
   )
 }

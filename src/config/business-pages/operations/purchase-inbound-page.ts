@@ -289,14 +289,14 @@ export const purchaseInboundsPageConfig: ModulePageConfig = {
       /*
        * 必须是 `inboundNo`：后端 PurchaseInboundResponse / 前端响应 schema 都只有
        * `inboundNo`，此前误写成 `orderNo`（采购订单的字段名），导致编辑页「入库单号」
-       * 永远为空。单号由后端自动生成，在顶部单据标识条回显。
+       * 永远为空。单号由后端自动生成，在顶栏单据元信息回显。
        */
       key: 'inboundNo',
       label: i18next.t('modules.pages.purchaseInbound.formOrderNo'),
       type: 'input',
       disabled: true,
       row: 1,
-      colSpan: 12,
+      colSpan: 8,
     },
     {
       key: 'purchaseOrderNo',
@@ -307,17 +307,7 @@ export const purchaseInboundsPageConfig: ModulePageConfig = {
         'modules.pages.purchaseInbound.placeholderParentImport',
       ),
       row: 1,
-      colSpan: 12,
-    },
-    {
-      /* 供应商 → 结算主体 → 入库日期：24 栅格等比平衡，长往来方名称不再被挤成窄框。 */
-      key: 'supplierId',
-      label: i18next.t('modules.pages.purchaseInbound.colSupplier'),
-      type: 'select',
-      required: true,
-      options: getSupplierOptions,
-      row: 2,
-      colSpan: 10,
+      colSpan: 8,
     },
     {
       key: 'settlementCompanyId',
@@ -325,8 +315,18 @@ export const purchaseInboundsPageConfig: ModulePageConfig = {
       type: 'select',
       options: getSettlementCompanyOptions,
       disabled: true,
+      row: 1,
+      colSpan: 8,
+    },
+    {
+      /* 唯一录入行（24 栅格）：供应商(16) + 入库日期(8)；只读结算主体上浮至顶栏。 */
+      key: 'supplierId',
+      label: i18next.t('modules.pages.purchaseInbound.colSupplier'),
+      type: 'select',
+      required: true,
+      options: getSupplierOptions,
       row: 2,
-      colSpan: 9,
+      colSpan: 16,
     },
     {
       key: 'inboundDate',
@@ -334,7 +334,7 @@ export const purchaseInboundsPageConfig: ModulePageConfig = {
       type: 'date',
       required: true,
       row: 2,
-      colSpan: 5,
+      colSpan: 8,
     },
     {
       key: 'totalWeight',
@@ -342,7 +342,7 @@ export const purchaseInboundsPageConfig: ModulePageConfig = {
       type: 'input',
       disabled: true,
       row: 3,
-      colSpan: 5,
+      colSpan: 12,
     },
     {
       key: 'totalAmount',
@@ -350,14 +350,14 @@ export const purchaseInboundsPageConfig: ModulePageConfig = {
       type: 'input',
       disabled: true,
       row: 3,
-      colSpan: 5,
+      colSpan: 12,
     },
     {
       key: 'remark',
       label: i18next.t('modules.columns.remark'),
       type: 'input',
-      row: 3,
-      colSpan: 14,
+      row: 4,
+      colSpan: 24,
     },
   ],
   parentImport: {

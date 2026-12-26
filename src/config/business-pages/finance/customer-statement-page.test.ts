@@ -20,10 +20,12 @@ beforeAll(async () => {
 
 describe('客户对账单红字展示配置', () => {
   /**
-   * 抬头口径（与销售订单/出库统一）：第 1 行业务对象，第 2 行日期与金额，
-   * 第 3 行方向/状态后再接单号（运行时把主单号与来源单号排到段末），备注整行。
+   * 融合推荐版抬头口径：
+   * - 顶栏元信息（row 1 / row 3）：对账单号、关联销售订单、只读结算主体、客户编码、方向与对账期间；
+   * - 唯一录入行（row 2，10+14=24）：客户 → 项目（支持直搜反带客户）；
+   * - 底部备注（row 4）：下沉至明细表下方。
    */
-  it('抬头行序：单号进顶部标识条，往来与汇总行严格拼满 24 栅格', () => {
+  it('抬头行序：只读元信息进顶栏，唯一录入行拼满 24 栅格且备注下沉', () => {
     const formFields = customerStatementPageConfig.formFields ?? []
     const ordered = moveDocumentNoFieldsToSectionEnd(
       formFields,
@@ -35,13 +37,13 @@ describe('客户对账单红字展示配置', () => {
     const keysOfRow = (row: number) =>
       ordered.filter((field) => field.row === row).map((field) => field.key)
 
-    expect(keysOfRow(1)).toEqual(['statementNo', 'sourceOrderNos'])
-    expect(keysOfRow(2)).toEqual([
-      'customerId',
-      'projectId',
+    expect(keysOfRow(1)).toEqual([
       'settlementCompanyId',
       'customerCode',
+      'statementNo',
+      'sourceOrderNos',
     ])
+    expect(keysOfRow(2)).toEqual(['customerId', 'projectId'])
     expect(keysOfRow(3)).toEqual([
       'startDate',
       'endDate',

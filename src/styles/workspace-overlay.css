@@ -387,14 +387,16 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-sm);
   min-height: var(--app-overlay-header-height, 56px);
-  padding: 0 var(--space-md);
+  padding: var(--space-xxs) var(--space-md);
   border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0);
   background: var(--ant-color-bg-container, #fff);
   flex-shrink: 0;
 }
 
 .workspace-overlay-title {
+  flex: none;
   color: var(--ant-color-text, #262626);
   font-size: calc(var(--app-font-size, 14px) + 4px);
   font-weight: 500;
@@ -405,10 +407,17 @@
   align-items: center;
   margin-inline-start: auto;
   margin-inline-end: var(--space-xs);
+  min-width: 0;
+}
+
+.workspace-overlay-header-extra:has(.editor-doc-meta-strip--header) {
+  flex: 1 1 auto;
+  margin-inline-start: 0;
 }
 
 .workspace-overlay-close.ant-btn {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--space-xxs);
   color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.45));
@@ -437,6 +446,7 @@
 
 .workspace-overlay-footer {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: var(--space-xs);
   flex: 0 0 auto;
@@ -445,7 +455,8 @@
   background: var(--ant-color-bg-container, #fff);
 }
 
-.editor-wizard-footer {
+.editor-wizard-footer,
+.editor-overlay-footer-bar {
   width: 100%;
 }
 

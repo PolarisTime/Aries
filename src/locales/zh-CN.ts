@@ -1196,6 +1196,14 @@ export const zhCN = {
       confirmDeliveryVerification: '确认核定',
       confirmDeliveryVerificationContent:
         '确认核定后销售订单将进入完成销售状态，并按最终交付结果进入结算。请确认销售出库和实际重量已经核定。',
+      summaryRowsPrefix: '共',
+      summaryRowsUnit: '行',
+      summaryCountUnit: '件',
+      summaryTotalWeight: '总重量',
+      summaryWeightUnit: '吨',
+    },
+    editorMeta: {
+      statementPeriod: '对账期间',
     },
     itemsSummary: {
       rowCount: '行数',
@@ -1267,6 +1275,7 @@ export const zhCN = {
     },
     editorForm: {
       documentInfo: '单据信息',
+      remarkBottomPlaceholder: '选填：卸货地址、工地联系人、特殊装车或对账说明',
       /**
        * 多步录入向导（配置了 `formSteps` 的模块才用到）。
        * 步骤标题是**通用三段**：对方与主体 / 金额与账户 / 凭证与确认 ——
@@ -1790,10 +1799,11 @@ export const zhCN = {
         filterDeliveryDate: '送货日期',
         filterProjectName: '项目名称',
         /**
-         * 项目下拉的空态: 项目按客户过滤(未选客户时必然为空)。只说"暂无数据"用户看不出
-         * 是没数据还是要先选客户, 于是把前置条件直接写进空态。
+         * 项目下拉支持未选客户直接搜索并自动反带客户；已选客户后按该客户过滤。
          */
-        projectEmptyHint: '请先选择客户，项目按客户归属',
+        placeholderProjectDirectSearch: '可直接搜索项目，选中后自动带出客户',
+        projectEmptyHint:
+          '未找到匹配项目；若已选客户，可清空客户后直搜全部项目',
         colPurchaseOrderNo: '采购订单号',
         colOrderNo: '订单编号',
         colDisplayNo: '8位单号',

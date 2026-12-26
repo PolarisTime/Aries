@@ -1213,6 +1213,14 @@ export const enUS = {
       confirmDeliveryVerification: 'Confirm Verification',
       confirmDeliveryVerificationContent:
         'After confirmation, the sales order will be completed and settled using the final delivery results. Confirm that the outbound delivery and actual weight have been verified.',
+      summaryRowsPrefix: 'Total',
+      summaryRowsUnit: 'rows',
+      summaryCountUnit: 'pcs',
+      summaryTotalWeight: 'Weight',
+      summaryWeightUnit: 't',
+    },
+    editorMeta: {
+      statementPeriod: 'Statement Period',
     },
     itemsSummary: {
       rowCount: 'Rows',
@@ -1255,6 +1263,8 @@ export const enUS = {
     },
     editorForm: {
       documentInfo: 'Document Info',
+      remarkBottomPlaceholder:
+        'Optional: delivery address, site contact, or special notes',
       /* Multi-step entry wizard: only modules that declare `formSteps` use it. */
       wizard: {
         stepParty: 'Party & entity',
@@ -1795,9 +1805,11 @@ export const enUS = {
         placeholderPurchaseOrderNo: 'Auto-generated',
         filterDeliveryDate: 'Delivery Date',
         filterProjectName: 'Project',
-        /** Empty state for the project select: projects are scoped to the chosen customer. */
+        /** Project select supports searching all projects to auto-fill customer when no customer is selected. */
+        placeholderProjectDirectSearch:
+          'Search any project to auto-fill customer',
         projectEmptyHint:
-          'Select a customer first — projects belong to customers',
+          'No matching projects; clear the customer to search all projects',
         colPurchaseOrderNo: 'PO Number',
         colOrderNo: 'Order No',
         colDisplayNo: '8-digit No.',

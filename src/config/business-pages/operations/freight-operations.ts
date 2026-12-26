@@ -325,11 +325,12 @@ export const freightOperationsPageConfigs: Record<string, ModulePageConfig> = {
       },
     ],
     /*
-     * 物流单表头（AntD v6 纵向布局 + 8/12/18/24 垂直对齐轨道）：
-     * - 标识条（row 1）：物流单号（自动上浮至 EditorDocumentMetaStrip）；
-     * - 承运信息（row 2，24 栅格）：物流商(8) + 物流商编码(4) + 车号(6) + 单据日期(6)；
-     * - 结算计费（row 3，按吨位 18 / 固定运费 24）：结算方式(8) + 单价(4) + [固定运费(6)] + 总运费(6)；
-     * - 主体备注（row 4，24 栅格）：结算主体(8) + 备注(16)。
+     * 融合推荐版物流单表头（AntD v6 纵向布局，零置灰假输入框）：
+     * - 顶栏元信息（row 1）：物流单号 + 关联销售单 + 物流商编码 + 结算主体（自动上浮至弹层顶栏）；
+     * - 承运信息（row 2，24 栅格）：物流商(10) + 车号(8) + 单据日期(6)；
+     * - 结算计费（row 3，按吨位 16 / 固定运费 24）：结算方式(8) + 单价(8) + [固定运费(8)]；
+     * - 底栏汇总（row 4）：总运费（仅隐藏保值，由固定底栏实时展示）；
+     * - 底部备注（row 5）：自动下沉至明细表下方。
      */
     formFields: [
       {
@@ -338,7 +339,25 @@ export const freightOperationsPageConfigs: Record<string, ModulePageConfig> = {
         type: 'input',
         required: true,
         row: 1,
-        colSpan: 24,
+        colSpan: 8,
+      },
+      {
+        // 物流商编码由所选物流商派生（只读），统一上浮至弹层顶栏元信息。
+        key: 'carrierCode',
+        label: i18next.t('modules.pages.freightStatement.carrierCode'),
+        type: 'input',
+        disabled: true,
+        row: 1,
+        colSpan: 8,
+      },
+      {
+        key: 'settlementCompanyId',
+        label: SETTLEMENT_COMPANY_LABEL,
+        type: 'select',
+        options: getSettlementCompanyOptions,
+        disabled: true,
+        row: 1,
+        colSpan: 8,
       },
       {
         key: 'carrierId',
@@ -347,16 +366,7 @@ export const freightOperationsPageConfigs: Record<string, ModulePageConfig> = {
         required: true,
         options: getCarrierEntityOptions,
         row: 2,
-        colSpan: 8,
-      },
-      {
-        // 物流商编码由所选物流商派生（只读），紧跟在物流商之后，与第 2 行同轨对齐。
-        key: 'carrierCode',
-        label: i18next.t('modules.pages.freightStatement.carrierCode'),
-        type: 'input',
-        disabled: true,
-        row: 2,
-        colSpan: 4,
+        colSpan: 10,
       },
       {
         key: 'vehiclePlate',
@@ -364,7 +374,7 @@ export const freightOperationsPageConfigs: Record<string, ModulePageConfig> = {
         type: 'autoComplete',
         options: getCarrierVehiclePlateOptions,
         row: 2,
-        colSpan: 6,
+        colSpan: 8,
       },
       {
         key: 'billTime',
@@ -420,7 +430,7 @@ export const freightOperationsPageConfigs: Record<string, ModulePageConfig> = {
               )
             : undefined,
         row: 3,
-        colSpan: 4,
+        colSpan: 8,
       },
       {
         key: FIXED_FREIGHT_AMOUNT_FIELD,
@@ -439,7 +449,7 @@ export const freightOperationsPageConfigs: Record<string, ModulePageConfig> = {
           'modules.pages.freightOperations.fixedFreightAmountHelp',
         ),
         row: 3,
-        colSpan: 6,
+        colSpan: 8,
       },
       {
         key: 'totalFreight',
@@ -447,7 +457,7 @@ export const freightOperationsPageConfigs: Record<string, ModulePageConfig> = {
         type: 'number',
         precision: 2,
         controls: false,
-        // 结算金额由 normalizer 按结算方式算好后写回表单；服务端同样计算，不参与提交载荷。
+        // 结算金额由 normalizer 按结算方式算好后写回表单，由固定底栏实时展示，服务端同样计算。
         disabled: true,
         extra: (form) =>
           i18next.t(
@@ -455,24 +465,15 @@ export const freightOperationsPageConfigs: Record<string, ModulePageConfig> = {
               ? 'modules.pages.freightOperations.totalFreightFromFixed'
               : 'modules.pages.freightOperations.totalFreightFromTonnage',
           ),
-        row: 3,
-        colSpan: 6,
-      },
-      {
-        key: 'settlementCompanyId',
-        label: SETTLEMENT_COMPANY_LABEL,
-        type: 'select',
-        options: getSettlementCompanyOptions,
-        disabled: true,
         row: 4,
-        colSpan: 8,
+        colSpan: 24,
       },
       {
         key: 'remark',
         label: i18next.t('modules.pages.freightOperations.remark'),
         type: 'input',
-        row: 4,
-        colSpan: 16,
+        row: 5,
+        colSpan: 24,
       },
     ],
     saveFields: {

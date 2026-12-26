@@ -470,13 +470,17 @@
 }
 
 .workspace-overlay-body:has(
-  .editor-form-shell:not(.editor-form-shell--finance)
+  .editor-form-shell:not(.editor-form-shell--finance):not(
+    .editor-form-shell--sheet
+  )
 ) {
   padding: var(--space-md, 16px);
   background: var(--ant-color-bg-layout, #f5f7fa);
 }
 
-.editor-form-shell:not(.editor-form-shell--finance) {
+.editor-form-shell:not(.editor-form-shell--finance):not(
+  .editor-form-shell--sheet
+) {
   padding: var(--space-md, 16px);
   background: var(--ant-color-bg-container, #fff);
   border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
@@ -484,7 +488,11 @@
   box-shadow: 0 1px 2px rgb(0 0 0 / 3%);
 }
 
-.workspace-overlay-body:has(.editor-form-shell:not(.editor-form-shell--finance))
+.workspace-overlay-body:has(
+    .editor-form-shell:not(.editor-form-shell--finance):not(
+      .editor-form-shell--sheet
+    )
+  )
   .module-items-panel {
   padding: var(--space-md, 16px);
   margin-top: var(--space-md, 16px);
@@ -492,4 +500,44 @@
   border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
   border-radius: var(--ant-border-radius-lg, 8px);
   box-shadow: 0 1px 2px rgb(0 0 0 / 3%);
+}
+
+/* ── 融合推荐版：明细类交易单据采用连续单纸面容器，消除双层阴影卡片与 16px 断层 ── */
+.workspace-overlay-body:has(.editor-form-shell--sheet) {
+  padding: var(--space-sm, 12px) var(--space-md, 16px) var(--space-md, 16px);
+  background: var(--ant-color-bg-container, #fff);
+}
+
+.editor-form-shell--sheet {
+  padding: 0 0 var(--space-sm, 12px);
+  margin-bottom: var(--space-sm, 12px);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* 运费对账单等零可录入表头行的单据折叠表头占位，首屏直接展示明细工作区。 */
+.editor-form-shell--sheet:not(:has(.editor-form-row)) {
+  padding: 0;
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+
+.workspace-overlay-body:has(.editor-form-shell--sheet) .module-items-panel {
+  padding: 0;
+  margin-top: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.workspace-overlay-body:has(.editor-form-shell--sheet)
+  .editor-items-tabs
+  + .editor-items-tabs-body
+  > .module-items-panel {
+  padding-top: var(--space-sm, 12px);
+  border-top: 1px solid var(--ant-color-border-secondary, #f0f0f0);
 }

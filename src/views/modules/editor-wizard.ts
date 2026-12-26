@@ -58,11 +58,52 @@ export function getModuleFormFieldSpan(
   return layoutVariant === 'finance' ? 12 : 6
 }
 
+/** 由底栏实时汇总或顶部状态 Tag 承担、无需在表头栅格或顶栏重复渲染的只读字段集合。 */
+const DERIVED_TOTAL_FIELD_KEYS = new Set([
+  'totalWeight',
+  'totalAmount',
+  'totalFreight',
+  'salesAmount',
+  'closingAmount',
+])
+
+const PERIOD_META_FIELD_KEYS = new Set(['startDate', 'endDate'])
+
+export interface EditorDocumentHeaderPartition {
+  /** 上浮至弹层顶栏的只读单据元信息（主单号、来源单号、经手人、只读结算主体/编码/期间等）。 */
+  metaFields: ModuleFormFieldDefinition[]
+  /** 仅需保留在 Form store 中参与回显与提交、不渲染在表头与顶栏的只读汇总/状态字段。 */
+  hiddenDerivedFields: ModuleFormFieldDefinition[]
+  /** 明细类交易单据下沉至明细表下方的备注字段；无明细单据、向导及主数据为 undefined。 */
+  footerRemarkField?: ModuleFormFieldDefinition
+  /** 留在 24 栅格表头中的纯可录入字段。 */
+  bodyFields: ModuleFormFieldDefinition[]
+}
+
+function getHeaderMetaFieldOrder(
+  field: ModuleFormFieldDefinition,
+  config: Pick<
+    ModulePageConfig,
+    'primaryNoKey' | 'parentImport' | 'sourceNoKeys'
+  >,
+): number {
+  if (field.key === config.primaryNoKey) return 0
+  if (
+    field.key === config.parentImport?.parentFieldKey ||
+    config.sourceNoKeys?.includes(field.key)
+  ) {
+    return 1
+  }
+  if (field.key === 'settlementCompanyId') return 3
+  if (PERIOD_META_FIELD_KEYS.has(field.key)) return 4
+  return 2
+}
+
 /**
- * 解析交易单据表头的「单据标识条」字段集合（唯一来源）。
+ * 解析交易单据表头的「单据标识条」单号字段集合（唯一来源）。
  *
  * <p>交易单据（非主数据）的主单号（雪花自动生成 / 编辑只读）与来源单号（上游导入只读）
- * 从可录入表头栅格拆离到顶部轻量 AntD v6 标识条展示，避免它们混在录入项里挤压长字段宽度、
+ * 从可录入表头栅格拆离到顶部轻量 AntD v6 顶栏元信息展示，避免它们混在录入项里挤压长字段宽度、
  * 或新建隐藏主单号时在首行制造 1/4 空洞。</p>
  */
 export function resolveEditorDocumentMetaFieldKeys(
@@ -92,51 +133,86 @@ export function resolveEditorDocumentMetaFieldKeys(
 }
 
 /**
- * 把交易单据表头字段拆成两类：
- * - `metaFields`：进入顶部「单据标识条」的系统单号与来源单号（从全量配置中提取，新建态也能展示「系统自动生成」）；
- * - `bodyFields`：留在 24 栅格表单体中的核心业务录入字段（已过滤掉 `metaFields`）。
+ * 把交易单据表头字段按融合推荐版口径拆分为四类（**唯一来源**）：
+ * - `metaFields`：上浮至弹层顶栏的只读元信息（主单号、来源单号、经手人、只读结算主体/编码/方向/期间）；
+ * - `hiddenDerivedFields`：由固定底栏实时汇总或标题状态 Tag 承担的只读派生字段（仍挂隐藏 Form.Item 保值）；
+ * - `footerRemarkField`：明细类交易单据下沉到明细表下方的备注字段；
+ * - `bodyFields`：留在 24 栅格表头中的纯可录入业务字段（零置灰假输入框）。
  *
- * <p>主数据表单或未在 `formFields` 声明单号字段的配置不拆离（`metaFields` 为空）。</p>
+ * <p>主数据表单不做拆离（仅原样返回 `bodyFields`）。</p>
  */
 export function partitionEditorDocumentHeaderFields(options: {
   config: ModulePageConfig
   moduleKey: string
   visibleFields: readonly ModuleFormFieldDefinition[]
-}): {
-  metaFields: ModuleFormFieldDefinition[]
-  bodyFields: ModuleFormFieldDefinition[]
-} {
+}): EditorDocumentHeaderPartition {
   const { config, moduleKey, visibleFields } = options
-  const metaKeys = resolveEditorDocumentMetaFieldKeys(config, moduleKey)
-  if (!metaKeys.size) {
-    return { metaFields: [], bodyFields: [...visibleFields] }
+  if (isMasterDataModuleKey(moduleKey)) {
+    return {
+      metaFields: [],
+      hiddenDerivedFields: [],
+      bodyFields: [...visibleFields],
+    }
   }
+
+  const docNoKeys = resolveEditorDocumentMetaFieldKeys(config, moduleKey)
   const allFields = config.formFields ?? []
+  const isLineItemDocument =
+    Boolean(config.itemColumns?.length) && !config.formSteps?.length
   const metaFields: ModuleFormFieldDefinition[] = []
+  const hiddenDerivedFields: ModuleFormFieldDefinition[] = []
+  let footerRemarkField: ModuleFormFieldDefinition | undefined
   const extractedKeys = new Set<string>()
+
   for (const field of allFields) {
-    if (!metaKeys.has(field.key)) continue
-    const isPrimary = field.key === config.primaryNoKey
-    const isReadonlySource =
-      field.disabled === true ||
-      field.key === config.parentImport?.parentFieldKey ||
-      Boolean(config.sourceNoKeys?.includes(field.key))
-    if (isPrimary || isReadonlySource) {
-      metaFields.push(field)
+    if (docNoKeys.has(field.key)) {
+      const isPrimary = field.key === config.primaryNoKey
+      const isReadonlySource =
+        field.disabled === true ||
+        field.key === config.parentImport?.parentFieldKey ||
+        Boolean(config.sourceNoKeys?.includes(field.key))
+      if (isPrimary || isReadonlySource) {
+        metaFields.push(field)
+        extractedKeys.add(field.key)
+        continue
+      }
+    }
+
+    if (field.disabled === true) {
+      if (field.key === 'status' || DERIVED_TOTAL_FIELD_KEYS.has(field.key)) {
+        hiddenDerivedFields.push(field)
+      } else {
+        metaFields.push(field)
+      }
+      extractedKeys.add(field.key)
+      continue
+    }
+
+    if (isLineItemDocument && field.key === 'remark') {
+      footerRemarkField = field
       extractedKeys.add(field.key)
     }
   }
+
   if (!extractedKeys.size) {
-    return { metaFields: [], bodyFields: [...visibleFields] }
+    return {
+      metaFields: [],
+      hiddenDerivedFields: [],
+      bodyFields: [...visibleFields],
+    }
   }
-  // 主单号排在标识条最前，来源单号紧随其后，顺序稳定不随配置声明浮动。
-  metaFields.sort((left, right) => {
-    const leftPrimary = left.key === config.primaryNoKey ? 0 : 1
-    const rightPrimary = right.key === config.primaryNoKey ? 0 : 1
-    return leftPrimary - rightPrimary
-  })
+
+  // 主单号 → 来源单号 → 经手人/编码/方向 → 结算主体 → 对账期间，阅读顺序跨单据一致。
+  metaFields.sort(
+    (left, right) =>
+      getHeaderMetaFieldOrder(left, config) -
+      getHeaderMetaFieldOrder(right, config),
+  )
+
   return {
     metaFields,
+    hiddenDerivedFields,
+    footerRemarkField,
     bodyFields: visibleFields.filter((field) => !extractedKeys.has(field.key)),
   }
 }

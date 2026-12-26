@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { ProjectOption } from '@/api/master/project-options'
 import { QUERY_KEYS } from '@/constants/query-keys'
 import { queryClient } from '@/lib/query-client'
-import { getCustomerProjectOptions } from './module-option-resolvers'
+import {
+  findProjectOption,
+  getCustomerProjectOptions,
+} from './module-option-resolvers'
 
 const customerId = '333662242446770176'
 
@@ -24,11 +27,24 @@ describe('getCustomerProjectOptions', () => {
     queryClient.removeQueries({
       queryKey: QUERY_KEYS.masterOptions.project(customerId),
     })
+    queryClient.removeQueries({
+      queryKey: QUERY_KEYS.masterOptions.projectBase,
+    })
   })
 
   it('优先使用查询订阅返回的项目选项', () => {
     expect(getCustomerProjectOptions({ customerId }, projectOptions)).toEqual(
       projectOptions,
+    )
+  })
+
+  it('未选客户时 findProjectOption 可从全量启用项目缓存命中，支撑直搜项目反带客户', () => {
+    queryClient.setQueryData(
+      QUERY_KEYS.masterOptions.projectBase,
+      projectOptions,
+    )
+    expect(findProjectOption('335043034955644928', '')).toEqual(
+      projectOptions[0],
     )
   })
 })

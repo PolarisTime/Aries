@@ -77,6 +77,11 @@ interface Props {
   initialTab?: string | null
   /** 校验定位回调挂载点：出错字段落在其它页签时自动切换页签并聚焦。 */
   tabFocusRef?: RefObject<((fieldKey: string) => void) | null>
+  /**
+   * 顶部单据元信息已由外层 `WorkspaceOverlay` 标题栏统一承载时传 true，
+   * 避免在表单体内重复渲染独立的灰底标识条。
+   */
+  suppressMetaStrip?: boolean
 }
 
 const EMPTY_PROJECT_OPTIONS: readonly ProjectOption[] = []
@@ -256,6 +261,7 @@ export function ModuleEditorFormSection({
   wizard,
   initialTab,
   tabFocusRef,
+  suppressMetaStrip = false,
 }: Props) {
   const { t } = useTranslation()
   const form = Form.useFormInstance()
@@ -267,11 +273,12 @@ export function ModuleEditorFormSection({
     isEdit: editorState.isEdit,
     formValues,
   })
-  const { metaFields, bodyFields } = partitionEditorDocumentHeaderFields({
-    config,
-    moduleKey,
-    visibleFields,
-  })
+  const { metaFields, hiddenDerivedFields, footerRemarkField, bodyFields } =
+    partitionEditorDocumentHeaderFields({
+      config,
+      moduleKey,
+      visibleFields,
+    })
   const steps = config.formSteps ?? []
   const isWizard = steps.length > 0
   const isMasterData = isMasterDataModuleKey(moduleKey)
@@ -339,7 +346,13 @@ export function ModuleEditorFormSection({
     }
   }
 
-  if (!bodyFields.length && !metaFields.length) {
+  const hiddenStoreFields = [
+    ...metaFields,
+    ...hiddenDerivedFields,
+    ...(footerRemarkField ? [footerRemarkField] : []),
+  ]
+
+  if (!bodyFields.length && !hiddenStoreFields.length) {
     return null
   }
 
@@ -444,10 +457,12 @@ export function ModuleEditorFormSection({
           className="mb-12"
         />
       ) : null}
-      {metaFields.length > 0 ? (
+      {!suppressMetaStrip && metaFields.length > 0 ? (
         <EditorDocumentMetaStrip
           fields={metaFields}
           primaryNoKey={config.primaryNoKey}
+          sourceNoKeys={config.sourceNoKeys}
+          parentImport={config.parentImport}
           formValues={formValues}
         />
       ) : null}
@@ -556,8 +571,8 @@ export function ModuleEditorFormSection({
           ) : null}
         </>
       )}
-      {/* 保留已拆离至顶部标识条的系统单号字段在 Form store 内的注册与 preserve 语义（放于末尾避免干扰首字段选择器）。 */}
-      {metaFields.map((field) => (
+      {/* 保留已拆离至顶栏/底栏汇总/底部备注的字段在 Form store 内的注册与 preserve 语义（放于末尾避免干扰首字段选择器）。 */}
+      {hiddenStoreFields.map((field) => (
         <Form.Item
           key={field.key}
           name={field.key}

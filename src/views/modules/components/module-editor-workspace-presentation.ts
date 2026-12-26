@@ -12,6 +12,14 @@ import type { ModulePageConfig } from '@/types/module-page'
 
 const FINANCE_DOCUMENT_MODULES = new Set(['receipt', 'payment'])
 
+/** 支持未选客户直接搜项目并自动反带客户的销售类单据。 */
+const DIRECT_PROJECT_SEARCH_MODULES = new Set([
+  'sales-order',
+  'sales-outbound',
+  'sales-return',
+  'customer-statement',
+])
+
 /** 无明细行的主数据表单模块：收拢为居中表单对话框（1040px 上限），避免 5~9 个字段横跨整屏。 */
 const FORM_DIALOG_MASTER_MODULES = new Set([
   'project',
@@ -27,6 +35,11 @@ const FORM_DIALOG_MASTER_MODULES = new Set([
 /** 收付款单使用财务版布局(整页脚注 + 隐藏明细区页脚按钮)。 */
 export function isFinanceDocumentModule(moduleKey: string) {
   return FINANCE_DOCUMENT_MODULES.has(moduleKey)
+}
+
+/** 销售类单据允许未选客户直接搜索全部启用项目，选中后自动反带客户与结算主体。 */
+export function supportsDirectProjectSearch(moduleKey: string) {
+  return DIRECT_PROJECT_SEARCH_MODULES.has(moduleKey)
 }
 
 /** 是否应用居中表单对话框样式（`.workspace-overlay-panel--form-dialog`）。 */

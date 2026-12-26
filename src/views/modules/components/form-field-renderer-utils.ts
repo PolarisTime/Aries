@@ -109,7 +109,18 @@ export function resolveFieldOptions({
     return field.options || []
   }
   if (field.options === getCustomerProjectOptions) {
-    return getCustomerProjectOptions(formValues, projectOptions)
+    const scopedOptions = getCustomerProjectOptions(formValues, projectOptions)
+    if (scopedOptions.length > 0) {
+      return scopedOptions
+    }
+    const hasSelectedCustomer = Boolean(
+      asString(formValues.customerId).trim() ||
+        (asString(formValues.counterpartyType).trim() === '客户' &&
+          asString(formValues.counterpartyId).trim()),
+    )
+    return !hasSelectedCustomer && projectOptions.length > 0
+      ? projectOptions
+      : scopedOptions
   }
   if (field.options === getSettlementAccountOptions) {
     return settlementAccountOptions
