@@ -288,4 +288,66 @@ describe('PrintJobModal 三重修复（C16）', () => {
       expect.objectContaining({ hideUnitPrice: false }),
     )
   })
+
+  it('明细方式分段开关：默认同款合并，切换「逐行明细」后传出 mergeEquivalentItems=false', async () => {
+    const onPrint = vi.fn().mockResolvedValue(true)
+
+    await act(async () => {
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(PrintJobModal, {
+            open: true,
+            moduleKey: 'sales-order',
+            selectedCount: 1,
+            selectedRowKeys: ['order-1'],
+            selectedRows: [{ id: 'order-1', projectId: 'proj-1' }],
+            templates: TEMPLATES,
+            onClose: vi.fn(),
+            onPrint,
+          }),
+        ),
+      )
+      await flush()
+      await flush()
+    })
+
+    // 默认同款合并
+    await act(async () => {
+      findButton(i18n.t('modules.print.directPrint'))?.click()
+      await flush()
+    })
+    expect(onPrint).toHaveBeenLastCalledWith(
+      'print',
+      expect.objectContaining({ id: 'tpl-1' }),
+      expect.objectContaining({ mergeEquivalentItems: true }),
+    )
+
+    // 切换为逐行明细
+    const detailRadio = Array.from(
+      document.body.querySelectorAll<HTMLLabelElement>('.ant-segmented-item'),
+    )
+      .find((label) =>
+        (label.textContent ?? '').includes(
+          i18n.t('modules.print.detailLineItems'),
+        ),
+      )
+      ?.querySelector<HTMLInputElement>('input[type="radio"]')
+    expect(detailRadio).toBeTruthy()
+    await act(async () => {
+      detailRadio?.click()
+      await flush()
+    })
+
+    await act(async () => {
+      findButton(i18n.t('modules.print.directPrint'))?.click()
+      await flush()
+    })
+    expect(onPrint).toHaveBeenLastCalledWith(
+      'print',
+      expect.objectContaining({ id: 'tpl-1' }),
+      expect.objectContaining({ mergeEquivalentItems: false }),
+    )
+  })
 })

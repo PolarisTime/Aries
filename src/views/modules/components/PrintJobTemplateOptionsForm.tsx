@@ -5,17 +5,21 @@ import {
   Flex,
   Form,
   InputNumber,
+  Segmented,
   Select,
-  Tooltip,
   Typography,
 } from 'antd'
+import type { SegmentedOptions } from 'antd/es/segmented'
 import type { ReactNode } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PrintTemplateRecord } from '@/shared/schemas'
 import type { PrintJobOptionsSpec } from '@/utils/print-job-layout'
 import {
   isValidSplitPieceCount,
+  type PrintItemGroupingMode,
   type PrintJobFormValues,
+  resolvePrintItemGrouping,
 } from '@/views/modules/components/print-job-modal-state'
 
 interface Props {
@@ -26,6 +30,51 @@ interface Props {
   templateOptions: Array<{ label: ReactNode; value: string }>
 }
 
+/** 在 <Form> 内部通过上下文监听明细方式，避免首次挂载时 form 尚未初始化导致 useWatch 漏订阅。 */
+function SplitPieceCountField({ options }: { options: PrintJobOptionsSpec }) {
+  const { t } = useTranslation()
+  const itemGroupingModeFromForm = Form.useWatch<
+    PrintItemGroupingMode | undefined
+  >('itemGroupingMode')
+  const { splitPrintEnabled } = resolvePrintItemGrouping(
+    itemGroupingModeFromForm,
+    options,
+  )
+
+  if (!splitPrintEnabled) {
+    return null
+  }
+
+  return (
+    <Flex align="center" gap="small">
+      <Typography.Text className="whitespace-nowrap">
+        {t('modules.print.splitPieceCountLabel')}
+      </Typography.Text>
+      <Form.Item
+        name="splitPieceCount"
+        noStyle
+        rules={[
+          {
+            validator: (_rule, value) =>
+              isValidSplitPieceCount(value)
+                ? Promise.resolve()
+                : Promise.reject(
+                    new Error(t('modules.print.splitPieceCountPlaceholder')),
+                  ),
+          },
+        ]}
+      >
+        <InputNumber
+          min={1}
+          precision={0}
+          placeholder={t('modules.print.splitPieceCountPlaceholder')}
+          style={{ width: 120 }}
+        />
+      </Form.Item>
+    </Flex>
+  )
+}
+
 /** 打印作业弹窗的模板选择与打印选项参数区。 */
 export function PrintJobTemplateOptionsForm({
   form,
@@ -34,15 +83,39 @@ export function PrintJobTemplateOptionsForm({
   templateOptions,
 }: Props) {
   const { t } = useTranslation()
-  const selectedPrintOptions = Form.useWatch('printOptions', form) ?? []
-  const splitPrintEnabled = selectedPrintOptions.includes('enableSplitPrint')
+  const { defaultMode } = resolvePrintItemGrouping(undefined, options)
+  const showGroupingControl = options.merge || options.split
+
+  const groupingOptions = useMemo<
+    SegmentedOptions<PrintItemGroupingMode>
+  >(() => {
+    const items: SegmentedOptions<PrintItemGroupingMode> = []
+    if (options.merge) {
+      items.push({
+        value: 'merge',
+        label: t('modules.print.mergeEquivalentItems'),
+        tooltip: t('modules.print.mergeEquivalentItemsHint'),
+      })
+    }
+    items.push({
+      value: 'detail',
+      label: t('modules.print.detailLineItems'),
+    })
+    if (options.split) {
+      items.push({
+        value: 'split',
+        label: t('modules.print.enableSplitPrint'),
+      })
+    }
+    return items
+  }, [options.merge, options.split, t])
 
   return (
     <Form
       component={false}
       form={form}
       initialValues={{
-        mergeEquivalentItems: true,
+        itemGroupingMode: defaultMode,
         printOptions: [],
       }}
       preserve={false}
@@ -90,60 +163,18 @@ export function PrintJobTemplateOptionsForm({
                 {t('modules.print.enableItemSelection')}
               </Checkbox>
             ) : null}
-            {options.split ? (
-              <Checkbox value="enableSplitPrint">
-                {t('modules.print.enableSplitPrint')}
-              </Checkbox>
-            ) : null}
           </Checkbox.Group>
         </Form.Item>
-        {/*
-         * 同款合并从明细区右侧的按钮组归位到打印选项区：
-         * 与其它打印参数同处一行，勾选即合并、不勾选按明细逐行打印。
-         */}
-        {options.merge ? (
-          <Form.Item
-            name="mergeEquivalentItems"
-            valuePropName="checked"
-            noStyle
-          >
-            <Checkbox>
-              <Tooltip title={t('modules.print.mergeEquivalentItemsHint')}>
-                <span>{t('modules.print.mergeEquivalentItems')}</span>
-              </Tooltip>
-            </Checkbox>
+        {showGroupingControl ? (
+          <Form.Item name="itemGroupingMode" noStyle>
+            <Segmented<PrintItemGroupingMode>
+              aria-label={t('modules.print.itemGroupingModeLabel')}
+              size="small"
+              options={groupingOptions}
+            />
           </Form.Item>
         ) : null}
-        {splitPrintEnabled ? (
-          <Flex align="center" gap="small">
-            <Typography.Text className="whitespace-nowrap">
-              {t('modules.print.splitPieceCountLabel')}
-            </Typography.Text>
-            <Form.Item
-              name="splitPieceCount"
-              noStyle
-              rules={[
-                {
-                  validator: (_rule, value) =>
-                    isValidSplitPieceCount(value)
-                      ? Promise.resolve()
-                      : Promise.reject(
-                          new Error(
-                            t('modules.print.splitPieceCountPlaceholder'),
-                          ),
-                        ),
-                },
-              ]}
-            >
-              <InputNumber
-                min={1}
-                precision={0}
-                placeholder={t('modules.print.splitPieceCountPlaceholder')}
-                style={{ width: 120 }}
-              />
-            </Form.Item>
-          </Flex>
-        ) : null}
+        <SplitPieceCountField options={options} />
       </Flex>
     </Form>
   )

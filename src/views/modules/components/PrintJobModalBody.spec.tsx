@@ -164,7 +164,7 @@ describe('打印明细区 DndContext 的读屏接线', () => {
     expect(text).not.toContain('To pick up a draggable item')
   })
 
-  it('同款合并已归位到打印选项区: 明细区不再有「合并同款/拆分明细」按钮对', () => {
+  it('同款合并与拆分打印已合并为打印选项区的分段开关: 明细区不再有旧按钮对', () => {
     act(() => {
       root.render(createElement(BodyHarness))
     })
@@ -172,19 +172,20 @@ describe('打印明细区 DndContext 的读屏接线', () => {
     const text = container.textContent ?? ''
     // 旧的二选一按钮对已删除: 「拆分明细」文案只保留在历史版本里
     expect(text).not.toContain('拆分明细')
-    // 合并开关现在是打印选项区里的一个复选框, 不再是明细区的按钮
-    const mergeLabel = Array.from(container.querySelectorAll('label')).find(
-      (label) => (label.textContent ?? '').includes('同款合并'),
+    const segmented = container.querySelector<HTMLElement>(
+      '.ant-segmented[aria-label="明细方式"]',
     )
-    expect(mergeLabel).toBeTruthy()
-    expect(mergeLabel?.querySelector('input[type="checkbox"]')).toBeTruthy()
+    expect(segmented).toBeTruthy()
+    expect(segmented?.textContent).toContain('同款合并')
+    expect(segmented?.textContent).toContain('逐行明细')
+    expect(segmented?.textContent).toContain('拆分打印')
     const mergeButtons = Array.from(
       container.querySelectorAll('button'),
     ).filter((button) => (button.textContent ?? '').includes('同款'))
     expect(mergeButtons).toHaveLength(0)
   })
 
-  it('每行渲染可点击的上移/下移按钮(单指针非拖动替代, SC 2.5.7)', () => {
+  it('每行渲染手动拖柄排序，不再渲染上移/下移箭头按钮', () => {
     act(() => {
       root.render(createElement(BodyHarness))
     })
@@ -197,8 +198,9 @@ describe('打印明细区 DndContext 的读屏接线', () => {
       const labels = Array.from(row.querySelectorAll('button')).map(
         (button) => button.getAttribute('aria-label') ?? '',
       )
-      expect(labels.some((label) => label.startsWith('上移'))).toBe(true)
-      expect(labels.some((label) => label.startsWith('下移'))).toBe(true)
+      expect(labels.some((label) => label.startsWith('拖动第'))).toBe(true)
+      expect(labels.some((label) => label.startsWith('上移'))).toBe(false)
+      expect(labels.some((label) => label.startsWith('下移'))).toBe(false)
     }
   })
 

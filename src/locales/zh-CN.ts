@@ -982,16 +982,18 @@ export const zhCN = {
       enableBrandOverride: '替换打印品牌',
       enableItemSelection: '选择打印明细',
       enableSplitPrint: '拆分打印',
+      itemGroupingModeLabel: '明细方式',
+      detailLineItems: '逐行明细',
       splitPieceCountLabel: '每份件数',
       splitPieceCountPlaceholder: '请输入正整数',
       splitPieceCountRequired: '请先填写每份件数',
       itemSplit: '拆分',
       splitPartIndex: '份次',
       splitNotNeeded: '件数未超过每份件数，无需拆分',
-      /** 打印选项里的复选框：勾选同款合并成一行，不勾选按明细逐行打印。 */
+      /** 打印选项明细方式分段项：同款合并成一行打印。 */
       mergeEquivalentItems: '同款合并',
       mergeEquivalentItemsHint:
-        '勾选后，品牌、类别、材质、规格、定尺相同的明细合并成一行打印（数量、重量、金额求和）；不勾选则按明细逐行打印。',
+        '品牌、类别、材质、规格、定尺相同的明细合并成一行打印（数量、重量、金额求和）。',
       brandOverrideTo: '替换为',
       brandOverridePlaceholder: '留空保持原品牌',
       noBrands: '选中单据未找到品牌',

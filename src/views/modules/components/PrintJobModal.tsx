@@ -29,6 +29,7 @@ import {
   INITIAL_PRINT_JOB_MODAL_STATE,
   type PrintJobFormValues,
   printJobModalReducer,
+  resolvePrintItemGrouping,
   resolveSplitPieceCount,
 } from '@/views/modules/components/print-job-modal-state'
 import { createPrintJobOutputActions } from '@/views/modules/components/print-job-output-actions'
@@ -113,10 +114,7 @@ export function PrintJobModal({
   const printOptionsFromForm =
     Form.useWatch('printOptions', form) ?? EMPTY_PRINT_OPTIONS
   const splitPieceCountFromForm = Form.useWatch('splitPieceCount', form)
-  const mergeEquivalentItemsFromForm = Form.useWatch(
-    'mergeEquivalentItems',
-    form,
-  )
+  const itemGroupingModeFromForm = Form.useWatch('itemGroupingMode', form)
   const printOptionSet = useMemo(
     () => new Set(printOptionsFromForm),
     [printOptionsFromForm],
@@ -125,16 +123,20 @@ export function PrintJobModal({
   const hideRemark = printOptionSet.has('hideRemark')
   const brandOverrideEnabled = printOptionSet.has('enableBrandOverride')
   const itemSelectionEnabled = printOptionSet.has('enableItemSelection')
-  const splitPrintEnabled = printOptionSet.has('enableSplitPrint')
+  const layoutOptions = getPrintJobLayout(moduleKey).options
+  const mergeOptionEnabled = layoutOptions.merge
+  const {
+    mode: itemGroupingMode,
+    defaultMode: defaultItemGroupingMode,
+    mergeEquivalentItems,
+    splitPrintEnabled,
+  } = resolvePrintItemGrouping(itemGroupingModeFromForm, layoutOptions)
   const splitPieceCount = resolveSplitPieceCount(
-    printOptionsFromForm,
+    splitPrintEnabled,
     splitPieceCountFromForm,
   )
   const splitPieceCountInvalid =
     splitPrintEnabled && splitPieceCount === undefined
-  // 唯一口径：是否提供「同款合并」由模块布局的 options.merge 决定（当前仅销售订单）。
-  const mergeOptionEnabled = getPrintJobLayout(moduleKey).options.merge
-  const mergeEquivalentItems = mergeEquivalentItemsFromForm ?? true
 
   const primaryRecord = selectedRows[0]
   const projectId = recordProjectId(primaryRecord)
@@ -179,6 +181,7 @@ export function PrintJobModal({
   const currentConfigSnapshot = JSON.stringify({
     templateId: selectedTemplate?.id ?? '',
     printOptions: [...printOptionsFromForm].toSorted(),
+    itemGroupingMode,
     mergeEquivalentItems: mergeOptionEnabled ? mergeEquivalentItems : true,
     splitPieceCount: splitPieceCountFromForm ?? null,
     orderedPrintItemIds: state.orderedPrintItemIds,
@@ -201,7 +204,7 @@ export function PrintJobModal({
     state.splitItemIds.length > 0 ||
     hasBrandOverrides ||
     printOptionsFromForm.length > 0 ||
-    (mergeOptionEnabled && mergeEquivalentItems === false) ||
+    itemGroupingMode !== defaultItemGroupingMode ||
     (splitPieceCountFromForm !== undefined &&
       splitPieceCountFromForm !== null) ||
     hasCustomTemplate

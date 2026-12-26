@@ -16,13 +16,11 @@ import { PrintJobTemplateOptionsForm } from './PrintJobTemplateOptionsForm'
 import type { PrintJobFormValues } from './print-job-modal-state'
 
 /**
- * 「同款合并」归位后的契约：它现在是打印选项区里的一个复选框，只在布局声明
- * `options.merge` 的模块（当前为销售订单）出现；勾选＝合并成一行，不勾选＝逐行打印。
- *
- * <p>此前它是一对「合并同款 / 拆分明细」按钮，放在明细区计数行右侧，看起来像打印模式
- * 总开关，实际只控制同款合并，容易与「拆分打印（每份件数）」「选择打印明细」混淆。</p>
+ * 打印选项区「明细方式」分段开关契约：将原「拆分打印」与「同款合并」两个复选框
+ * 合并为一个原生 AntD Segmented 三态开关（同款合并 / 逐行明细 / 拆分打印），
+ * 仅在布局声明 `options.merge` 或 `options.split` 的模块（当前为销售订单）出现。
  */
-describe('打印选项区的「同款合并」开关', () => {
+describe('打印选项区的「明细方式」分段开关', () => {
   let container: HTMLDivElement
   let root: Root
   let formRef: FormInstance<PrintJobFormValues> | undefined
@@ -44,13 +42,27 @@ describe('打印选项区的「同款合并」开关', () => {
     })
   }
 
-  const mergeLabel = () =>
-    Array.from(container.querySelectorAll('label')).find((label) =>
-      (label.textContent ?? '').includes('同款合并'),
+  const segmentedRoot = () =>
+    container.querySelector<HTMLElement>(
+      '.ant-segmented[aria-label="明细方式"]',
     )
 
-  const mergeCheckbox = () =>
-    mergeLabel()?.querySelector<HTMLInputElement>('input[type="checkbox"]')
+  const segmentedOptionLabel = (text: string) =>
+    Array.from(
+      segmentedRoot()?.querySelectorAll<HTMLLabelElement>(
+        '.ant-segmented-item',
+      ) ?? [],
+    ).find((label) => (label.textContent ?? '').includes(text))
+
+  const segmentedRadio = (text: string) =>
+    segmentedOptionLabel(text)?.querySelector<HTMLInputElement>(
+      'input[type="radio"]',
+    )
+
+  const splitCountInput = () =>
+    container.querySelector<HTMLInputElement>(
+      'input[placeholder="请输入正整数"]',
+    )
 
   beforeEach(async () => {
     await i18n.changeLanguage('zh-CN')
@@ -89,30 +101,59 @@ describe('打印选项区的「同款合并」开关', () => {
     vi.unstubAllGlobals()
   })
 
-  it('销售订单布局：复选框默认勾选（保持「合并」为默认输出）', () => {
+  it('销售订单布局：分段开关默认选中「同款合并」，不再渲染独立合并/拆分复选框', () => {
     render(getPrintJobLayout('sales-order').options)
 
-    expect(mergeLabel()).toBeTruthy()
-    expect(mergeCheckbox()?.checked).toBe(true)
-    expect(formRef?.getFieldValue('mergeEquivalentItems')).toBe(true)
+    expect(segmentedRoot()).toBeTruthy()
+    expect(segmentedRadio('同款合并')?.checked).toBe(true)
+    expect(segmentedOptionLabel('逐行明细')).toBeTruthy()
+    expect(segmentedOptionLabel('拆分打印')).toBeTruthy()
+    expect(formRef?.getFieldValue('itemGroupingMode')).toBe('merge')
+    expect(splitCountInput()).toBeNull()
+
+    const checkboxLabels = Array.from(
+      container.querySelectorAll('.ant-checkbox-wrapper'),
+    ).map((el) => el.textContent ?? '')
+    expect(checkboxLabels.some((text) => text.includes('同款合并'))).toBe(false)
+    expect(checkboxLabels.some((text) => text.includes('拆分打印'))).toBe(false)
   })
 
-  it('未声明 options.merge 的模块不出现该开关', () => {
+  it('未声明 options.merge 与 options.split 的模块不出现该分段开关', () => {
     expect(DEFAULT_PRINT_JOB_LAYOUT.options.merge).toBe(false)
+    expect(DEFAULT_PRINT_JOB_LAYOUT.options.split).toBe(false)
 
     render(DEFAULT_PRINT_JOB_LAYOUT.options)
 
-    expect(mergeLabel()).toBeUndefined()
+    expect(segmentedRoot()).toBeNull()
   })
 
-  it('取消勾选后表单值为 false（打印按明细逐行输出）', () => {
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 10))
+
+  it('切换「逐行明细」与「拆分打印」时联动表单值与每份件数输入框', async () => {
     render(getPrintJobLayout('sales-order').options)
 
-    act(() => {
-      mergeCheckbox()?.click()
+    await act(async () => {
+      segmentedRadio('逐行明细')?.click()
+      await flush()
     })
+    expect(segmentedRadio('逐行明细')?.checked).toBe(true)
+    expect(formRef?.getFieldValue('itemGroupingMode')).toBe('detail')
+    expect(splitCountInput()).toBeNull()
 
-    expect(mergeCheckbox()?.checked).toBe(false)
-    expect(formRef?.getFieldValue('mergeEquivalentItems')).toBe(false)
+    await act(async () => {
+      segmentedRadio('拆分打印')?.click()
+      await flush()
+    })
+    expect(segmentedRadio('拆分打印')?.checked).toBe(true)
+    expect(formRef?.getFieldValue('itemGroupingMode')).toBe('split')
+    expect(splitCountInput()).toBeTruthy()
+
+    await act(async () => {
+      segmentedRadio('同款合并')?.click()
+      await flush()
+    })
+    expect(segmentedRadio('同款合并')?.checked).toBe(true)
+    expect(formRef?.getFieldValue('itemGroupingMode')).toBe('merge')
+    expect(splitCountInput()).toBeNull()
   })
 })

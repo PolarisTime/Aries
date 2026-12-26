@@ -1005,16 +1005,18 @@ export const enUS = {
       enableBrandOverride: 'Replace print brand',
       enableItemSelection: 'Select print items',
       enableSplitPrint: 'Split print',
+      itemGroupingModeLabel: 'Line mode',
+      detailLineItems: 'Line by line',
       splitPieceCountLabel: 'Pieces per copy',
       splitPieceCountPlaceholder: 'Enter a positive integer',
       splitPieceCountRequired: 'Enter pieces per copy first',
       itemSplit: 'Split',
       splitPartIndex: 'Copy',
       splitNotNeeded: 'Quantity does not exceed pieces per copy; no split',
-      /** Print option: merge lines with identical product attributes into one. */
+      /** Print option segmented mode: merge lines with identical product attributes into one. */
       mergeEquivalentItems: 'Merge same items',
       mergeEquivalentItemsHint:
-        'When checked, lines with the same brand, category, material, spec and length are merged into one printed line (quantity, weight and amount are summed); when unchecked, each line is printed separately.',
+        'Lines with the same brand, category, material, spec and length are merged into one printed line (quantity, weight and amount are summed).',
       brandOverrideTo: 'Replace with',
       brandOverridePlaceholder: 'Leave blank to keep original',
       noBrands: 'No brands found in selected documents',
