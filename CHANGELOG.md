@@ -1,3 +1,17 @@
+# [16.14.0](https://github.com/PolarisTime/Aries/compare/v16.13.0...v16.14.0) (2026-12-26)
+
+### Bug Fixes
+
+* **market:** 值映射变更同步失效网价缓存、补齐品牌方向提示并清理空日期参数 ([e2877d8](https://github.com/PolarisTime/Aries/commit/e2877d8ac7a46cf4a97a50c3150daeff74ce9c0f))
+* **price-compare:** 修复报单比价逻辑缺陷、同价悬浮与锁态运费并移除冗余汇总/复制 ([4f2fdb0](https://github.com/PolarisTime/Aries/commit/4f2fdb06ffc4dd937b3e21c6e4a46b5be7b2f740))
+* **supplier-price:** 修复供应商价格表协作/基价规则/盘螺定尺并支持空格标缺货 ([f1e26cf](https://github.com/PolarisTime/Aries/commit/f1e26cf19b5822ad8bf85755b5b40485dfd79465))
+
+### Features
+
+* **market:** 行情同步页新增我的钢铁网按链接直接导入兜底入口 ([df08641](https://github.com/PolarisTime/Aries/commit/df08641bfb7d5151d85f51ce57fb648d7dd3bafd))
+* **price-compare:** 新增已开货标记与数量选择并全面优化报单比价交互与样式 ([46dea63](https://github.com/PolarisTime/Aries/commit/46dea63f188a5ddfd7ce0300e941961ebfeff9fa))
+* **theme:** 补齐 AntD v6 全局组件 Token、紧凑模式切换与壳层 CSS 瘦身 ([960d6d8](https://github.com/PolarisTime/Aries/commit/960d6d821324d847ff4562846c9f43fb595d921b))
+
 # [16.13.0](https://github.com/PolarisTime/Aries/compare/v16.12.0...v16.13.0) (2026-12-25)
 
 
