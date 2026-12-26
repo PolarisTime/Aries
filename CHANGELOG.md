@@ -1,3 +1,12 @@
+# [16.15.0](https://github.com/PolarisTime/Aries/compare/v16.14.0...v16.15.0) (2026-12-26)
+
+### Features
+
+* **market,purchase:** 新增网价差异对账弹窗、值映射双侧下拉与采购订单按批调件重 ([bf83fef](https://github.com/PolarisTime/Aries/commit/bf83fef2b57b2f5d1285b9884668e79238bf0038))
+* **modules:** 重构交易单据表头为融合单纸面布局、底栏统一汇总并支持直搜项目反带客户 ([8aae81c](https://github.com/PolarisTime/Aries/commit/8aae81c5950f02402a8f74187b561ffbf36cff88))
+* **print:** 重构打印作业分层交互并支持按本次件数分批打印与进度推进 ([0bf660a](https://github.com/PolarisTime/Aries/commit/0bf660a3c6e219d64e9bcbdc544eeb27ea16ea4d))
+* **purchase:** 配货单支持直接输入配货件数并完善双模式拆分 ([4381d12](https://github.com/PolarisTime/Aries/commit/4381d123b9a01ca82c77078968fdc0143278276b))
+
 # [16.14.0](https://github.com/PolarisTime/Aries/compare/v16.13.0...v16.14.0) (2026-12-26)
 
 ### Bug Fixes

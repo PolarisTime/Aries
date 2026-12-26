@@ -1,7 +1,7 @@
 {
   "name": "aries-web",
   "private": true,
-  "version": "16.14.0",
+  "version": "16.15.0",
   "type": "module",
   "packageManager": "pnpm@12.30.1",
   "scripts": {
