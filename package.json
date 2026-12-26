@@ -46,7 +46,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@hocuspocus/provider": "^4.11.0",
     "@sentry/react": "11.28.0",
-    "@tanstack/react-query": "^5.108.8",
+    "@tanstack/react-query": "^5.108.9",
     "@tanstack/react-router": "1.171.0",
     "@tanstack/react-table": "^9.3.1",
     "antd": "^6.7.4",
