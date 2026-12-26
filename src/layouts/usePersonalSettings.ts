@@ -4,10 +4,13 @@ import {
   type ContextMenuSettings,
   DEFAULT_EDITOR_ACTION_PLACEMENT,
   DEFAULT_SELECT_RECENT_ENABLED,
+  DEFAULT_UI_DENSITY,
   type EditorActionPlacement,
   isSelectRecentEnabled,
   type PersonalSettings,
+  resolveUiDensity,
   type ThemeMode,
+  type UiDensity,
   useUiSettingsStore,
 } from '@/stores/uiSettingsStore'
 
@@ -19,12 +22,23 @@ interface UsePersonalSettingsOptions {
   fontSizeCssVar?: string
 }
 
-export function getPersonalControlHeights(fontSize: number) {
-  return {
+export function getPersonalControlHeights(
+  fontSize: number,
+  density: UiDensity = DEFAULT_UI_DENSITY,
+) {
+  const base = {
     controlHeight: Math.max(28, fontSize + 18),
     controlHeightSM: Math.max(24, fontSize + 10),
     controlHeightLG: Math.max(40, fontSize + 26),
   }
+  if (density === 'compact') {
+    return {
+      controlHeight: Math.max(24, base.controlHeight - 4),
+      controlHeightSM: Math.max(24, base.controlHeightSM),
+      controlHeightLG: Math.max(36, base.controlHeightLG - 4),
+    }
+  }
+  return base
 }
 
 /** 右键菜单偏好的"已生效"形态：只记被隐藏的动作 key，缺省空数组 = 全显示。 */
@@ -58,6 +72,7 @@ function normalizePersonalSettings(
   defaultLayoutMode: LayoutMode,
 ) {
   return {
+    density: resolveUiDensity(settings),
     editorActionPlacement: normalizeEditorActionPlacement(
       settings?.editorActionPlacement,
     ),
@@ -80,12 +95,13 @@ function normalizePersonalSettings(
 export function applyPersonalFontSize(
   fontSize: number,
   cssVarName = '--app-font-size',
+  density: UiDensity = DEFAULT_UI_DENSITY,
 ) {
   if (typeof document === 'undefined') {
     return
   }
   const { controlHeight, controlHeightSM, controlHeightLG } =
-    getPersonalControlHeights(fontSize)
+    getPersonalControlHeights(fontSize, density)
   document.documentElement.style.setProperty(cssVarName, `${fontSize}px`)
   document.documentElement.style.setProperty(
     '--app-control-height',
@@ -99,6 +115,7 @@ export function applyPersonalFontSize(
     '--app-control-height-lg',
     `${controlHeightLG}px`,
   )
+  document.documentElement.dataset.density = density
 }
 
 export function usePersonalSettings(options: UsePersonalSettingsOptions = {}) {
@@ -128,6 +145,10 @@ export function usePersonalSettings(options: UsePersonalSettingsOptions = {}) {
   )
   const [appliedThemeMode, setAppliedThemeMode] = useState<ThemeMode>(
     initialSettings.themeMode,
+  )
+  const [density, setDensity] = useState<UiDensity>(initialSettings.density)
+  const [appliedDensity, setAppliedDensity] = useState<UiDensity>(
+    initialSettings.density,
   )
   const [editorActionPlacement, setEditorActionPlacement] =
     useState<EditorActionPlacement>(initialSettings.editorActionPlacement)
@@ -188,6 +209,8 @@ export function usePersonalSettings(options: UsePersonalSettingsOptions = {}) {
     setAppliedLayoutMode(normalized.layoutMode)
     setThemeMode(normalized.themeMode)
     setAppliedThemeMode(normalized.themeMode)
+    setDensity(normalized.density)
+    setAppliedDensity(normalized.density)
     setEditorActionPlacement(normalized.editorActionPlacement)
     setAppliedEditorActionPlacement(normalized.editorActionPlacement)
     setSelectRecentEnabled(normalized.selectRecentEnabled)
@@ -201,8 +224,8 @@ export function usePersonalSettings(options: UsePersonalSettingsOptions = {}) {
   }
 
   useEffect(() => {
-    applyPersonalFontSize(appliedFontSize, fontSizeCssVar)
-  }, [appliedFontSize, fontSizeCssVar])
+    applyPersonalFontSize(appliedFontSize, fontSizeCssVar, appliedDensity)
+  }, [appliedFontSize, fontSizeCssVar, appliedDensity])
 
   const open = () => {
     setVisible(true)
@@ -212,6 +235,7 @@ export function usePersonalSettings(options: UsePersonalSettingsOptions = {}) {
     setFontSize(appliedFontSize)
     setLayoutMode(appliedLayoutMode)
     setThemeMode(appliedThemeMode)
+    setDensity(appliedDensity)
     setEditorActionPlacement(appliedEditorActionPlacement)
     setSelectRecentEnabled(appliedSelectRecentEnabled)
     setContextMenu(appliedContextMenu)
@@ -222,6 +246,7 @@ export function usePersonalSettings(options: UsePersonalSettingsOptions = {}) {
     setFontSize(defaultFontSize)
     setLayoutMode(defaultLayoutMode)
     setThemeMode('system')
+    setDensity(DEFAULT_UI_DENSITY)
     setEditorActionPlacement(DEFAULT_EDITOR_ACTION_PLACEMENT)
     setSelectRecentEnabled(DEFAULT_SELECT_RECENT_ENABLED)
     setContextMenu(DEFAULT_CONTEXT_MENU_SETTINGS)
@@ -231,6 +256,7 @@ export function usePersonalSettings(options: UsePersonalSettingsOptions = {}) {
     setAppliedFontSize(fontSize)
     setAppliedLayoutMode(layoutMode)
     setAppliedThemeMode(themeMode)
+    setAppliedDensity(density)
     setAppliedEditorActionPlacement(editorActionPlacement)
     setAppliedSelectRecentEnabled(selectRecentEnabled)
     setAppliedContextMenu(contextMenu)
@@ -238,6 +264,7 @@ export function usePersonalSettings(options: UsePersonalSettingsOptions = {}) {
       fontSize,
       layoutMode,
       themeMode,
+      density,
       editorActionPlacement,
       selectRecentEnabled,
       contextMenu,
@@ -257,6 +284,9 @@ export function usePersonalSettings(options: UsePersonalSettingsOptions = {}) {
     themeMode,
     appliedThemeMode,
     setThemeMode,
+    density,
+    appliedDensity,
+    setDensity,
     editorActionPlacement,
     appliedEditorActionPlacement,
     setEditorActionPlacement,

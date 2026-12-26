@@ -49,13 +49,16 @@ describe('PersonalSettingsDisplayTab 与 theme-init 预注水契约', () => {
     document.documentElement.removeAttribute('data-theme')
   })
 
-  it('字号 Select 与三个 Radio.Group 均带可访问 aria-label，说明文本包在 .personal-setting-block 内', () => {
+  it('字号 Select、界面密度 Segmented 与三个 Radio.Group 均带可访问 aria-label，说明文本包在 .personal-setting-block 内', () => {
+    const onDensityChange = vi.fn()
     act(() => {
       root.render(
         createElement(PersonalSettingsDisplayTab, {
           fontSize: 14,
           layoutMode: 'top',
           themeMode: 'system',
+          density: 'default',
+          onDensityChange,
           editorActionPlacement: 'bottom',
           selectRecentEnabled: true,
           onFontSizeChange: vi.fn(),
@@ -72,6 +75,11 @@ describe('PersonalSettingsDisplayTab 与 theme-init 预注水契约', () => {
     expect(
       container.querySelector(
         `[aria-label="${i18n.t('layouts.settings.fontSize')}"]`,
+      ),
+    ).not.toBeNull()
+    expect(
+      container.querySelector(
+        `[aria-label="${i18n.t('layouts.settings.density.label')}"]`,
       ),
     ).not.toBeNull()
     expect(
@@ -93,10 +101,25 @@ describe('PersonalSettingsDisplayTab 与 theme-init 预注水契约', () => {
     const descriptions = Array.from(
       container.querySelectorAll('.personal-layout-mode-desc'),
     )
-    expect(descriptions).toHaveLength(3)
+    expect(descriptions).toHaveLength(4)
     for (const desc of descriptions) {
       expect(desc.closest('.personal-setting-block')).not.toBeNull()
     }
+    expect(descriptions[0]?.textContent).toBe(
+      i18n.t('layouts.settings.density.defaultDesc'),
+    )
+
+    const compactOption = Array.from(
+      container.querySelectorAll<HTMLElement>('.ant-segmented-item'),
+    ).find(
+      (node) =>
+        node.textContent?.trim() === i18n.t('layouts.settings.density.compact'),
+    )
+    expect(compactOption).toBeTruthy()
+    act(() => {
+      compactOption?.click()
+    })
+    expect(onDensityChange).toHaveBeenCalledWith('compact')
   })
 
   it('theme-init.js 优先按 aries-user 推导账号隔离键，避免暗色模式刷新闪白', () => {

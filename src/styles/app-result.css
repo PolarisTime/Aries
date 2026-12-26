@@ -41,8 +41,8 @@
   margin-block: var(--ant-margin-lg, 24px) 0;
 }
 
-.app-result .app-result__extra > * {
-  margin-inline: 0 !important;
+.app-result.ant-result .app-result__extra > * {
+  margin-inline: 0;
 }
 
 .app-result .app-result__body {

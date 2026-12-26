@@ -135,6 +135,7 @@ export function AppHeaderSearch({
             ref={inputRef}
             id={searchInputId}
             name="header-search-keyword"
+            variant="borderless"
             aria-label={t('layouts.headerSearch.placeholder')}
             className="header-global-search-input"
             placeholder={t('layouts.headerSearch.placeholder')}

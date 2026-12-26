@@ -4,7 +4,7 @@ import type {
   AppliedContextMenuSettings,
   LayoutMode,
 } from '@/layouts/usePersonalSettings'
-import type { EditorActionPlacement } from '@/stores/uiSettingsStore'
+import type { EditorActionPlacement, UiDensity } from '@/stores/uiSettingsStore'
 import type { ThemeMode } from '@/utils/storage'
 
 const PersonalSettingsModal = lazy(() =>
@@ -24,6 +24,8 @@ interface Props {
   onLayoutModeChange: (value: LayoutMode) => void
   themeMode: ThemeMode
   onThemeModeChange: (value: ThemeMode) => void
+  density: UiDensity
+  onDensityChange: (value: UiDensity) => void
   editorActionPlacement: EditorActionPlacement
   onEditorActionPlacementChange: (value: EditorActionPlacement) => void
   selectRecentEnabled: boolean

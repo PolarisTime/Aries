@@ -6,7 +6,7 @@ import type {
   AppliedContextMenuSettings,
   LayoutMode,
 } from '@/layouts/usePersonalSettings'
-import type { EditorActionPlacement } from '@/stores/uiSettingsStore'
+import type { EditorActionPlacement, UiDensity } from '@/stores/uiSettingsStore'
 import type { ThemeMode } from '@/utils/storage'
 import {
   AccountPasswordPanel,
@@ -24,6 +24,8 @@ interface Props {
   onLayoutModeChange: (value: LayoutMode) => void
   themeMode: ThemeMode
   onThemeModeChange: (value: ThemeMode) => void
+  density: UiDensity
+  onDensityChange: (value: UiDensity) => void
   editorActionPlacement: EditorActionPlacement
   onEditorActionPlacementChange: (value: EditorActionPlacement) => void
   selectRecentEnabled: boolean
@@ -49,6 +51,8 @@ export function PersonalSettingsModal({
   onLayoutModeChange,
   themeMode,
   onThemeModeChange,
+  density,
+  onDensityChange,
   editorActionPlacement,
   onEditorActionPlacementChange,
   selectRecentEnabled,
@@ -69,7 +73,7 @@ export function PersonalSettingsModal({
       footer={null}
       width={760}
       destroyOnHidden
-      mask={{ closable: false }}
+      mask={{ closable: false, blur: true }}
     >
       <Tabs
         items={[
@@ -81,6 +85,8 @@ export function PersonalSettingsModal({
                 fontSize={fontSize}
                 layoutMode={layoutMode}
                 themeMode={themeMode}
+                density={density}
+                onDensityChange={onDensityChange}
                 editorActionPlacement={editorActionPlacement}
                 onEditorActionPlacementChange={onEditorActionPlacementChange}
                 selectRecentEnabled={selectRecentEnabled}

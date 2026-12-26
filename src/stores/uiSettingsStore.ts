@@ -13,6 +13,7 @@ import {
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 export type LayoutMode = 'sider' | 'top'
+export type UiDensity = 'default' | 'compact'
 
 /**
  * 列表页行右键菜单的显示偏好。
@@ -38,10 +39,14 @@ export const DEFAULT_EDITOR_ACTION_PLACEMENT: EditorActionPlacement = 'bottom'
 
 export const DEFAULT_SELECT_RECENT_ENABLED = true
 
+export const DEFAULT_UI_DENSITY: UiDensity = 'default'
+
 export interface PersonalSettings {
   fontSize?: number
   layoutMode?: LayoutMode
   themeMode?: ThemeMode
+  /** 界面密度（AntD v6 compactAlgorithm）；缺省 `default`。 */
+  density?: UiDensity
   /** 单据动作按钮的位置；缺省 `bottom`。 */
   editorActionPlacement?: EditorActionPlacement
   /** 下拉选择是否启用「最近常用」智能排序；缺省 `true`（开启）。 */
@@ -66,6 +71,10 @@ function normalizeFontSize(value: unknown): number | undefined {
 
 function normalizeLayoutMode(value: unknown): LayoutMode | undefined {
   return value === 'sider' || value === 'top' ? value : undefined
+}
+
+function normalizeDensity(value: unknown): UiDensity | undefined {
+  return value === 'default' || value === 'compact' ? value : undefined
 }
 
 /**
@@ -126,6 +135,7 @@ export function normalizePersonalSettings(
   const fontSize = normalizeFontSize(candidate.fontSize)
   const layoutMode = normalizeLayoutMode(candidate.layoutMode)
   const themeMode = normalizeThemeMode(candidate.themeMode)
+  const density = normalizeDensity(candidate.density)
 
   if (fontSize !== undefined) {
     settings.fontSize = fontSize
@@ -135,6 +145,9 @@ export function normalizePersonalSettings(
   }
   if (themeMode) {
     settings.themeMode = themeMode
+  }
+  if (density) {
+    settings.density = density
   }
   if (
     candidate.editorActionPlacement === 'top' ||
@@ -151,6 +164,14 @@ export function normalizePersonalSettings(
   }
 
   return Object.keys(settings).length > 0 ? settings : null
+}
+
+/** 读取界面密度（唯一口径，缺省 `default`）。 */
+export function resolveUiDensity(
+  settings: PersonalSettings | null | undefined = useUiSettingsStore.getState()
+    .settings,
+): UiDensity {
+  return settings?.density === 'compact' ? 'compact' : DEFAULT_UI_DENSITY
 }
 
 /** 读取下拉「最近常用」是否开启（唯一口径，缺省开启）。 */

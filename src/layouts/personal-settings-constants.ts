@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { LayoutMode } from '@/layouts/usePersonalSettings'
-import type { EditorActionPlacement } from '@/stores/uiSettingsStore'
+import type { EditorActionPlacement, UiDensity } from '@/stores/uiSettingsStore'
 import type { ThemeMode } from '@/utils/storage'
 
 export const fontSizeOptions = [11, 12, 13, 14, 16, 18]
@@ -12,6 +12,23 @@ export function getThemeModeOptions(
     { value: 'light', label: t('layouts.settings.theme.light') },
     { value: 'dark', label: t('layouts.settings.theme.dark') },
     { value: 'system', label: t('layouts.settings.theme.system') },
+  ]
+}
+
+export function getDensityOptions(
+  t: TFunction,
+): Array<{ value: UiDensity; label: string; description: string }> {
+  return [
+    {
+      value: 'default',
+      label: t('layouts.settings.density.default'),
+      description: t('layouts.settings.density.defaultDesc'),
+    },
+    {
+      value: 'compact',
+      label: t('layouts.settings.density.compact'),
+      description: t('layouts.settings.density.compactDesc'),
+    },
   ]
 }
 

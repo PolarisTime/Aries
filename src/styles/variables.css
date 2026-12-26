@@ -264,3 +264,11 @@ a {
   --status-tag-blue-text: #69b1ff;
   --status-tag-cyan-text: #5cdbd3;
 }
+
+/* 紧凑密度模式：与 AntD v6 theme.compactAlgorithm 协同收紧壳层与表格纵向留白 */
+[data-density="compact"] {
+  --app-card-body-padding: 8px;
+  --app-table-cell-padding-y: 5px;
+  --app-table-th-padding-y: 7px;
+  --app-overlay-body-padding: 10px;
+}

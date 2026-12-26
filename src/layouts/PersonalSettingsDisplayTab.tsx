@@ -1,19 +1,26 @@
-import { Button, Radio, Select, Switch } from 'antd'
+import { Button, Radio, Segmented, Select, Switch } from 'antd'
 import { useTranslation } from 'react-i18next'
 import {
   fontSizeOptions,
+  getDensityOptions,
   getEditorActionPlacementOptions,
   getLayoutModeOptions,
   getThemeModeOptions,
 } from '@/layouts/personal-settings-constants'
 import type { LayoutMode } from '@/layouts/usePersonalSettings'
-import type { EditorActionPlacement } from '@/stores/uiSettingsStore'
+import {
+  DEFAULT_UI_DENSITY,
+  type EditorActionPlacement,
+  type UiDensity,
+} from '@/stores/uiSettingsStore'
 import type { ThemeMode } from '@/utils/storage'
 
 interface Props {
   fontSize: number
   layoutMode: LayoutMode
   themeMode: ThemeMode
+  density?: UiDensity
+  onDensityChange?: (value: UiDensity) => void
   editorActionPlacement: EditorActionPlacement
   onEditorActionPlacementChange: (value: EditorActionPlacement) => void
   selectRecentEnabled: boolean
@@ -29,6 +36,8 @@ export function PersonalSettingsDisplayTab({
   fontSize,
   layoutMode,
   themeMode,
+  density = DEFAULT_UI_DENSITY,
+  onDensityChange,
   editorActionPlacement,
   onEditorActionPlacementChange,
   selectRecentEnabled,
@@ -41,6 +50,7 @@ export function PersonalSettingsDisplayTab({
 }: Props) {
   const { t } = useTranslation()
   const themeModeOptions = getThemeModeOptions(t)
+  const densityOptions = getDensityOptions(t)
   const layoutModeOptions = getLayoutModeOptions(t)
   const editorActionPlacementOptions = getEditorActionPlacementOptions(t)
 
@@ -69,6 +79,25 @@ export function PersonalSettingsDisplayTab({
             title: `${value}px`,
           }))}
         />
+      </div>
+      <div className="personal-setting-block">
+        <div className="personal-setting-row">
+          <span className="personal-setting-label">
+            {t('layouts.settings.density.label')}
+          </span>
+          <Segmented<UiDensity>
+            aria-label={t('layouts.settings.density.label')}
+            value={density}
+            options={densityOptions.map((item) => ({
+              value: item.value,
+              label: item.label,
+            }))}
+            onChange={(value) => onDensityChange?.(value)}
+          />
+        </div>
+        <div className="personal-layout-mode-desc">
+          {densityOptions.find((item) => item.value === density)?.description}
+        </div>
       </div>
       <div className="personal-setting-block">
         <div className="personal-setting-row personal-setting-layout-row">

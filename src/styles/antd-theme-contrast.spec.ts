@@ -190,6 +190,25 @@ describe('正文级文字色对比度', () => {
       AA_NORMAL_TEXT,
     )
   })
+
+  it('Table 表头、Segmented 选中态与 Tooltip 在浅/深色下均满足 AA ≥4.5:1', () => {
+    for (const darkMode of [false, true]) {
+      const config = buildAntdTheme({ borderRadius: 6, fontSize: 14, darkMode })
+      const table = config.components!.Table!
+      const segmented = config.components!.Segmented!
+      const tooltip = config.components!.Tooltip!
+
+      expect(
+        contrastRatio(table.headerColor!, table.headerBg!),
+      ).toBeGreaterThanOrEqual(AA_NORMAL_TEXT)
+      expect(
+        contrastRatio(segmented.itemSelectedColor!, segmented.itemSelectedBg!),
+      ).toBeGreaterThanOrEqual(AA_NORMAL_TEXT)
+      expect(
+        contrastRatio(tooltip.colorTextLightSolid!, tooltip.colorBgSpotlight!),
+      ).toBeGreaterThanOrEqual(AA_NORMAL_TEXT)
+    }
+  })
 })
 
 describe('对比度工具自检', () => {

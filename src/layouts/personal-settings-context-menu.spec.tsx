@@ -176,4 +176,36 @@ describe('个人设置 · 右键菜单', () => {
       }),
     ).toBeNull()
   })
+
+  it('界面密度开关: 默认 default，草稿切换/取消回滚/保存持久化/恢复默认', () => {
+    render()
+    expect(current().density).toBe('default')
+    expect(current().appliedDensity).toBe('default')
+
+    // 草稿修改不落库，取消后回滚
+    act(() => current().setDensity('compact'))
+    expect(current().density).toBe('compact')
+    expect(useUiSettingsStore.getState().settings?.density).toBeUndefined()
+
+    act(() => current().close())
+    expect(current().density).toBe('default')
+
+    // 保存后落库并更新 DOM data-density
+    act(() => current().setDensity('compact'))
+    act(() => current().save())
+    expect(useUiSettingsStore.getState().settings?.density).toBe('compact')
+    expect(document.documentElement.dataset.density).toBe('compact')
+
+    // 重挂载后读取已保存的 compact
+    render()
+    expect(current().density).toBe('compact')
+    expect(current().appliedDensity).toBe('compact')
+
+    // 恢复默认回到 default
+    act(() => current().reset())
+    expect(current().density).toBe('default')
+    act(() => current().save())
+    expect(useUiSettingsStore.getState().settings?.density).toBe('default')
+    expect(document.documentElement.dataset.density).toBe('default')
+  })
 })

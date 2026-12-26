@@ -2382,6 +2382,15 @@ export const enUS = {
         dark: 'Dark',
         system: 'System',
       },
+      density: {
+        label: 'Interface density',
+        default: 'Standard',
+        defaultDesc:
+          'Standard Ant Design spacing and control heights for everyday browsing and form entry.',
+        compact: 'Compact',
+        compactDesc:
+          'Enable Ant Design compact mode to tighten control and table spacing for higher data density.',
+      },
       layout: {
         sider: 'Side Navigation',
         top: 'Top Navigation',

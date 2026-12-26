@@ -83,6 +83,21 @@ describe('getPersonalControlHeights', () => {
       ).toBeGreaterThanOrEqual(40)
     }
   })
+
+  it('紧凑密度下 14px 为 28 / 24 / 36，且所有可选字号均守住 WCAG 24px 命中区下限', () => {
+    expect(getPersonalControlHeights(14, 'compact')).toEqual({
+      controlHeight: 28,
+      controlHeightSM: 24,
+      controlHeightLG: 36,
+    })
+
+    for (const fontSize of fontSizeOptions) {
+      const heights = getPersonalControlHeights(fontSize, 'compact')
+      expect(heights.controlHeight).toBeGreaterThanOrEqual(WCAG_MIN_TARGET)
+      expect(heights.controlHeightSM).toBeGreaterThanOrEqual(WCAG_MIN_TARGET)
+      expect(heights.controlHeightLG).toBeGreaterThanOrEqual(36)
+    }
+  })
 })
 
 describe('variables.css 控件高度兜底值', () => {

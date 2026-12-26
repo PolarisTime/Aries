@@ -33,36 +33,28 @@
 .module-detail-table.ant-table-wrapper,
 .module-detail-table .ant-table,
 .module-detail-table .ant-table-container,
-.module-detail-table .ant-table-content {
-  width: 100%;
-}
-
+.module-detail-table .ant-table-content,
 .module-detail-table table {
   width: 100%;
-  border-collapse: collapse;
-}
-
-.module-detail-table .ant-table-wrapper,
-.module-detail-table .ant-spin,
-.module-detail-table .ant-spin-nested-loading,
-.module-detail-table .ant-spin-container,
-.module-detail-table .ant-table-container,
-.module-detail-table .ant-table-content {
   min-width: 0;
 }
 
-.module-detail-table .ant-table-content table {
-  min-width: 100%;
+.module-detail-table table {
+  border-collapse: collapse;
+}
+
+.module-detail-table .ant-spin-nested-loading,
+.module-detail-table .ant-spin-container {
+  min-width: 0;
 }
 
 .module-detail-table thead > tr > th,
-.module-detail-table .ant-table-thead > tr > th,
-.module-detail-table .ant-table-thead .ant-table-cell {
+.module-detail-table .ant-table-thead > tr > th {
   padding: var(--space-xs) var(--space-sm);
-  font-size: var(--app-font-size-sm, 12px);
+  font-size: var(--app-font-size-sm);
   font-weight: 600;
   color: var(--theme-table-header-text, #2b3444);
-  vertical-align: middle !important;
+  vertical-align: middle;
   white-space: nowrap;
   background: var(--theme-table-header-bg);
   border: 1px solid var(--theme-table-grid, #e3e7ee);
@@ -75,11 +67,10 @@
  * 与业务列表统一成冷灰实线后，只看线的深浅就能读出层级，不必再靠线型区分。</p>
  */
 .module-detail-table tbody > tr > td,
-.module-detail-table .ant-table-tbody > tr > td,
-.module-detail-table .ant-table-tbody .ant-table-cell {
+.module-detail-table .ant-table-tbody > tr > td {
   padding: var(--space-xs) var(--space-sm);
   font-size: var(--app-font-size);
-  vertical-align: middle !important;
+  vertical-align: middle;
   white-space: nowrap;
   border: 1px solid var(--theme-table-grid, #e3e7ee);
 }
@@ -98,7 +89,7 @@
   > tr
   > td.module-detail-table-cell--numeric {
   font-variant-numeric: tabular-nums;
-  text-align: right !important;
+  text-align: right;
 }
 
 /*
@@ -413,12 +404,6 @@
   padding: var(--space-2xl);
 }
 
-.login-form .ant-input-affix-wrapper,
-.login-form .ant-input,
-.login-form .ant-input-password {
-  border-radius: var(--ant-border-radius);
-}
-
 .login-skeleton-card {
   display: flex;
   align-items: center;
@@ -490,12 +475,6 @@
 
 .login-form .ant-form-item {
   margin-bottom: var(--space-lg);
-}
-
-.login-form .ant-form-item-label > label {
-  color: var(--theme-sider-text);
-  font-size: var(--app-font-size);
-  font-weight: 400;
 }
 
 .login-submit-btn {
@@ -811,11 +790,4 @@
 
 .print-template-field-tag:hover .print-template-field-tag-icon {
   opacity: 1;
-}
-
-/* 下拉菜单里的「上传 JSON」：图标与文案按 antd menu item 排版对齐。 */
-.print-template-menu-item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
 }

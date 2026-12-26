@@ -1,20 +1,8 @@
-/* App shell font size cascade */
-.app-shell,
-.app-shell .ant-btn,
-.app-shell .ant-input,
-.app-shell .ant-input-number,
-.app-shell .ant-select,
-.app-shell .ant-form,
-.app-shell .ant-table,
-.app-shell .ant-menu,
-.app-shell .ant-card,
-.app-shell .ant-picker,
-.app-shell .ant-descriptions,
-.app-shell .ant-empty,
-.app-shell .ant-pagination,
-.app-shell .ant-checkbox-wrapper,
-.app-shell .ant-radio-wrapper,
-.app-shell .ant-breadcrumb {
+/* App shell font cascade (AntD v6 components consume antd-theme.ts tokens natively) */
+.app-shell {
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
   font-size: var(--app-font-size);
   font-family: var(--app-font-family);
 }
@@ -23,7 +11,7 @@
  * 全局表单控件与弹层字体兜底（不限 .app-shell）。
  *
  * <p>背景：`<input>` / `<textarea>` / `<select>` / `<button>` 在部分浏览器 + 系统字体组合下不继承
- * 父级 font-family，会退回浏览器默认字体；且 Modal / Drawer / Popover / Dropdown 等弹层
+ * 父级 font-family，会退回浏览器默认字体；且 Modal / Popover / Dropdown 等弹层
  * portal 到 document.body 后已处在 `.app-shell` 之外（登录/初始化/错误等独立页也在外），
  * 因此这里全局统一兜底为 `--app-font-family`。</p>
  */
@@ -44,12 +32,6 @@ button,
   font-family: var(--app-font-family);
 }
 
-.app-shell {
-  height: 100dvh;
-  min-height: 100dvh;
-  overflow: hidden;
-}
-
 .leo-shell {
   height: 100dvh;
   min-height: 100dvh;
@@ -57,14 +39,13 @@ button,
   background: var(--theme-shell-bg);
 }
 
-.leo-sider {
-  position: fixed !important;
+.leo-shell > .leo-sider {
+  position: fixed;
   top: 0;
   left: 0;
   bottom: 0;
   z-index: 100;
   height: 100dvh;
-  background: var(--theme-sider-surface) !important;
   border-right: 1px solid var(--theme-border-subtle);
   box-shadow: none;
 }
@@ -126,104 +107,28 @@ button,
   font-size: calc(var(--app-font-size) - 1px);
 }
 
-.leo-menu {
+/* 侧栏菜单外观由 antd-theme.ts Menu token 驱动，此处仅保留滚动容器与图标语义色 */
+.leo-sider .leo-menu {
   height: calc(100dvh - var(--app-header-height));
   overflow-y: auto;
-  border-inline-end: none !important;
-  border-top: none !important;
-  box-shadow: none !important;
-  background: transparent !important;
-}
-
-.leo-menu::before,
-.leo-menu.ant-menu-root::before,
-.leo-menu .ant-menu-sub::before,
-.leo-menu .ant-menu-submenu::before,
-.leo-menu .ant-menu-submenu-title::before,
-.leo-menu .ant-menu-item::before,
-.leo-menu .ant-menu-item::after,
-.leo-menu .ant-menu-sub::after,
-.leo-menu .ant-menu-submenu::after,
-.leo-menu .ant-menu-submenu-title::after {
-  display: none !important;
-  border: none !important;
-  box-shadow: none !important;
-  content: none !important;
-}
-
-.leo-menu .ant-menu-sub,
-.leo-menu .ant-menu-submenu,
-.leo-menu .ant-menu-submenu > .ant-menu {
-  border: none !important;
-  box-shadow: none !important;
-  background: transparent !important;
-}
-
-.leo-menu,
-.leo-menu .ant-menu-sub,
-.leo-menu .ant-menu-item,
-.leo-menu .ant-menu-submenu-title {
+  border-inline-end: 0;
   background: transparent;
-  color: var(--theme-sider-text);
 }
 
-.leo-menu .ant-menu-item,
-.leo-menu .ant-menu-submenu-title {
-  width: calc(100% - 20px);
-  height: 42px;
-  padding-inline: 14px !important;
-  margin: var(--space-xxs) var(--space-10);
-  font-size: var(--app-font-size);
-  line-height: 42px;
-  border: none !important;
-  border-radius: var(--ant-border-radius);
-  box-shadow: none !important;
-}
-
-.leo-menu .ant-menu-submenu .ant-menu-item {
-  padding-inline-start: 38px !important;
-}
-
-.leo-menu.ant-menu-inline-collapsed > .ant-menu-item,
-.leo-menu.ant-menu-inline-collapsed
-  > .ant-menu-submenu
-  > .ant-menu-submenu-title {
-  padding-inline: calc(50% - var(--space-xs)) !important;
-}
-
-.leo-menu .ant-menu-item .anticon,
-.leo-menu .ant-menu-submenu-title .anticon {
+.leo-sider .leo-menu .ant-menu-item .anticon,
+.leo-sider .leo-menu .ant-menu-submenu-title .anticon {
   color: var(--theme-sider-muted);
-  font-size: calc(var(--app-font-size) + 1px);
 }
 
-.leo-menu .ant-menu-item,
-.leo-menu .ant-menu-submenu-title,
-.leo-menu .ant-menu-item a,
-.leo-menu .ant-menu-title-content,
-.leo-menu .ant-menu-submenu-arrow {
-  color: var(--theme-sider-text) !important;
-}
-
-.leo-menu .ant-menu-item-selected,
-.leo-menu .ant-menu-submenu-selected > .ant-menu-submenu-title {
-  color: var(--theme-primary-text) !important;
-  background: var(--theme-primary-soft) !important;
-}
-
-.leo-menu .ant-menu-item-selected .anticon,
-.leo-menu .ant-menu-submenu-selected > .ant-menu-submenu-title .anticon {
-  color: var(--theme-primary-text) !important;
-}
-
-.leo-menu .ant-menu-item:hover,
-.leo-menu .ant-menu-submenu-title:hover {
-  background: var(--theme-sider-hover) !important;
-}
-
-.leo-menu .ant-menu-item:hover .anticon,
-.leo-menu .ant-menu-submenu-title:hover .anticon {
-  color: var(--theme-primary-text) !important;
+.leo-sider .leo-menu .ant-menu-item-selected .anticon,
+.leo-sider
+  .leo-menu
+  .ant-menu-submenu-selected
+  > .ant-menu-submenu-title
+  .anticon,
+.leo-sider .leo-menu .ant-menu-item:hover .anticon,
+.leo-sider .leo-menu .ant-menu-submenu-title:hover .anticon {
+  color: var(--theme-primary-text);
 }
 
 .leo-main {
@@ -234,14 +139,14 @@ button,
 }
 
 .leo-main-top-nav {
-  padding-left: 0 !important;
+  padding-left: 0;
 }
 
 .leo-header {
-  height: var(--app-header-height) !important;
-  padding: 0 !important;
-  line-height: var(--app-header-height) !important;
-  background: var(--theme-header-bg) !important;
+  height: var(--app-header-height);
+  padding: 0;
+  line-height: var(--app-header-height);
+  background: var(--theme-header-bg);
   border-bottom: 1px solid var(--theme-border-subtle);
   box-shadow: none;
 }
@@ -341,6 +246,7 @@ button,
   box-shadow: none;
 }
 
+/* 顶栏水平菜单的色板与悬浮/选中背景由 antd-theme.ts Menu.horizontalItem* token 驱动 */
 .leo-top-menu {
   display: flex;
   flex: 1 1 auto;
@@ -348,8 +254,8 @@ button,
   gap: var(--space-xxs);
   min-width: 0;
   line-height: normal;
-  border-bottom: none !important;
-  background: transparent !important;
+  border-bottom: 0;
+  background: transparent;
 }
 
 .leo-top-menu.ant-menu-horizontal::after,
@@ -370,7 +276,6 @@ button,
   padding-inline: 0;
   line-height: var(--app-control-height);
   border-radius: var(--ant-border-radius, 6px);
-  color: var(--theme-header-text) !important;
   transition:
     color var(--ant-motion-duration-fast) var(--ant-motion-ease-in-out),
     background-color var(--ant-motion-duration-fast)
@@ -387,45 +292,16 @@ button,
   display: inline-flex;
   align-items: center;
   height: var(--app-control-height);
-  padding-inline: var(--space-sm) !important;
+  padding-inline: var(--space-sm);
   line-height: var(--app-control-height);
   border-radius: var(--ant-border-radius, 6px);
-  background: transparent !important;
-  transition: color var(--ant-motion-duration-fast)
-    var(--ant-motion-ease-in-out);
-}
-
-.leo-top-menu.ant-menu-horizontal > .ant-menu-item:hover,
-.leo-top-menu.ant-menu-horizontal > .ant-menu-submenu:hover,
-.leo-top-menu.ant-menu-horizontal > .ant-menu-item-active,
-.leo-top-menu.ant-menu-horizontal > .ant-menu-submenu-active {
-  color: var(--theme-primary-text) !important;
-  background: var(--theme-surface-hover);
+  background: transparent;
 }
 
 .leo-top-menu.ant-menu-horizontal > .ant-menu-item-selected,
 .leo-top-menu.ant-menu-horizontal > .ant-menu-submenu-selected {
-  color: var(--theme-primary-text) !important;
   font-weight: 600;
-  background: var(--theme-primary-soft);
   box-shadow: none;
-}
-
-.leo-top-menu.ant-menu-horizontal
-  > .ant-menu-submenu-selected
-  > .ant-menu-submenu-title,
-.leo-top-menu.ant-menu-horizontal
-  > .ant-menu-submenu-selected
-  > .ant-menu-submenu-title
-  .ant-menu-title-content {
-  color: var(--theme-primary-text) !important;
-  font-weight: 600;
-}
-
-.leo-top-menu.ant-menu-horizontal > .ant-menu-item .ant-menu-title-content,
-.leo-top-menu.ant-menu-horizontal > .ant-menu-submenu .ant-menu-title-content,
-.leo-top-menu.ant-menu-horizontal > .ant-menu-submenu .ant-menu-submenu-arrow {
-  color: inherit !important;
 }
 
 .app-trigger {
@@ -544,67 +420,26 @@ button,
   }
 }
 
-.header-global-search-box,
-.header-global-search-box.ant-select {
+.header-global-search-box {
   flex: 1 1 auto;
   display: flex;
   align-items: center;
   width: auto;
   min-width: 0;
   height: var(--app-control-height);
-  line-height: 1;
 }
 
-.header-global-search-box > .ant-select,
 .header-global-search-box .ant-select-content,
-.header-global-search-box .ant-select-input,
-.header-global-search-input,
-.header-global-search-input.ant-input,
-.header-global-search-input .ant-input,
-.header-global-search-box .ant-input {
+.header-global-search-input {
   width: 100%;
   height: var(--app-control-height);
-  min-height: var(--app-control-height);
   line-height: var(--app-control-height);
 }
 
-.header-global-search-box.ant-select,
-.header-global-search-box .ant-select-content,
-.header-global-search-box .ant-select-content-value,
-.header-global-search-box .ant-select-placeholder,
-.header-global-search-box .ant-select-input {
-  display: flex;
-  align-items: center;
-  line-height: var(--app-control-height);
-}
-
-.header-global-search-input,
-.header-global-search-input .ant-input {
-  display: block;
-  padding-top: 0;
-  padding-bottom: 0;
+.header-global-search-input {
+  padding-block: 0;
   padding-inline: 11px;
-  text-align: left;
-  background: transparent;
-  border: none;
   border-radius: 0;
-  box-shadow: none;
-  outline: none;
-}
-
-.header-global-search-input:focus,
-.header-global-search-input:hover,
-.header-global-search-input .ant-input:focus,
-.header-global-search-input .ant-input:hover {
-  border: none;
-  box-shadow: none;
-}
-
-.header-global-search-box .ant-select-placeholder,
-.header-global-search-box .ant-select-content-value,
-.header-global-search-input::placeholder,
-.header-global-search-input .ant-input::placeholder {
-  text-align: left;
 }
 
 .header-global-search-button {
@@ -1095,8 +930,8 @@ button,
 }
 
 /* 骨架 B 白卡内置分页器留白：覆盖 antd 默认外边距后补回内边距，防止贴底贴右。 */
-.surface-panel__body .ant-table-pagination {
-  margin: 0 !important;
+.surface-panel__body .ant-table-wrapper .ant-table-pagination.ant-pagination {
+  margin: 0;
   padding: var(--space-sm) var(--space-md);
 }
 
@@ -1111,20 +946,6 @@ button,
   color: var(--text-secondary);
   font-weight: 600;
   border-bottom: 1px solid var(--theme-border-subtle);
-}
-
-.settings-page-header {
-  flex: 0 0 auto;
-  min-width: 0;
-  padding: var(--space-xxs) 0 var(--space-xs);
-}
-
-.settings-page-header > .ant-typography {
-  margin: 0;
-}
-
-.settings-page-header > .ant-typography + .ant-typography {
-  margin-top: var(--space-xxs);
 }
 
 /*
@@ -1413,9 +1234,9 @@ button,
   padding: var(--space-2xl) var(--space-md);
 }
 
-.company-settings-bank-section .ant-table-thead > tr > th,
-.company-settings-bank-section .ant-table-tbody > tr > td {
-  padding: var(--space-6) var(--space-xs) !important;
+.company-settings-bank-section .ant-table-wrapper .ant-table-thead > tr > th,
+.company-settings-bank-section .ant-table-wrapper .ant-table-tbody > tr > td {
+  padding: var(--space-6) var(--space-xs);
 }
 
 .company-settings-bank-section .ant-table-thead > tr > th {
@@ -1424,8 +1245,8 @@ button,
   font-weight: 600;
 }
 
-.company-settings-table-form-item {
-  margin-bottom: 0 !important;
+.company-settings-editor .company-settings-table-form-item.ant-form-item {
+  margin-bottom: 0;
 }
 
 .module-page-stack {
@@ -1714,24 +1535,6 @@ button,
   }
 }
 
-/*
- * 卡片只留 1px 细描边，不再压一层弹窗级重阴影。
- *
- * <p>背景：全站 `.ant-card` 原来统一套 `--ant-box-shadow`（弹窗层级阴影），普通内容卡也顶着一层
- * 重投影，页面里同时出现「浮卡」与「贴边扁平」两种观感。收敛为骨架 A/B 后，卡片的边界靠
- * `--theme-card-border` 的 1px 描边表达；只有真正可点击的 `hoverable` 卡片在 hover 态给一档轻投影
- * 作为可交互暗示。</p>
- */
-.ant-card {
-  border-radius: var(--app-border-radius);
-  box-shadow: none;
-}
-
-.ant-card-hoverable:hover,
-.ant-card.ant-card-hoverable:hover {
-  box-shadow: var(--ant-box-shadow-tertiary);
-}
-
 .dashboard-root {
   width: 100%;
   max-width: none;
@@ -1983,10 +1786,6 @@ button,
 }
 
 /* ===== 最近单据 ===== */
-.dashboard-recent-card .ant-card-head {
-  min-height: 0;
-}
-
 .dashboard-recent-hint {
   color: var(--theme-text-muted-light);
   font-size: var(--app-font-size-2xs);
@@ -2093,10 +1892,6 @@ button,
 }
 
 /* ===== 全部模块宫格 ===== */
-.dashboard-module-card .ant-card-head {
-  min-height: 0;
-}
-
 .dashboard-module-group + .dashboard-module-group {
   margin-top: var(--space-sm);
 }
@@ -2787,11 +2582,6 @@ button,
   color: var(--theme-text-muted);
 }
 
-.module-filter-field .ant-select {
-  --ant-select-border-radius: var(--ant-border-radius, 6px);
-  border-radius: var(--ant-border-radius, 6px);
-}
-
 /*
  * 字段选择按钮（原「胶囊」）：只放当前值 + 展开箭头，字段名在外壳标签里。
  * 未选时显示「全部」，所以按钮宽度不会随取值跳来跳去（min-width 定死）。
@@ -2993,26 +2783,13 @@ button,
   overflow: hidden;
 }
 
-.module-table-shell > .ant-spin-nested-loading,
-.module-table-shell > .ant-spin-nested-loading > .ant-spin-container,
+.module-table-shell .ant-spin-nested-loading,
+.module-table-shell .ant-spin-nested-loading > .ant-spin-container,
 .module-table-shell .ant-table-wrapper {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
-}
-
-.module-table-shell .ant-spin-nested-loading,
-.module-table-shell .ant-spin {
-  display: flex !important;
-  flex: 1 1 auto !important;
-  flex-direction: column !important;
-  min-height: 0 !important;
-}
-
-.module-table-shell .ant-spin-container {
-  flex: 1 1 auto !important;
-  min-height: 0 !important;
 }
 
 .module-table-shell .ant-table-wrapper .ant-table-body,
@@ -3051,10 +2828,9 @@ button,
   justify-content: center;
 }
 
-.module-table-shell .ant-pagination,
-.module-table-shell .ant-table-pagination {
+.module-table-shell .ant-table-wrapper .ant-table-pagination.ant-pagination {
   flex-shrink: 0;
-  margin: 0 !important;
+  margin: 0;
   padding: var(--space-xs) var(--space-md);
 }
 
@@ -3066,7 +2842,7 @@ button,
 .module-table-shell .ant-table-selection-column {
   width: var(--module-selection-column-width, 40px) !important;
   min-width: var(--module-selection-column-width, 40px) !important;
-  padding: 0 var(--space-xs) !important;
+  padding: 0 var(--space-xs);
 }
 
 /*
@@ -3212,18 +2988,13 @@ button,
   height: max(100%, 24px);
 }
 
+/* 表头背景/文字/边框与垂直居中已由 antd-theme.ts Table token 与 ConfigProvider table.styles 统一提供 */
 .module-table-shell .ant-table-thead > tr > th,
-.module-table-shell .ant-table-thead > tr > td,
-.module-table-shell .ant-table-thead .ant-table-cell {
-  padding-top: var(--app-table-th-padding-y);
-  padding-bottom: var(--app-table-th-padding-y);
-  color: var(--theme-table-header-text, #2b3444);
-  font-size: var(--app-font-size-sm, 12px);
+.module-table-shell .ant-table-thead > tr > td {
+  padding-block: var(--app-table-th-padding-y);
+  font-size: var(--app-font-size-sm);
   font-weight: 600;
-  vertical-align: middle !important;
   white-space: nowrap;
-  background: var(--theme-table-header-bg);
-  border-bottom: 1px solid var(--theme-table-grid, #e3e7ee) !important;
 }
 
 .module-table-pagination {
@@ -3315,11 +3086,11 @@ button,
   white-space: nowrap;
 }
 
-.module-table-pagination .ant-pagination {
+.module-table-pagination .ant-pagination.ant-pagination {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  margin: 0 !important;
+  margin: 0;
 }
 
 /* ===== 响应式断点（#12）=====

@@ -31,7 +31,7 @@ import {
 } from '@/layouts/usePersonalSettings'
 import type { DocumentFlowNode } from '@/shared/schemas/document-flow'
 import { useAuthStore } from '@/stores/authStore'
-import type { EditorActionPlacement } from '@/stores/uiSettingsStore'
+import type { EditorActionPlacement, UiDensity } from '@/stores/uiSettingsStore'
 import type { GlobalSearchResult } from '@/types/global-search'
 import { message, modal } from '@/utils/antd-app'
 import { appTitle } from '@/utils/env'
@@ -98,6 +98,8 @@ function SideNavigation({
 type PersonalSettingsHostProps = {
   fontSize: number
   layoutMode: LayoutMode
+  density: UiDensity
+  onDensityChange: (value: UiDensity) => void
   editorActionPlacement: EditorActionPlacement
   onEditorActionPlacementChange: (value: EditorActionPlacement) => void
   selectRecentEnabled: boolean
@@ -123,6 +125,8 @@ type PersonalSettingsHostProps = {
 function PersonalSettingsHost({
   fontSize,
   layoutMode,
+  density,
+  onDensityChange,
   editorActionPlacement,
   onEditorActionPlacementChange,
   selectRecentEnabled,
@@ -151,6 +155,8 @@ function PersonalSettingsHost({
       onFontSizeChange={onFontSizeChange}
       layoutMode={layoutMode}
       onLayoutModeChange={onLayoutModeChange}
+      density={density}
+      onDensityChange={onDensityChange}
       editorActionPlacement={editorActionPlacement}
       onEditorActionPlacementChange={onEditorActionPlacementChange}
       selectRecentEnabled={selectRecentEnabled}
@@ -213,6 +219,8 @@ export function AppLayout() {
     setLayoutMode,
     themeMode,
     setThemeMode,
+    density,
+    setDensity,
     editorActionPlacement,
     setEditorActionPlacement,
     selectRecentEnabled,
@@ -462,6 +470,8 @@ export function AppLayout() {
         onLayoutModeChange={setLayoutMode}
         themeMode={themeMode}
         onThemeModeChange={setThemeMode}
+        density={density}
+        onDensityChange={setDensity}
         editorActionPlacement={editorActionPlacement}
         onEditorActionPlacementChange={setEditorActionPlacement}
         selectRecentEnabled={selectRecentEnabled}

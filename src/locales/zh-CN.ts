@@ -2365,6 +2365,14 @@ export const zhCN = {
         dark: '暗色',
         system: '跟随系统',
       },
+      density: {
+        label: '界面密度',
+        default: '标准',
+        defaultDesc: '标准 Ant Design 间距与控件高度，适合日常浏览与表单录入。',
+        compact: '紧凑',
+        compactDesc:
+          '启用 Ant Design 紧凑模式，缩小控件与表格留白，同屏展示更多数据。',
+      },
       layout: {
         sider: '左侧导航',
         top: '顶部导航',
