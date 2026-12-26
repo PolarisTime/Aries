@@ -277,6 +277,9 @@ export const QUERY_KEYS = {
     region?: string
   }) => ['market', 'quotes', query] as const,
   marketBackfillStatus: ['market', 'backfill-status'] as const,
+  marketReconciliationBase: ['market', 'reconciliation'] as const,
+  marketReconciliation: (source?: string, region?: string) =>
+    ['market', 'reconciliation', source ?? 'MYSTEEL', region ?? ''] as const,
 
   // Finance ledger
   counterpartyLedgerBase: ['finance', 'counterparty-ledger'] as const,

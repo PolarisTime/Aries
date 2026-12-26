@@ -3804,6 +3804,27 @@ export const enUS = {
     loadFailed: 'Failed to load value aliases, please retry later',
     empty: 'No value aliases yet',
   },
+  marketReconciliation: {
+    button: 'Quote Reconciliation',
+    title: 'Market Quote Reconciliation & New Names',
+    notice:
+      'Original market quote names and system master short names are kept separate and normalized via Value Aliases (System Name → Quote Name). Map new mill, category, or material names here in one click.',
+    totalQuotes: 'Latest quotes',
+    matchedMaterials: 'Matched materials',
+    unmatchedQuoteCount: 'Unrecognized quote names',
+    unmatchedMaterialCount: 'Unmatched materials',
+    tabNewQuoteValues: 'New Quote Names',
+    tabUnmatchedMaterials: 'Unmatched Materials',
+    quoteValue: 'Quote Name',
+    quoteCount: 'Occurrences',
+    sampleQuote: 'Sample Quote',
+    reason: 'Diagnosis',
+    createAlias: 'Map Alias',
+    goToMaterial: 'Add Material',
+    emptyQuoteValues:
+      'All mills, categories, and materials in latest quotes are recognized',
+    emptyMaterials: 'All active materials matched the latest quotes',
+  },
   quoteRegion: {
     description:
       'Maintain the city list and subdomains used for Xiben market quotes (e.g. Hangzhou → hangzhou): which cities are quoted and in what order.',

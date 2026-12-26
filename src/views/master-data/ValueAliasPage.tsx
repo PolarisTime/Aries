@@ -1,4 +1,4 @@
-import { PlusOutlined } from '@ant-design/icons'
+import { DiffOutlined, PlusOutlined } from '@ant-design/icons'
 import {
   keepPreviousData,
   useMutation,
@@ -8,6 +8,7 @@ import {
 import { Alert, Button, Form, Space } from 'antd'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { fetchMarketReconciliation } from '@/api/market/steel-quotes'
 import {
   createValueAlias,
   deleteValueAlias,
@@ -24,9 +25,11 @@ import { QUERY_KEYS } from '@/constants/query-keys'
 import { STALE_REALTIME } from '@/constants/query-policies'
 import { useDefaultPageSize } from '@/hooks/useDefaultPageSize'
 import { usePermissions } from '@/hooks/usePermission'
+import { useLayoutTabsStore } from '@/stores/layoutTabsStore'
 import { message } from '@/utils/antd-app'
 import { hasPermission } from '@/utils/permission'
 import { asString } from '@/utils/type-narrowing'
+import { MarketReconciliationModal } from '@/views/market/MarketReconciliationModal'
 import { ModuleFilterActiveSummary } from '@/views/modules/components/ModuleFilterActiveSummary'
 import type { ActiveFilterSummaryItem } from '@/views/modules/components/module-filter-summary-items'
 import { netPriceCheckQueryKeys } from '@/views/modules/net-price-check-cache'
@@ -74,6 +77,9 @@ export function ValueAliasPage() {
   const [editingRecord, setEditingRecord] = useState<ValueAliasRecord | null>(
     null,
   )
+  const [initialDraft, setInitialDraft] =
+    useState<Partial<ValueAliasFormValues> | null>(null)
+  const [reconciliationOpen, setReconciliationOpen] = useState(false)
 
   const pageSize = pageSizeOverride ?? defaultPageSize
   const dimensionOptions = useMemo(
@@ -103,6 +109,14 @@ export function ValueAliasPage() {
     placeholderData: keepPreviousData,
   })
 
+  const reconciliationQuery = useQuery({
+    queryKey: QUERY_KEYS.marketReconciliation('MYSTEEL'),
+    queryFn: ({ signal }) =>
+      fetchMarketReconciliation({ source: 'MYSTEEL' }, signal),
+    enabled: editorOpen || reconciliationOpen,
+    staleTime: STALE_REALTIME,
+  })
+
   const records = listQuery.data?.content ?? []
   const total = listQuery.data?.totalElements ?? 0
   const errorMessage =
@@ -117,13 +131,20 @@ export function ValueAliasPage() {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.priceCompare.materialPriceMatchesBase,
       }),
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.marketReconciliationBase,
+      }),
     ])
   }
 
-  const openEditor = (record: ValueAliasRecord | null) => {
+  const openEditor = (
+    record: ValueAliasRecord | null,
+    draft: Partial<ValueAliasFormValues> | null = null,
+  ) => {
     if (!record && !canCreate) return
     if (record && !canUpdate) return
     setEditingRecord(record)
+    setInitialDraft(record ? null : draft)
     form.resetFields()
     setEditorOpen(true)
   }
@@ -131,6 +152,7 @@ export function ValueAliasPage() {
   const closeEditor = () => {
     setEditorOpen(false)
     setEditingRecord(null)
+    setInitialDraft(null)
     form.resetFields()
   }
 
@@ -273,6 +295,12 @@ export function ValueAliasPage() {
                     {t('common.create')}
                   </Button>
                 ) : null}
+                <Button
+                  icon={<DiffOutlined />}
+                  onClick={() => setReconciliationOpen(true)}
+                >
+                  {t('marketReconciliation.button')}
+                </Button>
               </Space>
               <ModuleTableUtilities
                 leading={
@@ -334,6 +362,8 @@ export function ValueAliasPage() {
         <ValueAliasEditorDialog
           open={editorOpen}
           editing={editingRecord}
+          initialDraft={initialDraft}
+          reconciliation={reconciliationQuery.data}
           form={form}
           // 即时提示「同维度源写法重复」用的是当前页已加载记录，跨页冲突由后端 422 兜底。
           records={records}
@@ -342,6 +372,23 @@ export function ValueAliasPage() {
             saveMutation.mutate({ id: editingRecord?.id ?? null, payload })
           }
           onClose={closeEditor}
+        />
+
+        <MarketReconciliationModal
+          open={reconciliationOpen}
+          onClose={() => setReconciliationOpen(false)}
+          onCreateAlias={
+            canCreate
+              ? (draft) => {
+                  setReconciliationOpen(false)
+                  openEditor(null, draft)
+                }
+              : undefined
+          }
+          onNavigateMasterMaterial={() => {
+            setReconciliationOpen(false)
+            useLayoutTabsStore.getState().openTab({ pathname: '/material' })
+          }}
         />
       </div>
     </AppProPage>

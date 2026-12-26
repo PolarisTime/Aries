@@ -3764,6 +3764,26 @@ export const zhCN = {
     loadFailed: '值映射加载失败，请稍后重试',
     empty: '暂无可维护的值映射',
   },
+  marketReconciliation: {
+    button: '网价差异对账',
+    title: '网价差异对账与新名称发现',
+    notice:
+      '系统保留原始网价名与系统主数据简称，差异统一通过「值映射（系统名称 → 网价名称）」归一；遇到网价新出现的钢厂/品名/材质，可在此一键建立映射或前往建档。',
+    totalQuotes: '最新网价条数',
+    matchedMaterials: '已命中商品',
+    unmatchedQuoteCount: '网价未识别名称',
+    unmatchedMaterialCount: '未命中商品数',
+    tabNewQuoteValues: '网价新名称发现',
+    tabUnmatchedMaterials: '系统未命中商品',
+    quoteValue: '网价原始名称',
+    quoteCount: '出现条数',
+    sampleQuote: '网价样例行',
+    reason: '未命中原因',
+    createAlias: '建立映射',
+    goToMaterial: '去建档',
+    emptyQuoteValues: '最新网价中的所有钢厂、品名与材质均已识别',
+    emptyMaterials: '全部启用商品均已命中最新网价',
+  },
   quoteRegion: {
     description:
       '维护西本行情抓取的城市清单与子域名（如 杭州 → hangzhou），决定哪些城市参与取价、以什么顺序抓取。',

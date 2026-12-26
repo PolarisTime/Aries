@@ -1,4 +1,9 @@
-import { LinkOutlined, ReloadOutlined, SyncOutlined } from '@ant-design/icons'
+import {
+  DiffOutlined,
+  LinkOutlined,
+  ReloadOutlined,
+  SyncOutlined,
+} from '@ant-design/icons'
 import {
   Button,
   Checkbox,
@@ -27,6 +32,7 @@ const { Text } = Typography
  */
 export function MarketSyncHeader({
   calendarFetching,
+  onOpenReconciliation,
   onRefreshCalendar,
   onRegionChange,
   onSourceChange,
@@ -35,6 +41,7 @@ export function MarketSyncHeader({
   source,
 }: {
   calendarFetching: boolean
+  onOpenReconciliation?: () => void
   onRefreshCalendar: () => void
   onRegionChange: (region: string | undefined) => void
   onSourceChange: (source: 'MYSTEEL' | 'STEELX') => void
@@ -103,6 +110,15 @@ export function MarketSyncHeader({
             allowClear
             showSearch={regionSelect.showSearch}
           />
+        ) : null}
+        {onOpenReconciliation ? (
+          <Button
+            size="small"
+            icon={<DiffOutlined />}
+            onClick={onOpenReconciliation}
+          >
+            {t('marketReconciliation.button')}
+          </Button>
         ) : null}
         <Tooltip title={t('marketSync.refreshCalendar')}>
           <Button

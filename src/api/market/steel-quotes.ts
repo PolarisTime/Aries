@@ -68,6 +68,80 @@ export async function fetchMaterialPriceMatches(
   return all
 }
 
+export const marketReconciliationSchema = z.looseObject({
+  quoteDate: z.string().nullable().optional(),
+  period: z.string().nullable().optional(),
+  source: z.string(),
+  market: z.string(),
+  totalQuotes: z.number(),
+  totalMaterials: z.number(),
+  matchedMaterials: z.number(),
+  unmatchedMaterials: z.number(),
+  quoteOptions: z.object({
+    factories: z.array(z.string()),
+    breeds: z.array(z.string()),
+    materials: z.array(z.string()),
+    specs: z.array(z.string()),
+  }),
+  systemOptions: z.object({
+    brands: z.array(z.string()),
+    categories: z.array(z.string()),
+    materials: z.array(z.string()),
+    lengths: z.array(z.string()),
+  }),
+  unmatchedQuoteValues: z.array(
+    z.object({
+      dimension: z.string(),
+      quoteValue: z.string(),
+      quoteCount: z.number(),
+      sampleFactory: z.string().nullable().optional(),
+      sampleBreed: z.string().nullable().optional(),
+      sampleMaterial: z.string().nullable().optional(),
+      sampleSpec: z.string().nullable().optional(),
+    }),
+  ),
+  unmatchedMaterialItems: z.array(
+    z.object({
+      materialCode: z.string().nullable().optional(),
+      brand: z.string().nullable().optional(),
+      category: z.string().nullable().optional(),
+      material: z.string().nullable().optional(),
+      spec: z.string().nullable().optional(),
+      length: z.string().nullable().optional(),
+      reason: z.string(),
+    }),
+  ),
+})
+
+export type MarketReconciliation = z.infer<typeof marketReconciliationSchema>
+
+/**
+ * 拉取网价差异对账数据：用于「值映射」双侧下拉候选与未命中/新名称发现。
+ */
+export async function fetchMarketReconciliation(
+  options: {
+    quoteDate?: string
+    period?: string
+    source?: 'MYSTEEL' | 'STEELX'
+    region?: string
+  } = {},
+  signal?: AbortSignal,
+): Promise<MarketReconciliation> {
+  return apiGet(
+    ENDPOINTS.MATERIAL_PRICE_MATCH_RECONCILIATION,
+    marketReconciliationSchema,
+    {
+      params: {
+        ...(options.quoteDate ? { quoteDate: options.quoteDate } : {}),
+        ...(options.period ? { period: options.period } : {}),
+        source: options.source ?? 'MYSTEEL',
+        ...(options.region ? { region: options.region } : {}),
+      },
+      signal,
+    },
+  )
+}
+
 const steelQuoteCalendarSchema = z.array(
   z.looseObject({
     quoteDate: z.string(),

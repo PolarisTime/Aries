@@ -6,6 +6,8 @@ import { getRuntimeConfig } from '@/api/system/runtime-config'
 import { AppProPage } from '@/components/AppProPage'
 import { QUERY_KEYS } from '@/constants/query-keys'
 import { STALE_LONG } from '@/constants/query-policies'
+import { useLayoutTabsStore } from '@/stores/layoutTabsStore'
+import { MarketReconciliationModal } from './MarketReconciliationModal'
 import { MarketSyncDetailModal } from './market-sync-detail-modal'
 import { MarketSyncGapList } from './market-sync-gap-list'
 import { MarketSyncMatrix } from './market-sync-matrix'
@@ -93,6 +95,7 @@ export function MarketSyncView() {
   /** 明细抽屉的显隐: 由矩阵点选驱动, 与 selected 分开以便关闭后保留选择。 */
   const [detailOpen, setDetailOpen] = useState(false)
   const [urlImportOpen, setUrlImportOpen] = useState(false)
+  const [reconciliationOpen, setReconciliationOpen] = useState(false)
 
   return (
     <AppProPage
@@ -104,6 +107,7 @@ export function MarketSyncView() {
         <div className="surface-panel market-sync-panel">
           <MarketSyncHeader
             calendarFetching={calendarQuery.isFetching}
+            onOpenReconciliation={() => setReconciliationOpen(true)}
             onRefreshCalendar={() => void calendarQuery.refetch()}
             source={source}
             onSourceChange={setSource}
@@ -220,6 +224,23 @@ export function MarketSyncView() {
           importing={importingUrl}
           onClose={() => setUrlImportOpen(false)}
           onSubmit={onSyncByUrl}
+        />
+
+        <MarketReconciliationModal
+          open={reconciliationOpen}
+          source={source}
+          region={source === 'STEELX' ? region : undefined}
+          onClose={() => setReconciliationOpen(false)}
+          onCreateAlias={() => {
+            setReconciliationOpen(false)
+            useLayoutTabsStore
+              .getState()
+              .openTab({ pathname: '/material', search: '?tab=value-alias' })
+          }}
+          onNavigateMasterMaterial={() => {
+            setReconciliationOpen(false)
+            useLayoutTabsStore.getState().openTab({ pathname: '/material' })
+          }}
         />
       </div>
     </AppProPage>

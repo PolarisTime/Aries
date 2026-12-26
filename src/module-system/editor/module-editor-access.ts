@@ -6,7 +6,6 @@ import {
   isSalesOutbound,
 } from '@/module-system/core/module-category'
 import { isModuleKey, type ModuleKey } from '@/module-system/core/module-key'
-import { isPurchaseWeighRequiredCategory } from '@/module-system/core/module-option-resolvers'
 import { DERIVED_READONLY_ITEM_COLUMN_KEYS } from '@/module-system/editor/module-editor-shared'
 import type {
   ModuleFormFieldDefinition,
@@ -288,12 +287,9 @@ function isIntrinsicallyReadonlyItemColumn(
   }
 
   if (DERIVED_READONLY_ITEM_COLUMN_KEYS.has(columnKey)) {
-    // 人工输入豁免：这些列在特定模块是称重/实测结果，需要操作员填写。
-    if (
-      isPurchaseOrder(moduleKey) &&
-      columnKey === 'pieceWeightTon' &&
-      isPurchaseWeighRequiredCategory(record?.category)
-    ) {
+    // 人工输入豁免：采购订单允许按批次调整件重（厂家会调整件重），称重与理算品类均放行；
+    // 后续入库/库存/销售订单严格沿用采购订单该批次快照，保证同一批次重量一致。
+    if (isPurchaseOrder(moduleKey) && columnKey === 'pieceWeightTon') {
       return false
     }
     if (

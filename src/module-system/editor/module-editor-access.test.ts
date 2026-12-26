@@ -88,14 +88,14 @@ describe('第一层：字段固有只读', () => {
     expect(editable('purchase-inbound', 'quantity')).toBe(true)
   })
 
-  it('采购订单称重类别（盘螺）的件重可编辑，非称重类别只读', () => {
+  it('采购订单全部品类的件重均可按批次调整（适配厂家件重变更）', () => {
     const record = { id: 'row-1', category: '盘螺' } as ModuleLineItem
     expect(editable('purchase-order', 'pieceWeightTon', { record })).toBe(true)
     expect(
       editable('purchase-order', 'pieceWeightTon', {
         record: { id: 'row-2', category: '直条' },
       }),
-    ).toBe(false)
+    ).toBe(true)
   })
 
   it('销售出库的实重与过磅重是人工输入列，可编辑', () => {

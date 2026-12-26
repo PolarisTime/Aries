@@ -1,5 +1,6 @@
 import type { FormInstance } from 'antd'
 import {
+  AutoComplete,
   Button,
   Col,
   Divider,
@@ -12,6 +13,7 @@ import {
 } from 'antd'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { MarketReconciliation } from '@/api/market/steel-quotes'
 import {
   type ValueAliasInput,
   type ValueAliasRecord,
@@ -36,6 +38,10 @@ interface Props {
   open: boolean
   /** 编辑中的记录；为 null 表示新增。 */
   editing: ValueAliasRecord | null
+  /** 从「网价差异对账」一键带入的新增草稿。 */
+  initialDraft?: Partial<ValueAliasFormValues> | null
+  /** 对账响应里的双侧候选值（系统主数据 + 最新网价）。 */
+  reconciliation?: MarketReconciliation | null
   form: FormInstance<ValueAliasFormValues>
   /** 当前已加载的记录：用于「同维度源写法重复」的即时提示。 */
   records: readonly ValueAliasRecord[]
@@ -44,16 +50,28 @@ interface Props {
   onClose: () => void
 }
 
+function toAutoCompleteOptions(
+  values: readonly string[] | undefined,
+  keywordValue: unknown,
+) {
+  const keyword =
+    typeof keywordValue === 'string' ? keywordValue.trim().toLowerCase() : ''
+  return (values ?? [])
+    .filter((value) => !keyword || value.toLowerCase().includes(keyword))
+    .map((value) => ({ value, label: value }))
+}
+
 /**
  * 值映射新增/编辑弹窗（AntD v6 居中 Modal）。
  *
  * <p>采用 2 列 24 栅格（维度单独成行、`源写法 ↔ 目标写法` 12+12 成对、备注 `Col span={24}` 整行）+
- * `layout="vertical"` + 必填星号；两道校验各司其职：antd 规则负责即时提示，
- * Zod schema（{@link valueAliasInputSchema}）负责写入前收口。</p>
+ * `layout="vertical"` + 必填星号；源/目标写法支持从系统主数据与最新网价双侧下拉点选，也支持手工输入。</p>
  */
 export function ValueAliasEditorDialog({
   open,
   editing,
+  initialDraft,
+  reconciliation,
   form,
   records,
   saving,
@@ -74,10 +92,58 @@ export function ValueAliasEditorDialog({
   const sessionKey = open ? `${openCount}:${editingId ?? 'create'}` : ''
   const [dirtySessionKey, setDirtySessionKey] = useState('')
   const dirty = open && dirtySessionKey === sessionKey
+  const watchedDimension = Form.useWatch('dimension', form)
+  const watchedSourceValue = Form.useWatch('sourceValue', form)
+  const watchedTargetValue = Form.useWatch('targetValue', form)
   const dimensionOptions = useMemo(
     () => buildValueAliasDimensionOptions(t),
     [t],
   )
+  const sourceValueOptions = useMemo(() => {
+    const sys = reconciliation?.systemOptions
+    if (!sys) return []
+    switch (watchedDimension) {
+      case 'BRAND':
+        return toAutoCompleteOptions(sys.brands, watchedSourceValue)
+      case 'CATEGORY':
+        return toAutoCompleteOptions(sys.categories, watchedSourceValue)
+      case 'MATERIAL':
+        return toAutoCompleteOptions(sys.materials, watchedSourceValue)
+      case 'LENGTH':
+        return toAutoCompleteOptions(sys.lengths, watchedSourceValue)
+      default:
+        return []
+    }
+  }, [reconciliation, watchedDimension, watchedSourceValue])
+
+  const targetValueOptions = useMemo(() => {
+    const quote = reconciliation?.quoteOptions
+    if (!quote) return []
+    switch (watchedDimension) {
+      case 'BRAND':
+        return toAutoCompleteOptions(quote.factories, watchedTargetValue)
+      case 'CATEGORY':
+        return toAutoCompleteOptions(quote.breeds, watchedTargetValue)
+      case 'MATERIAL':
+        return toAutoCompleteOptions(quote.materials, watchedTargetValue)
+      case 'LENGTH':
+        return toAutoCompleteOptions(['9米', '12米'], watchedTargetValue)
+      default:
+        return []
+    }
+  }, [reconciliation, watchedDimension, watchedTargetValue])
+
+  const initialFormValues = useMemo<ValueAliasFormValues>(() => {
+    if (editing) return toValueAliasFormValues(editing)
+    if (initialDraft) {
+      return {
+        ...EMPTY_VALUE_ALIAS_FORM_VALUES,
+        ...initialDraft,
+      }
+    }
+    return EMPTY_VALUE_ALIAS_FORM_VALUES
+  }, [editing, initialDraft])
+
   const rules = useMemo(
     () =>
       buildValueAliasFormRules({
@@ -160,18 +226,14 @@ export function ValueAliasEditorDialog({
     >
       {open ? <span id={sentinelId} hidden aria-hidden="true" /> : null}
       <Form<ValueAliasFormValues>
-        key={editingId ?? 'create'}
+        key={`${editingId ?? 'create'}:${initialDraft?.dimension ?? ''}:${initialDraft?.sourceValue ?? ''}:${initialDraft?.targetValue ?? ''}`}
         className="master-form"
         form={form}
         layout="vertical"
         disabled={saving}
         onFinish={() => void handleSubmit()}
         onValuesChange={() => setDirtySessionKey(sessionKey)}
-        initialValues={
-          editing
-            ? toValueAliasFormValues(editing)
-            : EMPTY_VALUE_ALIAS_FORM_VALUES
-        }
+        initialValues={initialFormValues}
       >
         <Divider
           className="master-dict-modal__section-title"
@@ -205,10 +267,12 @@ export function ValueAliasEditorDialog({
               // 维度变了要重算「同维度源写法重复」。
               dependencies={['dimension']}
             >
-              <Input
-                maxLength={64}
-                placeholder={t('valueAlias.sourceValuePlaceholder')}
-              />
+              <AutoComplete options={sourceValueOptions} allowClear>
+                <Input
+                  maxLength={64}
+                  placeholder={t('valueAlias.sourceValuePlaceholder')}
+                />
+              </AutoComplete>
             </AccessibleFormItem>
           </Col>
           <Col span={12}>
@@ -220,10 +284,12 @@ export function ValueAliasEditorDialog({
               // 源写法变了要重算「自映射」。
               dependencies={['sourceValue']}
             >
-              <Input
-                maxLength={64}
-                placeholder={t('valueAlias.targetValuePlaceholder')}
-              />
+              <AutoComplete options={targetValueOptions} allowClear>
+                <Input
+                  maxLength={64}
+                  placeholder={t('valueAlias.targetValuePlaceholder')}
+                />
+              </AutoComplete>
             </AccessibleFormItem>
           </Col>
         </Row>
