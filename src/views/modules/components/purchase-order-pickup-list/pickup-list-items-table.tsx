@@ -2,6 +2,7 @@ import {
   ArrowDownOutlined,
   ArrowUpOutlined,
   DeleteOutlined,
+  HolderOutlined,
   LockOutlined,
   SplitCellsOutlined,
   SwapOutlined,
@@ -12,10 +13,9 @@ import type { MenuProps, TableColumnsType, TableProps } from 'antd'
 import { InputNumber, Table, Tag } from 'antd'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { RowReorderButtons } from '@/components/table/row-drag'
+import { ROW_DRAG_HANDLE_ATTRIBUTE } from '@/components/table/row-drag/row-drag-config'
 import { sumColumnWidths } from '@/views/modules/components/business-grid-table-utils'
 import type { PickupListRow } from './pickup-list-draft'
-import { pickupListRowName } from './pickup-list-drag-a11y'
 import {
   PickupRowMenuContext,
   type PickupRowMenuMap,
@@ -289,19 +289,18 @@ export function PickupItemsTable({
    */
   const reorderColumn: TableColumnsType<PickupListRow>[number] = {
     key: 'rowReorder',
-    width: 76,
+    width: 48,
     align: 'center',
     title: t('common.rowDragSort.moveColumnTitle'),
-    render: (_value, row, index) => (
-      <RowReorderButtons
-        canMoveDown={index < rows.length - 1}
-        canMoveUp={index > 0}
-        label={t('common.rowDragSort.rowWithName', {
-          index: index + 1,
-          name: pickupListRowName(row, t),
-        })}
-        onMove={(delta) => onMoveRow(row, delta === -1 ? 'up' : 'down')}
-      />
+    render: () => (
+      <span
+        className="module-row-drag-handle"
+        {...{ [ROW_DRAG_HANDLE_ATTRIBUTE]: '' }}
+        aria-hidden="true"
+        title={t('common.rowDragSort.moveColumnTitle')}
+      >
+        <HolderOutlined />
+      </span>
     ),
   }
 

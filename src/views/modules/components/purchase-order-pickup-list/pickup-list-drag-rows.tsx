@@ -2,6 +2,7 @@ import {
   ArrowDownOutlined,
   ArrowUpOutlined,
   DeleteOutlined,
+  HolderOutlined,
   LockOutlined,
   UnlockOutlined,
 } from '@ant-design/icons'
@@ -13,10 +14,8 @@ import type { CSSProperties, KeyboardEvent } from 'react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ContextMenu } from '@/components/ContextMenu'
-import {
-  RowReorderButtons,
-  rowDragAriaKeyshortcuts,
-} from '@/components/table/row-drag'
+import { rowDragAriaKeyshortcuts } from '@/components/table/row-drag'
+import { ROW_DRAG_HANDLE_ATTRIBUTE } from '@/components/table/row-drag/row-drag-config'
 import { formatWeight } from '@/utils/formatters'
 import type { PickupDraftGroup, PickupListRow } from './pickup-list-draft'
 import {
@@ -330,17 +329,14 @@ export function PickupDraftGroupSection({
             ) : null}
           </button>
           <div className="purchase-pickup-list-group-controls">
-            {/* 分组排序的非拖动替代(WCAG 2.2 SC 2.5.7): 点击即可上移/下移分组 */}
-            <RowReorderButtons
-              canMoveDown={index < groupCount - 1}
-              canMoveUp={index > 0}
-              label={t('modules.purchasePickupList.groupLabel', {
-                index: index + 1,
-              })}
-              onMove={(delta) =>
-                onMoveGroup(group.id, delta === -1 ? 'up' : 'down')
-              }
-            />
+            <span
+              className="module-row-drag-handle"
+              {...{ [ROW_DRAG_HANDLE_ATTRIBUTE]: '' }}
+              aria-hidden="true"
+              title={t('common.rowDragSort.moveColumnTitle')}
+            >
+              <HolderOutlined />
+            </span>
             <Input
               allowClear
               className="purchase-pickup-list-group-remark"

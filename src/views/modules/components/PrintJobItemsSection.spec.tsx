@@ -332,16 +332,7 @@ describe('打印明细行的非拖动重排替代', () => {
   })
 
   /** 行内「上移/下移」按钮: 不需要右键、不需要拖动, 单指针直接点。 */
-  const moveButton = (rowKey: string, label: string) =>
-    Array.from(
-      container
-        .querySelector<HTMLTableRowElement>(`tr[data-row-key="${rowKey}"]`)
-        ?.querySelectorAll<HTMLButtonElement>('button') ?? [],
-    ).find((button) =>
-      (button.getAttribute('aria-label') ?? '').startsWith(label),
-    )
-
-  it('拖动抓手与上移/下移同处「顺序」一格, 不再有第二个空白表头的拖动列', () => {
+  it('「顺序」列只保留手动拖柄，不再渲染上移/下移箭头按钮', () => {
     render({ items: [ITEM_A, ITEM_B] })
 
     const row = container.querySelector<HTMLTableRowElement>(
@@ -350,7 +341,6 @@ describe('打印明细行的非拖动重排替代', () => {
     const cells = Array.from(
       row?.querySelectorAll<HTMLTableCellElement>('td') ?? [],
     )
-    // 抓手指令与上移/下移按钮在同一格: 一列承载同一能力的两条通道
     const handleCells = cells.filter(
       (cell) => cell.querySelector('button[aria-label^="拖动第"]') !== null,
     )
@@ -359,113 +349,8 @@ describe('打印明细行的非拖动重排替代', () => {
       handleCells[0]?.querySelectorAll('button') ?? [],
     ).map((button) => button.getAttribute('aria-label') ?? '')
     expect(labels.some((label) => label.startsWith('拖动第'))).toBe(true)
-    expect(labels.some((label) => label.startsWith('上移'))).toBe(true)
-    expect(labels.some((label) => label.startsWith('下移'))).toBe(true)
-  })
-
-  it('仅单指针: 点击行内「下移」按钮完成一次重排, 全程不发起拖拽', () => {
-    const onDragStart = vi.fn()
-    const onDragEnd = vi.fn()
-    const { onDispatch } = render({
-      items: [ITEM_A, ITEM_B],
-      onDragEnd,
-      onDragStart,
-    })
-
-    act(() => {
-      moveButton(SNOWFLAKE_A, '下移')?.dispatchEvent(
-        new MouseEvent('click', { bubbles: true }),
-      )
-    })
-
-    expect(onDispatch).toHaveBeenCalledWith({
-      type: 'setOrderedPrintItemIds',
-      itemIds: [SNOWFLAKE_B, SNOWFLAKE_A],
-    })
-    expect(rowKeys()).toEqual([SNOWFLAKE_B, SNOWFLAKE_A])
-    expect(onDragStart).not.toHaveBeenCalled()
-    expect(onDragEnd).not.toHaveBeenCalled()
-  })
-
-  it('仅键盘: 聚焦行内「上移」按钮按回车完成一次重排', () => {
-    const { onDispatch } = render({ items: [ITEM_A, ITEM_B] })
-    const button = moveButton(SNOWFLAKE_B, '上移')
-    expect(button).toBeDefined()
-    act(() => button?.focus())
-
-    act(() => {
-      button?.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 'Enter',
-          code: 'Enter',
-          bubbles: true,
-          cancelable: true,
-        }),
-      )
-      button?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    })
-
-    expect(onDispatch).toHaveBeenCalledWith({
-      type: 'setOrderedPrintItemIds',
-      itemIds: [SNOWFLAKE_B, SNOWFLAKE_A],
-    })
-    expect(rowKeys()).toEqual([SNOWFLAKE_B, SNOWFLAKE_A])
-  })
-
-  it('点击后焦点留在这行的按钮上, 再按回车就能继续移动(不用把鼠标移回去)', () => {
-    const ITEM_C = buildItem({
-      id: '1834671234567890789',
-      category: '高线',
-      material: 'HRB500',
-      spec: '10',
-    })
-    const { onDispatch } = render({ items: [ITEM_A, ITEM_B, ITEM_C] })
-
-    const down = moveButton(SNOWFLAKE_A, '下移')
-    expect(down).toBeDefined()
-    act(() => down?.focus())
-    act(() => {
-      down?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    })
-    expect(onDispatch).toHaveBeenCalledTimes(1)
-
-    /*
-     * 行移动后按钮随行移动到新位置; 只要 React 复用同一个按钮节点, 焦点就还在它身上,
-     * 浏览器里直接按回车(= 触发 click)即可继续移动 —— 这是"手不离键盘"的连续调整路径。
-     */
-    const focusedLabel =
-      document.activeElement?.getAttribute('aria-label') ?? ''
-    expect(focusedLabel.startsWith('下移')).toBe(true)
-
-    act(() => {
-      document.activeElement?.dispatchEvent(
-        new MouseEvent('click', { bubbles: true }),
-      )
-    })
-    expect(onDispatch).toHaveBeenCalledTimes(2)
-    expect(onDispatch).toHaveBeenLastCalledWith({
-      type: 'setOrderedPrintItemIds',
-      itemIds: [SNOWFLAKE_B, ITEM_C.id, SNOWFLAKE_A],
-    })
-  })
-
-  it('替代按钮首/末项 aria-disabled、目标 ≥24×24、可访问名带行名', () => {
-    render({ items: [ITEM_A, ITEM_B] })
-
-    const firstUp = moveButton(SNOWFLAKE_A, '上移')
-    const firstDown = moveButton(SNOWFLAKE_A, '下移')
-    const lastDown = moveButton(SNOWFLAKE_B, '下移')
-
-    expect(firstUp?.getAttribute('aria-disabled')).toBe('true')
-    expect(firstDown?.getAttribute('aria-disabled')).toBe('false')
-    expect(lastDown?.getAttribute('aria-disabled')).toBe('true')
-    expect(firstUp?.style.minWidth).toBe('24px')
-    expect(firstUp?.style.minHeight).toBe('24px')
-    expect(firstDown?.getAttribute('aria-label')).toBe(
-      '下移 螺纹钢 HRB400E 12（第 1 行）',
-    )
-    // 可访问名里不得出现雪花 id
-    expect(firstDown?.getAttribute('aria-label')).not.toContain(SNOWFLAKE_A)
+    expect(labels.some((label) => label.startsWith('上移'))).toBe(false)
+    expect(labels.some((label) => label.startsWith('下移'))).toBe(false)
   })
 
   it('拖动把手声明 aria-keyshortcuts, 且与共享键位常量同源', () => {

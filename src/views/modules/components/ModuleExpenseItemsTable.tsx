@@ -1,4 +1,4 @@
-import { DeleteOutlined } from '@ant-design/icons'
+import { DeleteOutlined, HolderOutlined } from '@ant-design/icons'
 import {
   Button,
   Checkbox,
@@ -11,11 +11,8 @@ import {
 import { type CSSProperties, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CreatedExpenseMaterial } from '@/api/master/materials'
-import {
-  RowDragSortItem,
-  RowDragSortMoveButtons,
-  RowDragSortScope,
-} from '@/components/table/row-drag'
+import { RowDragSortItem, RowDragSortScope } from '@/components/table/row-drag'
+import { ROW_DRAG_HANDLE_ATTRIBUTE } from '@/components/table/row-drag/row-drag-config'
 import { useSmartSelect } from '@/hooks/useSmartSelect'
 import type { TranslateFn } from '@/i18n/types'
 import type { MaterialSearchController } from '@/module-system/editor/module-editor-material-select'
@@ -379,8 +376,14 @@ export function ModuleExpenseItemsTable({
                 }
               />
               <span className="flex items-center justify-center gap-1">
-                {/* 拖动排序的非拖动替代(WCAG 2.2 SC 2.5.7): 点击即可上移/下移, 不用拖 */}
-                <RowDragSortMoveButtons rowId={rowKey} />
+                <span
+                  className="module-row-drag-handle"
+                  {...{ [ROW_DRAG_HANDLE_ATTRIBUTE]: '' }}
+                  aria-hidden="true"
+                  title={t('common.rowDragSort.moveColumnTitle')}
+                >
+                  <HolderOutlined />
+                </span>
                 <Button
                   type="text"
                   danger

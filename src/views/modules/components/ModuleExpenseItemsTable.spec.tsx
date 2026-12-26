@@ -89,10 +89,14 @@ describe('附加费用明细行序', () => {
   const rows = () =>
     Array.from(container.querySelectorAll<HTMLElement>('.row-drag-sort-row'))
 
-  it('序号列不再有假拖动手柄(整行长按即可拖动)', () => {
+  it('使用真实手动拖柄（data-row-drag-handle），不再渲染上移/下移箭头按钮', () => {
     render({ onReorder: vi.fn() })
-    expect(container.querySelector('.anticon-holder')).toBeNull()
-    // 行本身是拖动行(共享能力挂上的类名)
+    expect(container.querySelectorAll('[data-row-drag-handle]')).toHaveLength(2)
+    expect(
+      container.querySelector(
+        'button[aria-label^="上移"], button[aria-label^="下移"]',
+      ),
+    ).toBeNull()
     expect(rows()).toHaveLength(2)
   })
 
