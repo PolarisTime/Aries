@@ -5,6 +5,7 @@ import {
   buildPickupRows,
   buildPickupRowsByItem,
   changePickupRowQuantity,
+  computePartsByPartCount,
   createPickupGroup,
   createWarehouseGroups,
   flattenGroupItemIds,
@@ -20,6 +21,7 @@ import {
   resolveCrossGroupBlock,
   resolveDraft,
   splitPickupItem,
+  splitPickupItemByQuantities,
 } from './pickup-list-draft'
 
 function buildItem(
@@ -410,8 +412,42 @@ describe('提货数量拆分', () => {
       '1': [7, 1],
     })
 
-    // 未拆分时不变
-    expect(changePickupRowQuantity({}, item, 0, 3)).toEqual({})
+    // 未拆分时允许直接调整配货件数（1..原始件数），改回原值清除自定义记录
+    expect(changePickupRowQuantity({}, item, 0, 3)).toEqual({ '1': [3] })
+    expect(changePickupRowQuantity({ '1': [3] }, item, 0, 8)).toEqual({})
+    expect(changePickupRowQuantity({}, item, 0, 9)).toEqual({})
+    expect(changePickupRowQuantity({}, item, 0, 0)).toEqual({})
+  })
+
+  it('未拆分行调整配货件数后按比例折算重量，且可继续按调整后的件数拆分', () => {
+    const item = buildItem({
+      itemId: '1',
+      pickupQuantity: 10,
+      pickupWeightTon: 2.0,
+    })
+    const adjusted = changePickupRowQuantity({}, item, 0, 6)
+    expect(adjusted).toEqual({ '1': [6] })
+
+    const rows = buildPickupRows(item, adjusted['1'])
+    expect(rows).toHaveLength(1)
+    expect(rows[0].quantity).toBe(6)
+    expect(rows[0].weightTon).toBeCloseTo(1.2, 8)
+    expect(rows[0].partCount).toBe(1)
+
+    // 对调整后的 6 件按每份 2 件拆分 → 2+2+2
+    const splitAfterAdjust = splitPickupItem(adjusted, item, 2)
+    expect(splitAfterAdjust).toEqual({ '1': [2, 2, 2] })
+  })
+
+  it('computePartsByPartCount 与 splitPickupItemByQuantities 支持按份数均分', () => {
+    expect(computePartsByPartCount(10, 3)).toEqual([4, 3, 3])
+    expect(computePartsByPartCount(8, 2)).toEqual([4, 4])
+    expect(computePartsByPartCount(8, 9)).toEqual([])
+
+    const item = buildItem({ itemId: '1', pickupQuantity: 10 })
+    expect(splitPickupItemByQuantities({}, item, [4, 3, 3])).toEqual({
+      '1': [4, 3, 3],
+    })
   })
 
   it('removePickupSplitPart 把件数合并回相邻份，只剩一份时回到未拆分', () => {

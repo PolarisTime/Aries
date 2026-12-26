@@ -20,6 +20,7 @@ import {
   reorderGroups,
   resolveDraft,
   splitPickupItem,
+  splitPickupItemByQuantities,
 } from './pickup-list-draft'
 
 export interface PickupListDraftController {
@@ -46,8 +47,11 @@ export interface PickupListDraftController {
   addGroup: () => void
   groupByWarehouse: () => void
   resetDraft: () => void
-  /** 按每份件数拆分一条明细(一次拆到位)。 */
-  splitRow: (row: PickupListRow, pieceCount: number) => void
+  /** 按每份件数或各份件数数组拆分一条明细。 */
+  splitRow: (
+    row: PickupListRow,
+    pieceCountOrQuantities: number | number[],
+  ) => void
   mergeRow: (row: PickupListRow) => void
   removeRowPart: (row: PickupListRow) => void
   changeRowQuantity: (row: PickupListRow, quantity: number) => void
@@ -180,9 +184,18 @@ export function usePickupListDraft(
     })
   }
 
-  const splitRow = (row: PickupListRow, pieceCount: number) =>
+  const splitRow = (
+    row: PickupListRow,
+    pieceCountOrQuantities: number | number[],
+  ) =>
     applySplits((current) =>
-      splitPickupItem(current.splits, row.item, pieceCount),
+      Array.isArray(pieceCountOrQuantities)
+        ? splitPickupItemByQuantities(
+            current.splits,
+            row.item,
+            pieceCountOrQuantities,
+          )
+        : splitPickupItem(current.splits, row.item, pieceCountOrQuantities),
     )
 
   const mergeRow = (row: PickupListRow) =>

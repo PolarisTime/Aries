@@ -311,41 +311,33 @@ export function PickupItemsTable({
       }
       return {
         ...column,
-        render: (_value, row) => {
-          // 未拆分: 保持与其它列一致的纯文本展示(默认外观)。
-          if (row.partCount <= 1) {
-            return (
-              <span className="purchase-pickup-list-quantity">
-                {row.quantity}
-              </span>
-            )
-          }
-          // 拆分行: 展示份次标签与可编辑数量。
-          return (
-            <div className="purchase-pickup-list-quantity-cell">
+        render: (_value, row) => (
+          <div className="purchase-pickup-list-quantity-cell">
+            {row.partCount > 1 ? (
               <Tag className="purchase-pickup-list-part-tag">
                 {t('modules.purchasePickupList.splitPartLabel', {
                   index: row.partIndex + 1,
                   total: row.partCount,
                 })}
               </Tag>
-              <InputNumber
-                aria-label={t('modules.purchasePickupList.pickupQuantity')}
-                className="purchase-pickup-list-quantity-input"
-                controls={false}
-                min={1}
-                precision={0}
-                size="small"
-                value={row.quantity}
-                onChange={(value) => {
-                  if (typeof value === 'number') {
-                    onQuantityChange(row, value)
-                  }
-                }}
-              />
-            </div>
-          )
-        },
+            ) : null}
+            <InputNumber
+              aria-label={t('modules.purchasePickupList.pickupQuantity')}
+              className="purchase-pickup-list-quantity-input"
+              controls={false}
+              min={1}
+              max={row.partCount <= 1 ? row.item.pickupQuantity : undefined}
+              precision={0}
+              size="small"
+              value={row.quantity}
+              onChange={(value) => {
+                if (typeof value === 'number') {
+                  onQuantityChange(row, value)
+                }
+              }}
+            />
+          </div>
+        ),
       }
     },
   )

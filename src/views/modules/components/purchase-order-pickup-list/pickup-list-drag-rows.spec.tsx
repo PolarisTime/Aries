@@ -234,14 +234,14 @@ describe('PickupDraftGroupSection 渲染冒烟', () => {
     expect(row?.getAttribute('aria-keyshortcuts')).toContain('Shift+F10')
   })
 
-  it('未拆分行展示纯文本数量, 不显示数量输入框', () => {
+  it('未拆分行也允许直接输入配货件数，不显示份次标签', () => {
     renderSection()
-    expect(
-      container.querySelector('.purchase-pickup-list-quantity-input'),
-    ).toBeNull()
-    expect(
-      container.querySelector('.purchase-pickup-list-quantity')?.textContent,
-    ).toBe('2')
+    const input = container.querySelector<HTMLInputElement>(
+      '.purchase-pickup-list-quantity-input input',
+    )
+    expect(input).toBeTruthy()
+    expect(input?.value).toBe('2')
+    expect(container.querySelector('.purchase-pickup-list-part-tag')).toBeNull()
   })
 
   it('拆分行展示份次标签与数量输入框, 且不再有可见合并/移除按钮', () => {

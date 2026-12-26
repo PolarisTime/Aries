@@ -124,15 +124,33 @@ function splitWeightTon(
   return weights
 }
 
+function scaleProportionalWeight(
+  totalWeightTon: number,
+  totalQuantity: number,
+  targetQuantity: number,
+): number {
+  if (totalQuantity <= 0 || targetQuantity <= 0) {
+    return 0
+  }
+  if (targetQuantity === totalQuantity) {
+    return totalWeightTon
+  }
+  return (
+    Math.round(
+      (totalWeightTon * WEIGHT_SCALE_FACTOR * targetQuantity) / totalQuantity,
+    ) / WEIGHT_SCALE_FACTOR
+  )
+}
+
 /**
- * 把一条后端明细按拆分份数展开为若干提货行；未拆分时返回单行，
- * 重量保持后端原值，拆分后按件重比例折算。
+ * 把一条后端明细按拆分份数展开为若干提货行；未拆分时返回单行（支持自定义配货件数），
+ * 拆分后按件重比例折算。
  */
 export function buildPickupRows(
   item: PurchaseOrderPickupListItem,
   quantities: number[] | undefined,
 ): PickupListRow[] {
-  if (!isSplitValue(quantities)) {
+  if (!quantities || quantities.length === 0) {
     return [
       {
         rowId: item.itemId,
@@ -145,8 +163,32 @@ export function buildPickupRows(
       },
     ]
   }
+  if (quantities.length === 1) {
+    const adjustedQuantity = quantities[0]
+    return [
+      {
+        rowId: item.itemId,
+        baseItemId: item.itemId,
+        item,
+        quantity: adjustedQuantity,
+        weightTon: scaleProportionalWeight(
+          item.pickupWeightTon,
+          item.pickupQuantity,
+          adjustedQuantity,
+        ),
+        partIndex: 0,
+        partCount: 1,
+      },
+    ]
+  }
   const effectiveQuantities = quantities
-  const weights = splitWeightTon(item.pickupWeightTon, effectiveQuantities)
+  const splitTotal = effectiveQuantities.reduce((sum, value) => sum + value, 0)
+  const effectiveWeight = scaleProportionalWeight(
+    item.pickupWeightTon,
+    item.pickupQuantity,
+    splitTotal,
+  )
+  const weights = splitWeightTon(effectiveWeight, effectiveQuantities)
   return effectiveQuantities.map((quantity, index) => ({
     rowId: splitRowId(item.itemId, index),
     baseItemId: item.itemId,
@@ -182,9 +224,40 @@ export function buildDefaultRowIds(
   )
 }
 
+/** 按「份数」均分总件数，余数从前向后每份 +1（如 10 拆 3 份 → 4+3+3）。 */
+export function computePartsByPartCount(
+  total: number,
+  partCount: number,
+): number[] {
+  if (
+    !Number.isSafeInteger(partCount) ||
+    partCount < 2 ||
+    !Number.isSafeInteger(total) ||
+    partCount > total
+  ) {
+    return []
+  }
+  const base = Math.floor(total / partCount)
+  const remainder = total % partCount
+  return Array.from({ length: partCount }, (_, index) =>
+    index < remainder ? base + 1 : base,
+  )
+}
+
+function effectiveTotalForItem(
+  splits: PickupSplits,
+  item: PurchaseOrderPickupListItem,
+): number {
+  const existing = splits[item.itemId]
+  if (existing && existing.length === 1 && existing[0] >= 1) {
+    return existing[0]
+  }
+  return item.pickupQuantity
+}
+
 /**
  * 按「每份件数」拆分一条明细：逐份取 pieceCount 件, 不足一份的余数单独作为末份,
- * 件数之和恒等于原始件数（如 8 件每份 3 → 3+3+2）。
+ * 件数之和恒等于当前配货件数（如 8 件每份 3 → 3+3+2）。
  *
  * @param pieceCount 每份件数(正整数)。未拆分、每份件数非法或拆不出多份
  *                   (总数 <= 每份件数)时返回原对象。
@@ -197,7 +270,7 @@ export function splitPickupItem(
   if (isSplitValue(splits[item.itemId])) {
     return splits
   }
-  const total = item.pickupQuantity
+  const total = effectiveTotalForItem(splits, item)
   if (!isValidSplitPieceCount(total, pieceCount)) {
     return splits
   }
@@ -215,6 +288,31 @@ export function splitPickupItem(
 }
 
 /**
+ * 按预先算好的各份件数数组拆分一条明细（用于按份数均分等场景）。
+ */
+export function splitPickupItemByQuantities(
+  splits: PickupSplits,
+  item: PurchaseOrderPickupListItem,
+  quantities: readonly number[],
+): PickupSplits {
+  if (isSplitValue(splits[item.itemId])) {
+    return splits
+  }
+  const total = effectiveTotalForItem(splits, item)
+  if (
+    quantities.length < 2 ||
+    quantities.some((value) => !Number.isSafeInteger(value) || value < 1)
+  ) {
+    return splits
+  }
+  const sum = quantities.reduce((acc, value) => acc + value, 0)
+  if (sum !== total) {
+    return splits
+  }
+  return { ...splits, [item.itemId]: [...quantities] }
+}
+
+/**
  * 校验每份件数是否合法: 正整数, 且小于总数(总数须 > 每份件数才能拆出多份)。
  */
 export function isValidSplitPieceCount(
@@ -227,8 +325,9 @@ export function isValidSplitPieceCount(
 }
 
 /**
- * 修改某行数量：差额调整到同来源的下一行（末行则调上一行），保证件数守恒；
- * 目标行不足 1 件或总量非法时返回原对象。
+ * 修改某行数量：
+ * - 未拆分行：直接调整本次配货件数（1..原始可配货件数），恢复原值时清除自定义记录；
+ * - 已拆分行：差额调整到同来源的下一行（末行则调上一行），保证件数守恒。
  */
 export function changePickupRowQuantity(
   splits: PickupSplits,
@@ -238,7 +337,21 @@ export function changePickupRowQuantity(
 ): PickupSplits {
   const quantities = splits[item.itemId]
   if (!isSplitValue(quantities)) {
-    return splits
+    const nextInt = Math.trunc(nextQuantity)
+    if (
+      !Number.isFinite(nextInt) ||
+      nextInt < 1 ||
+      nextInt > item.pickupQuantity
+    ) {
+      return splits
+    }
+    if (nextInt === item.pickupQuantity) {
+      if (!(item.itemId in splits)) return splits
+      const rest = { ...splits }
+      delete rest[item.itemId]
+      return rest
+    }
+    return { ...splits, [item.itemId]: [nextInt] }
   }
   const effectiveQuantities = quantities
   if (partIndex < 0 || partIndex >= effectiveQuantities.length) {

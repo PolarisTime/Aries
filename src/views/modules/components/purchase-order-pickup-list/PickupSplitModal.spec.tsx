@@ -188,4 +188,45 @@ describe('PickupSplitModal', () => {
     })
     expect(props.onConfirm).toHaveBeenCalledWith(4)
   })
+
+  it('支持切换「按份数均分」模式并展示每份折算吨位', async () => {
+    const props = render({ row: buildRow(10) })
+    await flush()
+
+    const byPartOption = Array.from(
+      document.querySelectorAll<HTMLElement>('.ant-segmented-item'),
+    ).find((el) => el.textContent?.includes('按份数均分'))
+    act(() => {
+      byPartOption?.click()
+    })
+    await flush()
+
+    const input = document.querySelector(
+      '.purchase-pickup-list-split-piece-count input',
+    ) as HTMLInputElement
+    act(() => {
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- 原生 value setter 必须以输入元素为 receiver 调用
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        'value',
+      )?.set
+      setter?.call(input, '3')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await flush()
+
+    const modal = document.querySelector('.ant-modal')
+    expect(modal?.textContent).toContain('第 1 份：4 件')
+    expect(modal?.textContent).toContain('第 2 份：3 件')
+    expect(modal?.textContent).toContain('第 3 份：3 件')
+    expect(modal?.textContent).toContain('吨')
+
+    const okButton = document.querySelector(
+      '.ant-modal-footer .ant-btn-primary',
+    ) as HTMLButtonElement
+    act(() => {
+      okButton.click()
+    })
+    expect(props.onConfirm).toHaveBeenCalledWith([4, 3, 3])
+  })
 })
