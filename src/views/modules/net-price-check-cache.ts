@@ -49,6 +49,7 @@ export const NET_PRICE_MASTER_DATA_STALE_MS = 5 * 60_000
 
 export const netPriceCheckQueryKeys = {
   root: [NET_PRICE_CACHE_ROOT] as const,
+  quoteRowsBase: [NET_PRICE_CACHE_ROOT, 'quote-rows'] as const,
   quoteRows: (args: {
     quoteDate: string
     period?: string

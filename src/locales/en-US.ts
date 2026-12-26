@@ -3765,7 +3765,7 @@ export const enUS = {
     description:
       'Normalize different spellings of the same meaning (brand "Wantai" → "Zhejiang Wantai", category "straight bar" → "rebar") for material parsing and price matching.',
     ruleNotice:
-      'Synonyms only, never cross-meaning merges: "rebar" and "wire rod" are different categories and must not map to each other. A source value must be unique within its dimension (it can be re-created after deletion).',
+      'Synonyms only, never cross-meaning merges: "rebar" and "wire rod" are different categories and must not map to each other. Brand mappings go from system brand short name to market mill name (e.g. "Zhonghang → Jinsheng Zhonghang", "Tongling Fuxin / Wuhu Fuxin → Anhui Fuxin"). A source value must be unique within its dimension (it can be re-created after deletion).',
     dimensions: {
       CATEGORY: 'Category',
       MATERIAL: 'Material',

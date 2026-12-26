@@ -52,8 +52,8 @@ export async function fetchMaterialPriceMatches(
       z.array(materialPriceMatchSchema),
       {
         params: {
-          quoteDate,
-          period,
+          ...(quoteDate ? { quoteDate } : {}),
+          ...(period ? { period } : {}),
           source: options.source,
           region: options.region,
           page,

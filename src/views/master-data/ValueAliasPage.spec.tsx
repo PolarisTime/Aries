@@ -578,4 +578,31 @@ describe('值映射维护页', () => {
     ).toBeTruthy()
     expect(container.textContent).toContain('暂无可维护的值映射')
   })
+
+  it('保存值映射后同步失效报单比价与网价核查的行情匹配缓存', async () => {
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+    const removeSpy = vi.spyOn(queryClient, 'removeQueries')
+    await renderPage()
+    await openCreateDialog()
+
+    await chooseOverlaySelectOption('dimension', '品牌')
+    await setTextValue(overlayInput('sourceValue'), '中杭')
+    await setTextValue(overlayInput('targetValue'), '今胜中杭')
+
+    const submitButton = activeDialog()?.querySelector<HTMLButtonElement>(
+      '.ant-modal-footer .ant-btn-primary',
+    )
+    await act(async () => {
+      submitButton?.click()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    await flushAsync()
+
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: ['price-compare', 'material-price-matches'],
+    })
+    expect(removeSpy).toHaveBeenCalledWith({
+      queryKey: ['net-price-check', 'quote-rows'],
+    })
+  })
 })

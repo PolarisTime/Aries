@@ -43,6 +43,17 @@ describe('fetchMaterialPriceMatches 数据源', () => {
     expect(config.params.source).toBeUndefined()
     expect(config.params.region).toBeUndefined()
   })
+
+  it('拉取最新网价（空日期）时不发送空串 quoteDate/period 参数', async () => {
+    await fetchMaterialPriceMatches('', '', {
+      source: 'MYSTEEL',
+      region: '杭州',
+    })
+    const [, , config] = apiGetMock.mock.calls[0]
+    expect('quoteDate' in config.params).toBe(false)
+    expect('period' in config.params).toBe(false)
+    expect(config.params.source).toBe('MYSTEEL')
+  })
 })
 
 describe('materialPriceMatchSchema', () => {

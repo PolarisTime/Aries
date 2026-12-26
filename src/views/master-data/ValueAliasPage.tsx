@@ -29,6 +29,7 @@ import { hasPermission } from '@/utils/permission'
 import { asString } from '@/utils/type-narrowing'
 import { ModuleFilterActiveSummary } from '@/views/modules/components/ModuleFilterActiveSummary'
 import type { ActiveFilterSummaryItem } from '@/views/modules/components/module-filter-summary-items'
+import { netPriceCheckQueryKeys } from '@/views/modules/net-price-check-cache'
 import { MasterDictFilterBar } from './MasterDictFilterBar'
 import { ValueAliasEditorDialog } from './ValueAliasEditorDialog'
 import { ValueAliasTable } from './ValueAliasTable'
@@ -107,8 +108,17 @@ export function ValueAliasPage() {
   const errorMessage =
     listQuery.error instanceof Error ? listQuery.error.message.trim() : ''
 
-  const refreshList = () =>
-    queryClient.invalidateQueries({ queryKey: ['value-aliases'] })
+  const refreshList = () => {
+    queryClient.removeQueries({
+      queryKey: netPriceCheckQueryKeys.quoteRowsBase,
+    })
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['value-aliases'] }),
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.priceCompare.materialPriceMatchesBase,
+      }),
+    ])
+  }
 
   const openEditor = (record: ValueAliasRecord | null) => {
     if (!record && !canCreate) return
