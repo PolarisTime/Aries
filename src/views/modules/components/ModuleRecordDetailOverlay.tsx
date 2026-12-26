@@ -1,8 +1,9 @@
+import { Modal } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { useModuleRecordHelpers } from '@/hooks/useModuleRecordHelpers'
 import type { ModulePageConfig, ModuleRecord } from '@/types/module-page'
 import { ModuleRecordDetailContent } from './ModuleRecordDetailContent'
-import { WorkspaceOverlay } from './WorkspaceOverlay'
+import { isMasterDataModuleKey } from './save-result-overlay-utils'
 
 interface Props {
   open: boolean
@@ -16,16 +17,10 @@ interface Props {
 }
 
 /**
- * 单据详情弹窗的外壳：标题与关闭。
+ * 单据 / 基础资料详情弹窗外壳（AntD v6 居中 Modal，禁用侧拉抽屉）。
  *
- * <p>加载态、详情字段网格与只读明细已移到 ModuleRecordDetailContent，只读列的
- * 构建移到 module-record-detail-columns.tsx。原因：原来三态渲染与字段取值都内联在这里，
- * 嵌套深度达到 5，控制流复杂度也越界
- * (react-doctor/no-high-complexity-react-function)。外壳只保留「打开/关闭 + 头部」，
- * WorkspaceOverlay 的 DOM 与 aria 契约不变。</p>
- *
- * <p>头部「复制单号」按钮已下线：单号只以纯文本呈现，复制交给行操作菜单里的
- * 「复制单号」命令（同一份剪贴板实现），详情弹窗不再有第二个复制入口。</p>
+ * <p>方案 B（`detailLayout: 'inline'`）在正文卡片内自带顶栏（标题 + 编码/单号 + 状态 + 关闭），
+ * 因此 Modal 外壳不再重复渲染外层标题栏与关闭按钮；非方案 B 模块继续使用 Modal 标准标题栏。</p>
  */
 export function ModuleRecordDetailOverlay({
   open,
@@ -43,23 +38,38 @@ export function ModuleRecordDetailOverlay({
     config,
   })
 
-  /*
-   * 方案 B 的详情面在**卡片内自带顶栏**（标题 + 单号 + 状态），弹层外壳再带上单号就会
-   * 在上下两行里重复同一个 18 位数字。因此 `detailLayout: 'inline'` 的模块只保留模块名；
-   * 其余模块（未配置该字段）继续沿用「模块名详情 - 单号」，外观与改造前一致。
-   *
-   * 弹层标题同时是 `aria-labelledby` 的可见文本，删掉单号不影响对话框的可访问名
-   * （读屏读到的仍是「销售订单详情」，具体单据由卡片顶栏与正文交代）。
-   */
   const isPlanB = config.detailLayout === 'inline'
+  const isMasterData = isMasterDataModuleKey(config.key)
   const overlayTitle = record
     ? `${config.title}${t('modules.detail.titleSuffix')}${
         isPlanB ? '' : ` - ${getPrimaryNo(record)}`
       }`
     : t('modules.detail.recordDetail')
 
+  // 方案 B 在加载完成且存在记录时由卡片顶栏承担标题与关闭按钮；加载中 / 失败 / 空态仍保留 Modal 外壳关闭入口。
+  const hideChromeHeader =
+    isPlanB && !loading && error == null && Boolean(record)
+
   return (
-    <WorkspaceOverlay open={open} title={overlayTitle} onClose={onClose}>
+    <Modal
+      open={open}
+      centered
+      destroyOnHidden
+      footer={null}
+      width={isMasterData ? 880 : 1120}
+      title={hideChromeHeader ? null : overlayTitle}
+      closable={!hideChromeHeader}
+      mask={{ closable: true, blur: true }}
+      className={`module-detail-modal${hideChromeHeader ? ' module-detail-modal--plan-b' : ''}`}
+      styles={{
+        body: {
+          padding: hideChromeHeader ? 0 : undefined,
+          maxHeight: 'min(82dvh, 840px)',
+          overflowY: 'auto',
+        },
+      }}
+      onCancel={onClose}
+    >
       <ModuleRecordDetailContent
         config={config}
         error={error}
@@ -69,6 +79,6 @@ export function ModuleRecordDetailOverlay({
         record={record}
         canPrint={canPrint}
       />
-    </WorkspaceOverlay>
+    </Modal>
   )
 }

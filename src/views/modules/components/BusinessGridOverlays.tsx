@@ -5,6 +5,7 @@ import type { ModuleKey } from '@/module-system/core/module-key'
 import type {
   ModulePageConfig,
   ModuleParentImportSource,
+  ModuleRecord,
 } from '@/types/module-page'
 import type { PersistedModuleEditorDraftFor } from '@/types/module-record'
 import {
@@ -24,6 +25,7 @@ interface Props<Key extends ModuleKey> {
   editorSessionKey: number
   initialParentImportSource: ModuleParentImportSource | null
   initialEditorValues: Record<string, unknown> | null
+  initialEditorTab?: string | null
   editorOpen: boolean
   attachOpen: boolean
   attachRecordId: string
@@ -35,6 +37,7 @@ interface Props<Key extends ModuleKey> {
   lockedLineItemsNotice: string
   onCloseEditor: () => void
   onSaved: () => void
+  onContinueEdit?: (record: ModuleRecord) => void
   onCreateAnother: () => void
   onCloseDetail: (recordId: string) => void
   onRetryDetail: (recordId: string) => void
@@ -48,6 +51,7 @@ export function BusinessGridOverlays<Key extends ModuleKey>({
   editorSessionKey,
   initialParentImportSource,
   initialEditorValues,
+  initialEditorTab = null,
   editorOpen,
   attachOpen,
   attachRecordId,
@@ -59,6 +63,7 @@ export function BusinessGridOverlays<Key extends ModuleKey>({
   lockedLineItemsNotice,
   onCloseEditor,
   onSaved,
+  onContinueEdit,
   onCreateAnother,
   onCloseDetail,
   onRetryDetail,
@@ -74,6 +79,7 @@ export function BusinessGridOverlays<Key extends ModuleKey>({
           record={editRecord}
           initialParentImportSource={initialParentImportSource}
           initialEditorValues={initialEditorValues}
+          initialEditorTab={initialEditorTab}
           moduleKey={moduleKey}
           canSave={canSave}
           canAudit={canAudit}
@@ -82,6 +88,7 @@ export function BusinessGridOverlays<Key extends ModuleKey>({
           lockedLineItemsNotice={lockedLineItemsNotice}
           onClose={onCloseEditor}
           onSaved={onSaved}
+          onContinueEdit={onContinueEdit}
           onCreateAnother={onCreateAnother}
         />
       ) : null}

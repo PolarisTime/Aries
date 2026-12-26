@@ -63,7 +63,8 @@ export function BusinessGridRouteContent({ pageDef, initialConfig }: Props) {
   }
 
   const openRecordEditor = (record: ModuleRecord) => {
-    if (state.config?.readOnly) {
+    // RBAC 写守卫：无更新权限或只读模块双击行一律打开只读详情 Modal，不进入编辑弹层。
+    if (state.config?.readOnly || !state.canUpdateRecord) {
       openRecordDetail(record)
       return
     }
@@ -90,13 +91,15 @@ export function BusinessGridRouteContent({ pageDef, initialConfig }: Props) {
   }
 
   const canCreateRecord =
+    state.canCreateRecord &&
     !state.config.readOnly &&
     state.config.allowManualCreate !== false &&
     !getModulePageBehavior(moduleKey)?.disablesManualCreate
   const canSaveEditorRecord = state.editRecord
-    ? !state.config.readOnly &&
+    ? state.canUpdateRecord &&
+      !state.config.readOnly &&
       resolveModuleRecordCapabilities(state.editRecord, moduleKey).canEdit
-    : !state.config.readOnly && state.config.allowManualCreate !== false
+    : canCreateRecord
 
   return (
     <AppProPage
@@ -227,6 +230,7 @@ export function BusinessGridRouteContent({ pageDef, initialConfig }: Props) {
           editorSessionKey={state.editorSessionKey}
           initialParentImportSource={state.initialParentImportSource}
           initialEditorValues={state.initialEditorValues}
+          initialEditorTab={state.initialEditorTab}
           editorOpen={state.editorOpen}
           attachOpen={state.overlays.attachOpen}
           attachRecordId={state.overlays.attachRecordId}
@@ -243,7 +247,18 @@ export function BusinessGridRouteContent({ pageDef, initialConfig }: Props) {
             state.clearSelection()
             state.handleEditorSaved()
           }}
+          onContinueEdit={
+            moduleKey === 'project' && state.canUpdateRecord
+              ? (savedRecord) => {
+                  state.clearSelection()
+                  void state.openEditor(savedRecord, {
+                    initialTab: 'price-rules',
+                  })
+                }
+              : undefined
+          }
           onCreateAnother={() => {
+            if (!canCreateRecord) return
             state.clearSelection()
             void state.openEditor(null)
           }}

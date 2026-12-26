@@ -9,9 +9,10 @@ import {
   Row,
   Space,
   Steps,
+  Tabs,
   Typography,
 } from 'antd'
-import { useRef, useState } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ProjectOption } from '@/api/master/project-options'
 import { isEditorFieldDisabledForModule } from '@/module-system/adapter/module-adapter-editor'
@@ -34,6 +35,7 @@ import {
 } from '@/views/modules/editor-wizard'
 import { EditorFooterActions } from './EditorFooterActions'
 import { FormFieldRenderer } from './FormFieldRenderer'
+import { isMasterDataModuleKey } from './save-result-overlay-utils'
 
 interface FormSectionActions {
   canSave: boolean
@@ -68,6 +70,10 @@ interface Props {
    * 未传时组件保留非受控回退，独立渲染与既有单测不受影响。
    */
   wizard?: EditorWizardControl
+  /** 项目资料等分组页签编辑器的初始页签（如新建项目后一键跳转「价格规定」页签）。 */
+  initialTab?: string | null
+  /** 校验定位回调挂载点：出错字段落在其它页签时自动切换页签并聚焦。 */
+  tabFocusRef?: RefObject<((fieldKey: string) => void) | null>
 }
 
 const EMPTY_PROJECT_OPTIONS: readonly ProjectOption[] = []
@@ -76,14 +82,16 @@ const EMPTY_SETTLEMENT_ACCOUNT_OPTIONS: readonly {
   value: string | number | boolean
 }[] = []
 
+type FieldSectionGroup = {
+  section?: string
+  fields: ModuleFormFieldDefinition[]
+}
+
 /** 按声明顺序分区；section 相同且相邻的字段归为一组，未声明则平铺（不渲染区块标题）。 */
 function groupFieldsBySection(
   fields: ModuleFormFieldDefinition[],
-): Array<{ section?: string; fields: ModuleFormFieldDefinition[] }> {
-  const groups: Array<{
-    section?: string
-    fields: ModuleFormFieldDefinition[]
-  }> = []
+): FieldSectionGroup[] {
+  const groups: FieldSectionGroup[] = []
   for (const field of fields) {
     const last = groups.at(-1)
     if (last && last.section === field.section) {
@@ -95,13 +103,54 @@ function groupFieldsBySection(
   return groups
 }
 
+/**
+ * 项目资料编辑器的 3 个 AntD v6 分组页签（消除 26+ 字段的无尽滚动墙）：
+ * - `basic`：基础与取价（基本信息 + 取价规则）
+ * - `quote`：范围与比价（范围与校验 + 比价配置）
+ * - `price-rules`：价格规定（独立清单编辑器，与主保存无缝联动）
+ */
+const PROJECT_PRICE_RULE_KEYS = new Set(['priceRules'])
+const PROJECT_QUOTE_TAB_KEYS = new Set([
+  'allowedBrands',
+  'allowedBrandSeverity',
+  'allowedMaterials',
+  'allowedMaterialSeverity',
+  'quoteBrandCategories',
+  'quoteProducts',
+  'quoteLengthPremium',
+  'quoteHrb400eFallback',
+])
+
+type ProjectEditorTabKey = 'basic' | 'quote' | 'price-rules'
+
+function resolveProjectFieldTab(fieldKey: string): ProjectEditorTabKey {
+  if (PROJECT_PRICE_RULE_KEYS.has(fieldKey)) return 'price-rules'
+  if (PROJECT_QUOTE_TAB_KEYS.has(fieldKey)) return 'quote'
+  return 'basic'
+}
+
+function normalizeProjectTabKey(
+  candidate: string | null | undefined,
+): ProjectEditorTabKey {
+  if (
+    candidate === 'basic' ||
+    candidate === 'quote' ||
+    candidate === 'price-rules'
+  ) {
+    return candidate
+  }
+  return 'basic'
+}
+
 function EditorFormSectionHeader({
   isWizard,
+  isMasterData,
   title,
   actions,
   auditLabel,
 }: {
   isWizard: boolean
+  isMasterData: boolean
   title?: string
   actions: FormSectionActions
   auditLabel?: string
@@ -110,16 +159,19 @@ function EditorFormSectionHeader({
   if (isWizard && !actions.visible) {
     return null
   }
+  const fallbackTitle = isMasterData
+    ? t('modules.detailCards.masterInfoTitle')
+    : t('modules.editorForm.documentInfo')
   return (
     <div className="editor-form-head">
       {/*
        * 向导模式下不渲染「单据信息」标题：步骤条本身就是这一步的标题，
-       * 而且基础资料（物流商 / 项目）不是单据，写「单据信息」是错的措辞。
+       * 而且基础资料不是单据，默认标题按主数据 / 单据区分。
        */}
       {isWizard ? null : (
         <div className="editor-form-title-block">
           <Typography.Title level={5} className="m-0">
-            {title || t('modules.editorForm.documentInfo')}
+            {title || fallbackTitle}
           </Typography.Title>
         </div>
       )}
@@ -199,7 +251,10 @@ export function ModuleEditorFormSection({
   projectOptions = EMPTY_PROJECT_OPTIONS,
   settlementAccountOptions = EMPTY_SETTLEMENT_ACCOUNT_OPTIONS,
   wizard,
+  initialTab,
+  tabFocusRef,
 }: Props) {
+  const { t } = useTranslation()
   const form = Form.useFormInstance()
   const formValues = Form.useWatch([], form) || {}
   const rootAnchorRef = useRef<HTMLDivElement | null>(null)
@@ -211,7 +266,37 @@ export function ModuleEditorFormSection({
   })
   const steps = config.formSteps ?? []
   const isWizard = steps.length > 0
+  const isMasterData = isMasterDataModuleKey(moduleKey)
+  const useProjectTabs = moduleKey === 'project' && !isWizard
   const [uncontrolledStep, setUncontrolledStep] = useState(0)
+  const [activeProjectTab, setActiveProjectTab] = useState<ProjectEditorTabKey>(
+    () => normalizeProjectTabKey(initialTab),
+  )
+
+  // 当项目编辑器校验出错字段落在非当前页签时，自动切换到该页签并聚焦。
+  useEffect(() => {
+    if (!tabFocusRef) {
+      return
+    }
+    if (!useProjectTabs) {
+      tabFocusRef.current = null
+      return
+    }
+    tabFocusRef.current = (fieldKey: string) => {
+      const targetTab = resolveProjectFieldTab(fieldKey)
+      setActiveProjectTab(targetTab)
+      scrollContainerToTop(
+        rootAnchorRef.current?.closest<HTMLElement>(
+          '.workspace-overlay-body',
+        ) ?? null,
+      )
+      form.focusField(fieldKey)
+    }
+    return () => {
+      tabFocusRef.current = null
+    }
+  }, [form, tabFocusRef, useProjectTabs])
+
   const rawStep = wizard ? wizard.currentStep : uncontrolledStep
   const currentStep = isWizard
     ? Math.max(0, Math.min(rawStep, steps.length - 1))
@@ -256,45 +341,32 @@ export function ModuleEditorFormSection({
     config.parentImport?.parentFieldKey,
     ...(config.sourceNoKeys ?? []),
   ].filter((key): key is string => Boolean(key))
-  const formFieldGroups = groupFieldsBySection(
-    moveDocumentNoFieldsToSectionEnd(stepFields, documentNoKeys),
+  const orderedStepFields = moveDocumentNoFieldsToSectionEnd(
+    stepFields,
+    documentNoKeys,
   )
+  const formFieldGroups = groupFieldsBySection(orderedStepFields)
   const firstSectionTitle =
-    !isWizard && !config.itemColumns?.length
+    !isWizard && !useProjectTabs && !config.itemColumns?.length
       ? formFieldGroups[0]?.section
       : undefined
 
-  return (
-    <div ref={rootAnchorRef}>
-      {lockedLineItemsNotice ? (
-        <Alert
-          type="warning"
-          showIcon
-          title={lockedLineItemsNotice}
-          className="mb-12"
-        />
-      ) : null}
-      <EditorFormSectionHeader
-        isWizard={isWizard}
-        title={firstSectionTitle}
-        actions={actions}
-        auditLabel={auditLabel}
-      />
-      {isWizard ? (
-        <Steps
-          className="editor-form-wizard-steps"
-          current={currentStep}
-          items={steps.map((step) => ({
-            title: step.title,
-            ...(step.subTitle ? { subTitle: step.subTitle } : {}),
-          }))}
-          onChange={(next) => {
-            void requestStepChange(next)
-          }}
-          type="navigation"
-        />
-      ) : null}
-      {formFieldGroups.map((group, groupIndex) => (
+  const renderFieldGroups = (
+    groups: FieldSectionGroup[],
+    options: { skipFirstDivider?: boolean; hideSingleDivider?: boolean } = {},
+  ) =>
+    groups.map((group, groupIndex) => {
+      const showDivider =
+        !(groupIndex === 0 && options.skipFirstDivider) &&
+        !(options.hideSingleDivider && groups.length === 1) &&
+        shouldRenderWizardSectionDivider({
+          isWizard,
+          steps,
+          currentStep,
+          groups,
+          section: group.section,
+        })
+      return (
         <section
           /* 未分区时不能用数组下标做 key：字段增删会让 React 错配 DOM 状态 */
           key={
@@ -302,14 +374,7 @@ export function ModuleEditorFormSection({
           }
           className="editor-form-section"
         >
-          {!(groupIndex === 0 && firstSectionTitle) &&
-          shouldRenderWizardSectionDivider({
-            isWizard,
-            steps,
-            currentStep,
-            groups: formFieldGroups,
-            section: group.section,
-          }) ? (
+          {showDivider ? (
             <Divider
               className="master-section-divider"
               plain
@@ -335,6 +400,7 @@ export function ModuleEditorFormSection({
                 >
                   <FormFieldRenderer
                     field={field}
+                    moduleKey={moduleKey}
                     recordId={recordId}
                     projectOptions={projectOptions}
                     settlementAccountOptions={settlementAccountOptions}
@@ -357,16 +423,124 @@ export function ModuleEditorFormSection({
             </Row>
           ))}
         </section>
-      ))}
-      {isWizard && !wizard?.hideInlineNav ? (
-        <WizardInlineNavigation
-          currentStep={currentStep}
-          totalSteps={steps.length}
-          onStepChange={(nextStep) => {
-            void requestStepChange(nextStep)
-          }}
+      )
+    })
+
+  return (
+    <div ref={rootAnchorRef}>
+      {lockedLineItemsNotice ? (
+        <Alert
+          type="warning"
+          showIcon
+          title={lockedLineItemsNotice}
+          className="mb-12"
         />
       ) : null}
+      {useProjectTabs ? (
+        <>
+          {actions.visible ? (
+            <EditorFormSectionHeader
+              isWizard={false}
+              isMasterData={isMasterData}
+              actions={actions}
+              auditLabel={auditLabel}
+            />
+          ) : null}
+          <Tabs
+            className="project-editor-tabs"
+            activeKey={activeProjectTab}
+            onChange={(key) => {
+              setActiveProjectTab(normalizeProjectTabKey(key))
+              scrollContainerToTop(
+                rootAnchorRef.current?.closest<HTMLElement>(
+                  '.workspace-overlay-body',
+                ) ?? null,
+              )
+            }}
+            items={[
+              {
+                key: 'basic',
+                label: t('modules.pages.project.tabBasicPricing', {
+                  defaultValue: '基础与取价',
+                }),
+                // forceRender 保证所有页签内的 Form.Item 与子编辑器始终挂载，任意页签点保存均可完整校验与提交。
+                forceRender: true,
+                children: renderFieldGroups(
+                  groupFieldsBySection(
+                    orderedStepFields.filter(
+                      (field) => resolveProjectFieldTab(field.key) === 'basic',
+                    ),
+                  ),
+                ),
+              },
+              {
+                key: 'quote',
+                label: t('modules.pages.project.tabScopeQuote', {
+                  defaultValue: '范围与比价',
+                }),
+                forceRender: true,
+                children: renderFieldGroups(
+                  groupFieldsBySection(
+                    orderedStepFields.filter(
+                      (field) => resolveProjectFieldTab(field.key) === 'quote',
+                    ),
+                  ),
+                ),
+              },
+              {
+                key: 'price-rules',
+                label: t('priceRule.title'),
+                forceRender: true,
+                children: renderFieldGroups(
+                  groupFieldsBySection(
+                    orderedStepFields.filter(
+                      (field) =>
+                        resolveProjectFieldTab(field.key) === 'price-rules',
+                    ),
+                  ),
+                  { hideSingleDivider: true },
+                ),
+              },
+            ]}
+          />
+        </>
+      ) : (
+        <>
+          <EditorFormSectionHeader
+            isWizard={isWizard}
+            isMasterData={isMasterData}
+            title={firstSectionTitle}
+            actions={actions}
+            auditLabel={auditLabel}
+          />
+          {isWizard ? (
+            <Steps
+              className="editor-form-wizard-steps"
+              current={currentStep}
+              items={steps.map((step) => ({
+                title: step.title,
+                ...(step.subTitle ? { subTitle: step.subTitle } : {}),
+              }))}
+              onChange={(next) => {
+                void requestStepChange(next)
+              }}
+              type="navigation"
+            />
+          ) : null}
+          {renderFieldGroups(formFieldGroups, {
+            skipFirstDivider: Boolean(firstSectionTitle),
+          })}
+          {isWizard && !wizard?.hideInlineNav ? (
+            <WizardInlineNavigation
+              currentStep={currentStep}
+              totalSteps={steps.length}
+              onStepChange={(nextStep) => {
+                void requestStepChange(nextStep)
+              }}
+            />
+          ) : null}
+        </>
+      )}
     </div>
   )
 }

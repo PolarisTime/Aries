@@ -1,0 +1,95 @@
+/*
+ * 基础资料页（自定义字典页 + 主数据弹层）AntD v6 统一视觉样式。
+ *
+ * 约定：
+ * - 颜色全部走 antd / theme CSS 变量，明暗主题自动同步；
+ * - 间距走 --space-* 阶梯，字号走 --app-font-size-* 阶梯（支持个人设置缩放）；
+ * - 禁止 100vh（所有高度上限用 dvh / 容器百分比）。
+ */
+
+/* 字典弹窗（定尺加价 / 取价地区 / 值映射）：居中、通透、层次分明 */
+.master-dict-modal .ant-modal-header {
+  margin-bottom: 0;
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+}
+
+.master-dict-modal .ant-modal-title {
+  font-size: var(--app-font-size-md);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.master-dict-modal .ant-modal-body {
+  max-height: min(76dvh, 720px);
+  overflow-y: auto;
+  padding: var(--space-lg);
+}
+
+.master-dict-modal .ant-modal-footer {
+  margin-top: 0;
+  padding: var(--space-sm) var(--space-lg);
+  border-top: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+}
+
+.master-dict-modal__section-title.ant-divider {
+  margin: var(--space-md) 0 var(--space-sm);
+}
+
+.master-dict-modal__section-title.ant-divider:first-child {
+  margin-top: 0;
+}
+
+.master-dict-modal__section-title.ant-divider .ant-divider-inner-text {
+  font-size: var(--app-font-size-xs);
+  font-weight: 600;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.72));
+}
+
+/*
+ * 允许特定短提示字段（如打印规格后缀 specSuffix）在 .master-form 中始终显示 extra，
+ * 不受 workspace-overlay.css 里长说明收起规则影响（同时保留原有无障碍契约）。
+ */
+.master-form .master-form-item--visible-extra .ant-form-item-extra {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding-top: var(--space-xxs, 4px);
+  overflow: visible;
+  clip: auto;
+  clip-path: none;
+  white-space: normal;
+  color: var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.58));
+  font-size: var(--app-font-size-xs);
+  line-height: 1.5;
+}
+
+/* 字典页顶部的业务口径说明条：与命令区及表格之间保持紧凑留白 */
+.master-dict-notice.ant-alert {
+  margin: 0 var(--space-md) var(--space-xs);
+  border-radius: var(--ant-border-radius, 6px);
+}
+
+/* 字典表内数值与编码统一等宽 */
+.master-dict-slug-code {
+  font-variant-numeric: tabular-nums;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.72));
+}
+
+.master-dict-premium--positive {
+  color: var(--ant-color-error-text, #b32430);
+  font-weight: 500;
+}
+
+.master-dict-premium--negative {
+  color: var(--ant-color-success-text, #237804);
+  font-weight: 500;
+}
+
+/* 字典筛选项里的下拉/输入控件铺满网格列宽 */
+.master-dict-filter-bar .module-filter-control {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+}

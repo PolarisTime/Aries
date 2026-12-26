@@ -1,170 +1,192 @@
 import i18next from 'i18next'
-import { enabledStatusOptions } from '@/constants/module-options'
 import { STATUS } from '@/constants/status-constants'
 import type { ModulePageConfig } from '@/types/module-page'
-import { actionSet, statusMap } from '../shared/shared'
-import { masterStatusFilter } from '../shared/shared-filters'
+import {
+  buildEnabledStatusOptions,
+  buildMasterActionSet,
+  buildMasterStatusFilter,
+  buildMasterStatusMap,
+} from './master-shared'
 import { buildMaterialCategoryOverview } from './material-categories-rules'
 
-export const materialCategoriesPageConfig: ModulePageConfig = {
-  key: 'material-categories',
-  title: i18next.t('modules.pages.materialCategories.materialCategory'),
-  kicker: 'Master Data',
-  description: i18next.t('modules.pages.materialCategories.categoryDesc'),
-  primaryNoKey: 'categoryCode',
-  showGeneratedPrimaryNoOnCreate: true,
-  actions: actionSet,
-  filters: [
-    {
-      key: 'keyword',
-      label: i18next.t('modules.pages.materialCategories.keyword'),
-      type: 'input',
-      placeholder: i18next.t(
-        'modules.pages.materialCategories.categoryPlaceholder',
-      ),
-    },
-    { ...masterStatusFilter },
-  ],
-  columns: [
-    {
-      title: i18next.t('modules.pages.materialCategories.categoryCode'),
-      dataIndex: 'categoryCode',
-      width: 150,
-    },
-    {
-      title: i18next.t('modules.pages.materialCategories.categoryName'),
-      dataIndex: 'categoryName',
-      width: 180,
-    },
-    {
-      title: i18next.t('modules.pages.materialCategories.sortOrder'),
-      dataIndex: 'sortOrder',
-      width: 80,
-      align: 'right',
-    },
-    {
-      title: i18next.t('modules.pages.materialCategories.purchaseWeigh'),
-      dataIndex: 'purchaseWeighRequired',
-      width: 100,
-      type: 'boolean',
-    },
-    {
-      title: i18next.t('modules.pages.materialCategories.status'),
-      dataIndex: 'status',
-      width: 100,
-      type: 'status',
-      align: 'center',
-    },
-    {
-      title: i18next.t('modules.pages.materialCategories.remark'),
-      dataIndex: 'remark',
-      width: 200,
-    },
-  ],
-  defaultHiddenColumnKeys: ['remark'],
-  detailFields: [
-    {
-      label: i18next.t('modules.pages.materialCategories.categoryCode'),
-      key: 'categoryCode',
-    },
-    {
-      label: i18next.t('modules.pages.materialCategories.categoryName'),
+export function createMaterialCategoriesPageConfig(): ModulePageConfig {
+  const basicSection = i18next.t('modules.formSections.basic')
+  const otherSection = i18next.t('modules.formSections.other')
+
+  return {
+    key: 'material-categories',
+    title: i18next.t('modules.pages.materialCategories.materialCategory'),
+    kicker: 'Master Data',
+    description: i18next.t('modules.pages.materialCategories.categoryDesc'),
+    primaryNoKey: 'categoryCode',
+    showGeneratedPrimaryNoOnCreate: true,
+    actions: buildMasterActionSet(),
+    filters: [
+      {
+        key: 'keyword',
+        label: i18next.t('modules.pages.materialCategories.keyword'),
+        type: 'input',
+        placeholder: i18next.t(
+          'modules.pages.materialCategories.categoryPlaceholder',
+        ),
+      },
+      buildMasterStatusFilter(),
+    ],
+    columns: [
+      {
+        title: i18next.t('modules.pages.materialCategories.categoryCode'),
+        dataIndex: 'categoryCode',
+        width: 150,
+      },
+      {
+        title: i18next.t('modules.pages.materialCategories.categoryName'),
+        dataIndex: 'categoryName',
+        width: 180,
+        flex: 1,
+      },
+      {
+        title: i18next.t('modules.pages.materialCategories.sortOrder'),
+        dataIndex: 'sortOrder',
+        width: 80,
+        align: 'right',
+      },
+      {
+        title: i18next.t('modules.pages.materialCategories.purchaseWeigh'),
+        dataIndex: 'purchaseWeighRequired',
+        width: 100,
+        type: 'boolean',
+      },
+      {
+        title: i18next.t('modules.pages.materialCategories.status'),
+        dataIndex: 'status',
+        width: 100,
+        type: 'status',
+        align: 'center',
+      },
+      {
+        title: i18next.t('modules.pages.materialCategories.remark'),
+        dataIndex: 'remark',
+        width: 200,
+      },
+    ],
+    defaultHiddenColumnKeys: ['remark'],
+    detailFields: [
+      {
+        label: i18next.t('modules.pages.materialCategories.categoryCode'),
+        key: 'categoryCode',
+      },
+      {
+        label: i18next.t('modules.pages.materialCategories.categoryName'),
+        key: 'categoryName',
+      },
+      {
+        label: i18next.t('modules.pages.materialCategories.sortOrder'),
+        key: 'sortOrder',
+      },
+      {
+        label: i18next.t('modules.pages.materialCategories.purchaseWeigh'),
+        key: 'purchaseWeighRequired',
+      },
+      {
+        label: i18next.t('modules.pages.materialCategories.status'),
+        key: 'status',
+        type: 'status',
+      },
+      {
+        label: i18next.t('modules.pages.materialCategories.remark'),
+        key: 'remark',
+      },
+    ],
+    detailLayout: 'inline',
+    detailInfoTitle: i18next.t('modules.detailCards.masterInfoTitle'),
+    detailHeaderMeta: {
+      label: `${i18next.t('modules.pages.materialCategories.categoryName')}：`,
       key: 'categoryName',
     },
-    {
-      label: i18next.t('modules.pages.materialCategories.sortOrder'),
-      key: 'sortOrder',
-    },
-    {
-      label: i18next.t('modules.pages.materialCategories.purchaseWeigh'),
-      key: 'purchaseWeighRequired',
-    },
-    {
-      label: i18next.t('modules.pages.materialCategories.status'),
-      key: 'status',
-      type: 'status',
-    },
-    {
-      label: i18next.t('modules.pages.materialCategories.remark'),
-      key: 'remark',
-    },
-  ],
-  /*
-   * 主数据详情切「卡片式版式」（方案 B）：顶栏身份卡 + 无边框字段网格。
-   * 顶栏已承担「编码 + 状态 + 名称」，字段网格里不再重复这三项。
-   */
-  detailLayout: 'inline',
-  detailInfoTitle: i18next.t('modules.detailCards.masterInfoTitle'),
-  detailHeaderMeta: {
-    label: `${i18next.t('modules.pages.materialCategories.categoryName')}：`,
-    key: 'categoryName',
-  },
-  detailInfoHiddenKeys: ['categoryCode', 'categoryName'],
-  formFields: [
-    {
-      key: 'categoryCode',
-      label: i18next.t('modules.pages.materialCategories.categoryCode'),
-      type: 'input',
-      required: true,
-      disabled: true,
-      placeholder: i18next.t(
-        'modules.editorWorkspace.autoGeneratedPlaceholder',
-      ),
-      row: 1,
-    },
-    {
-      key: 'categoryName',
-      label: i18next.t('modules.pages.materialCategories.categoryName'),
-      type: 'input',
-      required: true,
-      row: 1,
-    },
-    {
-      key: 'sortOrder',
-      label: i18next.t('modules.pages.materialCategories.sortOrder'),
-      type: 'number',
-      required: true,
-      min: 0,
-      precision: 0,
-      defaultValue: 0,
-      row: 1,
-    },
-    {
-      key: 'purchaseWeighRequired',
-      label: i18next.t('modules.pages.materialCategories.purchaseWeigh'),
-      type: 'select',
-      defaultValue: false,
-      row: 2,
-      options: [
-        {
-          label: i18next.t('modules.pages.materialCategories.required'),
-          value: true,
-        },
-        {
-          label: i18next.t('modules.pages.materialCategories.notRequired'),
-          value: false,
-        },
-      ],
-    },
-    {
-      key: 'status',
-      label: i18next.t('modules.pages.materialCategories.status'),
-      type: 'select',
-      required: true,
-      defaultValue: STATUS.NORMAL,
-      options: enabledStatusOptions,
-      row: 3,
-    },
-    {
-      key: 'remark',
-      label: i18next.t('modules.pages.materialCategories.remark'),
-      type: 'textarea',
-      row: 4,
-      fullRow: true,
-    },
-  ],
-  data: [],
-  statusMap,
-  rowHighlightStatuses: [STATUS.DISABLED],
-  buildOverview: buildMaterialCategoryOverview,
+    detailInfoHiddenKeys: ['categoryCode', 'categoryName'],
+    formFields: [
+      {
+        key: 'categoryCode',
+        section: basicSection,
+        label: i18next.t('modules.pages.materialCategories.categoryCode'),
+        type: 'input',
+        required: true,
+        disabled: true,
+        placeholder: i18next.t(
+          'modules.editorWorkspace.autoGeneratedPlaceholder',
+        ),
+        colSpan: 6,
+        row: 1,
+      },
+      {
+        key: 'categoryName',
+        section: basicSection,
+        label: i18next.t('modules.pages.materialCategories.categoryName'),
+        type: 'input',
+        required: true,
+        colSpan: 12,
+        row: 1,
+      },
+      {
+        key: 'sortOrder',
+        section: basicSection,
+        label: i18next.t('modules.pages.materialCategories.sortOrder'),
+        type: 'number',
+        required: true,
+        min: 0,
+        precision: 0,
+        defaultValue: 0,
+        colSpan: 6,
+        row: 1,
+      },
+      {
+        key: 'purchaseWeighRequired',
+        section: basicSection,
+        label: i18next.t('modules.pages.materialCategories.purchaseWeigh'),
+        type: 'select',
+        required: true,
+        allowClear: false,
+        defaultValue: false,
+        colSpan: 12,
+        row: 2,
+        options: [
+          {
+            label: i18next.t('modules.pages.materialCategories.required'),
+            value: true,
+          },
+          {
+            label: i18next.t('modules.pages.materialCategories.notRequired'),
+            value: false,
+          },
+        ],
+      },
+      {
+        key: 'status',
+        section: basicSection,
+        label: i18next.t('modules.pages.materialCategories.status'),
+        type: 'select',
+        required: true,
+        allowClear: false,
+        defaultValue: STATUS.NORMAL,
+        options: buildEnabledStatusOptions(),
+        colSpan: 12,
+        row: 2,
+      },
+      {
+        key: 'remark',
+        section: otherSection,
+        label: i18next.t('modules.pages.materialCategories.remark'),
+        type: 'textarea',
+        row: 3,
+        fullRow: true,
+      },
+    ],
+    data: [],
+    statusMap: buildMasterStatusMap(),
+    rowHighlightStatuses: [STATUS.DISABLED],
+    buildOverview: buildMaterialCategoryOverview,
+  }
 }
+
+export const materialCategoriesPageConfig: ModulePageConfig =
+  createMaterialCategoriesPageConfig()

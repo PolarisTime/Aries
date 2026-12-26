@@ -92,11 +92,11 @@ export function buildLengthPremiumStatusMap(
 ): Record<string, LengthPremiumStatusMeta> {
   return {
     [STATUS.NORMAL]: {
-      color: 'green',
+      color: 'success',
       label: t(LENGTH_PREMIUM_STATUS_LABEL_KEYS[STATUS.NORMAL]),
     },
     [STATUS.DISABLED]: {
-      color: 'default',
+      color: 'error',
       label: t(LENGTH_PREMIUM_STATUS_LABEL_KEYS[STATUS.DISABLED]),
     },
   }

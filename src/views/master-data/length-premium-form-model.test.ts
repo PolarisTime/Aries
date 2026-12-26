@@ -85,8 +85,8 @@ describe('状态下拉与标签文案', () => {
   it('状态标签元数据只覆盖白名单两个值，未知状态不兜底', () => {
     // 整体相等而不是逐项取键：多出「停用」等第三个键会直接失败。
     expect(buildLengthPremiumStatusMap(t)).toEqual({
-      NORMAL: { color: 'green', label: '正常' },
-      DISABLED: { color: 'default', label: '禁用' },
+      NORMAL: { color: 'success', label: '正常' },
+      DISABLED: { color: 'error', label: '禁用' },
     })
   })
 })

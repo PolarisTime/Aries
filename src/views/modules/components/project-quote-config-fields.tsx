@@ -1,7 +1,8 @@
+import { CheckCircleOutlined } from '@ant-design/icons'
 import { QueryClientContext, useQuery } from '@tanstack/react-query'
 import type { TreeSelectProps } from 'antd'
-import { Segmented, Tag, TreeSelect, Typography } from 'antd'
-import { useContext, useMemo } from 'react'
+import { Flex, Segmented, Tag, TreeSelect, Typography } from 'antd'
+import { useContext, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchSpecRows } from '@/api/market/supplier-price-lists'
 import { QUERY_KEYS } from '@/constants/query-keys'
@@ -17,18 +18,18 @@ import { specRowsToVarieties } from '@/views/price-compare/usePriceCompareData'
  * 项目资料「比价配置」区的复合字段控件。
  *
  * <p>2026-11-16 用户定稿：**项目资料是品牌/品种/规格/加价/代取/指定品牌的唯一配置点**。
- * 2026-11-19 用户要求「重做这片区域的下拉选择」——原来品牌 × 品种是一排小 Select、
- * 商品规格是 26 项扁平多选（标签铺满半屏），扫读与勾选都费劲。现改为 antd 的
- * **树形多选（TreeSelect treeCheckable）**：层级即业务层级，勾父节点＝全选其子项，
- * 半选状态一目了然；标签按「品牌 · 品种」「类别 材质 规格 长度」显示，长列表折叠成 +N。</p>
+ * 现用「全部允许 / 按指定范围」显式分段开关 + 树形多选（`TreeSelect treeCheckable`）彻底消除
+ * 此前「点击清空或取消最后一项又立刻反弹成 100% 全选」的挫败交互。</p>
  *
- * <p>存储口径没变（后端契约不动）：品种仍是 `Record<品牌, 品类[]>`（缺键/空数组 = 全部），
- * 商品仍是 `类别|材质|规格|长度` 键数组（空 = 全部），只在控件内部做
- * 「扁平值 ↔ 树勾选」的双向转换（`*ToTreeValue` / `*FromTreeValue` 是唯一转换出口）。</p>
+ * <p>存储口径严格不变（后端契约不动）：
+ * - 品牌 × 品种：`Record<品牌, 品类[]>`（缺键 / 空数组 / `{}` = 全部允许）；
+ * - 商品规格：`类别|材质|规格|长度` 键数组（空数组 / `undefined` = 全部允许）。</p>
  */
 
 /** 树节点值分隔符：与商品键 `类别|材质|规格|长度` 同一分隔符，品牌/品类名里不会出现。 */
 const SEP = '|'
+
+export type ScopeMode = 'all' | 'custom'
 
 export interface QuoteTreeNode {
   value: string
@@ -63,6 +64,47 @@ function useQuoteConfigVarieties(): Variety[] {
       : []
     return dynamic.length > 0 ? dynamic : FALLBACK_VARIETIES
   }, [varietiesQuery.data])
+}
+
+/**
+ * 清理 `quoteBrandCategories` 中已从「允许品牌」移除的残留品牌键（唯一出口）。
+ *
+ * <p>当用户从 `allowedBrands` 删除某个品牌后，若不清理其对应的 `quoteBrandCategories[brand]`，
+ * 提交载荷里会永久带着幽灵品牌的配置。`allowedBrands` 为空（不限品牌）时直接返回空对象 `{}`。</p>
+ */
+export function pruneStaleQuoteBrandCategories(
+  allowedBrands: unknown,
+  quoteBrandCategories: unknown,
+): Record<string, string[]> {
+  if (
+    !quoteBrandCategories ||
+    typeof quoteBrandCategories !== 'object' ||
+    Array.isArray(quoteBrandCategories)
+  ) {
+    return {}
+  }
+  const allowedSet = new Set(
+    Array.isArray(allowedBrands)
+      ? allowedBrands
+          .map((item) => (typeof item === 'string' ? item.trim() : ''))
+          .filter(Boolean)
+      : [],
+  )
+  if (allowedSet.size === 0) {
+    return {}
+  }
+  const cleaned: Record<string, string[]> = {}
+  for (const [brand, categories] of Object.entries(
+    quoteBrandCategories as Record<string, unknown>,
+  )) {
+    if (!allowedSet.has(brand)) continue
+    cleaned[brand] = Array.isArray(categories)
+      ? categories
+          .map((item) => (typeof item === 'string' ? item.trim() : ''))
+          .filter(Boolean)
+      : []
+  }
+  return cleaned
 }
 
 /** 品牌 × 品种树：品牌为父节点，品种为叶子（父节点值 = 品牌名）。 */
@@ -102,6 +144,23 @@ export function brandCategoriesToTreeValue(
     value.push(...picked.map((category) => `${brand}${SEP}${category}`))
   }
   return value
+}
+
+/** 判断品牌 × 品种配置是否存在部分限定（非「全部允许」）。 */
+export function hasCustomBrandCategories(
+  record: Record<string, string[]> | undefined,
+  brands: readonly string[],
+  categories: readonly string[],
+): boolean {
+  if (!record || !brands.length || !categories.length) {
+    return false
+  }
+  return brands.some((brand) => {
+    const picked = (record[brand] ?? []).filter((item) =>
+      categories.includes(item),
+    )
+    return picked.length > 0 && picked.length < categories.length
+  })
 }
 
 /** 树勾选值 → 存储值：父节点（品牌）表示该品牌全部品种（空数组）。 */
@@ -188,6 +247,22 @@ export function productsToTreeValue(
   return result
 }
 
+/** 判断商品规格配置是否存在部分限定（非「全部允许」）。 */
+export function hasCustomProducts(
+  keys: readonly string[] | undefined,
+  tree: readonly QuoteTreeNode[],
+): boolean {
+  if (!keys?.length) {
+    return false
+  }
+  const allLeaves = tree.flatMap(collectLeafValues)
+  if (!allLeaves.length) {
+    return keys.length > 0
+  }
+  const selected = new Set(keys)
+  return allLeaves.some((leaf) => !selected.has(leaf))
+}
+
 /** 树勾选值 → 存储的商品键：父节点展开成它名下全部叶子（后端只认四段键）。 */
 export function productsFromTreeValue(
   values: readonly string[],
@@ -256,7 +331,12 @@ function treeTagRender(
   }
 }
 
-/** 品牌 × 品种：一棵树取代原来「每品牌一个小 Select」的矩阵。 */
+/**
+ * 品牌 × 品种：显式「全部允许 / 按指定范围」模式切换 + 树形多选。
+ *
+ * <p>在「按指定范围」模式下允许清空为 `[]` 而不反弹回全选；用户也可一键切回「全部允许」
+ * （向表单写入 `{}`，与后端契约 100% 一致）。</p>
+ */
 export function ProjectQuoteBrandCategoriesField({
   value,
   onChange,
@@ -278,10 +358,32 @@ export function ProjectQuoteBrandCategoriesField({
     () => buildBrandCategoryTree(brands, categories),
     [brands, categories],
   )
-  const checked = useMemo(
-    () => brandCategoriesToTreeValue(value, brands, categories),
-    [value, brands, categories],
+  const inferredCustom = useMemo(
+    () => hasCustomBrandCategories(value, brands, categories),
+    [brands, categories, value],
   )
+  const [manualMode, setManualMode] = useState<ScopeMode | null>(null)
+  const mode: ScopeMode = manualMode ?? (inferredCustom ? 'custom' : 'all')
+
+  // 「按指定范围」模式下保留真实已选集合：当用户点清空或取消最后一项时保持 []，绝不反弹全选！
+  const customChecked = useMemo(() => {
+    if (!value || Object.keys(value).length === 0) {
+      return []
+    }
+    const result: string[] = []
+    for (const brand of brands) {
+      if (!Object.hasOwn(value, brand)) continue
+      const picked = (value[brand] ?? []).filter((item) =>
+        categories.includes(item),
+      )
+      if (picked.length === 0 || picked.length === categories.length) {
+        result.push(brand)
+      } else {
+        result.push(...picked.map((category) => `${brand}${SEP}${category}`))
+      }
+    }
+    return result
+  }, [brands, categories, value])
 
   if (brands.length === 0) {
     return (
@@ -291,30 +393,92 @@ export function ProjectQuoteBrandCategoriesField({
     )
   }
 
+  const handleModeChange = (nextMode: ScopeMode) => {
+    setManualMode(nextMode)
+    if (nextMode === 'all') {
+      onChange?.({})
+    }
+  }
+
   return (
-    <TreeSelect<string[]>
-      aria-label={label}
-      allowClear
-      disabled={disabled}
-      maxTagCount={6}
-      maxTagPlaceholder={(omitted) => `+ ${omitted.length} …`}
-      onChange={(next) => onChange?.(brandCategoriesFromTreeValue(next))}
-      placeholder={t('modules.pages.project.quoteBrandCategoriesPlaceholder')}
-      showSearch
-      showCheckedStrategy={TreeSelect.SHOW_PARENT}
-      /* 下拉不与控件同宽：整行宽度会让树铺满一屏，眼睛要横跨 1.4 米找勾选框 */
-      styles={{ popup: { root: { width: 420 } } }}
-      style={{ width: '100%' }}
-      tagRender={treeTagRender('brand-category')}
-      treeCheckable
-      treeData={treeData}
-      treeDefaultExpandAll
-      value={checked}
-    />
+    <Flex vertical gap={8} className="project-scope-field">
+      <Flex align="center" gap={12} wrap>
+        <Segmented<ScopeMode>
+          aria-label={label}
+          disabled={disabled}
+          size="small"
+          value={mode}
+          onChange={handleModeChange}
+          options={[
+            {
+              label: t('modules.pages.project.scopeModeAll', {
+                defaultValue: '全部允许',
+              }),
+              value: 'all',
+            },
+            {
+              label: t('modules.pages.project.scopeModeCustom', {
+                defaultValue: '按指定范围',
+              }),
+              value: 'custom',
+            },
+          ]}
+        />
+        {mode === 'all' ? (
+          <Tag color="success" variant="filled" icon={<CheckCircleOutlined />}>
+            {t('modules.pages.project.quoteBrandCategoriesAllSummary', {
+              count: brands.length,
+              defaultValue: `已选 ${brands.length} 个品牌全部品种参与比价`,
+            })}
+          </Tag>
+        ) : null}
+      </Flex>
+
+      {mode === 'custom' ? (
+        <>
+          <TreeSelect<string[]>
+            aria-label={label}
+            allowClear
+            disabled={disabled}
+            maxTagCount={6}
+            maxTagPlaceholder={(omitted) => `+ ${omitted.length} …`}
+            onChange={(next) =>
+              onChange?.(brandCategoriesFromTreeValue(next ?? []))
+            }
+            placeholder={t(
+              'modules.pages.project.quoteBrandCategoriesPlaceholder',
+            )}
+            showSearch
+            showCheckedStrategy={TreeSelect.SHOW_PARENT}
+            /* 下拉不与控件同宽：整行宽度会让树铺满一屏，眼睛要横跨 1.4 米找勾选框 */
+            styles={{ popup: { root: { width: 420 } } }}
+            style={{ width: '100%' }}
+            tagRender={treeTagRender('brand-category')}
+            treeCheckable
+            treeData={treeData}
+            treeDefaultExpandAll
+            value={customChecked}
+          />
+          {customChecked.length === 0 ? (
+            <Typography.Text type="secondary" className="text-xs">
+              {t('modules.pages.project.scopeEmptyFallbackHint', {
+                defaultValue:
+                  '当前未勾选任何项，保存时将按「全部允许」生效；如需限定范围请在上方勾选具体项。',
+              })}
+            </Typography.Text>
+          ) : null}
+        </>
+      ) : null}
+    </Flex>
   )
 }
 
-/** 参与比价的商品规格：四层树（类别 → 材质 → 规格 → 长度），勾父节点即全选其下规格。 */
+/**
+ * 参与比价的商品规格：显式「全部允许 / 按指定范围」模式切换 + 四层树（类别 → 材质 → 规格 → 长度）。
+ *
+ * <p>切换至「按指定范围」后清空或取消最后一项保持空选，彻底消除反弹全选问题；
+ * 切换回「全部允许」向表单写入 `[]`（后端口径：空数组 = 全部商品）。</p>
+ */
 export function ProjectQuoteProductsField({
   value,
   onChange,
@@ -329,26 +493,93 @@ export function ProjectQuoteProductsField({
   const { t } = useTranslation()
   const varieties = useQuoteConfigVarieties()
   const tree = useMemo(() => buildProductTree(varieties), [varieties])
-  const checked = useMemo(() => productsToTreeValue(value, tree), [value, tree])
+  const inferredCustom = useMemo(
+    () => hasCustomProducts(value, tree),
+    [tree, value],
+  )
+  const [manualMode, setManualMode] = useState<ScopeMode | null>(null)
+  const mode: ScopeMode = manualMode ?? (inferredCustom ? 'custom' : 'all')
+
+  // 「按指定范围」模式下空值严格保持 []（不调用 productsToTreeValue 的「空→全选」回退），避免反弹。
+  const customChecked = useMemo(() => {
+    if (!value?.length) {
+      return []
+    }
+    return productsToTreeValue(value, tree)
+  }, [tree, value])
+
+  const handleModeChange = (nextMode: ScopeMode) => {
+    setManualMode(nextMode)
+    if (nextMode === 'all') {
+      onChange?.([])
+    }
+  }
 
   return (
-    <TreeSelect<string[]>
-      aria-label={label}
-      allowClear
-      disabled={disabled}
-      maxTagCount={5}
-      maxTagPlaceholder={(omitted) => `+ ${omitted.length} …`}
-      onChange={(next) => onChange?.(productsFromTreeValue(next, tree))}
-      placeholder={t('modules.pages.project.quoteProductsPlaceholder')}
-      showSearch
-      showCheckedStrategy={TreeSelect.SHOW_PARENT}
-      styles={{ popup: { root: { width: 420 } } }}
-      style={{ width: '100%' }}
-      tagRender={treeTagRender('product')}
-      treeCheckable
-      treeData={tree}
-      value={checked}
-    />
+    <Flex vertical gap={8} className="project-scope-field">
+      <Flex align="center" gap={12} wrap>
+        <Segmented<ScopeMode>
+          aria-label={label}
+          disabled={disabled}
+          size="small"
+          value={mode}
+          onChange={handleModeChange}
+          options={[
+            {
+              label: t('modules.pages.project.scopeModeAll', {
+                defaultValue: '全部允许',
+              }),
+              value: 'all',
+            },
+            {
+              label: t('modules.pages.project.scopeModeCustom', {
+                defaultValue: '按指定范围',
+              }),
+              value: 'custom',
+            },
+          ]}
+        />
+        {mode === 'all' ? (
+          <Tag color="success" variant="filled" icon={<CheckCircleOutlined />}>
+            {t('modules.pages.project.quoteProductsAllSummary', {
+              defaultValue: '全部商品规格参与比价（不限制）',
+            })}
+          </Tag>
+        ) : null}
+      </Flex>
+
+      {mode === 'custom' ? (
+        <>
+          <TreeSelect<string[]>
+            aria-label={label}
+            allowClear
+            disabled={disabled}
+            maxTagCount={5}
+            maxTagPlaceholder={(omitted) => `+ ${omitted.length} …`}
+            onChange={(next) =>
+              onChange?.(productsFromTreeValue(next ?? [], tree))
+            }
+            placeholder={t('modules.pages.project.quoteProductsPlaceholder')}
+            showSearch
+            showCheckedStrategy={TreeSelect.SHOW_PARENT}
+            styles={{ popup: { root: { width: 420 } } }}
+            style={{ width: '100%' }}
+            tagRender={treeTagRender('product')}
+            treeCheckable
+            treeData={tree}
+            value={customChecked}
+          />
+          {customChecked.length === 0 ? (
+            <Typography.Text type="secondary" className="text-xs">
+              {t('modules.pages.project.scopeEmptyFallbackHint', {
+                defaultValue:
+                  '当前未勾选任何项，保存时将按「全部允许」生效；如需限定范围请在上方勾选具体项。',
+              })}
+            </Typography.Text>
+          ) : null}
+        </>
+      ) : null}
+    </Flex>
   )
 }
 

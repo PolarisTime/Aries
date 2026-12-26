@@ -10,6 +10,7 @@ import {
   Popconfirm,
   Select,
   Table,
+  Tag,
   Typography,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
@@ -26,6 +27,7 @@ import { useOptionalEditorSession } from '@/layouts/editor-session/EditorSession
 import type { EntityId } from '@/types/entity-id'
 import { message } from '@/utils/antd-app'
 import { netPriceCheckQueryKeys } from '@/views/modules/net-price-check-cache'
+import { useRegisterCompanionSave } from './editor-companion-save-context'
 
 /** 表格里的一行草稿：金额允许暂时为空（用户正在输入），提交前再校验。 */
 interface DraftRule {
@@ -113,12 +115,12 @@ interface Props {
 /**
  * 项目资料 → 「价格规定」清单编辑（增删多条：名称 / 加价·减价 / 金额 / 备注）。
  *
- * <p>为什么在字段里自己保存：价格规定走独立端点 `PUT /projects/{id}/price-rules`（整体替换），
- * 而项目资料的保存是通用模块保存（只提交 `saveFields.scalar` 白名单里的标量），两者端点不同、
- * 语义也不同（整体替换 vs 增量字段）。所以这里做**字段级保存**：改完点「保存价格规定」立即落库，
- * 保存成功后让网价核查的 `price-rules` 查询失效，交付核定侧下一次取数就能看到新规则。</p>
+ * <p>双轨保存已收口为一体：既保留字段内「保存价格规定」的独立快捷保存按钮，也通过
+ * {@link useRegisterCompanionSave} 注册到父级编辑器保存链路 —— 用户修改价格规定后直接点击
+ * 弹层底部的「保存」或按 `Ctrl+S`，系统会自动先校验再随项目资料一并落库，绝不静默丢失。</p>
  *
- * <p>新建项目时没有 id：此时只给一条提示，不渲染表格（避免填了半天却无处提交）。</p>
+ * <p>新建项目时没有 id：此时给出清晰提示，保存项目后在回执页可直接点「继续编辑 / 配置价格规定」
+ * 一步回到本页签，不再强制关闭后重新搜索。</p>
  */
 export function ProjectPriceRulesField({ projectId, disabled, label }: Props) {
   const { t, i18n } = useTranslation()
@@ -178,7 +180,7 @@ export function ProjectPriceRulesField({ projectId, disabled, label }: Props) {
   )
 
   // 将子编辑器脏状态同步给父级 EditorSession（无容器时退化到 beforeunload），
-  // 防止用户未点「保存价格规定」直接关闭项目编辑器或切走页面时静默丢弃修改。
+  // 防止用户未保存直接关闭项目编辑器或切走页面时静默丢弃修改。
   useEffect(() => {
     if (dirty) {
       wasDirtyRef.current = true
@@ -234,38 +236,84 @@ export function ProjectPriceRulesField({ projectId, disabled, label }: Props) {
     setRules((current) => current.filter((rule) => rule.key !== key))
   }, [])
 
+  const validateCurrentRules = useCallback(
+    () =>
+      validateRules(rules, {
+        nameRequired: t('priceRule.nameRequired'),
+        nameDuplicate: t('priceRule.nameDuplicate'),
+        amountRequired: t('priceRule.amountRequired'),
+      }),
+    [rules, t],
+  )
+
+  const persistRules = useCallback(
+    async (
+      targetProjectId: string,
+      options: { showSuccessToast: boolean },
+    ): Promise<{ ok: boolean; error?: string }> => {
+      if (!targetProjectId) {
+        return { ok: true }
+      }
+      const validation = validateCurrentRules()
+      if (!validation.ok) {
+        setError(validation.error)
+        return { ok: false, error: validation.error }
+      }
+      setSaving(true)
+      setError(null)
+      try {
+        const saved = await saveProjectPriceRules(
+          targetProjectId,
+          validation.payload,
+        )
+        const drafts = saved.map(toDraft)
+        setRules(drafts)
+        setSavedSnapshot(JSON.stringify(toPayloadRules(drafts)))
+        // 交付核定 / 网价核查读的是同一个 query key，保存后必须失效，否则仍按旧规则取价。
+        await queryClient.invalidateQueries({
+          queryKey: netPriceCheckQueryKeys.priceRules(targetProjectId),
+        })
+        if (options.showSuccessToast) {
+          message.success(t('priceRule.saved'))
+        }
+        return { ok: true }
+      } catch {
+        const errMessage = t('priceRule.saveFailed')
+        setError(errMessage)
+        return { ok: false, error: errMessage }
+      } finally {
+        setSaving(false)
+      }
+    },
+    [queryClient, t, validateCurrentRules],
+  )
+
   const handleSave = useCallback(async () => {
     if (!normalizedProjectId || saving) return
-    const validation = validateRules(rules, {
-      nameRequired: t('priceRule.nameRequired'),
-      nameDuplicate: t('priceRule.nameDuplicate'),
-      amountRequired: t('priceRule.amountRequired'),
-    })
-    if (!validation.ok) {
-      setError(validation.error)
-      return
-    }
-    setSaving(true)
-    setError(null)
-    try {
-      const saved = await saveProjectPriceRules(
-        normalizedProjectId,
-        validation.payload,
-      )
-      const drafts = saved.map(toDraft)
-      setRules(drafts)
-      setSavedSnapshot(JSON.stringify(toPayloadRules(drafts)))
-      // 交付核定 / 网价核查读的是同一个 query key，保存后必须失效，否则仍按旧规则取价。
-      await queryClient.invalidateQueries({
-        queryKey: netPriceCheckQueryKeys.priceRules(normalizedProjectId),
-      })
-      message.success(t('priceRule.saved'))
-    } catch {
-      setError(t('priceRule.saveFailed'))
-    } finally {
-      setSaving(false)
-    }
-  }, [normalizedProjectId, queryClient, rules, saving, t])
+    await persistRules(normalizedProjectId, { showSuccessToast: true })
+  }, [normalizedProjectId, persistRules, saving])
+
+  // 注册到父级编辑器主保存链路：点底部「保存」或按 Ctrl+S 时无缝联动校验并落库。
+  useRegisterCompanionSave('project-price-rules', {
+    isDirty: () => dirty,
+    validate: () => {
+      if (!dirty) return { ok: true }
+      const validation = validateCurrentRules()
+      if (!validation.ok) {
+        setError(validation.error)
+        return { ok: false, error: validation.error, fieldKey: 'priceRules' }
+      }
+      return { ok: true }
+    },
+    save: async (recordId: string) => {
+      if (!dirty) return { ok: true }
+      const targetId = normalizedProjectId || recordId
+      const outcome = await persistRules(targetId, { showSuccessToast: false })
+      return outcome.ok
+        ? { ok: true }
+        : { ok: false, error: outcome.error, fieldKey: 'priceRules' }
+    },
+  })
 
   if (!normalizedProjectId) {
     return (
@@ -413,7 +461,7 @@ export function ProjectPriceRulesField({ projectId, disabled, label }: Props) {
         }}
       />
       {error ? <Alert type="error" showIcon title={error} /> : null}
-      <Flex gap={8} wrap>
+      <Flex align="center" gap={8} wrap>
         <Button
           disabled={disabled || loading}
           icon={<PlusOutlined />}
@@ -431,6 +479,13 @@ export function ProjectPriceRulesField({ projectId, disabled, label }: Props) {
         >
           {t('priceRule.save')}
         </Button>
+        {dirty ? (
+          <Tag color="gold" variant="filled">
+            {t('priceRule.pendingAutoSaveHint', {
+              defaultValue: '有未保存更改，点底部「保存」将随项目一并保存',
+            })}
+          </Tag>
+        ) : null}
       </Flex>
     </Flex>
   )

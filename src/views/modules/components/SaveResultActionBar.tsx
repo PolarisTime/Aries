@@ -1,5 +1,6 @@
 import {
   ArrowRightOutlined,
+  EditOutlined,
   PlusOutlined,
   ReloadOutlined,
 } from '@ant-design/icons'
@@ -17,13 +18,11 @@ import {
 /**
  * 保存回执的操作区。
  *
- * <p>从 SaveResultOverlay 抽出的原因：这里同时承担「下一模块快捷跳转」「继续新建」
- * 「并发冲突重载」「上传回单」四类动作与它们的状态守卫，内联在弹窗里会把弹窗的
+ * <p>从 SaveResultOverlay 抽出的原因：这里同时承担「下一模块快捷跳转」「继续编辑」
+ * 「继续新建」「并发冲突重载」「上传回单」五类动作与它们的状态守卫，内联在弹窗里会把弹窗的
  * 控制流复杂度推过 react-doctor 阈值 (no-high-complexity-react-function)。</p>
  *
- * <p>本次改造：按钮集合不再写死，改由 {@link resolveSaveResultActions} 按
- * 「本次动作 + 单据是否已生效」派生后传入。原先无论草稿保存还是保存并审核都渲染同一组按钮，
- * 草稿也会出现「创建下一模块」——而下游单据无法关联一张尚未生效的草稿。</p>
+ * <p>按钮集合由 {@link resolveSaveResultActions} 按「本次动作 + 单据是否已生效」派生后传入。</p>
  */
 
 interface Props<Key extends ModuleKey> {
@@ -32,6 +31,7 @@ interface Props<Key extends ModuleKey> {
   isConflict: boolean
   moduleKey: Key
   onClear: () => void
+  onContinueEdit?: () => void
   onCreateAnother: () => void
   onOpenAttachments: () => void
   onResolveConflict: () => void
@@ -45,6 +45,7 @@ export function SaveResultActionBar<Key extends ModuleKey>({
   isConflict,
   moduleKey,
   onClear,
+  onContinueEdit,
   onCreateAnother,
   onOpenAttachments,
   onResolveConflict,
@@ -76,12 +77,21 @@ export function SaveResultActionBar<Key extends ModuleKey>({
       ? t('modules.saveResult.backToEdit')
       : t('modules.saveResult.close')
 
+  const continueEditLabel =
+    moduleKey === 'project'
+      ? t('modules.saveResult.continueEditPriceRules', {
+          defaultValue: '继续编辑 / 配置价格规定',
+        })
+      : t('modules.saveResult.continueEdit', { defaultValue: '继续编辑' })
+
   // 每个动作一个元素，最后按共享派生给出的顺序取用：把「动作 → 按钮」的映射与
   // 「哪些动作出现」解耦，避免在 JSX 里堆叠 includes 条件把本函数的控制流推过阈值。
   const elements: Partial<Record<SaveResultActionKind, ReactElement>> = {
     'upload-attachment': (
       <Button key="upload-attachment" onClick={onOpenAttachments}>
-        上传回单/凭证
+        {t('modules.saveResult.uploadAttachment', {
+          defaultValue: '上传回单/凭证',
+        })}
       </Button>
     ),
     'next-module': nextModule ? (
@@ -92,6 +102,17 @@ export function SaveResultActionBar<Key extends ModuleKey>({
         onClick={() => handleCreateNext(nextModule)}
       >
         {nextModule.label}
+      </Button>
+    ) : undefined,
+    'continue-edit': onContinueEdit ? (
+      <Button
+        key="continue-edit"
+        color="primary"
+        variant="outlined"
+        icon={<EditOutlined />}
+        onClick={onContinueEdit}
+      >
+        {continueEditLabel}
       </Button>
     ) : undefined,
     'create-another': (

@@ -1,19 +1,20 @@
 import i18next from 'i18next'
-import { enabledStatusOptions } from '@/constants/module-options'
 import { STATUS } from '@/constants/status-constants'
 import { getBrandOptions } from '@/module-system/core/module-option-resolvers'
 import type { ModulePageConfig } from '@/types/module-page'
 import { asString } from '@/utils/type-narrowing'
-import { actionSet, buildMasterOverview, statusMap } from '../shared/shared'
-import { masterStatusFilter } from '../shared/shared-filters'
+import { buildMasterOverview } from '../shared/shared'
+import {
+  buildEnabledStatusOptions,
+  buildMasterActionSet,
+  buildMasterStatusFilter,
+  buildMasterStatusMap,
+} from './master-shared'
 
 /**
  * 「经营品牌」的展示口径 —— 列表列与详情页**共用这一个出口**。
  *
- * <p>后端 `SupplierResponse.brands` 是 `List<String>`。若不声明 render，antd Table 会把
- * 数组交给默认展示逻辑（按逗号拼接），与专用页「顿号分隔」的口径不一致；详情页也只复用
- * 「同 dataIndex 列的 render」（见 `ModuleRecordDetailFieldValue`），所以这一个是唯一来源，
- * 不要再在 detailFields 里另写一份格式化。空值统一显示 `-`。</p>
+ * <p>后端 `SupplierResponse.brands` 是 `List<String>`。空值统一显示 `'—'`。</p>
  */
 function formatSupplierBrands(value: unknown): string {
   const brands = Array.isArray(value)
@@ -22,220 +23,221 @@ function formatSupplierBrands(value: unknown): string {
         return brand ? [brand] : []
       })
     : []
-  return brands.length ? brands.join('、') : '-'
+  return brands.length ? brands.join('、') : '—'
 }
 
-export const suppliersPageConfig: ModulePageConfig = {
-  key: 'supplier',
-  title: i18next.t('modules.pages.supplier.title'),
-  kicker: 'Master Data',
-  description: i18next.t('modules.pages.supplier.description'),
-  primaryNoKey: 'supplierCode',
-  showGeneratedPrimaryNoOnCreate: true,
-  actions: actionSet,
-  filters: [
-    {
-      key: 'keyword',
-      label: i18next.t('modules.filter.keyword'),
-      type: 'input',
-      placeholder: i18next.t('modules.pages.supplier.placeholderKeyword'),
-    },
-    { ...masterStatusFilter },
-  ],
-  columns: [
-    {
-      title: i18next.t('modules.pages.supplier.colSupplierCode'),
-      dataIndex: 'supplierCode',
-      width: 140,
-    },
-    {
-      title: i18next.t('modules.pages.supplier.colSupplierName'),
-      dataIndex: 'supplierName',
-      width: 180,
-      /* 弹性列：宽屏时由「名称」吃掉富余，其余列宽度不变（见 distributeSurplusWidth） */
-      flex: 1,
-    },
-    {
-      title: i18next.t('modules.pages.supplier.colShortName'),
-      dataIndex: 'shortName',
-      width: 120,
-    },
-    {
-      title: i18next.t('modules.pages.supplier.colBrands'),
-      dataIndex: 'brands',
-      width: 200,
-      render: formatSupplierBrands,
-    },
-    {
-      title: i18next.t('modules.pages.supplier.colContactName'),
-      dataIndex: 'contactName',
-      width: 110,
-    },
-    {
-      title: i18next.t('modules.pages.supplier.colContactPhone'),
-      dataIndex: 'contactPhone',
-      width: 140,
-    },
-    {
-      title: i18next.t('modules.pages.supplier.colCity'),
-      dataIndex: 'city',
-      width: 120,
-    },
-    {
-      title: i18next.t('modules.columns.status'),
-      dataIndex: 'status',
-      width: 100,
-      type: 'status',
-      align: 'center',
-    },
-    {
-      title: i18next.t('modules.columns.remark'),
-      dataIndex: 'remark',
-      width: 180,
-    },
-  ],
-  defaultHiddenColumnKeys: ['contactPhone', 'city', 'remark'],
-  detailFields: [
-    {
-      label: i18next.t('modules.pages.supplier.colSupplierCode'),
-      key: 'supplierCode',
-    },
-    {
-      label: i18next.t('modules.pages.supplier.colSupplierName'),
+export function createSupplierPageConfig(): ModulePageConfig {
+  const basicSection = i18next.t('modules.formSections.basic')
+  const otherSection = i18next.t('modules.formSections.other')
+
+  return {
+    key: 'supplier',
+    title: i18next.t('modules.pages.supplier.title'),
+    kicker: 'Master Data',
+    description: i18next.t('modules.pages.supplier.description'),
+    primaryNoKey: 'supplierCode',
+    showGeneratedPrimaryNoOnCreate: true,
+    actions: buildMasterActionSet(),
+    filters: [
+      {
+        key: 'keyword',
+        label: i18next.t('modules.filter.keyword'),
+        type: 'input',
+        placeholder: i18next.t('modules.pages.supplier.placeholderKeyword'),
+      },
+      buildMasterStatusFilter(),
+    ],
+    columns: [
+      {
+        title: i18next.t('modules.pages.supplier.colSupplierCode'),
+        dataIndex: 'supplierCode',
+        width: 140,
+      },
+      {
+        title: i18next.t('modules.pages.supplier.colSupplierName'),
+        dataIndex: 'supplierName',
+        width: 180,
+        /* 弹性列：宽屏时由「名称」吃掉富余，其余列宽度不变（见 distributeSurplusWidth） */
+        flex: 1,
+      },
+      {
+        title: i18next.t('modules.pages.supplier.colShortName'),
+        dataIndex: 'shortName',
+        width: 120,
+      },
+      {
+        title: i18next.t('modules.pages.supplier.colBrands'),
+        dataIndex: 'brands',
+        width: 200,
+        render: formatSupplierBrands,
+      },
+      {
+        title: i18next.t('modules.pages.supplier.colContactName'),
+        dataIndex: 'contactName',
+        width: 110,
+      },
+      {
+        title: i18next.t('modules.pages.supplier.colContactPhone'),
+        dataIndex: 'contactPhone',
+        width: 140,
+      },
+      {
+        title: i18next.t('modules.pages.supplier.colCity'),
+        dataIndex: 'city',
+        width: 120,
+      },
+      {
+        title: i18next.t('modules.columns.status'),
+        dataIndex: 'status',
+        width: 100,
+        type: 'status',
+        align: 'center',
+      },
+      {
+        title: i18next.t('modules.columns.remark'),
+        dataIndex: 'remark',
+        width: 180,
+      },
+    ],
+    defaultHiddenColumnKeys: ['contactPhone', 'city', 'remark'],
+    detailFields: [
+      {
+        label: i18next.t('modules.pages.supplier.colSupplierCode'),
+        key: 'supplierCode',
+      },
+      {
+        label: i18next.t('modules.pages.supplier.colSupplierName'),
+        key: 'supplierName',
+      },
+      {
+        label: i18next.t('modules.pages.supplier.colShortName'),
+        key: 'shortName',
+      },
+      {
+        // 展示口径由 columns 里同 dataIndex 的 render 提供（列表/详情共用），此处不再写格式化。
+        label: i18next.t('modules.pages.supplier.colBrands'),
+        key: 'brands',
+      },
+      {
+        label: i18next.t('modules.pages.supplier.colContactName'),
+        key: 'contactName',
+      },
+      {
+        label: i18next.t('modules.pages.supplier.colContactPhone'),
+        key: 'contactPhone',
+      },
+      { label: i18next.t('modules.pages.supplier.colCity'), key: 'city' },
+      {
+        label: i18next.t('modules.columns.status'),
+        key: 'status',
+        type: 'status',
+      },
+      { label: i18next.t('modules.columns.remark'), key: 'remark' },
+    ],
+    detailColumnCount: 4,
+    detailLayout: 'inline',
+    detailInfoTitle: i18next.t('modules.detailCards.masterInfoTitle'),
+    detailHeaderMeta: {
+      label: `${i18next.t('modules.pages.supplier.colSupplierName')}：`,
       key: 'supplierName',
     },
-    {
-      label: i18next.t('modules.pages.supplier.colShortName'),
-      key: 'shortName',
-    },
-    {
-      // 展示口径由 columns 里同 dataIndex 的 render 提供（列表/详情共用），此处不再写格式化。
-      label: i18next.t('modules.pages.supplier.colBrands'),
-      key: 'brands',
-    },
-    {
-      label: i18next.t('modules.pages.supplier.colContactName'),
-      key: 'contactName',
-    },
-    {
-      label: i18next.t('modules.pages.supplier.colContactPhone'),
-      key: 'contactPhone',
-    },
-    { label: i18next.t('modules.pages.supplier.colCity'), key: 'city' },
-    {
-      label: i18next.t('modules.columns.status'),
-      key: 'status',
-      type: 'status',
-    },
-    { label: i18next.t('modules.columns.remark'), key: 'remark' },
-  ],
-  detailColumnCount: 4,
-  /*
-   * 主数据详情切「卡片式版式」（方案 B）：顶栏身份卡 + 无边框字段网格。
-   * 顶栏已承担「编码 + 状态 + 名称」，字段网格里不再重复这三项。
-   */
-  detailLayout: 'inline',
-  detailInfoTitle: i18next.t('modules.detailCards.masterInfoTitle'),
-  detailHeaderMeta: {
-    label: `${i18next.t('modules.pages.supplier.colSupplierName')}：`,
-    key: 'supplierName',
-  },
-  detailInfoHiddenKeys: ['supplierCode', 'supplierName'],
-  /*
-   * 字段长度上限逐字段来自后端 `SupplierRequest` 的 @Size
-   * （leo: src/main/java/com/leo/erp/master/supplier/web/dto/SupplierRequest.java）：
-   * supplier_code 64 / supplier_name 128 / short_name 64（V143 迁移新增列）/ contact_name 32 /
-   * contact_phone 20 / city 64 / remark 255。经营品牌是多选标签，逐项上限(@Size 64)用 antd Select
-   * 的 maxLength 表达不了，故不在此声明（后端仍会拒绝超长品牌名）。
-   */
-  formFields: [
-    {
-      key: 'supplierCode',
-      label: i18next.t('modules.pages.supplier.colSupplierCode'),
-      type: 'input',
-      maxLength: 64,
-      required: true,
-      disabled: true,
-      placeholder: i18next.t(
-        'modules.editorWorkspace.autoGeneratedPlaceholder',
-      ),
-      row: 1,
-    },
-    {
-      key: 'supplierName',
-      label: i18next.t('modules.pages.supplier.colSupplierName'),
-      type: 'input',
-      maxLength: 128,
-      required: true,
-      row: 1,
-    },
-    {
-      key: 'shortName',
-      label: i18next.t('modules.pages.supplier.colShortName'),
-      type: 'input',
-      maxLength: 64,
-      row: 1,
-    },
-    {
-      key: 'contactName',
-      label: i18next.t('modules.pages.supplier.colContactName'),
-      type: 'input',
-      maxLength: 32,
-      row: 1,
-    },
-    {
-      key: 'contactPhone',
-      label: i18next.t('modules.pages.supplier.colContactPhone'),
-      type: 'input',
-      maxLength: 20,
-      row: 1,
-    },
-    {
-      key: 'city',
-      label: i18next.t('modules.pages.supplier.colCity'),
-      type: 'input',
-      maxLength: 64,
-      row: 2,
-    },
-    {
-      key: 'status',
-      label: i18next.t('modules.columns.status'),
-      type: 'select',
-      defaultValue: STATUS.NORMAL,
-      options: enabledStatusOptions,
-      row: 2,
-    },
-    {
-      /*
-       * 经营品牌：专用页用的是 `transfer`（左右穿梭框），通用编辑器没有该类型
-       * （ModuleFormFieldType 仅 input/select/autoComplete/multiSelect/date/textarea/
-       * number/upload/segmented），这里用 multiSelect 表达同一语义 ——
-       * 值同样是 string[]，保存载荷与后端 `List<String> brands` 完全一致；
-       * 差异只在交互形态：多选下拉（带搜索/清除）而非「待选 ↔ 已选」分栏。
-       *
-       * 选项来自 getBrandOptions（读 useMaterialBrands 的同一份缓存，见其注释），
-       * 因此 formFields 声明后会自动触发 brands 主数据需求预取，不需要页面再取数。
-       */
-      key: 'brands',
-      label: i18next.t('modules.pages.supplier.colBrands'),
-      type: 'multiSelect',
-      placeholder: i18next.t('modules.pages.supplier.brandsPlaceholder'),
-      options: getBrandOptions,
-      // 多选标签需要横向空间：占半行，与同行的城市(6)/状态(6) 恰好凑满 24 栅格。
-      colSpan: 12,
-      row: 2,
-    },
-    {
-      key: 'remark',
-      label: i18next.t('modules.columns.remark'),
-      type: 'textarea',
-      maxLength: 255,
-      row: 3,
-      fullRow: true,
-    },
-  ],
-  data: [],
-  buildOverview: buildMasterOverview,
-  statusMap,
-  rowHighlightStatuses: [STATUS.DISABLED],
+    detailInfoHiddenKeys: ['supplierCode', 'supplierName'],
+    /*
+     * 字段长度上限逐字段来自后端 `SupplierRequest` 的 @Size；
+     * 每行严格 24 栅格（修复此前 Row 1 五字段 = 30 溢出的问题）。
+     */
+    formFields: [
+      {
+        key: 'supplierCode',
+        section: basicSection,
+        label: i18next.t('modules.pages.supplier.colSupplierCode'),
+        type: 'input',
+        maxLength: 64,
+        required: true,
+        disabled: true,
+        placeholder: i18next.t(
+          'modules.editorWorkspace.autoGeneratedPlaceholder',
+        ),
+        row: 1,
+      },
+      {
+        key: 'supplierName',
+        section: basicSection,
+        label: i18next.t('modules.pages.supplier.colSupplierName'),
+        type: 'input',
+        maxLength: 128,
+        required: true,
+        row: 1,
+      },
+      {
+        key: 'shortName',
+        section: basicSection,
+        label: i18next.t('modules.pages.supplier.colShortName'),
+        type: 'input',
+        maxLength: 64,
+        row: 1,
+      },
+      {
+        key: 'status',
+        section: basicSection,
+        label: i18next.t('modules.columns.status'),
+        type: 'select',
+        required: true,
+        allowClear: false,
+        defaultValue: STATUS.NORMAL,
+        options: buildEnabledStatusOptions(),
+        row: 1,
+      },
+      {
+        key: 'contactName',
+        section: basicSection,
+        label: i18next.t('modules.pages.supplier.colContactName'),
+        type: 'input',
+        maxLength: 32,
+        row: 2,
+      },
+      {
+        key: 'contactPhone',
+        section: basicSection,
+        label: i18next.t('modules.pages.supplier.colContactPhone'),
+        type: 'input',
+        maxLength: 20,
+        row: 2,
+      },
+      {
+        key: 'city',
+        section: basicSection,
+        label: i18next.t('modules.pages.supplier.colCity'),
+        type: 'input',
+        maxLength: 64,
+        colSpan: 12,
+        row: 2,
+      },
+      {
+        key: 'brands',
+        section: otherSection,
+        label: i18next.t('modules.pages.supplier.colBrands'),
+        type: 'multiSelect',
+        placeholder: i18next.t('modules.pages.supplier.brandsPlaceholder'),
+        options: getBrandOptions,
+        colSpan: 24,
+        row: 3,
+      },
+      {
+        key: 'remark',
+        section: otherSection,
+        label: i18next.t('modules.columns.remark'),
+        type: 'textarea',
+        maxLength: 255,
+        row: 4,
+        fullRow: true,
+      },
+    ],
+    data: [],
+    buildOverview: buildMasterOverview,
+    statusMap: buildMasterStatusMap(),
+    rowHighlightStatuses: [STATUS.DISABLED],
+  }
 }
+
+export const suppliersPageConfig: ModulePageConfig = createSupplierPageConfig()

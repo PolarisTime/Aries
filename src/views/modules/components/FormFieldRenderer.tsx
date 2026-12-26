@@ -7,6 +7,7 @@ import {
   formatDocumentReferenceText,
   isDocumentReferenceField,
 } from '@/components/document-reference/document-reference-utils'
+import { resolveMaterialFieldLabel } from '@/config/business-pages/master/material-rules'
 import { useSmartSelect } from '@/hooks/useSmartSelect'
 import { resolveConfiguredSmartSelectDomain } from '@/module-system/core/smart-select-domain-tag'
 import type {
@@ -30,6 +31,8 @@ import {
 
 interface Props {
   field: ModuleFormFieldDefinition
+  /** 当前模块 key（用于极少数同键双义字段的动态标签解析，如商品资料「附加费用」→ 费用名称）。 */
+  moduleKey?: string
   /** 正在编辑的记录 ID（新建为空），透传给复合控件的 render 上下文。 */
   recordId?: string
   disabled?: boolean
@@ -60,6 +63,7 @@ const SELECT_LIKE_FIELD_TYPES: ReadonlySet<ModuleFormFieldDefinition['type']> =
  */
 export function FormFieldRenderer({
   field,
+  moduleKey,
   recordId,
   disabled,
   projectOptions = EMPTY_PROJECT_OPTIONS,
@@ -75,14 +79,19 @@ export function FormFieldRenderer({
    * 右对齐 + 省略号统一提供；再用全角空格补齐只会占用标签的可见宽度预算，让长标签
    * 更早被截断，在纵向布局下还会变成可见左缩进。
    */
-  const displayLabel = field.label
+  const displayLabel =
+    moduleKey === 'material'
+      ? resolveMaterialFieldLabel(field.key, field.label, formValues)
+      : field.label
+  const effectiveField =
+    displayLabel === field.label ? field : { ...field, label: displayLabel }
   const placeholder =
     field.placeholder ||
     t(
       SELECT_LIKE_FIELD_TYPES.has(field.type)
         ? 'modules.formField.selectPlaceholder'
         : 'modules.formField.inputPlaceholder',
-      { label: field.label },
+      { label: displayLabel },
     )
   const allowClear = field.allowClear !== false
   const fieldId = buildFormControlId('module-form', field.key)
@@ -110,7 +119,7 @@ export function FormFieldRenderer({
     domain: smartDomain,
     options: effectiveSelectOptions,
   })
-  const rules = buildFormFieldRules(field, t, formValues)
+  const rules = buildFormFieldRules(effectiveField, t, formValues)
   const extra = resolveFormFieldHint(field.extra, formValues)
   const tooltip = resolveFormFieldHint(field.tooltip, formValues)
   const { extraClassName, itemProps } = resolveFormFieldItemExtras(field.type)

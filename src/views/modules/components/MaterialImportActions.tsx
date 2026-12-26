@@ -9,7 +9,6 @@ import {
   type MaterialImportPreviewResponse,
   type MaterialImportResponse,
   previewMaterialImportFile,
-  rollbackMaterialImportBatch,
 } from '@/api/master/materials'
 import { QUERY_KEYS } from '@/constants/query-keys'
 import { message } from '@/utils/antd-app'
@@ -141,8 +140,7 @@ export function MaterialImportActions({
     setPendingFile(null)
   }
 
-  const handleRollback = async (importBatchNo: string) => {
-    await rollbackMaterialImportBatch(importBatchNo)
+  const handleRollback = async () => {
     await refreshAfterImport()
   }
 

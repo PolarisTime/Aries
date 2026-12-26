@@ -22,6 +22,7 @@ export const zhCN = {
     saveFirstHint: '价格规定需要一个项目 ID：先保存项目，再回到这里配置',
     loadFailed: '价格规定加载失败，请稍后重试',
     saveFailed: '价格规定保存失败，请稍后重试',
+    pendingAutoSaveHint: '有未保存更改，点底部「保存」将随项目一并保存',
   },
   openingBalance: {
     title: '项目期初往来',
@@ -805,8 +806,22 @@ export const zhCN = {
       conflict: '数据已被其他操作更新',
       backToEdit: '返回编辑',
       reloadLatest: '重新加载最新数据',
+      continueEdit: '继续编辑',
+      continueEditPriceRules: '继续编辑 / 配置价格规定',
+      uploadAttachment: '上传回单/凭证',
       createAnother: '再做一张',
       close: '关闭',
+    },
+    master: {
+      copyCode: '复制编码',
+      enable: '启用',
+      disable: '禁用',
+      enableTitle: '启用确认',
+      disableTitle: '禁用确认',
+      enableConfirm: '确定启用「{{name}}」吗？',
+      disableConfirm: '确定禁用「{{name}}」吗？',
+      enableSuccess: '已启用',
+      disableSuccess: '已禁用',
     },
     detail: {
       titleSuffix: '详情',
@@ -1364,12 +1379,13 @@ export const zhCN = {
         pieceWeightTon: '件重/吨',
         pcsPerBundle: '每件支数',
         unitPrice: '单价',
+        expenseName: '费用名称',
         remark: '备注',
         materialCount: '商品数',
         calculated: '理算品类',
         weighed: '过磅品类',
         materialDesc:
-          '根据既定商品字段维护主数据页面，支持按编码、品牌、规格和材质统一管理，便于直接对接真实商品接口。',
+          '统一维护商品资料，支持按编码、品牌、规格和材质集中管理与批量导入。',
         downloadTemplate: '下载模板',
         templateDownloadFailed: '商品资料模板下载失败',
         importFailed: '商品资料导入失败',
@@ -1556,36 +1572,38 @@ export const zhCN = {
       carrier: {
         title: '物流方资料',
         description:
-          '物流方资料管理承运主体信息，包括联系方式、车辆信息和计价模式，支持多车辆录入。',
-        placeholderKeyword: '物流商编码 / 名称 / 联系人',
-        colCarrierCode: '物流商编码',
-        colCarrierName: '物流商名称',
+          '统一管理物流方资料，包括联系方式、计价模式与不限数量的登记车辆。',
+        placeholderKeyword: '物流方编码 / 名称 / 联系人',
+        colCarrierCode: '物流方编码',
+        colCarrierName: '物流方名称',
         colContactName: '联系人',
         colContactPhone: '联系电话',
         colVehicleType: '车辆类型',
+        colVehicles: '登记车辆',
         colPriceMode: '计价模式',
         colDefaultSettlementCompany: '默认结算主体',
-        colVehiclePlate: '车牌号',
-        colVehicleContact: '驾驶员',
-        colVehiclePhone: '驾驶员电话',
-        colVehiclePlate2: '车牌号 2',
-        colVehicleContact2: '驾驶员 2',
-        colVehiclePhone2: '驾驶员电话 2',
-        colVehiclePlate3: '车牌号 3',
-        colVehicleContact3: '驾驶员 3',
-        colVehiclePhone3: '驾驶员电话 3',
         formVehiclePlate: '车牌号',
         formVehicleContact: '驾驶员',
         formVehiclePhone: '驾驶员电话',
         formVehicleRemark: '备注',
-        formVehiclePlate2: '车牌号 2',
-        formVehicleContact2: '驾驶员 2',
-        formVehiclePhone2: '驾驶员电话 2',
-        formVehicleRemark2: '备注 2',
-        formVehiclePlate3: '车牌号 3',
-        formVehicleContact3: '驾驶员 3',
-        formVehiclePhone3: '驾驶员电话 3',
-        formVehicleRemark3: '备注 3',
+        addVehicle: '添加车辆',
+        removeVehicle: '移除车辆',
+        vehiclesEmpty: '暂未登记车辆，点击下方「添加车辆」录入',
+        vehicleCountHint:
+          '已登记 {{count}} 辆车（支持任意数量，车牌号自动转大写）',
+        vehiclePlatePlaceholder: '如 浙A12345',
+        vehicleContactPlaceholder: '驾驶员姓名',
+        vehiclePhonePlaceholder: '联系电话',
+        vehicleRemarkPlaceholder: '车型/载重说明（可选）',
+        errors: {
+          invalidVehicleItem: '第 {{index}} 辆车辆数据格式无效',
+          invalidVehiclesCollection: '车辆集合数据格式无效',
+          vehicleIdConflict: '第 {{index}} 辆车辆 ID 冲突',
+          plateRequiredAt: '第 {{index}} 辆车的车牌不能为空',
+          duplicateVehicleId: '车辆 ID 不能重复',
+          plateRequired: '车牌不能为空',
+          duplicatePlate: '同一物流方不能配置重复车牌',
+        },
       },
       customer: {
         title: '客户资料',
@@ -1599,6 +1617,7 @@ export const zhCN = {
         colCity: '城市',
         colSettlementMode: '结算方式',
         manageProjects: '管理关联项目',
+        manageProjectsSelectSingle: '请先勾选 1 位客户后管理其关联项目',
         settlementCash: '现结',
         settlementMonthly: '月结',
         settlementCredit: '授信',
@@ -1623,6 +1642,14 @@ export const zhCN = {
         allowedBrands: '允许品牌',
         allowedMaterials: '允许材质',
         allowedSpecPlaceholder: '不选表示不限制',
+        tabBasicPricing: '基础与取价',
+        tabScopeQuote: '范围与比价',
+        scopeModeAll: '全部允许',
+        scopeModeCustom: '按指定范围',
+        quoteBrandCategoriesAllSummary: '已选 {{count}} 个品牌全部品种参与比价',
+        quoteProductsAllSummary: '全部商品规格参与比价（不限制）',
+        scopeEmptyFallbackHint:
+          '当前未勾选任何项，保存时将按「全部允许」生效；如需限定范围请在上方勾选具体项。',
         sectionPricing: '取价规则',
         sectionScope: '范围与校验',
         sectionQuote: '比价配置',
@@ -1641,7 +1668,7 @@ export const zhCN = {
           '非基准定尺每吨加价（元/吨）；具体各定尺金额仍以「定尺加价维护」主数据为准',
         quoteHrb400eFallback: '抗震牌号代取',
         quoteHrb400eFallbackHint:
-          '开启后缺少 HRB400E 报价时参考 HRB400 报价（仅比价展示，表格中以 E 标记）',
+          '开启后缺少 HRB400 报价时参考 HRB400E 报价（仅比价展示，表格中以 E 标记）',
         quoteHrb400eFallbackOn: '开启',
         quoteHrb400eFallbackOff: '关闭',
         allowedSpecHint: '销售订单导入采购订单明细时按此校验并预警',
@@ -3023,12 +3050,15 @@ export const zhCN = {
       shortcutBaseRule:
         '基价带价：右键品牌列头配置「基价加价」，填基价自动补空格',
       shortcutOutOfStock:
-        '缺货标记：选中已报价格点击「标记缺货 / 恢复有货」或右键，保留原价且不参与比价',
+        '缺货标记：选中已报或空格点击「标记缺货 / 恢复有货」或右键，不参与比价（已报格保留原价，空格显示缺货）',
+      shortcutCopy:
+        '区域复制：框选多格后 Ctrl+C 复制为制表符表格，可直接粘贴回 Excel',
       markOutOfStock: '标记缺货',
       restoreInStock: '恢复有货',
       markedOutOfStock: '已标记 {{count}} 格为缺货（原价已保留）',
       restoredInStock: '已恢复 {{count}} 格为有货',
       outOfStockBadge: '缺',
+      outOfStockBlankBadge: '缺货',
       outOfStockTooltip: '缺货（不参与报单比价）',
       outOfStockAria: '缺货',
       onlyQuotedToggle: '只看已报/缺货',
@@ -3039,6 +3069,17 @@ export const zhCN = {
       batchAdjustPreview: '预计调整 {{count}} 格（如 {{before}} → {{after}}）',
       batchAdjustPreviewZero: '选区内没有已报价单元格可调整',
       lowerPeerHint: '同行最低 {{price}}（低 {{diff}}）',
+      outlierNonPositive:
+        '异常价：单价 {{price}}（≤ 0）不参与报单比价最低价，请核对是否误录',
+      copyApplied: '已复制 {{count}} 格价格',
+      pasteBlockedOnlyQuoted:
+        '「只看已报/缺货」筛选开启时暂不支持多行粘贴，避免错位落到被跳过的规格；请先关闭筛选后再粘贴',
+      supplierGroupQuoted: '已有报价',
+      supplierGroupUnquoted: '暂未报价',
+      categoryColumn: '类别',
+      deltaEqualPlaceholder: '0=同基价，留空不联动',
+      collabUnsyncedLeaveContent:
+        '当前处于离线协作状态，仍有未同步到服务端的改价，请等待重连后再切换。',
     },
     view: {
       title: '报单比价',
@@ -3154,7 +3195,7 @@ export const zhCN = {
         deleteRow: '删除该行…',
         removeRowTitle: '删除该行？',
         removeRowContent:
-          '该行的现货价与供应商填写会一并移除，需要保存单据才会生效。',
+          '该行的商品规格、吨位与已开记录将一并移除，改动会自动保存。',
         hideBrand: '隐藏该列',
         moveBrandFirst: '移到最前',
         moveBrandLast: '移到最后',
@@ -3163,16 +3204,20 @@ export const zhCN = {
         unopened: '未开',
         full: '已开完',
         partialValue: '已开 {{opened}}',
-        overOpenedValue: '已开 {{opened}}',
+        overOpenedValue: '超开 {{opened}}',
         tooltipUnopened: '点击标记已开货并选择已开吨位',
         tooltipPartial:
           '报单 {{ton}} 吨 · 已开 {{opened}} 吨 · 剩余 {{remaining}} 吨（点击调整）',
         tooltipPartialNoTon: '已开 {{opened}} 吨 · 尚未填报单吨位（点击调整）',
         tooltipFull:
           '已全部开完：报单 {{ton}} 吨 · 已开 {{opened}} 吨（点击调整）',
+        tooltipOverOpened:
+          '已超开 {{over}} 吨：报单 {{ton}} 吨 · 已开 {{opened}} 吨（点击调整）',
         popoverTitle: '已开货吨位',
         popoverSummaryWithTon:
           '报单 {{ton}} 吨 · 已开 {{opened}} 吨 · 剩 {{remaining}} 吨',
+        popoverSummaryOverOpened:
+          '报单 {{ton}} 吨 · 已开 {{opened}} 吨 · 超开 {{over}} 吨',
         popoverSummaryNoTon: '尚未填写报单吨位 · 当前已开 {{opened}} 吨',
         markAllButton: '全部已开 ({{ton}})',
         markAllNoTonTooltip:
@@ -3181,6 +3226,8 @@ export const zhCN = {
         fillRemainingTooltip:
           '补齐剩余 {{remaining}} 吨，标记为全部已开（共 {{ton}} 吨）',
         alreadyFullTooltip: '当前行已全部开完',
+        alreadyOverOpenedTooltip:
+          '当前已开吨位已超过报单吨位；如需调整请在下方输入精确吨位',
         clearButton: '标为未开',
         quickPickLabel: '快捷选择',
         quickAddLabel: '累加',
@@ -3195,8 +3242,12 @@ export const zhCN = {
         onlyUnopenedDragDisabled: '「仅看未开完」筛选中暂不支持拖拽排序',
         onlyUnopenedAddSeparatorDisabled:
           '「仅看未开完」筛选中暂不可添加隔断（筛选会自动隐藏末尾空隔断）',
+        onlyUnopenedMenuDisabledHint:
+          '「仅看未开完」筛选中已暂停上下移动与插入隔断，避免误动隐藏行顺序',
         onlyUnopenedEmpty: '当前批次全部商品行均已开完',
+        onlyUnopenedNoProducts: '当前批次暂无商品行',
         showAllRows: '显示全部行',
+        resetOnSpecChange: '已切换商品规格，该行的已开货吨位已自动重置',
         batchMarkFull: '标记已开完',
         batchClearOpened: '取消已开',
         batchMarkFullSuccess: '已将 {{count}} 行标记为全部已开',
@@ -3207,7 +3258,9 @@ export const zhCN = {
         footerWithRemaining: '开 {{opened}} / 剩 {{remaining}}',
         footerOpenedLine: '开 {{opened}}',
         footerRemainingLine: '剩 {{remaining}}',
+        footerOverLine: '超 {{over}}',
         footerOpenedOnly: '已开 {{opened}}',
+        footerOverOpenedSuffix: '（含超开 {{over}} 吨）',
         footerTooltip:
           '报单 {{total}} 吨｜已开 {{opened}} 吨｜剩余未开 {{remaining}} 吨｜已完成 {{full}}/{{count}} 行',
         footerTooltipFiltered:
@@ -3217,45 +3270,31 @@ export const zhCN = {
           '已选 {{count}} 行 · 共 {{ton}} 吨（剩 {{remaining}} 吨未开）',
       },
       tonTotal: '合计',
+      tonSubtotalFiltered: '筛选小计',
       brandFreightTag: '运{{freight}}',
       brandFreightTooltip: '运费 {{freight}} 元/吨',
+      brandFreightLockedTooltip:
+        '运费 {{freight}} 元/吨（已随规格数量锁固化，项目改运费不影响本批次）',
+      brandFreightLockedDivergedTooltip:
+        '运费 {{freight}} 元/吨（已固化快照；当前项目运费为 {{liveFreight}} 元/吨）',
+      tiedSuppliersTitle: '同最低价供应商（共 {{count}} 家 · {{price}} 元/吨）',
+      tiedSuppliersExtraAria: '另有 {{count}} 家供应商同最低价，悬停查看全部',
+      tiedSupplierPrimaryBadge: '最新',
+      priceStatus: {
+        bundledShort: '搭',
+        bundledLabel: '搭配价',
+        pendingShort: '待',
+        pendingLabel: '待卸价',
+        negotiableShort: '议',
+        negotiableLabel: '单议价',
+      },
       diffFormulaTooltip:
         '网价 {{net}} - 现货 {{spot}} - 运费 {{freight}} = {{diff}} 元/吨（{{summary}}）',
-      brandSummaryWeightedAvg: '加权均差',
-      brandSummarySimpleAvg: '算术均差',
-      brandSummaryTooltip:
-        '{{brand}}：{{avgLabel}} {{avg}} 元/吨｜覆盖 {{covered}}/{{total}} 行',
-      brandSummaryTooltipWithAmount:
-        '{{brand}}：总差价 {{amount}} 元｜{{avgLabel}} {{avg}} 元/吨｜覆盖 {{covered}}/{{total}} 行',
-      brandSummaryIncompleteHint: '（部分规格缺价，仅供参考）',
-      brandSummaryCoverageTooltip:
-        '{{brand}} 已覆盖 {{covered}}/{{total}} 个商品行',
-      brandSummaryAmount: '{{amount}}元',
       selectedSummary: '已选 {{count}} 行 · 共 {{ton}} 吨',
       clearSelection: '取消选择',
       selectionBarAria: '已选行批量操作栏',
       undoTooltip: '撤销 (Ctrl+Z)',
       redoTooltip: '重做 (Ctrl+Y)',
-      copyBestList: '复制最优清单',
-      copyBestListTooltip:
-        '按当前可见品牌的差价最优结果与剩余未开吨位，汇总生成可粘贴的采购清单（自动跳过已开完行）',
-      copyBestListEmpty:
-        '当前没有包含有效网价和现货价的未开完商品行，无法生成最优采购清单',
-      copyBestListAllOpened:
-        '当前具备有效报价的商品行均已全部开完，无需复制采购清单',
-      copyBestListSuccess: '已复制最优采购清单（共 {{count}} 项）',
-      copyBestListFailed: '复制失败，请检查浏览器剪贴板权限',
-      bestListHeader: '【{{project}} · {{batch}}】最优采购清单',
-      bestListRef: '（参照 {{ref}}）',
-      bestListUnspecifiedSupplier: '未指定供应商',
-      bestListRowWithTon:
-        '  - {{product}} × {{ton}}吨｜现货 {{spot}}｜差价 {{diff}}',
-      bestListRowPartialSuffix: '（原{{total}}吨/已开{{opened}}吨）',
-      bestListRowNoTon: '  - {{product}}｜现货 {{spot}}｜差价 {{diff}}',
-      bestListTied: '（并列：{{brands}}）',
-      bestListGroupSubtotal: '  小计：{{ton}} 吨',
-      bestListTotalWithTon: '合计：{{ton}} 吨（共 {{count}} 项）',
-      bestListTotalNoTon: '合计：共 {{count}} 项',
       columnSettings: '列显示',
       columnSettingsHidden: '列显示（已隐藏 {{n}} 列）',
       columnPanelShowAll: '全部显示',
@@ -3285,6 +3324,8 @@ export const zhCN = {
       unlockField: '解锁「{{label}}」',
       clearField: '清除「{{label}}」',
       tonPositive: '报单吨位需为正数',
+      tonBelowOpenedWarning:
+        '报单吨位（{{ton}} 吨）小于已开吨位（{{opened}} 吨），该行已处于超开状态，请核对已开货数量',
       spotBetter: '现货更划算',
       netBetter: '网价更优',
       addRow: '添加一行',
@@ -3391,7 +3432,8 @@ export const zhCN = {
       selectTitle: '选择项目/批次',
       selectDesc: '在顶部切换项目与批次；每个批次对应一次报价',
       entryTitle: '录入与比价',
-      entryDesc: '支持拖动排序行；录入现货价，按回车或方向键切换行',
+      entryDesc:
+        '支持拖动排序行；输入报单吨位，按回车或 Tab 切换行，现货价由供应商价格表自动带出',
     },
   },
   pages: {
@@ -3666,6 +3708,8 @@ export const zhCN = {
       '接管将以当前用户强制取得该批次编辑权，对方正在进行的编辑将被覆盖，服务端会记录接管操作。确认接管？',
     takeoverOk: '强制接管',
     takeoverFailedShort: '接管失败，请稍后再试',
+    noBrandsCannotSave:
+      '当前项目尚未配置参与品牌，新建批次暂无法保存；请先前往「项目资料」配置允许品牌',
   },
   moduleSelector: {
     spaceEnterOrDoubleClickHint: 'Space / Enter 选择，双击可直接导入这一张',

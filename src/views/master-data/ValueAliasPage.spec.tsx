@@ -33,6 +33,19 @@ vi.mock('@/api/master/value-aliases', async (importActual) => {
   }
 })
 
+const permissionsState = vi.hoisted(() => ({
+  current: [
+    'value-aliases:read',
+    'value-aliases:create',
+    'value-aliases:update',
+    'value-aliases:delete',
+  ] as readonly string[],
+}))
+
+vi.mock('@/hooks/usePermission', () => ({
+  usePermissions: () => permissionsState.current,
+}))
+
 vi.mock('@/hooks/useDefaultPageSize', () => ({
   useDefaultPageSize: () => 10,
 }))
@@ -108,6 +121,12 @@ describe('值映射维护页', () => {
     document.body.appendChild(container)
     root = createRoot(container)
 
+    permissionsState.current = [
+      'value-aliases:read',
+      'value-aliases:create',
+      'value-aliases:update',
+      'value-aliases:delete',
+    ]
     listValueAliasesMock.mockResolvedValue(pageOf([EXISTING]))
     createValueAliasMock.mockResolvedValue(EXISTING)
     updateValueAliasMock.mockResolvedValue(EXISTING)
@@ -121,6 +140,9 @@ describe('值映射维护页', () => {
       node.remove()
     })
     document.querySelectorAll('.ant-popover').forEach((node) => {
+      node.remove()
+    })
+    document.querySelectorAll('.ant-modal-root').forEach((node) => {
       node.remove()
     })
     vi.unstubAllGlobals()
@@ -137,12 +159,17 @@ describe('值映射维护页', () => {
   }
 
   const renderPage = async () => {
+    const { ConfigProvider } = await import('antd')
     act(() => {
       root.render(
         createElement(
-          QueryClientProvider,
-          { client: queryClient },
-          createElement(ValueAliasPage),
+          ConfigProvider,
+          { theme: { token: { motion: false } } },
+          createElement(
+            QueryClientProvider,
+            { client: queryClient },
+            createElement(ValueAliasPage),
+          ),
         ),
       )
     })
@@ -161,11 +188,15 @@ describe('值映射维护页', () => {
     await flushAsync()
   }
 
-  const setTextValue = async (input: HTMLInputElement, value: string) => {
-    const descriptor = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype,
-      'value',
-    )
+  const setTextValue = async (
+    input: HTMLInputElement | HTMLTextAreaElement,
+    value: string,
+  ) => {
+    const prototype =
+      input instanceof HTMLTextAreaElement
+        ? window.HTMLTextAreaElement.prototype
+        : window.HTMLInputElement.prototype
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, 'value')
     await act(async () => {
       input.focus()
       descriptor?.set?.call(input, value)
@@ -174,17 +205,20 @@ describe('值映射维护页', () => {
     })
   }
 
+  const activeDialog = () =>
+    document.body.querySelector<HTMLElement>(
+      '.ant-modal[role="dialog"]:not(.ant-zoom-leave)',
+    )
+
   const overlayInput = (fieldName: string) => {
-    const input = document.body.querySelector<HTMLInputElement>(
-      `.workspace-overlay input#${fieldName}`,
+    const dialog = activeDialog()
+    const input = dialog?.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+      `input#${fieldName}, textarea#${fieldName}`,
     )
     expect(input, `字段 ${fieldName} 的控件应存在`).toBeTruthy()
-    return input as HTMLInputElement
+    return input as HTMLInputElement | HTMLTextAreaElement
   }
 
-  /**
-   * 按字段名 + 选项文案选中下拉项（不按下标，避免排版调整后静默选错字段）。
-   */
   const chooseOverlaySelectOption = async (
     fieldName: string,
     optionLabel: string,
@@ -210,8 +244,21 @@ describe('值映射维护页', () => {
     await flushAsync()
   }
 
-  const overlayText = () =>
-    document.body.querySelector('.workspace-overlay')?.textContent ?? ''
+  const overlayText = () => activeDialog()?.textContent ?? ''
+
+  const pressEscapeOnModal = async () => {
+    const target =
+      document.body.querySelector<HTMLElement>('.ant-modal-wrap') ??
+      activeDialog() ??
+      document
+    await act(async () => {
+      target.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    await flushAsync()
+  }
 
   const openCreateDialog = async () => {
     await clickButton('新增')
@@ -231,7 +278,7 @@ describe('值映射维护页', () => {
     expect(overlayText(), '编辑弹窗应打开').toContain('编辑值映射')
   }
 
-  it('加载列表并展示维度、源写法、目标写法与业务口径说明', async () => {
+  it('加载列表并展示维度、源写法、目标写法与业务口径说明（且页脚无重复记录数）', async () => {
     await renderPage()
 
     expect(listValueAliasesMock).toHaveBeenCalledWith(
@@ -243,12 +290,20 @@ describe('值映射维护页', () => {
     expect(container.textContent).toContain('浙江万泰')
     expect(container.textContent).toContain('品牌别名')
     expect(container.textContent).toContain('只做同义归一，不做跨语义合并')
-    expect(container.textContent).toContain('记录数：1')
+    expect(container.textContent).not.toContain('记录数：1')
+    // 品牌维度使用暗色对比度安全的 cyan filled Tag，不再使用无暗色覆盖的 purple。
+    expect(container.querySelector('.ant-tag-purple')).toBeNull()
   })
 
-  it('新增弹窗必填校验给出中文提示', async () => {
+  it('新增弹窗维度默认展示 placeholder，必填校验给出中文提示', async () => {
     await renderPage()
     await openCreateDialog()
+
+    expect(overlayText()).toContain('请选择维度')
+    expect(
+      document.body.querySelectorAll('[role="dialog"] .ant-form-item-required')
+        .length,
+    ).toBeGreaterThanOrEqual(3)
 
     await clickButton('保存', document.body)
 
@@ -312,8 +367,7 @@ describe('值映射维护页', () => {
       sourceValue: '沙钢',
       targetValue: '江苏沙钢',
     })
-    // 弹窗关闭 + 列表重新拉取
-    expect(document.body.querySelector('.workspace-overlay')).toBeNull()
+    expect(activeDialog()).toBeNull()
     expect(listValueAliasesMock.mock.calls.length).toBeGreaterThan(1)
   })
 
@@ -331,7 +385,6 @@ describe('值映射维护页', () => {
       dimension: 'BRAND',
       sourceValue: '万泰',
       targetValue: '浙江万泰集团',
-      // 编辑时未改动的备注原样保留。
       remark: '品牌别名',
     })
     expect(createValueAliasMock).not.toHaveBeenCalled()
@@ -362,8 +415,9 @@ describe('值映射维护页', () => {
     expect(deleteValueAliasMock).toHaveBeenCalledWith('1234567890123456789')
   })
 
-  it('按维度筛选时把维度透传给后端', async () => {
+  it('按维度筛选选定后立即自动查询（无需再点搜索）', async () => {
     await renderPage()
+    listValueAliasesMock.mockClear()
 
     const dimensionFilter = container.querySelector<HTMLElement>(
       '.module-grid-filter-region .ant-select',
@@ -384,12 +438,29 @@ describe('值映射维护页', () => {
       option!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
-    await clickButton('搜索')
+    await flushAsync()
 
     expect(listValueAliasesMock).toHaveBeenCalledWith(
       expect.objectContaining({ dimension: 'BRAND', page: 0 }),
       expect.anything(),
     )
+  })
+
+  it('无写权限时隐藏新增、编辑与删除按钮及操作列（RBAC 写守卫）', async () => {
+    permissionsState.current = ['value-aliases:read']
+    await renderPage()
+
+    const buttonLabels = [...container.querySelectorAll('button')].map(
+      (button) => button.textContent?.replace(/\s/g, '') ?? '',
+    )
+    expect(buttonLabels).not.toContain('新增')
+    expect(buttonLabels).not.toContain('编辑')
+    expect(buttonLabels).not.toContain('删除')
+    expect(
+      [...container.querySelectorAll('th')].some(
+        (th) => th.textContent?.trim() === '操作',
+      ),
+    ).toBe(false)
   })
 
   it('加载失败时给出错误提示与重试入口', async () => {
@@ -425,37 +496,25 @@ describe('值映射维护页', () => {
     expect(refreshButton?.getAttribute('aria-label')).toBe('刷新')
   })
 
-  /**
-   * 焦点进弹窗、Tab 焦点圈定、关闭后焦点归还由 `WorkspaceOverlay` + `useFocusTrap`
-   * 提供（`src/hooks/useFocusTrap.spec.tsx` 已逐条覆盖）。这里只验收本页组合出来的
-   * 对话框语义与 Escape 关闭路径 —— 弹层焦点契约不该在业务页重复实现。
-   */
-  it('弹窗是带可访问名的模态对话框，Escape 可关闭（ARIA APG）', async () => {
+  it('弹窗是带可访问名的 AntD v6 Modal 对话框，Escape 可关闭（ARIA APG）', async () => {
     await renderPage()
     await openCreateDialog()
 
-    const dialog = document.body.querySelector('[role="dialog"]')
+    const dialog = activeDialog()
     expect(dialog, '弹窗应有 role="dialog"').toBeTruthy()
     expect(dialog?.getAttribute('aria-modal')).toBe('true')
+    expect(document.body.querySelector('.ant-drawer')).toBeNull()
 
     const labelledBy = dialog?.getAttribute('aria-labelledby')
     expect(labelledBy, '对话框应由标题提供可访问名').toBeTruthy()
-    expect(document.getElementById(labelledBy!)?.textContent).toBe('新增值映射')
-    expect(
-      document
-        .querySelector('.workspace-overlay-close')
-        ?.getAttribute('aria-label'),
-    ).toBe('关闭工作区')
+    expect(dialog?.querySelector(`[id="${labelledBy}"]`)?.textContent).toBe(
+      '新增值映射',
+    )
+    expect(document.querySelector('.ant-modal-close')).toBeTruthy()
 
-    await act(async () => {
-      document.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-      )
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-    await flushAsync()
+    await pressEscapeOnModal()
 
-    expect(document.body.querySelector('.workspace-overlay')).toBeNull()
+    expect(activeDialog()).toBeNull()
     expect(createValueAliasMock).not.toHaveBeenCalled()
   })
 
@@ -488,19 +547,13 @@ describe('值映射维护页', () => {
       await flushAsync()
 
       expect(createValueAliasMock).toHaveBeenCalledTimes(1)
-      expect(document.body.querySelector('.workspace-overlay')).toBeNull()
+      expect(activeDialog()).toBeNull()
 
       await openCreateDialog()
-      await act(async () => {
-        document.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-        )
-        await new Promise((resolve) => setTimeout(resolve, 0))
-      })
-      await flushAsync()
+      await pressEscapeOnModal()
 
       expect(confirmSpy).not.toHaveBeenCalled()
-      expect(document.body.querySelector('.workspace-overlay')).toBeNull()
+      expect(activeDialog()).toBeNull()
     } finally {
       bindAntdAppApi(null)
     }

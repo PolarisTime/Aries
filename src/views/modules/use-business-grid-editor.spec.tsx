@@ -223,6 +223,22 @@ describe('useBusinessGridEditor', () => {
     expect(latest.openGridDetail).not.toBe(latest.toggleInlineDetail)
   })
 
+  it('主数据模块无 itemColumns 但有 detailFields 时禁用无效 + 行展开，并启用详情 Modal 入口', () => {
+    config = {
+      ...createMaterialConfig(),
+      itemColumns: undefined,
+      detailItemColumns: undefined,
+      detailLayout: 'inline',
+      detailFields: [{ key: 'materialCode', label: '商品编码' }],
+    }
+    renderOnce()
+
+    expect(latest.shouldUseInlineDetail).toBe(false)
+    expect(latest.shouldUseDetailAction).toBe(true)
+    expect(latest.recordDetailAction).toBeDefined()
+    expect(latest.openGridDetail).not.toBe(latest.toggleInlineDetail)
+  })
+
   it('付款单列表行的 version(number) 进入编辑器前归一成十进制字符串', async () => {
     moduleKey = 'payment'
     // 付款单没有明细列 → 编辑态直接用列表行，不请求详情

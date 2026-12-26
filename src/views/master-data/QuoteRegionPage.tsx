@@ -1,12 +1,12 @@
-import { PlusOutlined, SearchOutlined } from '@ant-design/icons'
+import { PlusOutlined } from '@ant-design/icons'
 import {
   keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { Alert, Button, Form, Input, Select, Space } from 'antd'
-import { useState } from 'react'
+import { Alert, Button, Form, Space } from 'antd'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   createQuoteRegion,
@@ -16,21 +16,29 @@ import {
   type QuoteRegionInput,
   type QuoteRegionRecord,
   type QuoteRegionStatus,
+  quoteRegionInputSchema,
   updateQuoteRegion,
 } from '@/api/master/quote-regions'
 import { AppProPage } from '@/components/AppProPage'
-import { ModuleResetButton } from '@/components/ModuleResetButton'
 import { ModuleTableUtilities } from '@/components/ModuleTableUtilities'
 import { QUERY_KEYS } from '@/constants/query-keys'
 import { STALE_REALTIME } from '@/constants/query-policies'
+import { STATUS } from '@/constants/status-constants'
 import { useDefaultPageSize } from '@/hooks/useDefaultPageSize'
+import { usePermissions } from '@/hooks/usePermission'
 import { message } from '@/utils/antd-app'
+import { hasPermission } from '@/utils/permission'
 import { asString } from '@/utils/type-narrowing'
+import { ModuleFilterActiveSummary } from '@/views/modules/components/ModuleFilterActiveSummary'
+import type { ActiveFilterSummaryItem } from '@/views/modules/components/module-filter-summary-items'
+import { MasterDictFilterBar } from './MasterDictFilterBar'
 import { QuoteRegionEditorDialog } from './QuoteRegionEditorDialog'
 import { QuoteRegionTable } from './QuoteRegionTable'
 import {
   buildQuoteRegionStatusOptions,
   type QuoteRegionFormValues,
+  toQuoteRegionFormValues,
+  toQuoteRegionInputDraft,
 } from './quote-region-form-model'
 
 interface QuoteRegionFilters {
@@ -38,23 +46,27 @@ interface QuoteRegionFilters {
   keyword?: string
 }
 
+const EMPTY_DEFAULT_FILTERS = {}
+
 /**
  * 取价地区维护页。
  *
- * <p>西本行情按地区（城市）报价，宿主名为 `{slug}.steelx2.com`。此前这份「城市 → 子域名」
- * 清单只写在 `application.yml`，新增城市必须改配置并重启；现在由业务自行维护，
- * 停用城市也不必删除记录。列表默认按排序号升序（后端已处理），支持按状态筛选与关键字搜索，
- * 新增/编辑走弹窗，删除有二次确认。</p>
+ * <p>维护西本行情抓取的城市清单与子域名（杭州 → hangzhou）。维护成功后同时失效
+ * 本页列表与 `QUERY_KEYS.runtimeConfig` 缓存，使项目资料与行情页的地区下拉立即同步。</p>
  */
 export function QuoteRegionPage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [form] = Form.useForm<QuoteRegionFormValues>()
   const defaultPageSize = useDefaultPageSize()
+  const permissions = usePermissions()
+
+  const canCreate = hasPermission(permissions, 'quote-regions:create')
+  const canUpdate = hasPermission(permissions, 'quote-regions:update')
+  const canDelete = hasPermission(permissions, 'quote-regions:delete')
 
   const [page, setPage] = useState(1)
-  // 用户显式改过每页条数才记 override：运行配置晚到不会覆盖用户选择，
-  // 也因此不需要「effect 里 setState」——那种写法会多渲染一次。
+  // 用户显式改过每页条数才记 override：运行配置晚到不会覆盖用户选择。
   const [pageSizeOverride, setPageSizeOverride] = useState<number | null>(null)
   const [keyword, setKeyword] = useState('')
   const [status, setStatus] = useState<QuoteRegionStatus | undefined>()
@@ -67,7 +79,7 @@ export function QuoteRegionPage() {
   )
 
   const pageSize = pageSizeOverride ?? defaultPageSize
-  const statusOptions = buildQuoteRegionStatusOptions(t)
+  const statusOptions = useMemo(() => buildQuoteRegionStatusOptions(t), [t])
 
   const listQuery = useQuery({
     queryKey: QUERY_KEYS.quoteRegions({
@@ -96,10 +108,19 @@ export function QuoteRegionPage() {
   const errorMessage =
     listQuery.error instanceof Error ? listQuery.error.message.trim() : ''
 
+  /**
+   * 维护后同时失效本页列表与 runtime-config 缓存：
+   * 项目资料的「取价地区」下拉与行情同步工具栏从 runtimeConfig.business.quoteRegions 读取城市清单。
+   */
   const refreshList = () =>
-    queryClient.invalidateQueries({ queryKey: ['quote-regions'] })
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['quote-regions'] }),
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.runtimeConfig }),
+    ])
 
   const openEditor = (record: QuoteRegionRecord | null) => {
+    if (!record && !canCreate) return
+    if (record && !canUpdate) return
     setEditingRecord(record)
     form.resetFields()
     setEditorOpen(true)
@@ -112,8 +133,6 @@ export function QuoteRegionPage() {
   }
 
   const saveMutation = useMutation({
-    // 写操作失败由请求层统一提示（ProblemDetail 的 detail 文案），这里不再重复弹窗，
-    // 弹层保持打开让用户改完重试。
     mutationFn: ({
       id,
       payload,
@@ -127,6 +146,33 @@ export function QuoteRegionPage() {
         variables.id
           ? t('quoteRegion.updateSuccess')
           : t('quoteRegion.createSuccess'),
+      )
+      await refreshList()
+    },
+  })
+
+  const toggleStatusMutation = useMutation({
+    mutationFn: ({
+      record,
+      nextStatus,
+    }: {
+      record: QuoteRegionRecord
+      nextStatus: QuoteRegionStatus
+    }) => {
+      const formValues = {
+        ...toQuoteRegionFormValues(record),
+        status: nextStatus,
+      }
+      const payload = quoteRegionInputSchema.parse(
+        toQuoteRegionInputDraft(formValues),
+      )
+      return updateQuoteRegion(asString(record.id), payload)
+    },
+    onSuccess: async (_record, variables) => {
+      message.success(
+        variables.nextStatus === STATUS.NORMAL
+          ? t('modules.master.enableSuccess', { defaultValue: '已启用' })
+          : t('modules.master.disableSuccess', { defaultValue: '已禁用' }),
       )
       await refreshList()
     },
@@ -153,10 +199,31 @@ export function QuoteRegionPage() {
     applyFilters({ status, keyword: keyword.trim() || undefined })
   }
 
+  const handleStatusChange = (value: QuoteRegionStatus | undefined) => {
+    const parsed = parseQuoteRegionStatus(value) ?? undefined
+    setStatus(parsed)
+    applyFilters({ status: parsed, keyword: keyword.trim() || undefined })
+  }
+
+  const handleKeywordClear = () => {
+    setKeyword('')
+    applyFilters({ status, keyword: undefined })
+  }
+
   const handleResetFilters = () => {
     setKeyword('')
     setStatus(undefined)
     applyFilters({})
+  }
+
+  const handleRemoveActiveFilter = (key: string) => {
+    if (key === 'keyword') {
+      handleKeywordClear()
+      return
+    }
+    if (key === 'status') {
+      handleStatusChange(undefined)
+    }
   }
 
   const handlePageChange = (nextPage: number, nextPageSize: number) => {
@@ -166,6 +233,30 @@ export function QuoteRegionPage() {
     setPage(nextPage)
   }
 
+  const activeFilterItems = useMemo<ActiveFilterSummaryItem[]>(() => {
+    const items: ActiveFilterSummaryItem[] = []
+    if (submittedFilters.keyword) {
+      items.push({
+        key: 'keyword',
+        label: t('modules.filter.keyword'),
+        value: submittedFilters.keyword,
+      })
+    }
+    if (submittedFilters.status) {
+      const matched = statusOptions.find(
+        (opt) => opt.value === submittedFilters.status,
+      )
+      items.push({
+        key: 'status',
+        label: t('quoteRegion.status'),
+        value: matched?.label ?? submittedFilters.status,
+      })
+    }
+    return items
+  }, [statusOptions, submittedFilters.keyword, submittedFilters.status, t])
+
+  const hasActiveFilters = activeFilterItems.length > 0
+
   return (
     <AppProPage
       className="quote-region-page"
@@ -174,70 +265,47 @@ export function QuoteRegionPage() {
     >
       <div className="page-stack module-page-stack">
         <section className="module-grid-workspace">
-          <div className="module-grid-filter-region">
-            <div className="module-filter-top">
-              <div className="module-filter-fields">
-                <div className="module-filter-row">
-                  <div className="module-filter-field">
-                    <span className="module-filter-field-label">
-                      {t('modules.filter.keyword')}
-                    </span>
-                    <Input
-                      aria-label={t('quoteRegion.keywordLabel')}
-                      allowClear
-                      prefix={
-                        <SearchOutlined className="module-filter-input-search-icon" />
-                      }
-                      placeholder={t('quoteRegion.keywordPlaceholder')}
-                      value={keyword}
-                      onChange={(event) => setKeyword(event.target.value)}
-                      onPressEnter={handleSearch}
-                    />
-                  </div>
-                  <div className="module-filter-field">
-                    <span className="module-filter-field-label">
-                      {t('quoteRegion.status')}
-                    </span>
-                    <Select
-                      aria-label={t('quoteRegion.status')}
-                      allowClear
-                      placeholder={t('quoteRegion.statusFilter')}
-                      value={status}
-                      onChange={(value) =>
-                        setStatus(parseQuoteRegionStatus(value) ?? undefined)
-                      }
-                      options={statusOptions}
-                    />
-                  </div>
-                </div>
-              </div>
-              <div className="module-filter-top-actions module-filter-top-actions--inline">
-                <ModuleResetButton onClick={handleResetFilters} />
-                <Button
-                  color="primary"
-                  variant="filled"
-                  icon={<SearchOutlined />}
-                  onClick={handleSearch}
-                >
-                  {t('common.search')}
-                </Button>
-              </div>
-            </div>
-          </div>
+          <MasterDictFilterBar<QuoteRegionStatus>
+            keyword={keyword}
+            keywordAriaLabel={t('quoteRegion.keywordLabel')}
+            keywordPlaceholder={t('quoteRegion.keywordPlaceholder')}
+            keywordActive={Boolean(submittedFilters.keyword)}
+            selectLabel={t('quoteRegion.status')}
+            selectPlaceholder={t('quoteRegion.statusFilter')}
+            selectValue={status}
+            selectOptions={statusOptions}
+            onKeywordChange={setKeyword}
+            onKeywordClear={handleKeywordClear}
+            onSelectChange={handleStatusChange}
+            onSearch={handleSearch}
+            onReset={handleResetFilters}
+          />
 
-          {/* 命令区与资料页共用同一排版：新增在左，刷新等工具在右。 */}
           <div className="module-grid-command-region">
             <div className="module-table-toolbar">
               <Space wrap className="module-table-actions">
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={() => openEditor(null)}
-                >
-                  {t('common.create')}
-                </Button>
+                {canCreate ? (
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => openEditor(null)}
+                  >
+                    {t('common.create')}
+                  </Button>
+                ) : null}
               </Space>
               <ModuleTableUtilities
+                leading={
+                  <ModuleFilterActiveSummary
+                    submittedFilters={
+                      submittedFilters as Record<string, unknown>
+                    }
+                    defaultFilters={EMPTY_DEFAULT_FILTERS}
+                    items={activeFilterItems}
+                    onRemoveItem={handleRemoveActiveFilter}
+                    onClear={handleResetFilters}
+                  />
+                }
                 selectedCount={0}
                 isFetching={listQuery.isFetching}
                 onRefresh={() => void listQuery.refetch()}
@@ -245,11 +313,11 @@ export function QuoteRegionPage() {
             </div>
           </div>
 
-          {/* 业务口径说明：slug 直接拼进主机名，禁止按拼音「纠正」西本自身拼写。 */}
+          {/* 业务口径说明：slug 直接拼进抓取主机名，且不要"纠正"西本自有拼写（成都 chengdo）。 */}
           <Alert
             type="info"
             showIcon
-            className="module-grid-warning"
+            className="master-dict-notice"
             title={t('quoteRegion.ruleNotice')}
           />
 
@@ -262,15 +330,31 @@ export function QuoteRegionPage() {
             isFetching={listQuery.isFetching}
             hasError={listQuery.isError}
             errorMessage={errorMessage}
+            hasActiveFilters={hasActiveFilters}
+            canCreate={canCreate}
+            canUpdate={canUpdate}
+            canDelete={canDelete}
             deletingId={
               deleteMutation.isPending
                 ? (deleteMutation.variables ?? null)
                 : null
             }
+            togglingId={
+              toggleStatusMutation.isPending
+                ? (toggleStatusMutation.variables?.record.id ?? null)
+                : null
+            }
             onPageChange={handlePageChange}
             onRetry={() => void listQuery.refetch()}
+            onResetFilters={handleResetFilters}
+            onCreate={() => openEditor(null)}
             onEdit={(record) => openEditor(record)}
+            onToggleStatus={(record, nextStatus) => {
+              if (!canUpdate) return
+              toggleStatusMutation.mutate({ record, nextStatus })
+            }}
             onDelete={(record) => {
+              if (!canDelete) return
               deleteMutation.mutate(asString(record.id))
             }}
           />

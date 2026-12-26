@@ -1,5 +1,16 @@
 import type { FormInstance } from 'antd'
-import { Button, Col, Form, Input, InputNumber, Row, Select, Space } from 'antd'
+import {
+  Button,
+  Col,
+  Divider,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Row,
+  Select,
+  Space,
+} from 'antd'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -10,7 +21,6 @@ import {
 import { AccessibleFormItem } from '@/components/AccessibleFormItem'
 import { useOverlayUnsavedGuard } from '@/hooks/useOverlayUnsavedGuard'
 import type { EntityId } from '@/types/entity-id'
-import { WorkspaceOverlay } from '@/views/modules/components/WorkspaceOverlay'
 import { useEditorSaveShortcuts } from '@/views/modules/use-editor-save-shortcuts'
 import {
   buildLengthPremiumFormRules,
@@ -21,6 +31,7 @@ import {
   toLengthPremiumFormValues,
   toLengthPremiumInputDraft,
 } from './length-premium-form-model'
+import './master-data.css'
 
 interface Props {
   open: boolean
@@ -35,15 +46,12 @@ interface Props {
 }
 
 /**
- * 定尺加价新增/编辑弹窗。
+ * 定尺加价新增/编辑弹窗（AntD v6 居中 Modal）。
  *
- * <p>排版遵循仓库「主数据表单与弹层」规范：`WorkspaceOverlay` 的
- * `workspace-overlay-panel--form-dialog` 面板 + `master-form` 表单 +
- * `Row gutter={[16, 8]}` 栅格，取消/保存走面板底部 footer 槽。</p>
- *
- * <p>两道校验各司其职：antd 规则负责**输入时的即时提示**（必填/超长/加价超区间/重复），
- * Zod schema（{@link lengthPremiumInputSchema}）负责**写入前的收口**（trim、空备注省略），
- * 与后端 422 的同一套业务不变量对齐。加价允许为负，输入框因此不设 `min={0}`。</p>
+ * <p>采用 2 列 24 栅格（`Col span={12}` 成对，备注 `Col span={24}` 整行）+
+ * `layout="vertical"` + 必填星号；两道校验各司其职：antd 规则负责即时提示，
+ * Zod schema（{@link lengthPremiumInputSchema}）负责写入前收口。加价允许为负（优惠），
+ * 输入框不设 `min={0}`。</p>
  */
 export function LengthPremiumEditorDialog({
   open,
@@ -94,15 +102,12 @@ export function LengthPremiumEditorDialog({
     try {
       values = await form.validateFields()
     } catch {
-      // 字段校验失败时 antd 已内联提示，直接返回，避免未处理的 Promise rejection。
       return
     }
     const parsed = lengthPremiumInputSchema.safeParse(
       toLengthPremiumInputDraft(values),
     )
     if (!parsed.success) {
-      // 理论上不会走到这里（antd 规则与 schema 同源）；真出现说明两处口径漂移，
-      // 把 schema 的错误按字段回填，避免「点了保存却毫无反应」。
       form.setFields(toLengthPremiumFieldErrors(parsed.error.issues))
       return
     }
@@ -120,13 +125,17 @@ export function LengthPremiumEditorDialog({
   })
 
   return (
-    <WorkspaceOverlay
+    <Modal
       open={open}
-      className="workspace-overlay-panel--form-dialog"
+      centered
+      width={680}
+      destroyOnHidden
+      mask={{ closable: false, blur: true }}
+      className="master-dict-modal"
       title={
         editing ? t('lengthPremium.editTitle') : t('lengthPremium.createTitle')
       }
-      onClose={handleRequestClose}
+      onCancel={handleRequestClose}
       footer={
         <Space>
           <Button disabled={saving} onClick={handleRequestClose}>
@@ -146,7 +155,6 @@ export function LengthPremiumEditorDialog({
     >
       {open ? <span id={sentinelId} hidden aria-hidden="true" /> : null}
       <Form<LengthPremiumFormValues>
-        // 切换新增/编辑目标时重建表单，避免上一份录入残留。
         key={editingId ?? 'create'}
         className="master-form"
         form={form}
@@ -160,23 +168,33 @@ export function LengthPremiumEditorDialog({
             : EMPTY_LENGTH_PREMIUM_FORM_VALUES
         }
       >
-        <Row gutter={[16, 8]}>
-          <Col span={6}>
+        <Divider
+          className="master-dict-modal__section-title"
+          plain
+          titlePlacement="start"
+        >
+          {t('modules.formSections.basic')}
+        </Divider>
+        <Row gutter={[16, 12]}>
+          <Col span={12}>
             <AccessibleFormItem
               name="lengthName"
               label={t('lengthPremium.lengthName')}
+              required
               rules={rules.lengthName}
             >
-              <Input placeholder={t('lengthPremium.lengthNamePlaceholder')} />
+              <Input
+                maxLength={32}
+                placeholder={t('lengthPremium.lengthNamePlaceholder')}
+              />
             </AccessibleFormItem>
           </Col>
-          <Col span={6}>
+          <Col span={12}>
             <AccessibleFormItem
               name="premium"
               label={t('lengthPremium.premium')}
+              required
               rules={rules.premium}
-              // 长说明走标签旁 ⓘ, 同一份文案同时作为 extra 下发: 视觉收起但读屏仍能通过
-              // aria-describedby 听到（见 styles/workspace-overlay.css 的 master-form 段）。
               tooltip={t('lengthPremium.premiumHint')}
               extra={t('lengthPremium.premiumHint')}
             >
@@ -190,10 +208,11 @@ export function LengthPremiumEditorDialog({
               />
             </AccessibleFormItem>
           </Col>
-          <Col span={6}>
+          <Col span={12}>
             <AccessibleFormItem
               name="sortOrder"
               label={t('lengthPremium.sortOrder')}
+              required
               rules={rules.sortOrder}
               tooltip={t('lengthPremium.sortOrderHint')}
               extra={t('lengthPremium.sortOrderHint')}
@@ -206,10 +225,11 @@ export function LengthPremiumEditorDialog({
               />
             </AccessibleFormItem>
           </Col>
-          <Col span={6}>
+          <Col span={12}>
             <AccessibleFormItem
               name="status"
               label={t('lengthPremium.status')}
+              required
               rules={rules.status}
               tooltip={t('lengthPremium.statusHint')}
               extra={t('lengthPremium.statusHint')}
@@ -220,22 +240,20 @@ export function LengthPremiumEditorDialog({
               />
             </AccessibleFormItem>
           </Col>
+        </Row>
+
+        <Divider
+          className="master-dict-modal__section-title"
+          plain
+          titlePlacement="start"
+        >
+          {t('modules.formSections.other')}
+        </Divider>
+        <Row gutter={[16, 12]}>
           <Col span={12}>
+            {/* 短提示始终可见：加 master-form-item--visible-extra 避免被长说明收起规则隐藏。 */}
             <AccessibleFormItem
-              name="remark"
-              label={t('lengthPremium.remark')}
-              rules={rules.remark}
-            >
-              <Input placeholder={t('lengthPremium.remarkPlaceholder')} />
-            </AccessibleFormItem>
-          </Col>
-          <Col span={12}>
-            {/*
-             * 打印规格后缀：打印时追加到商品规格之后（如 12米 → `*12`）。
-             * 短提示直接走 extra（不是一句话以上的长说明，不需要 ⓘ）。
-             * maxLength 与后端 @Size(max=16) 对齐；留空表示不追加（空串是合法的主动清空）。
-             */}
-            <AccessibleFormItem
+              className="master-form-item--visible-extra"
               name="specSuffix"
               label={t('lengthPremium.specSuffix')}
               rules={rules.specSuffix}
@@ -247,8 +265,22 @@ export function LengthPremiumEditorDialog({
               />
             </AccessibleFormItem>
           </Col>
+          <Col span={24}>
+            <AccessibleFormItem
+              name="remark"
+              label={t('lengthPremium.remark')}
+              rules={rules.remark}
+            >
+              <Input.TextArea
+                rows={2}
+                maxLength={255}
+                showCount
+                placeholder={t('lengthPremium.remarkPlaceholder')}
+              />
+            </AccessibleFormItem>
+          </Col>
         </Row>
       </Form>
-    </WorkspaceOverlay>
+    </Modal>
   )
 }

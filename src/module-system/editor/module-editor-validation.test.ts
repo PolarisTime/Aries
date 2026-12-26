@@ -183,6 +183,7 @@ describe('validateEditorSubmission 跨步自定义校验', () => {
     projectName: '示范项目',
     customerId: '1001',
     settlementCompanyId: '2001',
+    status: 'NORMAL',
   }
 
   it('项目资料第 2 步选「固定时段」却未选具体时段：即使停在其他步保存也会拦截并定位到 pricePeriodFixed', () => {

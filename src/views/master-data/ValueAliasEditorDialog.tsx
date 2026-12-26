@@ -1,5 +1,15 @@
 import type { FormInstance } from 'antd'
-import { Button, Col, Form, Input, Row, Select, Space } from 'antd'
+import {
+  Button,
+  Col,
+  Divider,
+  Form,
+  Input,
+  Modal,
+  Row,
+  Select,
+  Space,
+} from 'antd'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -10,7 +20,6 @@ import {
 import { AccessibleFormItem } from '@/components/AccessibleFormItem'
 import { useOverlayUnsavedGuard } from '@/hooks/useOverlayUnsavedGuard'
 import type { EntityId } from '@/types/entity-id'
-import { WorkspaceOverlay } from '@/views/modules/components/WorkspaceOverlay'
 import { useEditorSaveShortcuts } from '@/views/modules/use-editor-save-shortcuts'
 import {
   buildValueAliasDimensionOptions,
@@ -21,6 +30,7 @@ import {
   toValueAliasInputDraft,
   type ValueAliasFormValues,
 } from './value-alias-form-model'
+import './master-data.css'
 
 interface Props {
   open: boolean
@@ -35,15 +45,11 @@ interface Props {
 }
 
 /**
- * 值映射新增/编辑弹窗。
+ * 值映射新增/编辑弹窗（AntD v6 居中 Modal）。
  *
- * <p>排版遵循仓库「主数据表单与弹层」规范：`WorkspaceOverlay` 的
- * `workspace-overlay-panel--form-dialog` 面板 + `master-form` 表单 +
- * `Row gutter={[16, 8]}` 栅格，取消/保存走面板底部 footer 槽。</p>
- *
- * <p>两道校验各司其职：antd 规则负责**输入时的即时提示**（必填/超长/自映射/同维度重复），
- * Zod schema 负责**写入前的收口**（维度归一为大写、trim、空备注省略），
- * 与后端 422 的同一套业务不变量对齐。</p>
+ * <p>采用 2 列 24 栅格（维度单独成行、`源写法 ↔ 目标写法` 12+12 成对、备注 `Col span={24}` 整行）+
+ * `layout="vertical"` + 必填星号；两道校验各司其职：antd 规则负责即时提示，
+ * Zod schema（{@link valueAliasInputSchema}）负责写入前收口。</p>
  */
 export function ValueAliasEditorDialog({
   open,
@@ -103,15 +109,12 @@ export function ValueAliasEditorDialog({
     try {
       values = await form.validateFields()
     } catch {
-      // 字段校验失败时 antd 已内联提示，直接返回，避免未处理的 Promise rejection。
       return
     }
     const parsed = valueAliasInputSchema.safeParse(
       toValueAliasInputDraft(values),
     )
     if (!parsed.success) {
-      // 理论上不会走到这里（antd 规则与 schema 同源）；真出现说明两处口径漂移，
-      // 把 schema 的错误按字段回填，避免「点了保存却毫无反应」。
       form.setFields(toValueAliasFieldErrors(parsed.error.issues))
       return
     }
@@ -129,11 +132,15 @@ export function ValueAliasEditorDialog({
   })
 
   return (
-    <WorkspaceOverlay
+    <Modal
       open={open}
-      className="workspace-overlay-panel--form-dialog"
+      centered
+      width={680}
+      destroyOnHidden
+      mask={{ closable: false, blur: true }}
+      className="master-dict-modal"
       title={editing ? t('valueAlias.editTitle') : t('valueAlias.createTitle')}
-      onClose={handleRequestClose}
+      onCancel={handleRequestClose}
       footer={
         <Space>
           <Button disabled={saving} onClick={handleRequestClose}>
@@ -153,7 +160,6 @@ export function ValueAliasEditorDialog({
     >
       {open ? <span id={sentinelId} hidden aria-hidden="true" /> : null}
       <Form<ValueAliasFormValues>
-        // 切换新增/编辑目标时重建表单，避免上一份录入残留。
         key={editingId ?? 'create'}
         className="master-form"
         form={form}
@@ -167,11 +173,19 @@ export function ValueAliasEditorDialog({
             : EMPTY_VALUE_ALIAS_FORM_VALUES
         }
       >
-        <Row gutter={[16, 8]}>
-          <Col span={6}>
+        <Divider
+          className="master-dict-modal__section-title"
+          plain
+          titlePlacement="start"
+        >
+          {t('modules.formSections.basic')}
+        </Divider>
+        <Row gutter={[16, 12]}>
+          <Col span={12}>
             <AccessibleFormItem
               name="dimension"
               label={t('valueAlias.dimension')}
+              required
               rules={rules.dimension}
             >
               <Select
@@ -180,39 +194,64 @@ export function ValueAliasEditorDialog({
               />
             </AccessibleFormItem>
           </Col>
-          <Col span={6}>
+        </Row>
+        <Row gutter={[16, 12]}>
+          <Col span={12}>
             <AccessibleFormItem
               name="sourceValue"
               label={t('valueAlias.sourceValue')}
+              required
               rules={rules.sourceValue}
               // 维度变了要重算「同维度源写法重复」。
               dependencies={['dimension']}
             >
-              <Input placeholder={t('valueAlias.sourceValuePlaceholder')} />
+              <Input
+                maxLength={64}
+                placeholder={t('valueAlias.sourceValuePlaceholder')}
+              />
             </AccessibleFormItem>
           </Col>
-          <Col span={6}>
+          <Col span={12}>
             <AccessibleFormItem
               name="targetValue"
               label={t('valueAlias.targetValue')}
+              required
               rules={rules.targetValue}
               // 源写法变了要重算「自映射」。
               dependencies={['sourceValue']}
             >
-              <Input placeholder={t('valueAlias.targetValuePlaceholder')} />
+              <Input
+                maxLength={64}
+                placeholder={t('valueAlias.targetValuePlaceholder')}
+              />
             </AccessibleFormItem>
           </Col>
-          <Col span={6}>
+        </Row>
+
+        <Divider
+          className="master-dict-modal__section-title"
+          plain
+          titlePlacement="start"
+        >
+          {t('modules.formSections.other')}
+        </Divider>
+        <Row gutter={[16, 12]}>
+          <Col span={24}>
             <AccessibleFormItem
               name="remark"
               label={t('valueAlias.remark')}
               rules={rules.remark}
             >
-              <Input placeholder={t('valueAlias.remarkPlaceholder')} />
+              <Input.TextArea
+                rows={2}
+                maxLength={255}
+                showCount
+                placeholder={t('valueAlias.remarkPlaceholder')}
+              />
             </AccessibleFormItem>
           </Col>
         </Row>
       </Form>
-    </WorkspaceOverlay>
+    </Modal>
   )
 }

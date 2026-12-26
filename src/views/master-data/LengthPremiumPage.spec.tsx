@@ -33,6 +33,19 @@ vi.mock('@/api/master/length-premiums', async (importActual) => {
   }
 })
 
+const permissionsState = vi.hoisted(() => ({
+  current: [
+    'length-premiums:read',
+    'length-premiums:create',
+    'length-premiums:update',
+    'length-premiums:delete',
+  ] as readonly string[],
+}))
+
+vi.mock('@/hooks/usePermission', () => ({
+  usePermissions: () => permissionsState.current,
+}))
+
 vi.mock('@/hooks/useDefaultPageSize', () => ({
   useDefaultPageSize: () => 10,
 }))
@@ -112,6 +125,12 @@ describe('定尺加价维护页', () => {
     document.body.appendChild(container)
     root = createRoot(container)
 
+    permissionsState.current = [
+      'length-premiums:read',
+      'length-premiums:create',
+      'length-premiums:update',
+      'length-premiums:delete',
+    ]
     listLengthPremiumsMock.mockResolvedValue(pageOf([EXISTING]))
     createLengthPremiumMock.mockResolvedValue(EXISTING)
     updateLengthPremiumMock.mockResolvedValue(EXISTING)
@@ -125,6 +144,9 @@ describe('定尺加价维护页', () => {
       node.remove()
     })
     document.querySelectorAll('.ant-popover').forEach((node) => {
+      node.remove()
+    })
+    document.querySelectorAll('.ant-modal-root').forEach((node) => {
       node.remove()
     })
     vi.unstubAllGlobals()
@@ -165,11 +187,15 @@ describe('定尺加价维护页', () => {
     await flushAsync()
   }
 
-  const setTextValue = async (input: HTMLInputElement, value: string) => {
-    const descriptor = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype,
-      'value',
-    )
+  const setTextValue = async (
+    input: HTMLInputElement | HTMLTextAreaElement,
+    value: string,
+  ) => {
+    const prototype =
+      input instanceof HTMLTextAreaElement
+        ? window.HTMLTextAreaElement.prototype
+        : window.HTMLInputElement.prototype
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, 'value')
     await act(async () => {
       input.focus()
       descriptor?.set?.call(input, value)
@@ -178,20 +204,20 @@ describe('定尺加价维护页', () => {
     })
   }
 
+  const activeDialog = () =>
+    document.body.querySelector<HTMLElement>(
+      '.ant-modal[role="dialog"]:not(.ant-zoom-leave)',
+    )
+
   const overlayInput = (fieldName: string) => {
-    const input = document.body.querySelector<HTMLInputElement>(
-      `.workspace-overlay input#${fieldName}`,
+    const dialog = activeDialog()
+    const input = dialog?.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+      `input#${fieldName}, textarea#${fieldName}`,
     )
     expect(input, `字段 ${fieldName} 的控件应存在`).toBeTruthy()
-    return input as HTMLInputElement
+    return input as HTMLInputElement | HTMLTextAreaElement
   }
 
-  /**
-   * 按字段名 + 选项文案选中下拉项（不按下标，避免排版调整后静默选错字段）。
-   *
-   * <p>只点可见的 `.ant-select-item-option`：antd v6 在下拉里另渲染一组隐藏的
-   * `[role="option"]` 无障碍代理节点，点它不会改变表单值。</p>
-   */
   const chooseOverlaySelectOption = async (
     fieldName: string,
     optionLabel: string,
@@ -215,8 +241,21 @@ describe('定尺加价维护页', () => {
     await flushAsync()
   }
 
-  const overlayText = () =>
-    document.body.querySelector('.workspace-overlay')?.textContent ?? ''
+  const overlayText = () => activeDialog()?.textContent ?? ''
+
+  const pressEscapeOnModal = async () => {
+    const target =
+      document.body.querySelector<HTMLElement>('.ant-modal-wrap') ??
+      activeDialog() ??
+      document
+    await act(async () => {
+      target.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    await flushAsync()
+  }
 
   const openCreateDialog = async () => {
     await clickButton('新增')
@@ -255,19 +294,24 @@ describe('定尺加价维护页', () => {
       expect.anything(),
     )
     expect(container.textContent).toContain('12米')
-    // 加价带符号展示：加价 / 优惠一眼可分。
     expect(container.textContent).toContain('+30')
     expect(container.textContent).toContain('-20')
     expect(container.textContent).toContain('正常')
     expect(container.textContent).toContain('原 yml 配置')
     expect(container.textContent).toContain('加价按「元/吨」计入匹配价')
-    expect(container.textContent).toContain('记录数：2')
+    // 页脚不再重复渲染与分页总数重复的「记录数：N」，仅展示正常条数分解。
+    expect(container.textContent).not.toContain('记录数：2')
+    expect(container.textContent).toContain('正常数：2')
   })
 
-  it('新增弹窗必填校验给出中文提示', async () => {
+  it('新增弹窗必填校验给出中文提示且必填项带可见星号', async () => {
     await renderPage()
     await openCreateDialog()
 
+    expect(
+      document.body.querySelectorAll('[role="dialog"] .ant-form-item-required')
+        .length,
+    ).toBeGreaterThanOrEqual(4)
     await clickButton('保存', document.body)
 
     expect(overlayText()).toContain('请输入定尺名称')
@@ -319,18 +363,12 @@ describe('定尺加价维护页', () => {
       premium: 30,
       sortOrder: 2,
       status: 'NORMAL',
-      // 规格后缀始终回传：页面显示为空（新增默认 ''），落库就必须是「无后缀」。
       specSuffix: '',
     })
-    // 弹窗关闭 + 列表重新拉取
-    expect(document.body.querySelector('.workspace-overlay')).toBeNull()
+    expect(activeDialog()).toBeNull()
     expect(listLengthPremiumsMock.mock.calls.length).toBeGreaterThan(1)
   })
 
-  /**
-   * 负加价是合法业务值（优惠），必须能一路走到写入载荷 —— 这条链路一旦被
-   * 「必须 ≥ 0」挡住，业务侧就没法录入优惠定尺。
-   */
   it('负加价合法：优惠定尺可保存并原样下发', async () => {
     await renderPage()
     await openCreateDialog()
@@ -356,8 +394,6 @@ describe('定尺加价维护页', () => {
     expect(overlayInput('lengthName').value).toBe('12米')
     expect(overlayInput('premium').value).toBe('30')
     expect(overlayInput('sortOrder').value).toBe('1')
-    // 打印规格后缀回填：只改加价时它必须原样回到载荷里，否则后端「null=保持」
-    // 会让库里旧值肉眼不可见地留着，而页面显示为空。
     expect(overlayInput('specSuffix').value).toBe('*12')
     expect(overlayInput('specSuffix').maxLength).toBe(16)
 
@@ -372,19 +408,13 @@ describe('定尺加价维护页', () => {
         premium: -15,
         sortOrder: 1,
         status: 'DISABLED',
-        // 编辑时未改动的备注原样保留。
         remark: '原 yml 配置',
-        // 未修改的后缀同样原样回传（避免被后端「保持」语义掩盖）。
         specSuffix: '*12',
       },
     )
     expect(createLengthPremiumMock).not.toHaveBeenCalled()
   })
 
-  /**
-   * 清空后缀：页面显示为空 → 必须显式回传空串（后端 `'' = 清空`）。
-   * 若省略字段（null），后端会保留原值，用户会看到「清空没生效」。
-   */
   it('清空打印规格后缀时显式回传空串', async () => {
     await renderPage()
     await openEditDialog()
@@ -398,7 +428,7 @@ describe('定尺加价维护页', () => {
     )
   })
 
-  it('列表展示打印规格后缀，空值显示占位符', async () => {
+  it('列表展示打印规格后缀，空值显示统一破折号占位符', async () => {
     listLengthPremiumsMock.mockResolvedValue(
       pageOf([
         EXISTING,
@@ -415,11 +445,10 @@ describe('定尺加价维护页', () => {
 
     expect(container.textContent).toContain('打印规格后缀')
     expect(container.textContent).toContain('*12')
-    // 后缀为空的记录显示占位符（不是空白）。
     const cells = [...container.querySelectorAll('td')].map(
       (cell) => cell.textContent?.trim() ?? '',
     )
-    expect(cells).toContain('-')
+    expect(cells).toContain('—')
   })
 
   it('编辑自身不会误报定尺名称重复', async () => {
@@ -430,6 +459,18 @@ describe('定尺加价维护页', () => {
 
     expect(overlayText()).not.toContain('已存在加价规则')
     expect(updateLengthPremiumMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('支持行内快捷禁用/启用切换', async () => {
+    await renderPage()
+
+    await clickButton('禁用')
+    await clickButton('确定', document.body)
+
+    expect(updateLengthPremiumMock).toHaveBeenCalledWith(
+      '1234567890123456789',
+      expect.objectContaining({ status: 'DISABLED', specSuffix: '*12' }),
+    )
   })
 
   it('删除有二次确认，取消不发请求，确认后按 ID 删除', async () => {
@@ -447,8 +488,9 @@ describe('定尺加价维护页', () => {
     expect(deleteLengthPremiumMock).toHaveBeenCalledWith('1234567890123456789')
   })
 
-  it('按状态筛选时把状态透传给后端', async () => {
+  it('按状态筛选选定后立即自动查询（无需再点搜索）', async () => {
     await renderPage()
+    listLengthPremiumsMock.mockClear()
 
     const statusFilter = container.querySelector<HTMLElement>(
       '.module-grid-filter-region .ant-select',
@@ -469,12 +511,30 @@ describe('定尺加价维护页', () => {
       option!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
-    await clickButton('搜索')
+    await flushAsync()
 
     expect(listLengthPremiumsMock).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'DISABLED', page: 0 }),
       expect.anything(),
     )
+  })
+
+  it('无写权限时隐藏新增、编辑、禁用与删除按钮及操作列（RBAC 写守卫）', async () => {
+    permissionsState.current = ['length-premiums:read']
+    await renderPage()
+
+    const buttonLabels = [...container.querySelectorAll('button')].map(
+      (button) => button.textContent?.replace(/\s/g, '') ?? '',
+    )
+    expect(buttonLabels).not.toContain('新增')
+    expect(buttonLabels).not.toContain('编辑')
+    expect(buttonLabels).not.toContain('禁用')
+    expect(buttonLabels).not.toContain('删除')
+    expect(
+      [...container.querySelectorAll('th')].some(
+        (th) => th.textContent?.trim() === '操作',
+      ),
+    ).toBe(false)
   })
 
   it('翻页时把 UI 页码换算成 0 基 page 参数', async () => {
@@ -557,39 +617,25 @@ describe('定尺加价维护页', () => {
     }
   })
 
-  /**
-   * 焦点进弹窗、Tab 焦点圈定、关闭后焦点归还由 `WorkspaceOverlay` + `useFocusTrap`
-   * 提供（`src/hooks/useFocusTrap.spec.tsx` 已逐条覆盖）。这里只验收本页组合出来的
-   * 对话框语义与 Escape 关闭路径 —— 弹层焦点契约不该在业务页重复实现。
-   */
-  it('弹窗是带可访问名的模态对话框，Escape 可关闭（ARIA APG）', async () => {
+  it('弹窗是带可访问名的 AntD v6 Modal 对话框，Escape 可关闭（ARIA APG）', async () => {
     await renderPage()
     await openCreateDialog()
 
-    const dialog = document.body.querySelector('[role="dialog"]')
+    const dialog = activeDialog()
     expect(dialog, '弹窗应有 role="dialog"').toBeTruthy()
     expect(dialog?.getAttribute('aria-modal')).toBe('true')
+    expect(document.body.querySelector('.ant-drawer')).toBeNull()
 
     const labelledBy = dialog?.getAttribute('aria-labelledby')
     expect(labelledBy, '对话框应由标题提供可访问名').toBeTruthy()
-    expect(document.getElementById(labelledBy!)?.textContent).toBe(
+    expect(dialog?.querySelector(`[id="${labelledBy}"]`)?.textContent).toBe(
       '新增定尺加价',
     )
-    expect(
-      document
-        .querySelector('.workspace-overlay-close')
-        ?.getAttribute('aria-label'),
-    ).toBe('关闭工作区')
+    expect(document.querySelector('.ant-modal-close')).toBeTruthy()
 
-    await act(async () => {
-      document.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-      )
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-    await flushAsync()
+    await pressEscapeOnModal()
 
-    expect(document.body.querySelector('.workspace-overlay')).toBeNull()
+    expect(activeDialog()).toBeNull()
     expect(createLengthPremiumMock).not.toHaveBeenCalled()
   })
 
@@ -622,19 +668,13 @@ describe('定尺加价维护页', () => {
       await flushAsync()
 
       expect(createLengthPremiumMock).toHaveBeenCalledTimes(1)
-      expect(document.body.querySelector('.workspace-overlay')).toBeNull()
+      expect(activeDialog()).toBeNull()
 
       await openCreateDialog()
-      await act(async () => {
-        document.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-        )
-        await new Promise((resolve) => setTimeout(resolve, 0))
-      })
-      await flushAsync()
+      await pressEscapeOnModal()
 
       expect(confirmSpy).not.toHaveBeenCalled()
-      expect(document.body.querySelector('.workspace-overlay')).toBeNull()
+      expect(activeDialog()).toBeNull()
     } finally {
       bindAntdAppApi(null)
     }

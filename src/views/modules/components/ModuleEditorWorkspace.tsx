@@ -1,5 +1,5 @@
 import { Form } from 'antd'
-import { useCallback, useEffect, useId, useRef } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isConcurrencyRecoveryCode } from '@/api/core/resource-version'
 import {
@@ -15,6 +15,7 @@ import { useUiSettingsStore } from '@/stores/uiSettingsStore'
 import type {
   ModulePageConfig,
   ModuleParentImportSource,
+  ModuleRecord,
   ModuleRecordInput,
 } from '@/types/module-page'
 import type { PersistedModuleEditorDraftFor } from '@/types/module-record'
@@ -34,6 +35,10 @@ import { useModuleEditorItemControls } from '@/views/modules/use-module-editor-i
 import { useModuleEditorSettlementAccounts } from '@/views/modules/use-module-editor-settlement-accounts'
 import { useModuleEditorWorkspace } from '@/views/modules/use-module-editor-workspace'
 import { resolveItemsEmptyText } from '../module-editor-empty-text'
+import {
+  type CompanionSaveHandler,
+  EditorCompanionSaveContext,
+} from './editor-companion-save-context'
 import { ModuleEditorOverlay } from './ModuleEditorOverlay'
 import { ModuleEditorSaveResultHost } from './ModuleEditorSaveResultHost'
 import {
@@ -49,6 +54,7 @@ interface Props<Key extends ModuleKey> {
   record: PersistedModuleEditorDraftFor<Key> | null
   initialParentImportSource: ModuleParentImportSource | null
   initialEditorValues?: Record<string, unknown> | null
+  initialEditorTab?: string | null
   moduleKey: Key
   canSave: boolean
   canAudit: boolean
@@ -57,6 +63,7 @@ interface Props<Key extends ModuleKey> {
   lockedLineItemsNotice?: string
   onClose: () => void
   onSaved: () => void
+  onContinueEdit?: (record: ModuleRecord) => void
   onCreateAnother: () => void
 }
 
@@ -176,6 +183,7 @@ export function ModuleEditorWorkspace<Key extends ModuleKey>({
   record,
   initialParentImportSource,
   initialEditorValues = null,
+  initialEditorTab = null,
   moduleKey,
   canSave,
   canAudit,
@@ -184,11 +192,27 @@ export function ModuleEditorWorkspace<Key extends ModuleKey>({
   lockedLineItemsNotice = '',
   onClose,
   onSaved,
+  onContinueEdit,
   onCreateAnother,
 }: Props<Key>) {
   const [form] = Form.useForm<EditorFormValues>()
   const { t } = useTranslation()
   const wizardFocusRef = useRef<((fieldKey: string) => void) | null>(null)
+  const tabFocusRef = useRef<((fieldKey: string) => void) | null>(null)
+  const companionSaveHandlersRef = useRef<Map<string, CompanionSaveHandler>>(
+    new Map(),
+  )
+  const companionSaveRegistry = useMemo(
+    () => ({
+      register: (key: string, handler: CompanionSaveHandler) => {
+        companionSaveHandlersRef.current.set(key, handler)
+        return () => {
+          companionSaveHandlersRef.current.delete(key)
+        }
+      },
+    }),
+    [],
+  )
   const sessionIds = resolveEditorSessionIds(record)
   const editorActionPlacement = useUiSettingsStore(
     (state) => state.settings?.editorActionPlacement,
@@ -238,6 +262,10 @@ export function ModuleEditorWorkspace<Key extends ModuleKey>({
         wizardFocusRef.current(fieldKey)
         return
       }
+      if (tabFocusRef.current) {
+        tabFocusRef.current(fieldKey)
+        return
+      }
       form.focusField(fieldKey)
     },
     [form],
@@ -276,6 +304,7 @@ export function ModuleEditorWorkspace<Key extends ModuleKey>({
     editorAuditActionKind,
     editorAuditTarget,
     form,
+    companionSaveHandlersRef,
     onClose: finishAndCloseEditor,
     onDirty: markEditorDirty,
     onSaved,
@@ -341,7 +370,7 @@ export function ModuleEditorWorkspace<Key extends ModuleKey>({
   })
 
   return (
-    <>
+    <EditorCompanionSaveContext.Provider value={companionSaveRegistry}>
       {open ? (
         <>
           <span id={sessionSentinelId} hidden aria-hidden="true" />
@@ -375,6 +404,8 @@ export function ModuleEditorWorkspace<Key extends ModuleKey>({
             parentSelectorModuleKey={parentSelectorModuleKey}
             parentSelectorOpen={parentSelectorOpen}
             wizardFocusRef={wizardFocusRef}
+            initialTab={initialEditorTab}
+            tabFocusRef={tabFocusRef}
             onRequestClose={requestCloseEditor}
             onSave={(audit) => {
               void handleSave(audit)
@@ -398,6 +429,7 @@ export function ModuleEditorWorkspace<Key extends ModuleKey>({
         resolvingConflict={saving}
         onClearSaveResult={clearSaveResult}
         onCloseEditor={finishAndCloseEditor}
+        onContinueEdit={onContinueEdit}
         onResolveConflict={() => {
           void reloadAfterConflict()
         }}
@@ -406,6 +438,6 @@ export function ModuleEditorWorkspace<Key extends ModuleKey>({
           resolvePendingAttachmentFiles(form.getFieldValue('attachments'))
         }
       />
-    </>
+    </EditorCompanionSaveContext.Provider>
   )
 }

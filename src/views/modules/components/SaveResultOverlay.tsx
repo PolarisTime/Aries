@@ -29,6 +29,7 @@ interface SaveResultOverlayProps<Key extends ModuleKey> {
   canCreateAnother: boolean
   resolvingConflict: boolean
   onClear: () => void
+  onContinueEdit?: () => void
   onResolveConflict: () => void
   onCreateAnother: () => void
   pendingFiles: readonly File[]
@@ -51,6 +52,7 @@ export function SaveResultOverlay<Key extends ModuleKey>({
   canCreateAnother,
   resolvingConflict,
   onClear,
+  onContinueEdit,
   onResolveConflict,
   onCreateAnother,
   pendingFiles,
@@ -67,6 +69,13 @@ export function SaveResultOverlay<Key extends ModuleKey>({
     isConcurrencyRecoveryCode(saveResult.errorCode)
   const recordId = String(saveResult.record?.id || '')
   const canUploadAttachment = Boolean(isSuccess && saveResult.record?.id)
+  const canContinueEdit = Boolean(
+    isSuccess &&
+      saveResult.isEdit === false &&
+      moduleKey === 'project' &&
+      saveResult.record?.id &&
+      onContinueEdit,
+  )
   const itemColumns = buildSaveResultItemColumns(config, formatCellValue)
   const itemGroups = buildModuleItemGroups(moduleKey, items)
   // 按钮集合按「本次动作 + 单据是否已生效」派生：草稿回执不给下游入口，也不给审核类动作。
@@ -74,6 +83,7 @@ export function SaveResultOverlay<Key extends ModuleKey>({
     action: saveResult.action,
     canCreateAnother,
     canUploadAttachment,
+    canContinueEdit,
     hasNextModule: Boolean(NEXT_MODULE_PATHS[moduleKey]),
     isSuccess,
   })
@@ -125,6 +135,7 @@ export function SaveResultOverlay<Key extends ModuleKey>({
             isConflict={isConflict}
             moduleKey={moduleKey}
             onClear={onClear}
+            onContinueEdit={onContinueEdit}
             onCreateAnother={onCreateAnother}
             onOpenAttachments={() => setAttachmentOpen(true)}
             onResolveConflict={onResolveConflict}

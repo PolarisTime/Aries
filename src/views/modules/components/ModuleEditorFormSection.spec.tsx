@@ -386,7 +386,6 @@ describe('启用向导的页面配置契约', () => {
   it.each([
     ['receipt', 3],
     ['payment', 3],
-    ['carrier', 2],
   ] as const)(
     '%s 声明 %s 步且每个可见字段都标注了 formStep',
     async (key, steps) => {
@@ -428,10 +427,13 @@ describe('启用向导的页面配置契约', () => {
     },
   )
 
-  it('project 改为单页分区表单（不再声明 formSteps）', async () => {
-    const config = await loadConfig('project')
-    expect(config.formSteps).toBeUndefined()
-  })
+  it.each(['project', 'carrier'] as const)(
+    '%s 改为单页分区表单（不再声明 formSteps）',
+    async (key) => {
+      const config = await loadConfig(key)
+      expect(config.formSteps).toBeUndefined()
+    },
+  )
 })
 
 /**

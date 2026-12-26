@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import i18next from 'i18next'
 import {
   type Dispatch,
+  type RefObject,
   type SetStateAction,
   useCallback,
   useEffect,
@@ -30,6 +31,8 @@ import type {
 } from '@/types/module-page'
 import type { PersistedModuleEditorDraftFor } from '@/types/module-record'
 import { message } from '@/utils/antd-app'
+import type { CompanionSaveHandler } from '@/views/modules/components/editor-companion-save-context'
+import { pruneStaleQuoteBrandCategories } from '@/views/modules/components/project-quote-config-fields'
 import {
   type DocumentChargeItemDraft,
   sumChargeItemAmount,
@@ -70,6 +73,7 @@ interface Props<Key extends ModuleKey> {
   editorAuditActionKind: StatusChangeActionKind | null
   editorAuditTarget: EditorAuditTarget | null
   form: WorkspaceFormApi
+  companionSaveHandlersRef?: RefObject<Map<string, CompanionSaveHandler>>
   onClose: () => void
   onDirty: () => void
   onSaved: () => void
@@ -139,6 +143,7 @@ export function useModuleEditorWorkspace<Key extends ModuleKey>({
   editorAuditActionKind,
   editorAuditTarget,
   form,
+  companionSaveHandlersRef,
   onClose,
   onDirty,
   onSaved,
@@ -178,7 +183,13 @@ export function useModuleEditorWorkspace<Key extends ModuleKey>({
       editorAuditTarget,
     },
     form,
-    workspace: { items, expenseItems, authoritativePrimaryNo, submissionRef },
+    workspace: {
+      items,
+      expenseItems,
+      authoritativePrimaryNo,
+      submissionRef,
+      companionSaveHandlersRef,
+    },
     callbacks: { onClose, onSaved, onValidationFieldError },
   })
   const {
@@ -426,6 +437,15 @@ export function useModuleEditorWorkspace<Key extends ModuleKey>({
       closeParentSelector()
     }
     const effectiveChangedValues = { ...changedValues }
+    if (moduleKey === 'project' && changedKeys.has('allowedBrands')) {
+      const currentValues = form.getFieldsValue(true)
+      const cleanedBrandCategories = pruneStaleQuoteBrandCategories(
+        changedValues.allowedBrands,
+        currentValues.quoteBrandCategories,
+      )
+      effectiveChangedValues.quoteBrandCategories = cleanedBrandCategories
+      form.setFieldsValue({ quoteBrandCategories: cleanedBrandCategories })
+    }
     const clearEditorFields = getBehaviorValue(
       moduleKey,
       'clearEditorFieldsOnFieldChange',

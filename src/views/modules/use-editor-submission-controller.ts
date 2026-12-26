@@ -1,4 +1,4 @@
-import { createElement, useState } from 'react'
+import { createElement, type RefObject, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   saveAndAuditBusinessModule,
@@ -49,6 +49,8 @@ import {
 } from '@/utils/form-control-a11y'
 import { asString } from '@/utils/type-narrowing'
 import { withFinally } from '@/utils/with-finally'
+import type { CompanionSaveHandler } from '@/views/modules/components/editor-companion-save-context'
+import { pruneStaleQuoteBrandCategories } from '@/views/modules/components/project-quote-config-fields'
 import type { DocumentChargeItemDraft } from '@/views/modules/module-editor-draft-adapter'
 import {
   buildEditorSubmissionDraft,
@@ -91,6 +93,8 @@ export interface EditorSaveResult<Key extends ModuleKey> {
   traceId?: string
   errorCode?: number
   record?: ModuleDetailRecordFor<Key>
+  /** 本次提交是编辑还是新建：用于新建项目后提供「继续编辑 / 配置价格规定」一步入口。 */
+  isEdit?: boolean
   /**
    * 本次提交是「保存草稿 / 保存并审核 / 核定并审核」中的哪一种。
    *
@@ -123,6 +127,7 @@ interface SubmissionWorkspace {
   expenseItems: DocumentChargeItemDraft[]
   authoritativePrimaryNo: string
   submissionRef: SubmissionRef
+  companionSaveHandlersRef?: RefObject<Map<string, CompanionSaveHandler>>
 }
 
 interface SubmissionCallbacks {
@@ -222,8 +227,13 @@ export function useEditorSubmissionController<Key extends ModuleKey>({
     editorAuditActionKind,
     editorAuditTarget,
   } = session
-  const { items, expenseItems, authoritativePrimaryNo, submissionRef } =
-    workspace
+  const {
+    items,
+    expenseItems,
+    authoritativePrimaryNo,
+    submissionRef,
+    companionSaveHandlersRef,
+  } = workspace
   const { onClose, onSaved, onValidationFieldError } = callbacks
   const [saving, setSaving] = useState(false)
   const [saveResult, setSaveResult] = useState<EditorSaveResult<Key> | null>(
@@ -305,6 +315,25 @@ export function useEditorSubmissionController<Key extends ModuleKey>({
             message.warning(validationResult.message)
             invalidateSubmissionIntent(submissionRef.current, idempotencyKey)
             return
+          }
+
+          // 附属子编辑器（如项目价格规定）前置校验：有未保存更改且不合法时直接阻断主保存，避免半边落库。
+          const companionHandlers = companionSaveHandlersRef?.current
+            ? [...companionSaveHandlersRef.current.values()]
+            : []
+          for (const handler of companionHandlers) {
+            if (!handler.isDirty() || !handler.validate) continue
+            const companionValidation = handler.validate()
+            if (!companionValidation.ok) {
+              if (companionValidation.fieldKey) {
+                onValidationFieldError?.(companionValidation.fieldKey)
+              }
+              if (companionValidation.error) {
+                message.warning(companionValidation.error)
+              }
+              invalidateSubmissionIntent(submissionRef.current, idempotencyKey)
+              return
+            }
           }
 
           // 数量单位真源为商品主数据 quantityUnit: 缺失时禁止保存并提示补全, 不做静默回落
@@ -395,6 +424,13 @@ export function useEditorSubmissionController<Key extends ModuleKey>({
             id: record?.id || '',
             items: trimmedItems,
           }
+          if (moduleKey === 'project') {
+            // 提交前兜底清理已从「允许品牌」移除的残留品牌键，保持载荷干净。
+            draftRecord.quoteBrandCategories = pruneStaleQuoteBrandCategories(
+              draftRecord.allowedBrands,
+              draftRecord.quoteBrandCategories,
+            )
+          }
           applyAuthoritativePrimaryNo(
             draftRecord,
             config.primaryNoKey,
@@ -481,6 +517,25 @@ export function useEditorSubmissionController<Key extends ModuleKey>({
           })
           invalidateSubmissionIntent(submissionRef.current, idempotencyKey)
           const savedRecord = savedResult
+
+          // 主记录落库成功后，无缝落库附属子编辑器（如项目价格规定）的未保存变更。
+          const savedRecordId = asString(savedRecord?.id).trim()
+          let companionSaveError: string | null = null
+          if (savedRecordId) {
+            for (const handler of companionHandlers) {
+              if (!handler.isDirty()) continue
+              const companionOutcome = await handler.save(savedRecordId)
+              if (!companionOutcome.ok) {
+                companionSaveError =
+                  companionOutcome.error || t('common.saveFailed')
+                if (companionOutcome.fieldKey) {
+                  onValidationFieldError?.(companionOutcome.fieldKey)
+                }
+                break
+              }
+            }
+          }
+
           try {
             await refreshModuleQueries()
           } catch (refreshError) {
@@ -491,10 +546,20 @@ export function useEditorSubmissionController<Key extends ModuleKey>({
             )
           }
           onSaved()
+          if (companionSaveError) {
+            setSaveResult({
+              status: 'error',
+              message: companionSaveError,
+              record: savedRecord,
+              isEdit,
+            })
+            return
+          }
           setSaveResult({
             status: 'success',
             message: isEdit ? t('common.editSuccess') : t('common.addSuccess'),
             record: savedRecord,
+            isEdit,
             // 把「本次是保存草稿还是保存并审核」带进回执：三种动作都是 success，
             // 不带这个信息回执只能给一套通用文案与按钮。
             action: submissionAction,

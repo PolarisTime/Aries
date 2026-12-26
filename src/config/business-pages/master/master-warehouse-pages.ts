@@ -1,19 +1,44 @@
 import i18next from 'i18next'
-import { enabledStatusOptions } from '@/constants/module-options'
 import { STATUS } from '@/constants/status-constants'
 import type { ModulePageConfig } from '@/types/module-page'
-import { actionSet, buildMasterOverview, statusMap } from '../shared/shared'
-import { masterStatusFilter } from '../shared/shared-filters'
+import { buildMasterOverview } from '../shared/shared'
+import {
+  buildEnabledStatusOptions,
+  buildMasterActionSet,
+  buildMasterStatusFilter,
+  buildMasterStatusMap,
+} from './master-shared'
 
-export const masterWarehousePageConfigs: Record<string, ModulePageConfig> = {
-  warehouse: {
+export function createWarehousePageConfig(): ModulePageConfig {
+  const basicSection = i18next.t('modules.formSections.basic')
+  const otherSection = i18next.t('modules.formSections.other')
+  const warehouseTypeOptions = [
+    {
+      label: i18next.t('modules.pages.masterWarehouse.ownWarehouse'),
+      value: '自营仓',
+    },
+    {
+      label: i18next.t('modules.pages.masterWarehouse.partnerWarehouse'),
+      value: '合作仓',
+    },
+    {
+      label: i18next.t('modules.pages.masterWarehouse.transitWarehouse'),
+      value: '中转仓',
+    },
+    {
+      label: i18next.t('modules.pages.masterWarehouse.thirdPartyWarehouse'),
+      value: '第三方仓',
+    },
+  ]
+
+  return {
     key: 'warehouse',
     title: i18next.t('modules.pages.masterWarehouse.warehouseMaster'),
     kicker: 'Master Data',
     description: i18next.t('modules.pages.masterWarehouse.warehouseDesc'),
     primaryNoKey: 'warehouseCode',
     showGeneratedPrimaryNoOnCreate: true,
-    actions: actionSet,
+    actions: buildMasterActionSet(),
     filters: [
       {
         key: 'keyword',
@@ -27,28 +52,9 @@ export const masterWarehousePageConfigs: Record<string, ModulePageConfig> = {
         key: 'warehouseType',
         label: i18next.t('modules.pages.masterWarehouse.warehouseType'),
         type: 'select',
-        options: [
-          {
-            label: i18next.t('modules.pages.masterWarehouse.ownWarehouse'),
-            value: '自营仓',
-          },
-          {
-            label: i18next.t('modules.pages.masterWarehouse.partnerWarehouse'),
-            value: '合作仓',
-          },
-          {
-            label: i18next.t('modules.pages.masterWarehouse.transitWarehouse'),
-            value: '中转仓',
-          },
-          {
-            label: i18next.t(
-              'modules.pages.masterWarehouse.thirdPartyWarehouse',
-            ),
-            value: '第三方仓',
-          },
-        ],
+        options: warehouseTypeOptions,
       },
-      { ...masterStatusFilter },
+      buildMasterStatusFilter(),
     ],
     columns: [
       {
@@ -133,10 +139,6 @@ export const masterWarehousePageConfigs: Record<string, ModulePageConfig> = {
       },
     ],
     detailColumnCount: 4,
-    /*
-     * 主数据详情切「卡片式版式」（方案 B）：顶栏身份卡 + 无边框字段网格。
-     * 顶栏已承担「编码 + 状态 + 名称」，字段网格里不再重复这三项。
-     */
     detailLayout: 'inline',
     detailInfoTitle: i18next.t('modules.detailCards.masterInfoTitle'),
     detailHeaderMeta: {
@@ -145,14 +147,13 @@ export const masterWarehousePageConfigs: Record<string, ModulePageConfig> = {
     },
     detailInfoHiddenKeys: ['warehouseCode', 'warehouseName'],
     /*
-     * 字段长度上限逐字段来自后端 `WarehouseRequest` 的 @Size
-     * （leo: src/main/java/com/leo/erp/master/warehouse/web/dto/WarehouseRequest.java）：
-     * warehouse_code 64 / warehouse_name 128 / contact_name 32 / contact_phone 20 /
-     * address 255 / remark 255，与 md_warehouse 列宽一致。仓库类型是固定枚举(select)，不声明 maxLength。
+     * 字段长度上限逐字段来自后端 `WarehouseRequest` 的 @Size；
+     * 每行严格 24 栅格（修复此前 Row 2 = 6 + 24 溢出及 Row 3 单列留白的问题）。
      */
     formFields: [
       {
         key: 'warehouseCode',
+        section: basicSection,
         label: i18next.t('modules.pages.masterWarehouse.warehouseCode'),
         type: 'input',
         maxLength: 64,
@@ -165,6 +166,7 @@ export const masterWarehousePageConfigs: Record<string, ModulePageConfig> = {
       },
       {
         key: 'warehouseName',
+        section: basicSection,
         label: i18next.t('modules.pages.masterWarehouse.warehouseName'),
         type: 'input',
         maxLength: 128,
@@ -173,40 +175,36 @@ export const masterWarehousePageConfigs: Record<string, ModulePageConfig> = {
       },
       {
         key: 'warehouseType',
+        section: basicSection,
         label: i18next.t('modules.pages.masterWarehouse.warehouseType'),
         type: 'select',
         required: true,
+        allowClear: false,
         row: 1,
-        options: [
-          {
-            label: i18next.t('modules.pages.masterWarehouse.ownWarehouse'),
-            value: '自营仓',
-          },
-          {
-            label: i18next.t('modules.pages.masterWarehouse.partnerWarehouse'),
-            value: '合作仓',
-          },
-          {
-            label: i18next.t('modules.pages.masterWarehouse.transitWarehouse'),
-            value: '中转仓',
-          },
-          {
-            label: i18next.t(
-              'modules.pages.masterWarehouse.thirdPartyWarehouse',
-            ),
-            value: '第三方仓',
-          },
-        ],
+        options: warehouseTypeOptions,
+      },
+      {
+        key: 'status',
+        section: basicSection,
+        label: i18next.t('modules.pages.masterWarehouse.status'),
+        type: 'select',
+        required: true,
+        allowClear: false,
+        defaultValue: STATUS.NORMAL,
+        options: buildEnabledStatusOptions(),
+        row: 1,
       },
       {
         key: 'contactName',
+        section: basicSection,
         label: i18next.t('modules.pages.masterWarehouse.contact'),
         type: 'input',
         maxLength: 32,
-        row: 1,
+        row: 2,
       },
       {
         key: 'contactPhone',
+        section: basicSection,
         label: i18next.t('modules.pages.masterWarehouse.phone'),
         type: 'input',
         maxLength: 20,
@@ -214,32 +212,30 @@ export const masterWarehousePageConfigs: Record<string, ModulePageConfig> = {
       },
       {
         key: 'address',
+        section: basicSection,
         label: i18next.t('modules.pages.masterWarehouse.address'),
         type: 'input',
         maxLength: 255,
+        colSpan: 12,
         row: 2,
-        fullRow: true,
-      },
-      {
-        key: 'status',
-        label: i18next.t('modules.pages.masterWarehouse.status'),
-        type: 'select',
-        defaultValue: STATUS.NORMAL,
-        options: enabledStatusOptions,
-        row: 3,
       },
       {
         key: 'remark',
+        section: otherSection,
         label: i18next.t('modules.pages.masterWarehouse.remark'),
         type: 'textarea',
         maxLength: 255,
-        row: 4,
+        row: 3,
         fullRow: true,
       },
     ],
     data: [],
     buildOverview: buildMasterOverview,
-    statusMap,
+    statusMap: buildMasterStatusMap(),
     rowHighlightStatuses: [STATUS.DISABLED],
-  },
+  }
+}
+
+export const masterWarehousePageConfigs: Record<string, ModulePageConfig> = {
+  warehouse: createWarehousePageConfig(),
 }

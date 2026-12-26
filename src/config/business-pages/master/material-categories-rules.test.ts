@@ -18,6 +18,7 @@ describe('material-categories-rules', () => {
     ] as unknown as ModuleRecord[]
     const overview = buildMaterialCategoryOverview(rows)
     expect(overview[0].value).toBe('4')
+    expect(overview[0].countsRows).toBe(true)
     expect(overview[1].value).toBe('2')
     expect(overview[2].value).toBe('2')
   })

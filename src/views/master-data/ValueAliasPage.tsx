@@ -1,12 +1,12 @@
-import { PlusOutlined, SearchOutlined } from '@ant-design/icons'
+import { PlusOutlined } from '@ant-design/icons'
 import {
   keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { Alert, Button, Form, Input, Select, Space } from 'antd'
-import { useState } from 'react'
+import { Alert, Button, Form, Space } from 'antd'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   createValueAlias,
@@ -19,13 +19,17 @@ import {
   type ValueAliasRecord,
 } from '@/api/master/value-aliases'
 import { AppProPage } from '@/components/AppProPage'
-import { ModuleResetButton } from '@/components/ModuleResetButton'
 import { ModuleTableUtilities } from '@/components/ModuleTableUtilities'
 import { QUERY_KEYS } from '@/constants/query-keys'
 import { STALE_REALTIME } from '@/constants/query-policies'
 import { useDefaultPageSize } from '@/hooks/useDefaultPageSize'
+import { usePermissions } from '@/hooks/usePermission'
 import { message } from '@/utils/antd-app'
+import { hasPermission } from '@/utils/permission'
 import { asString } from '@/utils/type-narrowing'
+import { ModuleFilterActiveSummary } from '@/views/modules/components/ModuleFilterActiveSummary'
+import type { ActiveFilterSummaryItem } from '@/views/modules/components/module-filter-summary-items'
+import { MasterDictFilterBar } from './MasterDictFilterBar'
 import { ValueAliasEditorDialog } from './ValueAliasEditorDialog'
 import { ValueAliasTable } from './ValueAliasTable'
 import {
@@ -38,22 +42,27 @@ interface ValueAliasFilters {
   keyword?: string
 }
 
+const EMPTY_DEFAULT_FILTERS = {}
+
 /**
  * 值映射/别名维护页。
  *
- * <p>把「同一含义多种写法」归一（品牌「万泰」→「浙江万泰」、类别「直条」→「螺纹钢」），
- * 让业务人员自己维护规则，而不是改代码。列表支持按维度筛选与关键字搜索，
- * 新增/编辑走弹窗，删除有二次确认。</p>
+ * <p>把「同一含义的多种写法」归一（如品牌「万泰」→「浙江万泰」、类别「直条」→「螺纹钢」）。
+ * 与通用主数据页共用同一套 AntD v6 筛选栏、活跃筛选徽章、表格、RBAC 权限守卫与居中 Modal 弹窗。</p>
  */
 export function ValueAliasPage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [form] = Form.useForm<ValueAliasFormValues>()
   const defaultPageSize = useDefaultPageSize()
+  const permissions = usePermissions()
+
+  const canCreate = hasPermission(permissions, 'value-aliases:create')
+  const canUpdate = hasPermission(permissions, 'value-aliases:update')
+  const canDelete = hasPermission(permissions, 'value-aliases:delete')
 
   const [page, setPage] = useState(1)
-  // 用户显式改过每页条数才记 override：运行配置晚到不会覆盖用户选择，
-  // 也因此不需要「effect 里 setState」——那种写法会多渲染一次。
+  // 用户显式改过每页条数才记 override：运行配置晚到不会覆盖用户选择。
   const [pageSizeOverride, setPageSizeOverride] = useState<number | null>(null)
   const [keyword, setKeyword] = useState('')
   const [dimension, setDimension] = useState<ValueAliasDimension | undefined>()
@@ -66,7 +75,10 @@ export function ValueAliasPage() {
   )
 
   const pageSize = pageSizeOverride ?? defaultPageSize
-  const dimensionOptions = buildValueAliasDimensionOptions(t)
+  const dimensionOptions = useMemo(
+    () => buildValueAliasDimensionOptions(t),
+    [t],
+  )
 
   const listQuery = useQuery({
     queryKey: QUERY_KEYS.valueAliases({
@@ -99,6 +111,8 @@ export function ValueAliasPage() {
     queryClient.invalidateQueries({ queryKey: ['value-aliases'] })
 
   const openEditor = (record: ValueAliasRecord | null) => {
+    if (!record && !canCreate) return
+    if (record && !canUpdate) return
     setEditingRecord(record)
     form.resetFields()
     setEditorOpen(true)
@@ -111,8 +125,6 @@ export function ValueAliasPage() {
   }
 
   const saveMutation = useMutation({
-    // 写操作失败由请求层统一提示（ProblemDetail 的 detail 文案），这里不再重复弹窗，
-    // 弹层保持打开让用户改完重试。
     mutationFn: ({
       id,
       payload,
@@ -152,10 +164,31 @@ export function ValueAliasPage() {
     applyFilters({ dimension, keyword: keyword.trim() || undefined })
   }
 
+  const handleDimensionChange = (value: ValueAliasDimension | undefined) => {
+    const parsed = parseValueAliasDimension(value) ?? undefined
+    setDimension(parsed)
+    applyFilters({ dimension: parsed, keyword: keyword.trim() || undefined })
+  }
+
+  const handleKeywordClear = () => {
+    setKeyword('')
+    applyFilters({ dimension, keyword: undefined })
+  }
+
   const handleResetFilters = () => {
     setKeyword('')
     setDimension(undefined)
     applyFilters({})
+  }
+
+  const handleRemoveActiveFilter = (key: string) => {
+    if (key === 'keyword') {
+      handleKeywordClear()
+      return
+    }
+    if (key === 'dimension') {
+      handleDimensionChange(undefined)
+    }
   }
 
   const handlePageChange = (nextPage: number, nextPageSize: number) => {
@@ -165,6 +198,35 @@ export function ValueAliasPage() {
     setPage(nextPage)
   }
 
+  const activeFilterItems = useMemo<ActiveFilterSummaryItem[]>(() => {
+    const items: ActiveFilterSummaryItem[] = []
+    if (submittedFilters.keyword) {
+      items.push({
+        key: 'keyword',
+        label: t('modules.filter.keyword'),
+        value: submittedFilters.keyword,
+      })
+    }
+    if (submittedFilters.dimension) {
+      const matched = dimensionOptions.find(
+        (opt) => opt.value === submittedFilters.dimension,
+      )
+      items.push({
+        key: 'dimension',
+        label: t('valueAlias.dimension'),
+        value: matched?.label ?? submittedFilters.dimension,
+      })
+    }
+    return items
+  }, [
+    dimensionOptions,
+    submittedFilters.dimension,
+    submittedFilters.keyword,
+    t,
+  ])
+
+  const hasActiveFilters = activeFilterItems.length > 0
+
   return (
     <AppProPage
       className="value-alias-page"
@@ -173,72 +235,47 @@ export function ValueAliasPage() {
     >
       <div className="page-stack module-page-stack">
         <section className="module-grid-workspace">
-          <div className="module-grid-filter-region">
-            <div className="module-filter-top">
-              <div className="module-filter-fields">
-                <div className="module-filter-row">
-                  <div className="module-filter-field">
-                    <span className="module-filter-field-label">
-                      {t('modules.filter.keyword')}
-                    </span>
-                    <Input
-                      aria-label={t('valueAlias.keywordLabel')}
-                      allowClear
-                      prefix={
-                        <SearchOutlined className="module-filter-input-search-icon" />
-                      }
-                      placeholder={t('valueAlias.keywordPlaceholder')}
-                      value={keyword}
-                      onChange={(event) => setKeyword(event.target.value)}
-                      onPressEnter={handleSearch}
-                    />
-                  </div>
-                  <div className="module-filter-field">
-                    <span className="module-filter-field-label">
-                      {t('valueAlias.dimension')}
-                    </span>
-                    <Select
-                      aria-label={t('valueAlias.dimension')}
-                      allowClear
-                      placeholder={t('valueAlias.dimensionFilter')}
-                      value={dimension}
-                      onChange={(value) =>
-                        setDimension(
-                          parseValueAliasDimension(value) ?? undefined,
-                        )
-                      }
-                      options={dimensionOptions}
-                    />
-                  </div>
-                </div>
-              </div>
-              <div className="module-filter-top-actions module-filter-top-actions--inline">
-                <ModuleResetButton onClick={handleResetFilters} />
-                <Button
-                  color="primary"
-                  variant="filled"
-                  icon={<SearchOutlined />}
-                  onClick={handleSearch}
-                >
-                  {t('common.search')}
-                </Button>
-              </div>
-            </div>
-          </div>
+          <MasterDictFilterBar<ValueAliasDimension>
+            keyword={keyword}
+            keywordAriaLabel={t('valueAlias.keywordLabel')}
+            keywordPlaceholder={t('valueAlias.keywordPlaceholder')}
+            keywordActive={Boolean(submittedFilters.keyword)}
+            selectLabel={t('valueAlias.dimension')}
+            selectPlaceholder={t('valueAlias.dimensionFilter')}
+            selectValue={dimension}
+            selectOptions={dimensionOptions}
+            onKeywordChange={setKeyword}
+            onKeywordClear={handleKeywordClear}
+            onSelectChange={handleDimensionChange}
+            onSearch={handleSearch}
+            onReset={handleResetFilters}
+          />
 
-          {/* 命令区与资料页共用同一排版：新增在左，刷新等工具在右。 */}
           <div className="module-grid-command-region">
             <div className="module-table-toolbar">
               <Space wrap className="module-table-actions">
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={() => openEditor(null)}
-                >
-                  {t('common.create')}
-                </Button>
+                {canCreate ? (
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => openEditor(null)}
+                  >
+                    {t('common.create')}
+                  </Button>
+                ) : null}
               </Space>
               <ModuleTableUtilities
+                leading={
+                  <ModuleFilterActiveSummary
+                    submittedFilters={
+                      submittedFilters as Record<string, unknown>
+                    }
+                    defaultFilters={EMPTY_DEFAULT_FILTERS}
+                    items={activeFilterItems}
+                    onRemoveItem={handleRemoveActiveFilter}
+                    onClear={handleResetFilters}
+                  />
+                }
                 selectedCount={0}
                 isFetching={listQuery.isFetching}
                 onRefresh={() => void listQuery.refetch()}
@@ -246,11 +283,11 @@ export function ValueAliasPage() {
             </div>
           </div>
 
-          {/* 业务口径说明：只做同义归一，不做跨语义合并。 */}
+          {/* 业务边界说明：只做同义归一，不做跨语义合并（直条→螺纹钢合法，螺纹钢→盘螺非法）。 */}
           <Alert
             type="info"
             showIcon
-            className="module-grid-warning"
+            className="master-dict-notice"
             title={t('valueAlias.ruleNotice')}
           />
 
@@ -263,6 +300,10 @@ export function ValueAliasPage() {
             isFetching={listQuery.isFetching}
             hasError={listQuery.isError}
             errorMessage={errorMessage}
+            hasActiveFilters={hasActiveFilters}
+            canCreate={canCreate}
+            canUpdate={canUpdate}
+            canDelete={canDelete}
             deletingId={
               deleteMutation.isPending
                 ? (deleteMutation.variables ?? null)
@@ -270,8 +311,11 @@ export function ValueAliasPage() {
             }
             onPageChange={handlePageChange}
             onRetry={() => void listQuery.refetch()}
+            onResetFilters={handleResetFilters}
+            onCreate={() => openEditor(null)}
             onEdit={(record) => openEditor(record)}
             onDelete={(record) => {
+              if (!canDelete) return
               deleteMutation.mutate(asString(record.id))
             }}
           />

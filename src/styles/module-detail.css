@@ -44,6 +44,16 @@
   background: var(--ant-color-bg-layout, #f5f7fa);
 }
 
+/* AntD v6 详情 Modal 外壳：方案 B 由内容顶栏承担标题与关闭，避免双层圆角与多余外边距 */
+.module-detail-modal--plan-b .ant-modal-container {
+  padding: 0;
+  overflow: hidden;
+}
+
+.module-detail-modal--plan-b .module-detail-surface {
+  border-radius: 0;
+}
+
 /*
  * 详情面白卡：信息卡、顶栏卡与明细卡共用。
  *

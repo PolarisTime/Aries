@@ -184,7 +184,11 @@ export function resolveSaveResultSubtitle({
 
 /** 回执操作区可出现的动作种类（顺序由 {@link resolveSaveResultActions} 决定）。 */
 export type SaveResultActionKind =
-  'upload-attachment' | 'next-module' | 'create-another' | 'close'
+  | 'upload-attachment'
+  | 'next-module'
+  | 'continue-edit'
+  | 'create-another'
+  | 'close'
 
 /** 回执里「创建下一模块」的快捷入口：只有该模块存在明确的下一环时才注册。 */
 export const NEXT_MODULE_PATHS: Record<
@@ -205,6 +209,8 @@ export interface SaveResultActionsInput {
   action?: SubmissionAction
   canCreateAnother: boolean
   canUploadAttachment: boolean
+  /** 新建项目后一步进入编辑态配置附属资源（如价格规定），不再强迫关闭后重新搜索。 */
+  canContinueEdit?: boolean
   /** 当前模块配置了「下一模块」快捷入口。 */
   hasNextModule: boolean
   isSuccess: boolean
@@ -221,6 +227,7 @@ export function resolveSaveResultActions({
   action,
   canCreateAnother,
   canUploadAttachment,
+  canContinueEdit = false,
   hasNextModule,
   isSuccess,
 }: SaveResultActionsInput): SaveResultActionKind[] {
@@ -237,6 +244,9 @@ export function resolveSaveResultActions({
   }
   if (isEffective && hasNextModule) {
     actions.push('next-module')
+  }
+  if (canContinueEdit) {
+    actions.push('continue-edit')
   }
   if (canCreateAnother) {
     actions.push('create-another')

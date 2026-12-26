@@ -1,5 +1,6 @@
 import type { FormInstance } from 'antd'
 import { Form } from 'antd'
+import type { RefObject } from 'react'
 import type { ProjectOption } from '@/api/master/project-options'
 import type { ModulePageConfig } from '@/types/module-page'
 import type { EditorWizardControl } from '@/views/modules/editor-wizard'
@@ -34,6 +35,8 @@ interface Props {
     value: string | number | boolean
   }[]
   wizard?: EditorWizardControl
+  initialTab?: string | null
+  tabFocusRef?: RefObject<((fieldKey: string) => void) | null>
   onValuesChange: (changedValues: Record<string, unknown>) => void
 }
 
@@ -52,6 +55,8 @@ export function ModuleEditorFormArea({
   projectOptions,
   settlementAccountOptions,
   wizard,
+  initialTab,
+  tabFocusRef,
   onValuesChange,
 }: Props) {
   return (
@@ -91,6 +96,8 @@ export function ModuleEditorFormArea({
         recordId={recordId}
         layoutVariant={layoutVariant}
         wizard={wizard}
+        initialTab={initialTab}
+        tabFocusRef={tabFocusRef}
       />
     </Form>
   )

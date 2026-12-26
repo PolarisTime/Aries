@@ -31,16 +31,16 @@ export const VALUE_ALIAS_DIMENSION_LABEL_KEYS: Record<
   BRAND: 'valueAlias.dimensions.BRAND',
 }
 
-/** antd 表单字段值；`dimension` 允许为空串（未选择）。 */
+/** antd 表单字段值；`dimension` 未选择时为 undefined，保证 Select 正常展示 placeholder。 */
 export interface ValueAliasFormValues {
-  dimension: string
+  dimension?: string
   sourceValue: string
   targetValue: string
   remark?: string | null | undefined
 }
 
 export const EMPTY_VALUE_ALIAS_FORM_VALUES: ValueAliasFormValues = {
-  dimension: '',
+  dimension: undefined,
   sourceValue: '',
   targetValue: '',
   remark: '',

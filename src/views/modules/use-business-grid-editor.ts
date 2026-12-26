@@ -43,6 +43,7 @@ interface Props {
 interface OpenEditorOptions {
   parentImportSource?: ModuleParentImportSource | null
   initialValues?: Record<string, unknown>
+  initialTab?: string | null
 }
 
 interface ResolveEditorRecordOptions {
@@ -114,6 +115,7 @@ export function useBusinessGridEditor({
     string,
     unknown
   > | null>(null)
+  const [initialEditorTab, setInitialEditorTab] = useState<string | null>(null)
   const [editorLockRelatedRows, setEditorLockRelatedRows] = useState<
     ModuleListRecordFor<ModuleKey>[]
   >([])
@@ -190,6 +192,7 @@ export function useBusinessGridEditor({
       setEditRecord(null)
       setInitialParentImportSource(options.parentImportSource || null)
       setInitialEditorValues(options.initialValues || null)
+      setInitialEditorTab(options.initialTab || null)
       setEditorSessionKey((current) => current + 1)
       setEditorOpen(true)
       setEditorLockLoading(false)
@@ -199,6 +202,7 @@ export function useBusinessGridEditor({
     const version = ++openVersionRef.current
     setInitialParentImportSource(null)
     setInitialEditorValues(null)
+    setInitialEditorTab(options.initialTab || null)
     setEditorLockLoading(true)
     try {
       const [lockRelatedRows, resolvedRecord] = await Promise.all([
@@ -231,6 +235,7 @@ export function useBusinessGridEditor({
     setEditorOpen(false)
     setEditRecord(null)
     setInitialParentImportSource(null)
+    setInitialEditorTab(null)
     setEditorLockRelatedRows([])
     setEditorLockLoading(false)
   }, [])
@@ -260,15 +265,20 @@ export function useBusinessGridEditor({
     void navigate({ to: path })
   }
 
+  /*
+   * 行内「+」展开仅对**真正存在明细列**的模块启用（采购/销售/物流/对账单等）；
+   * 无明细列的主数据与轻量模块（客户/供应商/仓库/物流方/项目/商品/商品类别等）不渲染
+   * 无意义的空「+」展开行，改为通过行首「眼睛」按钮与行右键菜单「查看详情」打开居中详情 Modal。
+   */
+  const shouldUseInlineDetail = Boolean(
+    resolvedConfig.itemColumns?.length ||
+      resolvedConfig.detailItemColumns?.length,
+  )
   const shouldUseDetailAction = Boolean(
     detailRoutePath ||
       config?.detailActionLabel ||
+      (config && config.detailFields.length > 0 && !shouldUseInlineDetail) ||
       (config?.readOnly && config.detailFields.length > 0),
-  )
-  const shouldUseInlineDetail = Boolean(
-    resolvedConfig.itemColumns?.length ||
-      resolvedConfig.detailItemColumns?.length ||
-      resolvedConfig.detailFields.length,
   )
   const toggleInlineDetail = (record: ModuleRecord) => {
     const recordId = String(record.id || '')
@@ -322,6 +332,7 @@ export function useBusinessGridEditor({
     editorSessionKey,
     initialParentImportSource,
     initialEditorValues,
+    initialEditorTab,
     editorLockLoading,
     editorLockRelatedRows,
     editorOpen,

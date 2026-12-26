@@ -77,11 +77,11 @@ export function buildQuoteRegionStatusMap(
 ): Record<string, QuoteRegionStatusMeta> {
   return {
     [STATUS.NORMAL]: {
-      color: 'green',
+      color: 'success',
       label: t(QUOTE_REGION_STATUS_LABEL_KEYS[STATUS.NORMAL]),
     },
     [STATUS.DISABLED]: {
-      color: 'default',
+      color: 'error',
       label: t(QUOTE_REGION_STATUS_LABEL_KEYS[STATUS.DISABLED]),
     },
   }

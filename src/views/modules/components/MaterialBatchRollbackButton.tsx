@@ -23,6 +23,9 @@ export function MaterialBatchRollbackButton({
   const [result, setResult] = useState<MaterialBatchRollbackResult | null>(null)
 
   const execute = async () => {
+    if (rollingBack) {
+      return
+    }
     setRollingBack(true)
     try {
       const rollbackResult = await rollbackMaterialImportBatch(importBatchNo)
@@ -42,6 +45,9 @@ export function MaterialBatchRollbackButton({
   }
 
   const handleClick = () => {
+    if (rollingBack) {
+      return
+    }
     // 批量回滚不可逆：走 confirmDanger 保证默认焦点在「取消」，回车不会直接回滚
     confirmDanger({
       title: t('modules.pages.material.rollbackConfirmTitle'),
@@ -54,7 +60,13 @@ export function MaterialBatchRollbackButton({
 
   return (
     <Space orientation="vertical" size={4}>
-      <Button danger size="small" loading={rollingBack} onClick={handleClick}>
+      <Button
+        danger
+        size="small"
+        disabled={rollingBack}
+        loading={rollingBack}
+        onClick={handleClick}
+      >
         {t('modules.pages.material.rollbackAction')}
       </Button>
       {result ? (

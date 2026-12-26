@@ -3,8 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import {
   Alert,
   Button,
-  Drawer,
   Listy,
+  Modal,
   Space,
   Spin,
   Tag,
@@ -71,8 +71,8 @@ function resolveLinkNodeLabel(
   return nodeById.get(key)?.no || key
 }
 
-/** 抽屉内容: 负责加载态、错误态、空态与分组/关系两段列表的组装。 */
-function DocumentFlowDrawerBody({
+/** 弹窗内容: 负责加载态、错误态、空态与分组/关系两段列表的组装。 */
+function DocumentFlowModalBody({
   data,
   error,
   isError,
@@ -339,15 +339,25 @@ export function SalesOrderDocumentFlowAction({ selectedRows }: Props) {
           {t('modules.pages.salesOrder.documentFlow.action')}
         </Button>
       </Tooltip>
-      <Drawer
+      <Modal
         open={open}
+        centered
+        destroyOnHidden
+        footer={null}
+        width={680}
+        mask={{ closable: true, blur: true }}
         title={t('modules.pages.salesOrder.documentFlow.title', {
           no: documentNo || '--',
         })}
-        size={640}
-        onClose={() => setOpen(false)}
+        styles={{
+          body: {
+            maxHeight: 'min(74dvh, 720px)',
+            overflowY: 'auto',
+          },
+        }}
+        onCancel={() => setOpen(false)}
       >
-        <DocumentFlowDrawerBody
+        <DocumentFlowModalBody
           data={data}
           error={error}
           isError={isError}
@@ -356,7 +366,7 @@ export function SalesOrderDocumentFlowAction({ selectedRows }: Props) {
           onOpenNode={handleOpenNode}
           onRetry={() => void refetch()}
         />
-      </Drawer>
+      </Modal>
     </>
   )
 }

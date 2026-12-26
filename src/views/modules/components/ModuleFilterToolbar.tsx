@@ -325,6 +325,7 @@ export function ModuleFilterToolbar({
         placeholder={placeholder}
         value={asString(filters[key])}
         onChange={(event) => onUpdateFilter(key, event.target.value)}
+        onClear={() => commitTextFilter(key, '')}
         onBlur={(event) => {
           if (isBlurTargetSkippingTextCommit(event.relatedTarget)) return
           if (event.target.value.trim() === committedValue.trim()) return

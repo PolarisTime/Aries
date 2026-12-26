@@ -23,6 +23,8 @@ export const enUS = {
       'Price rules need a project ID: save the project first, then configure them here.',
     loadFailed: 'Failed to load price rules. Please try again later.',
     saveFailed: 'Failed to save price rules. Please try again later.',
+    pendingAutoSaveHint:
+      'Unsaved changes will be saved automatically with the project',
   },
   openingBalance: {
     title: 'Project Opening Balances',
@@ -836,8 +838,22 @@ export const enUS = {
       conflict: 'This data was updated by another operation',
       backToEdit: 'Back to Edit',
       reloadLatest: 'Reload Latest Data',
+      continueEdit: 'Continue Editing',
+      continueEditPriceRules: 'Continue Editing / Price Rules',
+      uploadAttachment: 'Upload Receipt / Attachment',
       createAnother: 'Create Another',
       close: 'Close',
+    },
+    master: {
+      copyCode: 'Copy Code',
+      enable: 'Enable',
+      disable: 'Disable',
+      enableTitle: 'Enable Record',
+      disableTitle: 'Disable Record',
+      enableConfirm: 'Enable "{{name}}"?',
+      disableConfirm: 'Disable "{{name}}"?',
+      enableSuccess: 'Enabled',
+      disableSuccess: 'Disabled',
     },
     detail: {
       titleSuffix: 'Detail',
@@ -1355,6 +1371,7 @@ export const enUS = {
         pieceWeightTon: 'Piece Weight (t)',
         pcsPerBundle: 'Pieces / Bundle',
         unitPrice: 'Unit Price',
+        expenseName: 'Charge Name',
         remark: 'Remark',
         materialCount: 'Materials',
         calculated: 'Threaded',
@@ -1552,36 +1569,38 @@ export const enUS = {
       carrier: {
         title: 'Carriers',
         description:
-          'Manage carrier master data including contact info, vehicle details, and pricing modes.',
+          'Manage carrier master data including contacts, pricing modes, and unlimited registered vehicles.',
         placeholderKeyword: 'Carrier code / name / contact',
         colCarrierCode: 'Carrier Code',
         colCarrierName: 'Carrier Name',
         colContactName: 'Contact',
         colContactPhone: 'Phone',
         colVehicleType: 'Vehicle Type',
+        colVehicles: 'Registered Vehicles',
         colPriceMode: 'Price Mode',
         colDefaultSettlementCompany: 'Default Settlement Entity',
-        colVehiclePlate: 'Plate',
-        colVehicleContact: 'Driver',
-        colVehiclePhone: 'Driver Phone',
-        colVehiclePlate2: 'Plate 2',
-        colVehicleContact2: 'Driver 2',
-        colVehiclePhone2: 'Driver Phone 2',
-        colVehiclePlate3: 'Plate 3',
-        colVehicleContact3: 'Driver 3',
-        colVehiclePhone3: 'Driver Phone 3',
         formVehiclePlate: 'Plate',
         formVehicleContact: 'Driver',
         formVehiclePhone: 'Driver Phone',
         formVehicleRemark: 'Remark',
-        formVehiclePlate2: 'Plate 2',
-        formVehicleContact2: 'Driver 2',
-        formVehiclePhone2: 'Driver Phone 2',
-        formVehicleRemark2: 'Remark 2',
-        formVehiclePlate3: 'Plate 3',
-        formVehicleContact3: 'Driver 3',
-        formVehiclePhone3: 'Driver Phone 3',
-        formVehicleRemark3: 'Remark 3',
+        addVehicle: 'Add Vehicle',
+        removeVehicle: 'Remove Vehicle',
+        vehiclesEmpty: 'No vehicles registered yet. Click "Add Vehicle" below.',
+        vehicleCountHint:
+          '{{count}} vehicle(s) registered (unlimited, plates normalized to uppercase)',
+        vehiclePlatePlaceholder: 'e.g. ZHE-A12345',
+        vehicleContactPlaceholder: 'Driver name',
+        vehiclePhonePlaceholder: 'Phone number',
+        vehicleRemarkPlaceholder: 'Truck type / payload note (optional)',
+        errors: {
+          invalidVehicleItem: 'Vehicle #{{index}} has invalid data format',
+          invalidVehiclesCollection: 'Vehicles collection format is invalid',
+          vehicleIdConflict: 'Vehicle #{{index}} has conflicting IDs',
+          plateRequiredAt: 'Plate number is required for vehicle #{{index}}',
+          duplicateVehicleId: 'Vehicle IDs must be unique',
+          plateRequired: 'Plate number is required',
+          duplicatePlate: 'Duplicate plate numbers are not allowed',
+        },
       },
       customer: {
         title: 'Customers',
@@ -1596,6 +1615,8 @@ export const enUS = {
         colCity: 'City',
         colSettlementMode: 'Settlement',
         manageProjects: 'Manage Projects',
+        manageProjectsSelectSingle:
+          'Select 1 customer row to manage its related projects',
         settlementCash: 'Cash',
         settlementMonthly: 'Monthly',
         settlementCredit: 'Credit',
@@ -1621,6 +1642,15 @@ export const enUS = {
         allowedBrands: 'Allowed brands',
         allowedMaterials: 'Allowed materials',
         allowedSpecPlaceholder: 'Leave empty for no restriction',
+        tabBasicPricing: 'Basics & Pricing',
+        tabScopeQuote: 'Scope & Comparison',
+        scopeModeAll: 'Allow all',
+        scopeModeCustom: 'Custom scope',
+        quoteBrandCategoriesAllSummary:
+          'All categories enabled for {{count}} selected brand(s)',
+        quoteProductsAllSummary: 'All product specs included (unrestricted)',
+        scopeEmptyFallbackHint:
+          'Nothing selected yet — saving with an empty selection defaults to "Allow all".',
         sectionPricing: 'Pricing rules',
         sectionScope: 'Scope & validation',
         sectionQuote: 'Quote config',
@@ -1639,7 +1669,7 @@ export const enUS = {
           'Premium per ton for non-standard lengths (CNY/ton); per-length amounts still come from length master data',
         quoteHrb400eFallback: 'Seismic grade fallback',
         quoteHrb400eFallbackHint:
-          'When enabled, HRB400 quotes are used when HRB400E is missing (display only, marked with E)',
+          'When enabled, HRB400E quotes are used when HRB400 is missing (display only, marked with E)',
         quoteHrb400eFallbackOn: 'On',
         quoteHrb400eFallbackOff: 'Off',
         allowedSpecHint:
@@ -3040,12 +3070,15 @@ export const enUS = {
       shortcutBaseRule:
         'Base price: right-click a brand header to set base & premiums for auto-fill',
       shortcutOutOfStock:
-        'Out of stock: select priced cells and click "Mark out of stock / Restore in stock" or right-click to keep price while excluding from comparison',
+        'Out of stock: select priced or blank cells and click "Mark out of stock / Restore in stock" or right-click to exclude from comparison',
+      shortcutCopy:
+        'Copy range: select multiple cells and press Ctrl+C to copy TSV for Excel',
       markOutOfStock: 'Mark out of stock',
       restoreInStock: 'Restore in stock',
       markedOutOfStock: 'Marked {{count}} cell(s) out of stock (prices kept)',
       restoredInStock: 'Restored {{count}} cell(s) to in stock',
       outOfStockBadge: 'Out',
+      outOfStockBlankBadge: 'OOS',
       outOfStockTooltip: 'Out of stock (excluded from quote comparison)',
       outOfStockAria: 'Out of stock',
       onlyQuotedToggle: 'Quoted / OOS only',
@@ -3058,6 +3091,17 @@ export const enUS = {
         'Will adjust {{count}} cell(s) (e.g. {{before}} → {{after}})',
       batchAdjustPreviewZero: 'No priced cells to adjust in selection',
       lowerPeerHint: 'Lowest peer {{price}} ({{diff}} lower)',
+      outlierNonPositive:
+        'Price outlier: {{price}} (≤ 0) is excluded from lowest quote comparison; please verify',
+      copyApplied: 'Copied {{count}} cell(s)',
+      pasteBlockedOnlyQuoted:
+        'Multi-row paste is disabled while "Quoted / OOS only" is active to avoid landing on skipped specs; turn off the filter first',
+      supplierGroupQuoted: 'Quoted',
+      supplierGroupUnquoted: 'Not quoted',
+      categoryColumn: 'Category',
+      deltaEqualPlaceholder: '0 = base, blank = off',
+      collabUnsyncedLeaveContent:
+        'Offline collaboration has unsynced edits. Please wait for reconnection before switching.',
     },
     view: {
       title: 'Order Price Comparison',
@@ -3176,7 +3220,7 @@ export const enUS = {
         deleteRow: 'Delete row…',
         removeRowTitle: 'Delete this row?',
         removeRowContent:
-          'Spot prices and suppliers entered for this row are removed too. Save the sheet to apply the change.',
+          'This row’s spec, tonnage, and opened records will be removed. Changes are saved automatically.',
         hideBrand: 'Hide column',
         moveBrandFirst: 'Move to first',
         moveBrandLast: 'Move to last',
@@ -3185,7 +3229,7 @@ export const enUS = {
         unopened: 'Unopened',
         full: 'Opened',
         partialValue: 'Open {{opened}}',
-        overOpenedValue: 'Open {{opened}}',
+        overOpenedValue: 'Over {{opened}}',
         tooltipUnopened: 'Click to mark opened goods and choose opened tonnage',
         tooltipPartial:
           'Order {{ton}} t · Opened {{opened}} t · Remaining {{remaining}} t (click to edit)',
@@ -3193,9 +3237,13 @@ export const enUS = {
           'Opened {{opened}} t · Order tonnage not set (click to edit)',
         tooltipFull:
           'Fully opened: Order {{ton}} t · Opened {{opened}} t (click to edit)',
+        tooltipOverOpened:
+          'Over-opened by {{over}} t: Order {{ton}} t · Opened {{opened}} t (click to edit)',
         popoverTitle: 'Opened Tonnage',
         popoverSummaryWithTon:
           'Order {{ton}} t · Opened {{opened}} t · Rem {{remaining}} t',
+        popoverSummaryOverOpened:
+          'Order {{ton}} t · Opened {{opened}} t · Over {{over}} t',
         popoverSummaryNoTon: 'Order tonnage not set · Opened {{opened}} t',
         markAllButton: 'Open all ({{ton}})',
         markAllNoTonTooltip:
@@ -3204,6 +3252,8 @@ export const enUS = {
         fillRemainingTooltip:
           'Add remaining {{remaining}} t to mark fully opened ({{ton}} t total)',
         alreadyFullTooltip: 'This row is already fully opened',
+        alreadyOverOpenedTooltip:
+          'Opened tonnage exceeds order tonnage; enter an exact amount below to adjust',
         clearButton: 'Mark unopened',
         quickPickLabel: 'Quick select',
         quickAddLabel: 'Add',
@@ -3220,8 +3270,13 @@ export const enUS = {
           'Drag reordering is paused while filtering unopened rows',
         onlyUnopenedAddSeparatorDisabled:
           'Cannot add separators while filtering unopened rows (trailing empty separators are hidden)',
+        onlyUnopenedMenuDisabledHint:
+          'Move up/down and insert separator are paused while filtering unopened rows to avoid scrambling hidden rows',
         onlyUnopenedEmpty: 'All product rows in this batch are fully opened',
+        onlyUnopenedNoProducts: 'No product rows in this batch yet',
         showAllRows: 'Show all rows',
+        resetOnSpecChange:
+          'Product spec changed; opened tonnage for this row has been reset',
         batchMarkFull: 'Mark fully opened',
         batchClearOpened: 'Clear opened',
         batchMarkFullSuccess: 'Marked {{count}} row(s) as fully opened',
@@ -3232,7 +3287,9 @@ export const enUS = {
         footerWithRemaining: 'Open {{opened}} / Rem {{remaining}}',
         footerOpenedLine: 'Open {{opened}}',
         footerRemainingLine: 'Rem {{remaining}}',
+        footerOverLine: 'Over {{over}}',
         footerOpenedOnly: 'Open {{opened}}',
+        footerOverOpenedSuffix: ' (incl. {{over}} t over-opened)',
         footerTooltip:
           'Order {{total}} t | Opened {{opened}} t | Remaining {{remaining}} t | Completed {{full}}/{{count}} row(s)',
         footerTooltipFiltered:
@@ -3262,49 +3319,39 @@ export const enUS = {
       unlockField: 'Unlock "{{label}}"',
       clearField: 'Clear "{{label}}"',
       tonPositive: 'Order tonnage must be a positive number',
+      tonBelowOpenedWarning:
+        'Order tonnage ({{ton}} t) is below opened tonnage ({{opened}} t); this row is now over-opened — please check opened quantity',
       spotBetter: 'Spot price is better',
       netBetter: 'Market price is better',
       addRow: 'Add row',
       tonTotal: 'Total',
+      tonSubtotalFiltered: 'Filtered Subtotal',
       brandFreightTag: 'Frt {{freight}}',
       brandFreightTooltip: 'Freight {{freight}} CNY/t',
+      brandFreightLockedTooltip:
+        'Freight {{freight}} CNY/t (locked with spec & quantity; project freight changes do not affect this batch)',
+      brandFreightLockedDivergedTooltip:
+        'Freight {{freight}} CNY/t (locked snapshot; current project freight is {{liveFreight}} CNY/t)',
+      tiedSuppliersTitle:
+        'Tied lowest-price suppliers ({{count}} · {{price}} CNY/t)',
+      tiedSuppliersExtraAria:
+        '{{count}} more supplier(s) tied at the lowest price; hover to view all',
+      tiedSupplierPrimaryBadge: 'Latest',
+      priceStatus: {
+        bundledShort: 'Bnd',
+        bundledLabel: 'Bundled',
+        pendingShort: 'Pnd',
+        pendingLabel: 'Pending',
+        negotiableShort: 'Neg',
+        negotiableLabel: 'Negotiable',
+      },
       diffFormulaTooltip:
         'Net {{net}} - Spot {{spot}} - Freight {{freight}} = {{diff}} CNY/t ({{summary}})',
-      brandSummaryWeightedAvg: 'Weighted avg diff',
-      brandSummarySimpleAvg: 'Avg diff',
-      brandSummaryTooltip:
-        '{{brand}}: {{avgLabel}} {{avg}} CNY/t | Covered {{covered}}/{{total}} row(s)',
-      brandSummaryTooltipWithAmount:
-        '{{brand}}: Total diff {{amount}} CNY | {{avgLabel}} {{avg}} CNY/t | Covered {{covered}}/{{total}} row(s)',
-      brandSummaryIncompleteHint: ' (partial quotes, for reference only)',
-      brandSummaryCoverageTooltip:
-        '{{brand}} covers {{covered}}/{{total}} product row(s)',
-      brandSummaryAmount: '{{amount}} CNY',
       selectedSummary: '{{count}} selected · {{ton}} t',
       clearSelection: 'Clear selection',
       selectionBarAria: 'Selected rows batch actions',
       undoTooltip: 'Undo (Ctrl+Z)',
       redoTooltip: 'Redo (Ctrl+Y)',
-      copyBestList: 'Copy best list',
-      copyBestListTooltip:
-        'Copy a grouped purchase list using remaining unopened tons and the best-diff visible brand per row (skips fully opened rows)',
-      copyBestListEmpty:
-        'No remaining rows have both valid net and spot prices yet',
-      copyBestListAllOpened:
-        'All priced rows are already fully opened; no purchase list to copy',
-      copyBestListSuccess: 'Copied best purchase list ({{count}} item(s))',
-      copyBestListFailed: 'Copy failed; please check clipboard permissions',
-      bestListHeader: '[{{project}} · {{batch}}] Best Purchase List',
-      bestListRef: ' (Ref {{ref}})',
-      bestListUnspecifiedSupplier: 'Unspecified supplier',
-      bestListRowWithTon:
-        '  - {{product}} × {{ton}}t | Spot {{spot}} | Diff {{diff}}',
-      bestListRowPartialSuffix: ' (orig {{total}}t / opened {{opened}}t)',
-      bestListRowNoTon: '  - {{product}} | Spot {{spot}} | Diff {{diff}}',
-      bestListTied: ' (tied: {{brands}})',
-      bestListGroupSubtotal: '  Subtotal: {{ton}} t',
-      bestListTotalWithTon: 'Total: {{ton}} t ({{count}} item(s))',
-      bestListTotalNoTon: 'Total: {{count}} item(s)',
       columnSettings: 'Columns',
       columnSettingsHidden: 'Columns ({{n}} hidden)',
       columnPanelShowAll: 'Show all',
@@ -3419,7 +3466,7 @@ export const enUS = {
         'Switch project and batch at the top; each batch is one quote',
       entryTitle: 'Entry and Comparison',
       entryDesc:
-        'Drag to reorder rows; enter spot prices and use Enter or arrow keys to switch rows',
+        'Drag to reorder rows; enter order tonnage and use Enter or Tab to switch rows. Spot prices are derived automatically from supplier price lists.',
     },
   },
   pages: {
@@ -3698,6 +3745,8 @@ export const enUS = {
       'Takeover will forcibly acquire edit rights for this batch as the current user; the other party’s in-progress edits will be overwritten and the action is logged. Confirm takeover?',
     takeoverOk: 'Force Takeover',
     takeoverFailedShort: 'Takeover failed, please retry later',
+    noBrandsCannotSave:
+      'This project has no configured brands yet, so the new batch cannot be saved. Configure allowed brands in Project Master Data first.',
   },
   moduleSelector: {
     spaceEnterOrDoubleClickHint:

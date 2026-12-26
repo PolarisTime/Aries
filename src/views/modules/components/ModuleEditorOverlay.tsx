@@ -54,6 +54,8 @@ interface Props {
   parentSelectorModuleKey?: ModuleKey
   parentSelectorOpen: boolean
   wizardFocusRef: RefObject<((fieldKey: string) => void) | null>
+  initialTab?: string | null
+  tabFocusRef?: RefObject<((fieldKey: string) => void) | null>
   onRequestClose: () => void
   onSave: (audit: boolean) => void
   onFormValuesChange: (changedValues: Record<string, unknown>) => void
@@ -102,6 +104,8 @@ export function ModuleEditorOverlay({
   parentSelectorModuleKey,
   parentSelectorOpen,
   wizardFocusRef,
+  initialTab,
+  tabFocusRef,
   onRequestClose,
   onSave,
   onFormValuesChange,
@@ -201,6 +205,8 @@ export function ModuleEditorOverlay({
               }
             : undefined
         }
+        initialTab={initialTab}
+        tabFocusRef={tabFocusRef}
         onValuesChange={onFormValuesChange}
       />
 

@@ -203,9 +203,9 @@ describe('商品资料宿主页', () => {
     expect(activeTabLabel()).toBe('商品资料')
   })
 
-  it('切标签只改 ?tab=，保留其它深链参数', async () => {
+  it('切标签时清除原标签专属筛选参数（如 ?docNo=），防止串入兄弟标签', async () => {
     locationState.pathname = '/material'
-    locationState.searchStr = '?docNo=PO-2026-0001'
+    locationState.searchStr = '?docNo=PO-2026-0001&status=NORMAL&from=dashboard'
     await renderPage()
 
     await clickTab('定尺加价维护')
@@ -215,7 +215,9 @@ describe('商品资料宿主页', () => {
     const url = new URL(href, 'http://localhost')
     expect(url.pathname).toBe('/material')
     expect(url.searchParams.get('tab')).toBe('length-premium')
-    expect(url.searchParams.get('docNo')).toBe('PO-2026-0001')
+    expect(url.searchParams.get('docNo')).toBeNull()
+    expect(url.searchParams.get('status')).toBeNull()
+    expect(url.searchParams.get('from')).toBe('dashboard')
   })
 
   it('无权限的标签不渲染（定尺加价 / 值映射需要各自读权限）', async () => {

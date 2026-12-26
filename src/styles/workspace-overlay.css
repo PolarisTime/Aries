@@ -172,6 +172,19 @@
   color: var(--ant-color-text-quaternary, rgba(0, 0, 0, 0.45));
 }
 
+/* 项目资料分页签编辑器：页签条贴顶紧凑，避免 26+ 字段的无尽滚动墙 */
+.project-editor-tabs .ant-tabs-nav {
+  margin-bottom: var(--space-md, 16px);
+}
+
+.project-editor-tabs .ant-tabs-content-holder {
+  min-width: 0;
+}
+
+.project-scope-field {
+  width: 100%;
+}
+
 .workspace-overlay-panel--parent-selector {
   width: 100%;
   max-width: none !important;

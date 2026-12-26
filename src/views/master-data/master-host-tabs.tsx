@@ -82,7 +82,25 @@ export function resolveActiveMasterHostTabKey(options: {
   return visibleKeys[0] ?? ''
 }
 
-/** 宿主页标签状态：可见标签、当前标签、切换动作（写 `?tab=`，保留其它查询参数）。 */
+/**
+ * 归属于单个标签页的路由筛选与一次性意图参数。
+ *
+ * <p>切换宿主页标签时必须清除这些参数：否则从 `/material?docNo=MAT-001` 切到
+ * 「商品类别 / 定尺加价 / 值映射」会把上一标签的 `docNo` 带进兄弟标签，导致兄弟标签
+ * 误按 `MAT-001` 筛选为空；同时避免 `create=1` / `openDetail=1` 污染目标标签。</p>
+ */
+const TAB_SCOPED_SEARCH_PARAMS = [
+  'docNo',
+  'trackId',
+  'customerId',
+  'status',
+  'openDetail',
+  'create',
+  'sourceModule',
+  'sourceRecordId',
+] as const
+
+/** 宿主页标签状态：可见标签、当前标签、切换动作（写 `?tab=`，清理原标签专属查询参数）。 */
 export function useMasterHostTabsState(specs: readonly MasterHostTabSpec[]) {
   const location = useLocation()
   const router = useRouter()
@@ -99,12 +117,16 @@ export function useMasterHostTabsState(specs: readonly MasterHostTabSpec[]) {
 
   const switchTab = useCallback(
     (key: string) => {
-      // 保留 docNo / create 等深链意图参数，只改 tab。
       const params = new URLSearchParams(location.searchStr)
+      if (key !== activeKey) {
+        for (const paramKey of TAB_SCOPED_SEARCH_PARAMS) {
+          params.delete(paramKey)
+        }
+      }
       params.set('tab', key)
       router.history.push(`${location.pathname}?${params.toString()}`)
     },
-    [location.pathname, location.searchStr, router],
+    [activeKey, location.pathname, location.searchStr, router],
   )
 
   return { tabs, activeKey, switchTab }
@@ -126,7 +148,8 @@ interface MasterHostTabsProps {
  * 宿主页外壳：标签条 + 面板。面板内容由调用方按标签渲染，本组件只管标签语义与布局。
  *
  * <p>高度链（见 master-host-tabs.css）让面板内的表格页仍按「整页填充 + 内部滚动」表现，
- * 与合并前的独立页面一致。</p>
+ * 与合并前的独立页面一致；开启 `destroyOnHidden` 隔离非激活标签，防止某标签重置筛选或
+ * 同步 URL 时误改隐藏标签的查询与分页状态。</p>
  */
 export function MasterHostTabs({
   tabs,
@@ -140,6 +163,7 @@ export function MasterHostTabs({
     <div className="master-host-tabs">
       <Tabs
         activeKey={activeKey}
+        destroyOnHidden
         onChange={onChange}
         items={tabs.map((tab) => ({
           key: tab.key,

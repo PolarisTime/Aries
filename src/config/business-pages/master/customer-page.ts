@@ -1,221 +1,237 @@
 import i18next from 'i18next'
-import { enabledStatusOptions } from '@/constants/module-options'
 import { STATUS } from '@/constants/status-constants'
 import type { ModulePageConfig } from '@/types/module-page'
-import { actionSet, buildMasterOverview, statusMap } from '../shared/shared'
-import { masterStatusFilter } from '../shared/shared-filters'
+import { buildMasterOverview } from '../shared/shared'
+import {
+  buildEnabledStatusOptions,
+  buildMasterActionSet,
+  buildMasterStatusFilter,
+  buildMasterStatusMap,
+} from './master-shared'
 
-export const customersPageConfig: ModulePageConfig = {
-  key: 'customer',
-  title: i18next.t('modules.pages.customer.title'),
-  kicker: 'Master Data',
-  description: i18next.t('modules.pages.customer.description'),
-  primaryNoKey: 'customerCode',
-  showGeneratedPrimaryNoOnCreate: true,
-  actions: [
-    ...actionSet.slice(0, 1),
-    {
-      key: 'manage_customer_projects',
-      label: i18next.t('modules.pages.customer.manageProjects'),
-      type: 'default',
-    },
-    ...actionSet.slice(1),
-  ],
-  filters: [
-    {
-      key: 'keyword',
-      label: i18next.t('modules.filter.keyword'),
-      type: 'input',
-      placeholder: i18next.t('modules.pages.customer.placeholderKeyword'),
-    },
-    { ...masterStatusFilter },
-  ],
-  columns: [
-    {
-      title: i18next.t('modules.pages.customer.colCustomerCode'),
-      dataIndex: 'customerCode',
-      width: 140,
-    },
-    {
-      title: i18next.t('modules.pages.customer.colCustomerName'),
-      dataIndex: 'customerName',
-      width: 180,
-      /* 弹性列：宽屏时由「名称」吃掉富余，其余列宽度不变（见 distributeSurplusWidth） */
-      flex: 1,
-    },
-    {
-      title: i18next.t('modules.pages.customer.colProjectName'),
-      dataIndex: 'projectNames',
-      width: 320,
-    },
-    {
-      title: i18next.t('modules.pages.customer.colContactName'),
-      dataIndex: 'contactName',
-      width: 110,
-    },
-    {
-      title: i18next.t('modules.pages.customer.colContactPhone'),
-      dataIndex: 'contactPhone',
-      width: 140,
-    },
-    {
-      title: i18next.t('modules.pages.customer.colCity'),
-      dataIndex: 'city',
-      width: 120,
-    },
-    {
-      title: i18next.t('modules.pages.customer.colSettlementMode'),
-      dataIndex: 'settlementMode',
-      width: 110,
-    },
-    {
-      title: i18next.t('modules.columns.status'),
-      dataIndex: 'status',
-      width: 100,
-      type: 'status',
-      align: 'center',
-    },
-  ],
-  defaultHiddenColumnKeys: ['contactPhone', 'city'],
-  detailFields: [
-    {
-      label: i18next.t('modules.pages.customer.colCustomerCode'),
-      key: 'customerCode',
-    },
-    {
-      label: i18next.t('modules.pages.customer.colCustomerName'),
+export function createCustomerPageConfig(): ModulePageConfig {
+  const actions = buildMasterActionSet()
+  const basicSection = i18next.t('modules.formSections.basic')
+  const settlementSection = i18next.t('modules.formSections.settlement')
+  const otherSection = i18next.t('modules.formSections.other')
+
+  return {
+    key: 'customer',
+    title: i18next.t('modules.pages.customer.title'),
+    kicker: 'Master Data',
+    description: i18next.t('modules.pages.customer.description'),
+    primaryNoKey: 'customerCode',
+    showGeneratedPrimaryNoOnCreate: true,
+    actions: [
+      ...actions.slice(0, 1),
+      {
+        key: 'manage_customer_projects',
+        label: i18next.t('modules.pages.customer.manageProjects'),
+        type: 'default',
+      },
+      ...actions.slice(1),
+    ],
+    filters: [
+      {
+        key: 'keyword',
+        label: i18next.t('modules.filter.keyword'),
+        type: 'input',
+        placeholder: i18next.t('modules.pages.customer.placeholderKeyword'),
+      },
+      buildMasterStatusFilter(),
+    ],
+    columns: [
+      {
+        title: i18next.t('modules.pages.customer.colCustomerCode'),
+        dataIndex: 'customerCode',
+        width: 140,
+      },
+      {
+        title: i18next.t('modules.pages.customer.colCustomerName'),
+        dataIndex: 'customerName',
+        width: 180,
+        /* 弹性列：宽屏时由「名称」吃掉富余，其余列宽度不变（见 distributeSurplusWidth） */
+        flex: 1,
+      },
+      {
+        title: i18next.t('modules.pages.customer.colProjectName'),
+        dataIndex: 'projectNames',
+        width: 320,
+      },
+      {
+        title: i18next.t('modules.pages.customer.colContactName'),
+        dataIndex: 'contactName',
+        width: 110,
+      },
+      {
+        title: i18next.t('modules.pages.customer.colContactPhone'),
+        dataIndex: 'contactPhone',
+        width: 140,
+      },
+      {
+        title: i18next.t('modules.pages.customer.colCity'),
+        dataIndex: 'city',
+        width: 120,
+      },
+      {
+        title: i18next.t('modules.pages.customer.colSettlementMode'),
+        dataIndex: 'settlementMode',
+        width: 110,
+      },
+      {
+        title: i18next.t('modules.columns.status'),
+        dataIndex: 'status',
+        width: 100,
+        type: 'status',
+        align: 'center',
+      },
+    ],
+    defaultHiddenColumnKeys: ['contactPhone', 'city'],
+    detailFields: [
+      {
+        label: i18next.t('modules.pages.customer.colCustomerCode'),
+        key: 'customerCode',
+      },
+      {
+        label: i18next.t('modules.pages.customer.colCustomerName'),
+        key: 'customerName',
+      },
+      {
+        label: i18next.t('modules.pages.customer.colProjectName'),
+        key: 'projectNames',
+      },
+      {
+        label: i18next.t('modules.pages.customer.colContactName'),
+        key: 'contactName',
+      },
+      {
+        label: i18next.t('modules.pages.customer.colContactPhone'),
+        key: 'contactPhone',
+      },
+      { label: i18next.t('modules.pages.customer.colCity'), key: 'city' },
+      {
+        label: i18next.t('modules.pages.customer.colSettlementMode'),
+        key: 'settlementMode',
+      },
+      {
+        label: i18next.t('modules.columns.status'),
+        key: 'status',
+        type: 'status',
+      },
+      { label: i18next.t('modules.columns.remark'), key: 'remark' },
+    ],
+    detailColumnCount: 4,
+    /*
+     * 主数据详情切「卡片式版式」（方案 B）：顶栏身份卡 + 无边框字段网格。
+     * 顶栏已承担「编码 + 状态 + 名称」，字段网格里不再重复这三项。
+     */
+    detailLayout: 'inline',
+    detailInfoTitle: i18next.t('modules.detailCards.masterInfoTitle'),
+    detailHeaderMeta: {
+      label: `${i18next.t('modules.pages.customer.colCustomerName')}：`,
       key: 'customerName',
     },
-    {
-      label: i18next.t('modules.pages.customer.colProjectName'),
-      key: 'projectNames',
-    },
-    {
-      label: i18next.t('modules.pages.customer.colContactName'),
-      key: 'contactName',
-    },
-    {
-      label: i18next.t('modules.pages.customer.colContactPhone'),
-      key: 'contactPhone',
-    },
-    { label: i18next.t('modules.pages.customer.colCity'), key: 'city' },
-    {
-      label: i18next.t('modules.pages.customer.colSettlementMode'),
-      key: 'settlementMode',
-    },
-    {
-      label: i18next.t('modules.columns.status'),
-      key: 'status',
-      type: 'status',
-    },
-    { label: i18next.t('modules.columns.remark'), key: 'remark' },
-  ],
-  detailColumnCount: 4,
-  /*
-   * 主数据详情切「卡片式版式」（方案 B）：顶栏身份卡 + 无边框字段网格。
-   *
-   * <p>顶栏已承担「编码 + 状态 + 名称」，字段网格里就不再重复这三项 —— 否则同一张卡上下
-   * 两处出现同一个 18 位编码与同一串名称，读者要在两处对照。隐藏口径集中在
-   * `detailInfoHiddenKeys`（主单号 + 名称），状态由 `hasDetailHeaderStatus` 自动去掉。</p>
-   */
-  detailLayout: 'inline',
-  detailInfoTitle: i18next.t('modules.detailCards.masterInfoTitle'),
-  detailHeaderMeta: {
-    label: `${i18next.t('modules.pages.customer.colCustomerName')}：`,
-    key: 'customerName',
-  },
-  detailInfoHiddenKeys: ['customerCode', 'customerName'],
-  /*
-   * 字段长度上限逐字段来自后端 `CustomerRequest` 的 @Size
-   * （leo: src/main/java/com/leo/erp/master/customer/web/dto/CustomerRequest.java），
-   * 与 md_customer 的列宽一致。结算方式/状态是固定枚举(select)，没有自由文本，不声明 maxLength。
-   */
-  formFields: [
-    {
-      key: 'customerCode',
-      label: i18next.t('modules.pages.customer.colCustomerCode'),
-      type: 'input',
-      maxLength: 64,
-      required: true,
-      disabled: true,
-      placeholder: i18next.t(
-        'modules.editorWorkspace.autoGeneratedPlaceholder',
-      ),
-      row: 1,
-    },
-    {
-      key: 'customerName',
-      label: i18next.t('modules.pages.customer.colCustomerName'),
-      type: 'input',
-      maxLength: 128,
-      required: true,
-      row: 1,
-    },
-    {
-      key: 'contactName',
-      label: i18next.t('modules.pages.customer.colContactName'),
-      type: 'input',
-      maxLength: 32,
-      row: 2,
-    },
-    {
-      key: 'contactPhone',
-      label: i18next.t('modules.pages.customer.colContactPhone'),
-      type: 'input',
-      maxLength: 20,
-      row: 2,
-    },
-    {
-      key: 'city',
-      label: i18next.t('modules.pages.customer.colCity'),
-      type: 'input',
-      maxLength: 64,
-      row: 2,
-    },
-    {
-      key: 'settlementMode',
-      label: i18next.t('modules.pages.customer.colSettlementMode'),
-      type: 'select',
-      options: [
-        {
-          label: i18next.t('modules.pages.customer.settlementCash'),
-          value: '现结',
-        },
-        {
-          label: i18next.t('modules.pages.customer.settlementMonthly'),
-          value: '月结',
-        },
-        {
-          label: i18next.t('modules.pages.customer.settlementCredit'),
-          value: '授信',
-        },
-      ],
-      row: 2,
-    },
-    {
-      key: 'status',
-      label: i18next.t('modules.columns.status'),
-      type: 'select',
-      defaultValue: STATUS.NORMAL,
-      options: enabledStatusOptions,
-      row: 3,
-    },
-    {
-      key: 'remark',
-      label: i18next.t('modules.columns.remark'),
-      type: 'textarea',
-      maxLength: 255,
-      row: 4,
-      fullRow: true,
-    },
-  ],
-  data: [],
-  buildOverview: buildMasterOverview,
-  statusMap,
-  rowHighlightStatuses: [STATUS.DISABLED],
-  /*
-   * saveFields 已统一收敛到 `config/module-page-schema.ts`（那里是唯一来源，且
-   * `resolveScalarFields` 的优先顺序是 schema → 配置）。同一份字段白名单不要在这里再写一遍：
-   * 两处并存时改一处不会生效，排查成本高于收益。
-   */
+    detailInfoHiddenKeys: ['customerCode', 'customerName'],
+    /*
+     * 字段长度上限逐字段来自后端 `CustomerRequest` 的 @Size，每行严格铺满 24 栅格。
+     */
+    formFields: [
+      {
+        key: 'customerCode',
+        section: basicSection,
+        label: i18next.t('modules.pages.customer.colCustomerCode'),
+        type: 'input',
+        maxLength: 64,
+        required: true,
+        disabled: true,
+        placeholder: i18next.t(
+          'modules.editorWorkspace.autoGeneratedPlaceholder',
+        ),
+        colSpan: 6,
+        row: 1,
+      },
+      {
+        key: 'customerName',
+        section: basicSection,
+        label: i18next.t('modules.pages.customer.colCustomerName'),
+        type: 'input',
+        maxLength: 128,
+        required: true,
+        colSpan: 12,
+        row: 1,
+      },
+      {
+        key: 'status',
+        section: basicSection,
+        label: i18next.t('modules.columns.status'),
+        type: 'select',
+        required: true,
+        allowClear: false,
+        defaultValue: STATUS.NORMAL,
+        options: buildEnabledStatusOptions(),
+        colSpan: 6,
+        row: 1,
+      },
+      {
+        key: 'contactName',
+        section: settlementSection,
+        label: i18next.t('modules.pages.customer.colContactName'),
+        type: 'input',
+        maxLength: 32,
+        row: 2,
+      },
+      {
+        key: 'contactPhone',
+        section: settlementSection,
+        label: i18next.t('modules.pages.customer.colContactPhone'),
+        type: 'input',
+        maxLength: 20,
+        row: 2,
+      },
+      {
+        key: 'city',
+        section: settlementSection,
+        label: i18next.t('modules.pages.customer.colCity'),
+        type: 'input',
+        maxLength: 64,
+        row: 2,
+      },
+      {
+        key: 'settlementMode',
+        section: settlementSection,
+        label: i18next.t('modules.pages.customer.colSettlementMode'),
+        type: 'select',
+        options: [
+          {
+            label: i18next.t('modules.pages.customer.settlementCash'),
+            value: '现结',
+          },
+          {
+            label: i18next.t('modules.pages.customer.settlementMonthly'),
+            value: '月结',
+          },
+          {
+            label: i18next.t('modules.pages.customer.settlementCredit'),
+            value: '授信',
+          },
+        ],
+        row: 2,
+      },
+      {
+        key: 'remark',
+        section: otherSection,
+        label: i18next.t('modules.columns.remark'),
+        type: 'textarea',
+        maxLength: 255,
+        row: 3,
+        fullRow: true,
+      },
+    ],
+    data: [],
+    buildOverview: buildMasterOverview,
+    statusMap: buildMasterStatusMap(),
+    rowHighlightStatuses: [STATUS.DISABLED],
+  }
 }
+
+export const customersPageConfig: ModulePageConfig = createCustomerPageConfig()

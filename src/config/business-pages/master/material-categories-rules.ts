@@ -10,6 +10,7 @@ export function buildMaterialCategoryOverview(
     {
       label: i18next.t('modules.pages.materialCategories.categoryCount'),
       value: formatInteger(rows.length),
+      countsRows: true,
     },
     {
       label: i18next.t('modules.pages.materialCategories.enabled'),

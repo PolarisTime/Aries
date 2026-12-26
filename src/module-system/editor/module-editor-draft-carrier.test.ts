@@ -77,7 +77,7 @@ describe('物流方提交载荷：vehicles 数组组装', () => {
         vehiclePlate: '京A11111',
         vehiclePlate2: ' 京a11111 ',
       }),
-    ).toThrow('同一物流商不能配置重复车牌')
+    ).toThrow('同一物流方不能配置重复车牌')
 
     // 有联系人但没车牌属于半截行，必须报错而不是静默丢弃
     expect(() =>

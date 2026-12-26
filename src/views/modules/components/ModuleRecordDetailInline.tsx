@@ -21,6 +21,7 @@ import {
   getModuleDetailErrorMessage,
   ModuleDetailBody,
 } from './ModuleDetailBody'
+import { ModuleDetailFieldGrid } from './ModuleDetailFieldGrid'
 import { ModuleItemsTable } from './ModuleItemsTable'
 
 interface Props {
@@ -299,9 +300,27 @@ export function ModuleRecordDetailInline({
         /*
           只读详情面的模块级附加节点(如销售订单网价核查): 无 UI, 只负责准备派生展示的数据 ——
           明细里的「网价匹配」列按行 id 订阅它写入的 store，删掉这段列就全变「未核查」。
-          方案 B 的展开区没有信息卡，节点直接挂在 surface 下。
+          方案 B 有明细卡时展开区只留明细；无明细列（如直接渲染主数据行展开）时兜底渲染紧凑字段网格，
+          绝不出现空白卡片。
         */
-        leading={extras}
+        leading={hasItemColumns ? extras : undefined}
+        info={
+          !hasItemColumns ? (
+            <>
+              {infoFields.length ? (
+                <ModuleDetailFieldGrid
+                  compact
+                  config={config}
+                  fields={infoFields}
+                  formatCellValue={formatCellValue}
+                  record={record}
+                  title={config.detailInfoTitle}
+                />
+              ) : null}
+              {extras}
+            </>
+          ) : null
+        }
         items={itemsContent}
       />
     )

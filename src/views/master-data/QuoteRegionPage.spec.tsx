@@ -33,6 +33,19 @@ vi.mock('@/api/master/quote-regions', async (importActual) => {
   }
 })
 
+const permissionsState = vi.hoisted(() => ({
+  current: [
+    'quote-regions:read',
+    'quote-regions:create',
+    'quote-regions:update',
+    'quote-regions:delete',
+  ] as readonly string[],
+}))
+
+vi.mock('@/hooks/usePermission', () => ({
+  usePermissions: () => permissionsState.current,
+}))
+
 vi.mock('@/hooks/useDefaultPageSize', () => ({
   useDefaultPageSize: () => 10,
 }))
@@ -109,6 +122,12 @@ describe('取价地区维护页', () => {
     document.body.appendChild(container)
     root = createRoot(container)
 
+    permissionsState.current = [
+      'quote-regions:read',
+      'quote-regions:create',
+      'quote-regions:update',
+      'quote-regions:delete',
+    ]
     listQuoteRegionsMock.mockResolvedValue(pageOf([EXISTING]))
     createQuoteRegionMock.mockResolvedValue(EXISTING)
     updateQuoteRegionMock.mockResolvedValue(EXISTING)
@@ -122,6 +141,9 @@ describe('取价地区维护页', () => {
       node.remove()
     })
     document.querySelectorAll('.ant-popover').forEach((node) => {
+      node.remove()
+    })
+    document.querySelectorAll('.ant-modal-root').forEach((node) => {
       node.remove()
     })
     vi.unstubAllGlobals()
@@ -162,11 +184,15 @@ describe('取价地区维护页', () => {
     await flushAsync()
   }
 
-  const setTextValue = async (input: HTMLInputElement, value: string) => {
-    const descriptor = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype,
-      'value',
-    )
+  const setTextValue = async (
+    input: HTMLInputElement | HTMLTextAreaElement,
+    value: string,
+  ) => {
+    const prototype =
+      input instanceof HTMLTextAreaElement
+        ? window.HTMLTextAreaElement.prototype
+        : window.HTMLInputElement.prototype
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, 'value')
     await act(async () => {
       input.focus()
       descriptor?.set?.call(input, value)
@@ -175,17 +201,20 @@ describe('取价地区维护页', () => {
     })
   }
 
+  const activeDialog = () =>
+    document.body.querySelector<HTMLElement>(
+      '.ant-modal[role="dialog"]:not(.ant-zoom-leave)',
+    )
+
   const overlayInput = (fieldName: string) => {
-    const input = document.body.querySelector<HTMLInputElement>(
-      `.workspace-overlay input#${fieldName}`,
+    const dialog = activeDialog()
+    const input = dialog?.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+      `input#${fieldName}, textarea#${fieldName}`,
     )
     expect(input, `字段 ${fieldName} 的控件应存在`).toBeTruthy()
-    return input as HTMLInputElement
+    return input as HTMLInputElement | HTMLTextAreaElement
   }
 
-  /**
-   * 按字段名 + 选项文案选中下拉项（不按下标，避免排版调整后静默选错字段）。
-   */
   const chooseOverlaySelectOption = async (
     fieldName: string,
     optionLabel: string,
@@ -209,8 +238,21 @@ describe('取价地区维护页', () => {
     await flushAsync()
   }
 
-  const overlayText = () =>
-    document.body.querySelector('.workspace-overlay')?.textContent ?? ''
+  const overlayText = () => activeDialog()?.textContent ?? ''
+
+  const pressEscapeOnModal = async () => {
+    const target =
+      document.body.querySelector<HTMLElement>('.ant-modal-wrap') ??
+      activeDialog() ??
+      document
+    await act(async () => {
+      target.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    await flushAsync()
+  }
 
   const openCreateDialog = async () => {
     await clickButton('新增')
@@ -238,7 +280,6 @@ describe('取价地区维护页', () => {
       overrides.regionName ?? '宁波',
     )
     await setTextValue(overlayInput('slug'), overrides.slug ?? 'ningbo')
-    // 排序号是 InputNumber：输入合法数字会立刻回写表单值。
     await setTextValue(overlayInput('sortOrder'), '2')
   }
 
@@ -254,13 +295,18 @@ describe('取价地区维护页', () => {
     expect(container.textContent).toContain('正常')
     expect(container.textContent).toContain('原 yml 配置')
     expect(container.textContent).toContain('子域名会直接拼进抓取主机名')
-    expect(container.textContent).toContain('记录数：1')
+    expect(container.textContent).not.toContain('记录数：1')
+    expect(container.textContent).toContain('正常数：1')
   })
 
-  it('新增弹窗必填校验给出中文提示', async () => {
+  it('新增弹窗必填校验给出中文提示且必填项带可见星号', async () => {
     await renderPage()
     await openCreateDialog()
 
+    expect(
+      document.body.querySelectorAll('[role="dialog"] .ant-form-item-required')
+        .length,
+    ).toBeGreaterThanOrEqual(4)
     await clickButton('保存', document.body)
 
     expect(overlayText()).toContain('请输入城市名称')
@@ -317,7 +363,8 @@ describe('取价地区维护页', () => {
     expect(createQuoteRegionMock).not.toHaveBeenCalled()
   })
 
-  it('新增成功后提交 trim 过的载荷并刷新列表', async () => {
+  it('新增成功后提交 trim 过的载荷并同时失效列表与 runtime-config 缓存', async () => {
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
     await renderPage()
     await openCreateDialog()
 
@@ -333,9 +380,11 @@ describe('取价地区维护页', () => {
       sortOrder: 2,
       status: 'NORMAL',
     })
-    // 弹窗关闭 + 列表重新拉取
-    expect(document.body.querySelector('.workspace-overlay')).toBeNull()
+    expect(activeDialog()).toBeNull()
     expect(listQuoteRegionsMock.mock.calls.length).toBeGreaterThan(1)
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: ['runtime-config'],
+    })
   })
 
   it('排序号留空时不可保存（后端 @NotNull，弹窗内即时提示）', async () => {
@@ -367,7 +416,6 @@ describe('取价地区维护页', () => {
       slug: 'hangzhou',
       sortOrder: 3,
       status: 'DISABLED',
-      // 编辑时未改动的备注原样保留。
       remark: '原 yml 配置',
     })
     expect(createQuoteRegionMock).not.toHaveBeenCalled()
@@ -381,6 +429,18 @@ describe('取价地区维护页', () => {
 
     expect(overlayText()).not.toContain('已存在取价地区')
     expect(updateQuoteRegionMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('支持行内快捷禁用/启用切换', async () => {
+    await renderPage()
+
+    await clickButton('禁用')
+    await clickButton('确定', document.body)
+
+    expect(updateQuoteRegionMock).toHaveBeenCalledWith(
+      '1234567890123456789',
+      expect.objectContaining({ status: 'DISABLED', slug: 'hangzhou' }),
+    )
   })
 
   it('删除有二次确认，取消不发请求，确认后按 ID 删除', async () => {
@@ -398,8 +458,9 @@ describe('取价地区维护页', () => {
     expect(deleteQuoteRegionMock).toHaveBeenCalledWith('1234567890123456789')
   })
 
-  it('按状态筛选时把状态透传给后端', async () => {
+  it('按状态筛选选定后立即自动查询（无需再点搜索）', async () => {
     await renderPage()
+    listQuoteRegionsMock.mockClear()
 
     const statusFilter = container.querySelector<HTMLElement>(
       '.module-grid-filter-region .ant-select',
@@ -420,12 +481,30 @@ describe('取价地区维护页', () => {
       option!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
-    await clickButton('搜索')
+    await flushAsync()
 
     expect(listQuoteRegionsMock).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'DISABLED', page: 0 }),
       expect.anything(),
     )
+  })
+
+  it('无写权限时隐藏新增、编辑、禁用与删除按钮及操作列（RBAC 写守卫）', async () => {
+    permissionsState.current = ['quote-regions:read']
+    await renderPage()
+
+    const buttonLabels = [...container.querySelectorAll('button')].map(
+      (button) => button.textContent?.replace(/\s/g, '') ?? '',
+    )
+    expect(buttonLabels).not.toContain('新增')
+    expect(buttonLabels).not.toContain('编辑')
+    expect(buttonLabels).not.toContain('禁用')
+    expect(buttonLabels).not.toContain('删除')
+    expect(
+      [...container.querySelectorAll('th')].some(
+        (th) => th.textContent?.trim() === '操作',
+      ),
+    ).toBe(false)
   })
 
   it('翻页时把 UI 页码换算成 0 基 page 参数', async () => {
@@ -510,39 +589,25 @@ describe('取价地区维护页', () => {
     }
   })
 
-  /**
-   * 焦点进弹窗、Tab 焦点圈定、关闭后焦点归还由 `WorkspaceOverlay` + `useFocusTrap`
-   * 提供（`src/hooks/useFocusTrap.spec.tsx` 已逐条覆盖）。这里只验收本页组合出来的
-   * 对话框语义与 Escape 关闭路径 —— 弹层焦点契约不该在业务页重复实现。
-   */
-  it('弹窗是带可访问名的模态对话框，Escape 可关闭（ARIA APG）', async () => {
+  it('弹窗是带可访问名的 AntD v6 Modal 对话框，Escape 可关闭（ARIA APG）', async () => {
     await renderPage()
     await openCreateDialog()
 
-    const dialog = document.body.querySelector('[role="dialog"]')
+    const dialog = activeDialog()
     expect(dialog, '弹窗应有 role="dialog"').toBeTruthy()
     expect(dialog?.getAttribute('aria-modal')).toBe('true')
+    expect(document.body.querySelector('.ant-drawer')).toBeNull()
 
     const labelledBy = dialog?.getAttribute('aria-labelledby')
     expect(labelledBy, '对话框应由标题提供可访问名').toBeTruthy()
-    expect(document.getElementById(labelledBy!)?.textContent).toBe(
+    expect(dialog?.querySelector(`[id="${labelledBy}"]`)?.textContent).toBe(
       '新增取价地区',
     )
-    expect(
-      document
-        .querySelector('.workspace-overlay-close')
-        ?.getAttribute('aria-label'),
-    ).toBe('关闭工作区')
+    expect(document.querySelector('.ant-modal-close')).toBeTruthy()
 
-    await act(async () => {
-      document.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-      )
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-    await flushAsync()
+    await pressEscapeOnModal()
 
-    expect(document.body.querySelector('.workspace-overlay')).toBeNull()
+    expect(activeDialog()).toBeNull()
     expect(createQuoteRegionMock).not.toHaveBeenCalled()
   })
 
@@ -573,19 +638,13 @@ describe('取价地区维护页', () => {
       await flushAsync()
 
       expect(createQuoteRegionMock).toHaveBeenCalledTimes(1)
-      expect(document.body.querySelector('.workspace-overlay')).toBeNull()
+      expect(activeDialog()).toBeNull()
 
       await openCreateDialog()
-      await act(async () => {
-        document.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-        )
-        await new Promise((resolve) => setTimeout(resolve, 0))
-      })
-      await flushAsync()
+      await pressEscapeOnModal()
 
       expect(confirmSpy).not.toHaveBeenCalled()
-      expect(document.body.querySelector('.workspace-overlay')).toBeNull()
+      expect(activeDialog()).toBeNull()
     } finally {
       bindAntdAppApi(null)
     }
