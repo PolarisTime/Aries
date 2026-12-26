@@ -11,14 +11,16 @@ import {
   focusFirstInvalidField,
   readAntdFormValidationErrorFields,
 } from '@/utils/form-control-a11y'
+import { isMasterDataModuleKey } from '@/views/modules/components/save-result-overlay-utils'
 import type { WorkspaceFormApi } from '@/views/modules/module-editor-workspace-support'
 
 /**
  * 编辑器多步向导纯逻辑（**唯一来源**）。
  *
  * <p>把「当前步可校验字段」「新建态跨步中间校验」「步进校验跳转」「24 栅格打包」
- * 「字段→步骤映射」「单区块隐藏重复 Divider」集中在这里，供 `useEditorWizard`（外壳托管）
- * 与 `ModuleEditorFormSection`（独立使用）共用，避免向导规则散落成两份漂移实现。</p>
+ * 「字段→步骤映射」「单区块隐藏重复 Divider」「交易单据表头标识条拆离」集中在这里，
+ * 供 `useEditorWizard`（外壳托管）、`ModuleEditorFormSection`（表单渲染）与
+ * `module-field-layout.spec.ts`（栅格守卫）共用，避免规则散落成多份漂移实现。</p>
  */
 
 export interface EditorWizardControl {
@@ -48,13 +50,95 @@ export function getModuleFormFieldSpan(
   layoutVariant: 'default' | 'finance',
 ): number {
   if (typeof field.colSpan === 'number' && Number.isFinite(field.colSpan)) {
-    const span = Math.max(6, Math.min(24, Math.trunc(field.colSpan)))
-    return layoutVariant === 'finance' && span === 6 ? 8 : span
+    return Math.max(4, Math.min(24, Math.trunc(field.colSpan)))
   }
   if (field.fullRow || field.type === 'textarea') {
     return 24
   }
   return layoutVariant === 'finance' ? 12 : 6
+}
+
+/**
+ * 解析交易单据表头的「单据标识条」字段集合（唯一来源）。
+ *
+ * <p>交易单据（非主数据）的主单号（雪花自动生成 / 编辑只读）与来源单号（上游导入只读）
+ * 从可录入表头栅格拆离到顶部轻量 AntD v6 标识条展示，避免它们混在录入项里挤压长字段宽度、
+ * 或新建隐藏主单号时在首行制造 1/4 空洞。</p>
+ */
+export function resolveEditorDocumentMetaFieldKeys(
+  config: Pick<
+    ModulePageConfig,
+    'primaryNoKey' | 'parentImport' | 'sourceNoKeys'
+  >,
+  moduleKey: string,
+): Set<string> {
+  if (isMasterDataModuleKey(moduleKey)) {
+    return new Set()
+  }
+  const keys = new Set<string>()
+  if (
+    config.primaryNoKey &&
+    usesSnowflakeBusinessNo(moduleKey, config.primaryNoKey)
+  ) {
+    keys.add(config.primaryNoKey)
+  }
+  if (config.parentImport?.parentFieldKey) {
+    keys.add(config.parentImport.parentFieldKey)
+  }
+  for (const key of config.sourceNoKeys ?? []) {
+    if (key) keys.add(key)
+  }
+  return keys
+}
+
+/**
+ * 把交易单据表头字段拆成两类：
+ * - `metaFields`：进入顶部「单据标识条」的系统单号与来源单号（从全量配置中提取，新建态也能展示「系统自动生成」）；
+ * - `bodyFields`：留在 24 栅格表单体中的核心业务录入字段（已过滤掉 `metaFields`）。
+ *
+ * <p>主数据表单或未在 `formFields` 声明单号字段的配置不拆离（`metaFields` 为空）。</p>
+ */
+export function partitionEditorDocumentHeaderFields(options: {
+  config: ModulePageConfig
+  moduleKey: string
+  visibleFields: readonly ModuleFormFieldDefinition[]
+}): {
+  metaFields: ModuleFormFieldDefinition[]
+  bodyFields: ModuleFormFieldDefinition[]
+} {
+  const { config, moduleKey, visibleFields } = options
+  const metaKeys = resolveEditorDocumentMetaFieldKeys(config, moduleKey)
+  if (!metaKeys.size) {
+    return { metaFields: [], bodyFields: [...visibleFields] }
+  }
+  const allFields = config.formFields ?? []
+  const metaFields: ModuleFormFieldDefinition[] = []
+  const extractedKeys = new Set<string>()
+  for (const field of allFields) {
+    if (!metaKeys.has(field.key)) continue
+    const isPrimary = field.key === config.primaryNoKey
+    const isReadonlySource =
+      field.disabled === true ||
+      field.key === config.parentImport?.parentFieldKey ||
+      Boolean(config.sourceNoKeys?.includes(field.key))
+    if (isPrimary || isReadonlySource) {
+      metaFields.push(field)
+      extractedKeys.add(field.key)
+    }
+  }
+  if (!extractedKeys.size) {
+    return { metaFields: [], bodyFields: [...visibleFields] }
+  }
+  // 主单号排在标识条最前，来源单号紧随其后，顺序稳定不随配置声明浮动。
+  metaFields.sort((left, right) => {
+    const leftPrimary = left.key === config.primaryNoKey ? 0 : 1
+    const rightPrimary = right.key === config.primaryNoKey ? 0 : 1
+    return leftPrimary - rightPrimary
+  })
+  return {
+    metaFields,
+    bodyFields: visibleFields.filter((field) => !extractedKeys.has(field.key)),
+  }
 }
 
 /**

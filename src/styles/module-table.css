@@ -1,3 +1,8 @@
+/*
+ * 业务模块表格、编辑器纵向表头、单据标识条与筛选摘要样式。
+ * 遵循 AntD v6 令牌优先原则：仅保留极少量规范锁定的边框/table-layout 声明。
+ */
+
 .module-table-shell {
   --module-table-border-color: var(--theme-table-grid, #e3e7ee);
 
@@ -6,16 +11,12 @@
   background: var(--theme-card-bg);
 }
 
-/*
- * 贴边满铺业务工作区（骨架 A）：直接子级表格外壳去掉外框与 8px 圆角接缝；
- * 财务/库存等带内边距子容器内的 .module-table-shell 非直接子项，仍保留独立边框与圆角。
- */
+/* 贴边满铺业务工作区：直接子级表格外壳去掉外框与圆角接缝 */
 .module-grid-workspace > .module-table-shell {
   border: 0;
   border-radius: 0;
 }
 
-/* 将冷灰表格色系同步到 antd 6 组件级变量，保证固定列与排序表头观感一致 */
 .module-table-shell .ant-table-css-var {
   --ant-table-header-bg: var(--theme-table-header-bg);
   --ant-table-header-color: var(--theme-table-header-text);
@@ -23,7 +24,6 @@
   --ant-table-border-color: var(--theme-table-grid, #e3e7ee);
 }
 
-/* 虚拟滚动行菜单降级说明: 常驻可见, 不参与表格滚动区高度计算 */
 .module-grid-virtual-mode-hint {
   flex: 0 0 auto;
   margin: 0;
@@ -41,11 +41,8 @@
   .ant-table-fix-start-shadow-show
   .ant-table-container::before,
 .module-table-shell .ant-table-fix-end-shadow-show .ant-table-container::after {
-  box-shadow: none !important;
+  box-shadow: none;
 }
-
-/* 行尾「操作列」(sticky-actions-col) 已随行级动作收敛到右键菜单而移除, 相关
-   固定宽度与背景补丁一并删除; 行级动作入口见 RowContextMenuRow。 */
 
 .module-table-shell
   .ant-table-tbody
@@ -60,20 +57,13 @@
   padding-top: var(--app-table-cell-padding-y);
   padding-bottom: var(--app-table-cell-padding-y);
   font-size: var(--app-font-size);
-  vertical-align: middle !important;
+  vertical-align: middle;
   white-space: nowrap;
   border-inline-end: 0 !important;
-  border-bottom: 1px solid var(--module-table-border-color) !important;
+  border-bottom: 1px solid var(--module-table-border-color);
 }
 
-/*
- * 业务列表网格（`bordered`）：把列分隔线加回来，并统一到冷灰细网格线 `--theme-table-grid`。
- *
- * 基础规则对所有 module 表统一取消了 `border-inline-end`（把 antd 默认的列边线压掉，
- * 只留行分隔线），所以单开 `bordered` 只会得到"更密的浅灰"。这里按 `.ant-table-bordered`
- * 作用域恢复：只有显式开了 bordered 的表才出现完整网格，其它表（主数据 / 财务 / 明细）
- * 外观不变。
- */
+/* 业务列表网格（bordered）：恢复冷灰细列分隔线 */
 .module-table-shell .ant-table-bordered .ant-table-thead > tr > th,
 .module-table-shell .ant-table-bordered .ant-table-tbody > tr > td {
   border-inline-end: 1px solid var(--theme-table-grid, #e3e7ee) !important;
@@ -88,47 +78,21 @@
   background-color: var(--ant-table-row-selected-bg, var(--theme-highlight-bg));
 }
 
-/*
- * 选中行让 <tr> 的选中底色透出，但**必须排除固定列**。
- *
- * 固定列（序号、勾选列）靠 antd 注入的 `position: sticky` 定位；此前这里对所有 td 覆盖
- * `position: relative`，会把 sticky 一并顶掉，固定列随即脱离固定层、与相邻列叠在一起 ——
- * 实测「勾选列」在选中行的 x 从 82 变成 146（正好错开一个 64px 的序号列宽），
- * 同一行里勾选框跑到「+」按钮左边，看起来像勾选错位。
- *
- * 固定列还必须是**不透明**背景：sticky 列在横向滚动时靠自身背景遮住下方内容，
- * 设成 transparent 会让内容从固定列底下透出来。
- */
 .module-table-shell
   .ant-table-tbody
   .module-table-row-selected-border-beam
   > td:not(.ant-table-cell-fix) {
   position: relative;
-  background-color: transparent !important;
+  background-color: transparent;
 }
 
 .module-table-shell
   .ant-table-tbody
   .module-table-row-selected-border-beam
   > td.ant-table-cell-fix {
-  background-color: var(
-    --ant-table-row-selected-bg,
-    var(--theme-highlight-bg)
-  ) !important;
+  background-color: var(--ant-table-row-selected-bg, var(--theme-highlight-bg));
 }
 
-/*
- * 选中行的视觉：**底色 + 左侧 3px 实心主色条**，静态、不外溢。
- *
- * 早先版本在左右边缘各画一条 2px 光条，另加 8px 外发光与 2.4s 呼吸动画，实测三个问题：
- *   1) 外发光（`-2px 0 8px`）会溢出到表格左侧的页面背景上，形成一条发白的晕影 ——
- *      看起来像渲染瑕疵而不是「选中」；
- *   2) 多行选中时每行独立呼吸，整张表持续闪动，长时间扫读很分心；
- *   3) 光条用浅蓝 rgb(145,202,255) 压在选中底色 rgb(230,244,255) 上，对比度极低，
- *      边界反而看不出来。
- * 现在只用「底色 + 左侧实心主色条」表达选中：静态、高对比、不外溢，也不与行尾的
- * 状态强调条抢视觉（`.table-row-emphasis` 已用 `:not(.ant-table-row-selected)` 让位）。
- */
 .module-table-shell
   .ant-table-tbody
   .module-table-row-selected-border-beam
@@ -141,18 +105,14 @@
 }
 
 .module-table-shell .ant-table-tbody .ant-table-row:focus-visible,
-.module-table-shell .ant-table-tbody .ant-table-row:focus-within {
-  outline: var(--focus-ring-width, 2px) solid
-    var(--focus-ring-color, var(--theme-primary, #0958d9));
-  outline-offset: -2px;
-}
-
+.module-table-shell .ant-table-tbody .ant-table-row:focus-within,
 .module-table-shell .ant-table-body:focus-visible {
   outline: var(--focus-ring-width, 2px) solid
     var(--focus-ring-color, var(--theme-primary, #0958d9));
   outline-offset: -2px;
 }
 
+/* ── 行内交互控件与展开区 ── */
 .table-action-group {
   display: inline-flex;
   align-items: center;
@@ -171,6 +131,33 @@
   color: var(--theme-primary-text);
   text-decoration: none;
   cursor: pointer;
+}
+
+.table-action-btn:hover {
+  color: var(--theme-primary-hover);
+  text-decoration: underline;
+}
+
+.table-action-danger {
+  color: var(--color-danger);
+}
+
+.table-action-danger:hover {
+  color: var(--color-danger-hover);
+}
+
+.table-action-disabled {
+  color: var(--text-placeholder);
+  cursor: not-allowed;
+}
+
+.table-action-disabled:hover {
+  color: var(--text-placeholder);
+  text-decoration: none;
+}
+
+.table-action-empty {
+  color: var(--text-placeholder);
 }
 
 .table-detail-toggle-btn {
@@ -206,12 +193,7 @@
   color: var(--theme-primary-text);
 }
 
-.module-table-expand-button:focus-visible {
-  outline: var(--focus-ring-width, 2px) solid
-    var(--focus-ring-color, var(--theme-primary, #0958d9));
-  outline-offset: 1px;
-}
-
+.module-table-expand-button:focus-visible,
 .table-action-btn:focus-visible,
 .table-detail-toggle-btn:focus-visible {
   outline: var(--focus-ring-width, 2px) solid
@@ -219,7 +201,6 @@
   outline-offset: 1px;
 }
 
-/* 视觉保持 24×24，::before 热区扩大到 ≥44×44（WCAG 2.5.8） */
 .module-table-expand-button::before {
   width: max(100%, 44px);
   height: max(100%, 44px);
@@ -254,6 +235,7 @@
   padding: 0;
 }
 
+/* ── 附件上传与预览 ── */
 .module-attachment-upload-shell {
   display: flex;
   flex-direction: column;
@@ -261,21 +243,14 @@
   padding: var(--space-sm) 14px;
   margin-bottom: var(--space-sm);
   background: var(--theme-accent-bg);
-  /* 虚线边框由内部 Upload.Dragger 提供，外壳不再重复画一个拖放框 */
   border: 0;
   border-radius: var(--ant-border-radius-lg);
 }
 
-/* 附件拖拽上传区：Dragger 自身的虚线框即唯一下拉落点 */
 .module-attachment-upload-dragger .ant-upload-drag {
   background: transparent;
 }
 
-/*
- * 触摸热区伪元素（styles/touch-targets.css 的 [role="button"]::before）覆盖在
- * Dragger 的 drop 区之上；置为 pointer-events: none，确保拖放与点击命中
- * 始终落到拖拽容器本身，而不是热区伪元素。
- */
 .module-attachment-upload-dragger [role="button"]::before,
 .module-attachment-upload-dragger .ant-upload-btn::before {
   pointer-events: none;
@@ -295,19 +270,24 @@
   line-height: 20px;
 }
 
-.module-attachment-preview-thumb {
+.module-attachment-preview-thumb,
+.module-attachment-pdf-icon,
+.module-attachment-file-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 56px;
   min-width: 56px;
   height: 56px;
+  border-radius: var(--ant-border-radius-lg);
+}
+
+.module-attachment-preview-thumb {
   padding: 0;
   overflow: hidden;
   cursor: pointer;
   background: var(--theme-sider-surface);
   border: 1px solid var(--theme-card-border);
-  border-radius: var(--ant-border-radius-lg);
 }
 
 .module-attachment-preview-thumb .ant-image,
@@ -321,59 +301,19 @@
 }
 
 .module-attachment-pdf-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  min-width: 56px;
-  height: 56px;
   color: var(--ant-color-text-light-solid, #fff);
   font-size: var(--app-font-size-sm);
   font-weight: 600;
   background: var(--ant-color-error);
-  border-radius: var(--ant-border-radius-lg);
 }
 
 .module-attachment-file-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  min-width: 56px;
-  height: 56px;
   color: var(--theme-primary-text);
   font-size: var(--app-font-size-lg);
   background: var(--theme-primary-soft);
-  border-radius: var(--ant-border-radius-lg);
 }
 
-.table-action-btn:hover {
-  color: var(--theme-primary-hover);
-  text-decoration: underline;
-}
-
-.table-action-danger {
-  color: var(--color-danger);
-}
-
-.table-action-danger:hover {
-  color: var(--color-danger-hover);
-}
-
-.table-action-disabled {
-  color: var(--text-placeholder);
-  cursor: not-allowed;
-}
-
-.table-action-disabled:hover {
-  color: var(--text-placeholder);
-  text-decoration: none;
-}
-
-.table-action-empty {
-  color: var(--text-placeholder);
-}
-
+/* ── 单据编辑器表头（AntD v6 纵向表单 + 顶部单据标识条） ── */
 .detail-section-title {
   margin: 0 0 var(--space-sm);
   color: var(--text-primary);
@@ -391,10 +331,12 @@
 
 .editor-form-head {
   justify-content: space-between;
+  margin-bottom: var(--space-sm);
 }
 
 .editor-items-head {
   justify-content: flex-start;
+  margin-bottom: var(--space-sm);
 }
 
 .editor-form-title-block,
@@ -412,22 +354,37 @@
   min-width: 0;
 }
 
-.editor-form-head {
-  margin-bottom: var(--space-xs);
+/* 交易单据顶部标识条（主单号 + 来源单号，与下方核心业务录入行清晰分层） */
+.editor-doc-meta-strip {
+  padding: var(--space-xs) var(--space-sm);
+  margin-bottom: var(--space-sm);
+  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
 }
 
-/*
- * 多步录入向导（配置了 `formSteps` 的模块：收款单 / 付款单）。
- * 步骤条与导航条都贴着字段区，用 8/16 的间距阶梯，和字段行距一致。
- */
+.editor-doc-meta-strip__label {
+  font-size: var(--app-font-size-xs);
+  white-space: nowrap;
+}
+
+.editor-doc-meta-strip__value {
+  font-size: var(--app-font-size);
+}
+
+.editor-doc-meta-strip__auto-tag.ant-tag {
+  margin-inline-end: 0;
+  font-size: var(--app-font-size-xs);
+  line-height: 20px;
+}
+
+.editor-doc-meta-strip__divider.ant-divider-vertical {
+  height: 14px;
+  margin-inline: 0;
+}
+
 .editor-form-wizard-steps {
   margin-bottom: var(--space-md);
 }
 
-/*
- * 导航条与字段区之间留 16px，并加一条上分隔线：下面紧接着是弹层底部的
- * 「保存 / 保存并审核」，没有这条线时两排按钮会连成一片分不清主次。
- */
 .editor-form-wizard-nav {
   margin-top: var(--space-md);
   padding-top: var(--space-sm);
@@ -451,27 +408,16 @@
   border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0);
 }
 
-/*
- * 财务版（收付款单）只保留自己的间距与分隔线节奏；label 方向与其它单据编辑器一致走
- * 横向（由 `.editor-form-shell` 的 label 规则提供），这里不再单独把 row 压回纵向。
- */
-.editor-form-shell--finance .ant-form-item {
-  margin-bottom: var(--space-sm);
-}
-
 .editor-form-shell--finance .editor-form-item--upload .ant-upload,
 .editor-form-shell--finance .editor-form-item--upload .ant-upload-select {
   width: 100%;
 }
 
-.editor-form-row {
-  row-gap: var(--space-2);
+/* 纵向表头栅格：由 Row gutter={[16, 12]} 与行间距统一控制节奏，不叠加默认 24px 下边距 */
+.editor-form-shell .editor-form-row + .editor-form-row {
+  margin-top: var(--space-sm);
 }
 
-/*
- * 表头分区：section 相同且相邻的字段归为一组，组间 24px（区块间距），
- * 首个分区不再叠加 antd Divider 默认的 24px 上边距（AGENTS.md《间距》）。
- */
 .editor-form-section + .editor-form-section {
   margin-top: var(--space-md);
   padding-top: var(--space-md);
@@ -482,10 +428,6 @@
   margin-top: 0;
 }
 
-/*
- * 只读字段纯文本（配置 disabled 的 input/textarea、单据引用号）：
- * 行高与控件一致，避免同一行里有控件字段时竖向错位。
- */
 .editor-form-readonly-text {
   display: block;
   min-height: var(--app-control-height);
@@ -498,15 +440,21 @@
 }
 
 .editor-form-shell .ant-form-item {
-  margin-bottom: var(--space-xs);
+  margin-bottom: 0;
 }
 
-/*
- * 长说明只走标签旁的 ⓘ（tooltip）：同一份文案同时下发的 extra 视觉收起，但**不从无障碍树移除**
- * —— antd 会把它写进控件的 aria-describedby，读屏用户照旧能听到。
- * 未配 tooltip 的短提示（extra 单独存在）不受影响，仍然可见。
- * 与 .master-form 的处理保持一致（见 workspace-overlay.css）。
- */
+.editor-form-shell .ant-form-item-label {
+  padding-bottom: var(--space-xxs);
+}
+
+.editor-form-shell .ant-form-item-label > label {
+  height: auto;
+  color: var(--ant-color-text-secondary);
+  font-size: var(--app-font-size-xs);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
 .editor-form-shell
   .ant-form-item.module-form-item--hint-collapsed
   .ant-form-item-extra {
@@ -521,10 +469,6 @@
   border: 0;
 }
 
-/*
- * 键盘路径还原：说明收起后，ⓘ 是 antd 渲染的 span（tabIndex=-1），纯键盘用户 Tab 不到；
- * 字段内有焦点时把 extra 还原成正常排版，焦点离开即恢复收起。
- */
 .editor-form-shell
   .ant-form-item.module-form-item--hint-collapsed:focus-within
   .ant-form-item-extra {
@@ -537,71 +481,9 @@
   clip-path: none;
   white-space: normal;
   padding-top: var(--space-xxs, 4px);
-  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+  color: var(--ant-color-text-secondary);
   font-size: var(--app-font-size-xs);
   line-height: 1.5;
-}
-
-.editor-form-shell .ant-form-item-row {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-}
-
-.editor-form-shell .ant-form-item-label {
-  /* 标签按内容自适应增长(上限 12em), 兜底宽度仍是 8.5em:
-     固定 8.5em 会把 "Purchase Settlement Entity" 这类长标签硬裁成残字。 */
-  flex: 0 1 auto;
-  width: auto;
-  min-width: var(--app-editor-label-width);
-  max-width: 12em;
-  height: var(--app-control-height);
-  padding: 0;
-  margin-right: var(--space-xxs);
-  overflow: hidden;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.editor-form-shell .ant-form-item-label > label {
-  /* inline-flex 的匿名弹性项不参与 text-overflow; 用 block 才能省略号截断 */
-  display: block;
-  min-width: 0;
-  height: var(--app-control-height);
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: var(--app-font-size);
-  line-height: var(--app-control-height);
-  text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.editor-form-shell .ant-form-item-control {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.editor-form-shell .ant-form-item-control-input,
-.editor-form-shell .ant-form-item-control-input-content {
-  width: 100%;
-  min-width: 0;
-}
-
-.editor-form-item--textarea .ant-form-item-row,
-.editor-form-item--multiSelect .ant-form-item-row {
-  align-items: flex-start;
-}
-
-.editor-form-shell .ant-input,
-.editor-form-shell .ant-picker,
-.editor-form-shell .ant-select,
-.editor-form-shell .ant-input-number-input {
-  font-size: var(--app-font-size);
-}
-
-.editor-form-shell .ant-select {
-  --ant-select-font-size: var(--app-font-size);
 }
 
 .editor-form-shell .ant-input-number,
@@ -615,49 +497,23 @@
 }
 
 .editor-form-shell .ant-input-textarea textarea.ant-input {
-  min-height: calc(var(--app-control-height) * 3);
+  min-height: calc(var(--app-control-height) * 2.5);
 }
 
-.editor-items-head {
-  margin-bottom: var(--space-sm);
+/* ── 编辑器书签式明细页签 ── */
+.editor-items-tabs.ant-tabs > .ant-tabs-nav {
+  margin-bottom: -1px;
 }
 
-/*
- * 编辑器明细 Tab 压缩: antd 默认 .ant-tabs-nav 下边距 16px、.ant-tabs-tab 纵向 padding 12px,
- * 会把第一行明细整体压下 ~20px。命中区高度保持 ≥24px(tab 高 34px)。
- */
-/*
- * 书签式（文件夹式）页签。
- *
- * 视觉契约：选中页签像文件夹的舌头，与下方明细卡连成一片 ——
- * 页签底色 = 卡片底色、上/左/右有描边、底部无描边并压住卡片上边框 1px；
- * 未选中页签退到背景里（浅填充、无描边），像被收起来的文件夹。
- * 语义仍是 antd `Tabs`（tablist / tab / 方向键切换不变），只改外观。
- */
-/*
- * antd 的 `> .ant-tabs-nav` 自带 16px 下边距（CSS-in-JS 优先级高于这里的普通选择器），
- * 必须用 !important 才能压成 0 并再上移 1px 盖住卡片上边框 —— 否则页签与明细卡之间
- * 会留一条 15px 的缝，"文件夹"立刻变成"两个不相干的块"。
- */
-.editor-items-tabs > .ant-tabs-nav {
-  margin-bottom: -1px !important;
-}
-
-/* 页签条自身不要底线：底线由明细卡提供 */
 .editor-items-tabs .ant-tabs-nav::before {
   border-bottom: none;
 }
 
-/*
- * 页签**彼此紧挨**：antd 给相邻页签默认 32px 左边距（`.ant-tabs-tab + .ant-tabs-tab`），
- * 书签式外观下那条缝会让两个"舌头"分开成两个独立块。这里清零，分组交给 padding。
- */
 .editor-items-tabs .ant-tabs-tab + .ant-tabs-tab {
   margin-left: 0;
 }
 
 .editor-items-tabs .ant-tabs-tab {
-  /* 书签式页签**彼此紧挨**：没有间隙才像一排文件夹舌头；间隔交给 padding 表达。 */
   margin: 0;
   padding: var(--space-xs) var(--space-md);
   border: 1px solid transparent;
@@ -673,9 +529,7 @@
 
 .editor-items-tabs .ant-tabs-tab-active {
   background: var(--ant-color-bg-container);
-  /* 比卡片的次要边框深一档：页签要"浮"在卡片上，浅到看不清就失去文件夹的层次 */
   border-color: var(--ant-color-border);
-  /* 用卡片底色盖掉卡片上边框，选中页签才与卡片连成一片 */
   border-bottom-color: var(--ant-color-bg-container);
   box-shadow: 0 -1px 2px rgb(0 0 0 / 4%);
 }
@@ -694,18 +548,11 @@
   min-width: 0;
 }
 
-/*
- * 卡片与页签贴合：去掉卡片的 16px 上边距并把左上角改为直角（页签从卡片左边缘起）。
- *
- * <p>这里必须 `!important`：module-detail.css 的「明细卡成白卡」规则与本条同源
- * （都是 `:has()` 前缀 + 一个类），优先级相同，谁生效只取决于样式表加载顺序。
- * 实测普通声明会被压过 —— 页签与卡片之间留 15px 缝，"文件夹"变成两个不相干的块。</p>
- */
 .workspace-overlay-body:has(.editor-items-tabs)
   .editor-items-tabs-body
-  > .module-items-panel {
-  margin-top: 0 !important;
-  border-top-left-radius: 0 !important;
+  > .module-items-panel.module-items-panel {
+  margin-top: 0;
+  border-top-left-radius: 0;
 }
 
 .editor-items-head .detail-section-title {
@@ -725,13 +572,6 @@
   justify-content: flex-start;
 }
 
-/*
- * 明细表头的行末槽：单据动作（取消 / 保存 / 保存并审核）贴右边界。
- *
- * 标题行是满宽的 flex 行（.editor-items-title-block），`margin-left: auto` 把这一组推到行尾，
- * 中间的空白成为"表格工具 ⇄ 单据动作"的分组留白；工具按钮再多也只会在左侧折行。
- * 顶部操作栏接管工具栏时（showItemsToolbar=false）这一槽不渲染，两处不会同时出现保存组。
- */
 .editor-items-footer-actions {
   display: inline-flex;
   align-items: center;
@@ -742,16 +582,7 @@
   min-width: 0;
 }
 
-/*
- * 明细表的拖动柄（行序调整）。
- *
- * <p>两套起拖口径并存：**手柄上按下即拖**（`RowDragHandleSensor`，命中
- * `data-row-drag-handle` 立即激活），**行其它位置仍需长按 380ms**（`RowDragSortScope`）。
- * 手柄之所以即时起拖，是因为用户看到 `⋮⋮` 就会去抓它；让它也等长按，一次稍快的拖动
- * 会先超过容差、传感器取消，浏览器于是把整行文字划选成蓝色 —— 既没拖动、选区还留着。
- * 手柄本身仍是**光标提示而非按钮**：做成 button 会被 `isRowDragBlockedTarget` 当成
- * 可交互控件放行按下事件，从手柄上反而拖不动。命中区仍给足 24×24（SC 2.5.8）。</p>
- */
+/* ── 明细行拖拽柄与键盘排序按钮 ── */
 .module-row-drag-handle {
   display: inline-flex;
   align-items: center;
@@ -761,7 +592,6 @@
   color: var(--theme-text-muted);
   cursor: grab;
   border-radius: var(--ant-border-radius-sm);
-  /* 手柄上按下就起拖：禁止浏览器顺手开始划选文本，也禁止触摸手势抢走 pointer 事件 */
   user-select: none;
   touch-action: none;
 }
@@ -775,13 +605,6 @@
   background: var(--ant-color-fill-quaternary);
 }
 
-/*
- * 行序「上移 / 下移」按钮组 —— 拖动排序的非拖动替代（WCAG 2.2 SC 2.5.7）。
- *
- * 两个 24×24 的 text 按钮原来是裸露的，视觉上像两个游离的箭头字符，用户认不出这是
- * 可点的控件。用一个共用的细边框把它们收成一个控件（↑┃↓）：墨迹几乎没有增加，
- * "这里可以点上移/下移"却一眼可见。命中区仍由按钮自身的 24×24 保证（SC 2.5.8）。
- */
 .row-reorder-buttons {
   display: inline-flex;
   align-items: center;
@@ -797,6 +620,7 @@
   border-end-start-radius: 0;
 }
 
+/* ── 明细汇总与分组视图 ── */
 .editor-items-summary {
   display: inline-flex;
   align-items: center;
@@ -809,12 +633,6 @@
   margin-left: var(--space-xs);
 }
 
-/*
- * 明细合计的 Statistic 形态（编辑器 / 详情共用）。
- *
- * 数字大小靠 Statistic 的字号与字重，不靠千分位：金额格式由 `formatAmount` 统一为
- * `useGrouping: false`（产品决定：便于复制进表格），这里不能再叠加分组。
- */
 .editor-items-summary--strip {
   display: flex;
   flex-wrap: wrap;
@@ -875,7 +693,8 @@
   padding: var(--space-sm) var(--space-md);
 }
 
-.module-items-panel {
+.module-items-panel,
+.module-items-group {
   min-width: 0;
 }
 
@@ -885,11 +704,8 @@
   min-width: 0;
 }
 
-.module-items-group {
-  min-width: 0;
-}
-
-.module-items-group-title {
+.module-items-group-title,
+.module-items-project-group-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -958,19 +774,6 @@
   margin-bottom: var(--space-md);
 }
 
-.module-items-project-group-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xxs) var(--space-md);
-  margin: 0 0 var(--space-xs);
-  color: var(--text-primary);
-}
-
-/* ── 物流对账单 / 物流单分组卡片 ─────────────────────────────────────
-   一张来源单据一张卡：卡头是单号、日期与合计/运费，卡体是项目小节。
-   改造前每组只有一行拼起来的标题 + 每项目一张表，多个组上下叠放时组边界
-   只能靠间距区分；长对账单（上百行、十余组）里极易看串行。 */
 .module-items-group--freight {
   overflow: clip;
   background: var(--ant-color-bg-container, #fff);
@@ -1003,7 +806,6 @@
   margin-left: auto;
 }
 
-/* 指标之间用细分隔线分组，避免四个「标签 值」连读成一串 */
 .module-items-freight-group-metrics .module-items-group-field {
   padding-left: var(--space-md);
   border-left: 1px solid var(--theme-border-subtle);
@@ -1027,7 +829,6 @@
   white-space: nowrap;
 }
 
-/* 金额/重量/件数统一等宽数字，纵向扫读时小数点能对齐 */
 .module-items-group-number {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1064,7 +865,6 @@
   color: var(--text-secondary);
 }
 
-/* 项目名可能很长（含楼栋/配电房清单），单行省略，全称留在 title 里 */
 .module-items-project-group-project {
   max-width: 38ch;
   overflow: hidden;
@@ -1089,9 +889,7 @@
   }
 }
 
-/* ── 业务列表页骨架屏（BusinessGridPageSkeleton）────────────────────────────
-   与最终布局逐区对齐：筛选区 / 工具栏 / 表格（表头+行）/ 分页，减少加载完成后的 CLS。
-   本文件在 layout-shell.css 之后加载，此处规则可覆盖骨架的基础几何参数。 */
+/* ── 业务列表页骨架屏 ── */
 .module-page-skeleton {
   gap: 0;
   padding: 0;
@@ -1164,14 +962,12 @@
   border: 0;
 }
 
-/* 表头行：与真实表头同高并加强分隔（渐变微光由 layout-shell 基类提供） */
 .module-page-skeleton-table .module-page-skeleton-line.is-head {
   height: 40px;
   border-bottom: 1px solid var(--theme-border-subtle);
   border-radius: 0;
 }
 
-/* 数据行：连续 1px 分隔，行高与真实表格行一致（无行间空隙） */
 .module-page-skeleton-table .module-page-skeleton-line:not(.is-head) {
   height: 39px;
   border-bottom: 1px solid var(--theme-border-subtle);
@@ -1199,28 +995,11 @@
   }
 }
 
-/* ── Bill detail page ── */
-
-/* ===== 详情弹层的字段网格（antd Descriptions bordered）=====
- * 三条缺一不可：
- * 1) 标签列固定 116px 且禁止折行 —— 4 列布局下「采购订单号」「已交付数量」这类 5 字标签
- *    在 94px 里会被折成两行；
- * 2) 表格 `table-layout: fixed` —— 默认 auto 会按内容分列，长项目名那一格吃掉 606px，
- *    把「订单编号」的内容格挤到 107px，18 位单号被迫从中间折行；
- * 3) 内容格允许换行，但用 `overflow-wrap: break-word`（只在整词放不下时断），
- *    数字/日期能一行放下就绝不折。
- */
-/*
- * antd 给 `bordered` 显式写了 `table-layout: auto`
- * （`:where(.css-hash).ant-descriptions.ant-descriptions-bordered > .ant-descriptions-view > table`，
- * 3 个类 + 1 个元素的特异性），单类选择器压不住，必须同特异性或 `!important`。
- */
+/* ── 缺省详情 Descriptions（bordered + small）与单据引用纯文本 ── */
 .module-record-detail-descriptions.ant-descriptions-bordered
   > .ant-descriptions-view
   > table {
   table-layout: fixed !important;
-  /* `width: auto` 的 table 在 fixed 布局下仍会按内容撑宽（长项目名那一格吃 525px），
-     必须显式 100% 才能让「标签定宽 + 内容等分剩余」真正生效 */
   width: 100% !important;
 }
 
@@ -1271,14 +1050,6 @@
   word-break: break-all;
 }
 
-/*
- * 单据单号列的样式只剩「纯文本单号」一种形态：`.document-reference-trigger` 是不换行的
- * 行内容器，`.document-reference-link` 负责省略号截断（销售订单 / 采购订单的单号列仍用它们）。
- *
- * 单据引用 Popover（行内「复制单号 + 单据引用跳转」两个图标）已整体下线，配套的
- * `.document-reference-popover*`、`.document-reference-item*`、`.document-reference-*-icon`
- * 以及「trigger 内按钮 / Typography」规则已全部删除，不要再加回来。
- */
 .document-reference-trigger {
   display: inline-flex;
   align-items: center;
@@ -1294,17 +1065,7 @@
   white-space: nowrap;
 }
 
-/*
- * 单据编辑器表单：label 方向为 **horizontal**（标签与控件同一行）。
- *
- * <p>此处曾有一整块 `--vertical` 覆盖（批次 C / P2-26 把单据编辑器改成纵向）。该块已随
- * 方向回退删除：横向对齐完全由上方 `.editor-form-shell` 的 label 规则提供
- * （`min-width: var(--app-editor-label-width)` + 右对齐 + 文字省略），不需要第二套覆盖。
- * 不要再在这里加回纵向规则 —— 一旦 layout 与覆盖不同步，就会出现「antd 类名对、
- * 渲染却没变」的假修。</p>
- */
-
-/* ===== 筛选生效提示（「已筛选 N 项 ▾ · 清空筛选」命令区轻徽章）===== */
+/* ── 筛选生效提示（「已筛选 N 项 ▾ · 清空筛选」） ── */
 .module-filter-active-summary {
   display: inline-flex;
   flex-wrap: nowrap;
@@ -1421,20 +1182,7 @@
   color: var(--theme-text-muted);
 }
 
-/* ===== 行尾「更多操作」列（已退役）=====
- * 历史上这里放过可见的「⋮」，后来并进首位身份列；现在按使用者要求连身份列里的按钮也去掉了。
- * 行级命令在工具栏 / 勾选横幅里都有同一份入口，行菜单仍可由**右键**、**触摸长按 600ms**、
- * **键盘 Shift+F10 / 上下文菜单键**打开（`RowContextMenuRow` 提供，满足 WCAG 2.2 SC 2.1.1
- * 的键盘等价路径）。若要恢复可见按钮，请同时恢复这里的命中区样式与身份列的列宽预算。
- */
-
-/*
- * 单据表头的分区标题**不画全宽横线**：单据表头字段少（销售订单 8 个）、横向密集，
- * 两条贯穿面板的线会把抬头切成三段、抢走对字段本身的注意力。这里保留「小字标题 +
- * 间距」表达分区，横线只在主数据弹层（字段多、以阅读为主）使用。
- * 需要恢复横线时删掉下面两条 ::before/::after 规则即可，标题样式与间距也随之回到
- * `master-section-divider` 的默认值。
- */
+/* 单据表头分区标题不画全宽横线 */
 .editor-form-section .master-section-divider.ant-divider {
   margin: var(--space-sm) 0 var(--space-xs);
 }

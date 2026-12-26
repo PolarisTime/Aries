@@ -221,6 +221,11 @@ export const purchaseReturnPageConfig: ModulePageConfig = {
    */
   detailLayout: 'inline',
   detailInfoTitle: i18next.t('modules.detailCards.docInfoTitle'),
+  detailHeaderSource: {
+    typeLabel: i18next.t('modules.pages.purchaseReturn.colSourceInboundNo'),
+    key: 'sourceInboundNo',
+  },
+  detailInfoHiddenKeys: ['returnNo', 'sourceInboundNo'],
   detailSummary: ({ items }) => buildDefaultLineItemSummary(items),
   detailFields: [
     {
@@ -276,6 +281,7 @@ export const purchaseReturnPageConfig: ModulePageConfig = {
       key: 'totalAmount',
       type: 'amount',
       row: 3,
+      emphasis: true,
     },
     {
       label: i18next.t('modules.pages.purchaseReturn.colRefundedAmount'),
@@ -308,22 +314,6 @@ export const purchaseReturnPageConfig: ModulePageConfig = {
   ],
   formFields: [
     {
-      /* 供应商与退货日期在前；单号类字段由运行时排序排到同一段末尾（sourceNoKeys）。 */
-      key: 'supplierId',
-      label: i18next.t('modules.pages.purchaseReturn.colSupplier'),
-      type: 'select',
-      required: true,
-      options: getSupplierOptions,
-      row: 1,
-    },
-    {
-      key: 'returnDate',
-      label: i18next.t('modules.pages.purchaseReturn.colReturnDate'),
-      type: 'date',
-      required: true,
-      row: 1,
-    },
-    {
       key: 'returnNo',
       label: i18next.t('modules.pages.purchaseReturn.colReturnNo'),
       type: 'input',
@@ -332,6 +322,7 @@ export const purchaseReturnPageConfig: ModulePageConfig = {
         'modules.pages.purchaseReturn.placeholderReturnNoFromSource',
       ),
       row: 1,
+      colSpan: 12,
     },
     {
       key: 'sourceInboundNo',
@@ -342,6 +333,16 @@ export const purchaseReturnPageConfig: ModulePageConfig = {
         'modules.pages.purchaseReturn.placeholderSourceInboundNo',
       ),
       row: 1,
+      colSpan: 12,
+    },
+    {
+      key: 'supplierId',
+      label: i18next.t('modules.pages.purchaseReturn.colSupplier'),
+      type: 'select',
+      required: true,
+      options: getSupplierOptions,
+      row: 2,
+      colSpan: 10,
     },
     {
       key: 'settlementCompanyId',
@@ -350,24 +351,29 @@ export const purchaseReturnPageConfig: ModulePageConfig = {
       options: getSettlementCompanyOptions,
       disabled: true,
       row: 2,
+      colSpan: 9,
     },
     {
-      /*
-       * 退货原因整行独占：与 settlementCompanyId 同行会让该行达 30 栅格，
-       * 溢出字段被 antd 挤到下一行最左（见 module-field-layout.spec.ts 行宽守卫）。
-       */
+      key: 'returnDate',
+      label: i18next.t('modules.pages.purchaseReturn.colReturnDate'),
+      type: 'date',
+      required: true,
+      row: 2,
+      colSpan: 5,
+    },
+    {
       key: 'reason',
       label: i18next.t('modules.pages.purchaseReturn.colReason'),
       type: 'input',
       row: 3,
-      fullRow: true,
+      colSpan: 12,
     },
     {
       key: 'remark',
       label: i18next.t('modules.columns.remark'),
       type: 'input',
-      row: 4,
-      fullRow: true,
+      row: 3,
+      colSpan: 12,
     },
   ],
   ...purchaseReturnItemColumnOutputs,

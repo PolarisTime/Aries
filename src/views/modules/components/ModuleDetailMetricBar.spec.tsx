@@ -113,7 +113,7 @@ describe('ModuleDetailMetricBar', () => {
     ).toHaveLength(3)
   })
 
-  it('值与括号说明在**同一行**（方案 B 的两行结构），值节点本身仍是纯文本', () => {
+  it('值与括号说明在**同一行**（原生 AntD v6 Statistic），值节点本身仍是纯文本', () => {
     render(fourMetrics)
 
     const firstCell = container.querySelectorAll('.module-detail-metric')[0]
@@ -121,14 +121,11 @@ describe('ModuleDetailMetricBar', () => {
       '.module-detail-metric__value-row',
     )
     expect(valueRow).not.toBeNull()
-    // 值和 hint 都是这一行的直接子节点：不是「值下方另起一行」
     expect(
-      valueRow?.querySelector(':scope > .module-detail-metric__value')
-        ?.textContent,
+      valueRow?.querySelector('.module-detail-metric__value')?.textContent,
     ).toBe('61.73%')
     expect(
-      valueRow?.querySelector(':scope > .module-detail-metric__hint')
-        ?.textContent,
+      valueRow?.querySelector('.module-detail-metric__hint')?.textContent,
     ).toContain('已用金额')
     // 值的 textContent 不能被 hint 污染（有测试按主值做断言）
     expect(

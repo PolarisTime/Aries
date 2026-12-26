@@ -1,4 +1,5 @@
 import type { TableColumnsType, TableProps } from 'antd'
+import { Card } from 'antd'
 import type { ReactNode } from 'react'
 import type {
   ModuleColumnDefinition,
@@ -198,14 +199,38 @@ export function ModuleDetailBody({
     <div className={className}>
       {leading}
       {hasInfo ? (
-        <div className="module-detail-card module-detail-card--info">
+        <Card
+          size="small"
+          variant="outlined"
+          className="module-detail-card module-detail-card--info"
+          styles={{
+            body: {
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 16,
+              padding: 16,
+            },
+          }}
+        >
           {info}
-        </div>
+        </Card>
       ) : null}
       {hasItems ? (
-        <div className="module-detail-card module-detail-card--items">
+        <Card
+          size="small"
+          variant="outlined"
+          className="module-detail-card module-detail-card--items"
+          styles={{
+            body: {
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 16,
+              padding: 16,
+            },
+          }}
+        >
           {items}
-        </div>
+        </Card>
       ) : null}
       {!hasInfo && !hasItems ? emptyFallback : null}
     </div>

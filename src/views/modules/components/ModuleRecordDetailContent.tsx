@@ -1,6 +1,6 @@
 import { ReloadOutlined } from '@ant-design/icons'
 import type { DescriptionsProps } from 'antd'
-import { Button, Descriptions, Empty, Flex, Spin } from 'antd'
+import { Button, Descriptions, Empty, Flex, Space, Spin, Tag } from 'antd'
 import { createElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AppResult } from '@/components/AppResult'
@@ -223,15 +223,17 @@ export function ModuleRecordDetailContent({
     </Button>
   ) : null
   const detailActions = (
-    <div className="module-detail-actions">
+    <Space size={8} className="module-detail-actions">
       <Button icon={resolveModuleActionIcon('关闭')} onClick={onClose}>
         {t('modules.detail.close')}
       </Button>
       {printButton}
-    </div>
+    </Space>
   )
   const planBPrintActions = printButton ? (
-    <div className="module-detail-actions">{printButton}</div>
+    <Space size={8} className="module-detail-actions">
+      {printButton}
+    </Space>
   ) : undefined
 
   /*
@@ -246,16 +248,18 @@ export function ModuleRecordDetailContent({
     <ModuleItemsPanel
       title={
         /*
-         * 方案 B 的明细卡标题带「N 项」计数胶囊（与参考稿一致）；
+         * 方案 B 的明细卡标题带「N 项」AntD v6 计数标签；
          * 缺省布局保持原有纯标题，避免未声明 `detailLayout: 'inline'` 的模块 DOM 变化。
          */
         isPlanB ? (
-          <span className="module-detail-items-title">
-            {config.detailItemTitle ?? t('modules.itemsPanel.defaultTitle')}
-            <span className="module-detail-items-count">
-              {t('modules.itemsPanel.count', { count: detailItems.length })}
+          <Flex align="center" gap={8} className="module-detail-items-title">
+            <span>
+              {config.detailItemTitle ?? t('modules.itemsPanel.defaultTitle')}
             </span>
-          </span>
+            <Tag variant="filled" className="module-detail-items-count">
+              {t('modules.itemsPanel.count', { count: detailItems.length })}
+            </Tag>
+          </Flex>
         ) : (
           config.detailItemTitle
         )

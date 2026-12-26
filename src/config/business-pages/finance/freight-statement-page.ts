@@ -202,6 +202,7 @@ export const freightStatementPageConfig: ModulePageConfig = {
    */
   detailLayout: 'inline',
   detailInfoTitle: i18next.t('modules.detailCards.docInfoTitle'),
+  detailInfoHiddenKeys: ['statementNo'],
   detailFields: [
     {
       label: i18next.t('modules.pages.freightStatement.statementNo'),
@@ -242,6 +243,7 @@ export const freightStatementPageConfig: ModulePageConfig = {
       label: i18next.t('modules.pages.freightStatement.totalFreight'),
       key: 'totalFreight',
       type: 'amount',
+      emphasis: true,
     },
     {
       label: i18next.t('modules.pages.freightStatement.paidAmount'),
@@ -266,6 +268,7 @@ export const freightStatementPageConfig: ModulePageConfig = {
     {
       label: i18next.t('modules.pages.freightStatement.remark'),
       key: 'remark',
+      fullRow: true,
     },
   ],
   formFields: [
@@ -275,6 +278,7 @@ export const freightStatementPageConfig: ModulePageConfig = {
       type: 'input',
       required: true,
       row: 1,
+      colSpan: 12,
     },
     {
       key: 'sourceBillNos',
@@ -282,6 +286,7 @@ export const freightStatementPageConfig: ModulePageConfig = {
       type: 'input',
       disabled: true,
       row: 1,
+      colSpan: 12,
     },
     {
       key: 'carrierId',
@@ -291,14 +296,16 @@ export const freightStatementPageConfig: ModulePageConfig = {
       options: getCarrierEntityOptions,
       masterOptionRequirements: { carriers: true },
       disabled: true,
-      row: 1,
+      row: 2,
+      colSpan: 8,
     },
     {
       key: 'carrierCode',
       label: i18next.t('modules.pages.freightStatement.carrierCode'),
       type: 'input',
       disabled: true,
-      row: 1,
+      row: 2,
+      colSpan: 4,
     },
     {
       key: 'settlementCompanyId',
@@ -306,49 +313,8 @@ export const freightStatementPageConfig: ModulePageConfig = {
       type: 'select',
       options: getSettlementCompanyOptions,
       disabled: true,
-      /*
-       * row 1 原本挤了 7 个 span=6 字段（42 栅格 > 24），antd 会把第 5~7 个依次挤到
-       * 下一行最左，排版看起来是坏的。拆成 4（单据身份）+ 3（结算主体与期间）+ 3（汇总）。
-       */
       row: 2,
-    },
-    {
-      key: 'startDate',
-      label: i18next.t('modules.pages.freightStatement.startDate'),
-      type: 'date',
-      required: true,
-      disabled: true,
-      row: 2,
-    },
-    {
-      key: 'endDate',
-      label: i18next.t('modules.pages.freightStatement.endDate'),
-      type: 'date',
-      required: true,
-      disabled: true,
-      row: 2,
-    },
-    {
-      key: 'totalWeight',
-      label: i18next.t('modules.pages.freightStatement.totalWeight'),
-      type: 'number',
-      required: true,
-      min: 0,
-      precision: INTERNAL_WEIGHT_PRECISION,
-      defaultValue: 0,
-      disabled: true,
-      row: 3,
-    },
-    {
-      key: 'totalFreight',
-      label: i18next.t('modules.pages.freightStatement.totalFreight'),
-      type: 'number',
-      required: true,
-      min: 0,
-      precision: 2,
-      defaultValue: 0,
-      disabled: true,
-      row: 3,
+      colSpan: 8,
     },
     {
       key: 'status',
@@ -366,7 +332,50 @@ export const freightStatementPageConfig: ModulePageConfig = {
           value: DOCUMENT_STATUS.AUDITED,
         },
       ],
+      row: 2,
+      colSpan: 4,
+    },
+    {
+      key: 'startDate',
+      label: i18next.t('modules.pages.freightStatement.startDate'),
+      type: 'date',
+      required: true,
+      disabled: true,
       row: 3,
+      colSpan: 6,
+    },
+    {
+      key: 'endDate',
+      label: i18next.t('modules.pages.freightStatement.endDate'),
+      type: 'date',
+      required: true,
+      disabled: true,
+      row: 3,
+      colSpan: 6,
+    },
+    {
+      key: 'totalWeight',
+      label: i18next.t('modules.pages.freightStatement.totalWeight'),
+      type: 'number',
+      required: true,
+      min: 0,
+      precision: INTERNAL_WEIGHT_PRECISION,
+      defaultValue: 0,
+      disabled: true,
+      row: 3,
+      colSpan: 6,
+    },
+    {
+      key: 'totalFreight',
+      label: i18next.t('modules.pages.freightStatement.totalFreight'),
+      type: 'number',
+      required: true,
+      min: 0,
+      precision: 2,
+      defaultValue: 0,
+      disabled: true,
+      row: 3,
+      colSpan: 6,
     },
     {
       key: 'remark',

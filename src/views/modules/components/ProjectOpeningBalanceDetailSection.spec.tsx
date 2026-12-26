@@ -21,12 +21,19 @@ vi.mock('@/api/finance/project-opening-balances', () => ({
   getProjectOpeningBalanceSummary: getProjectOpeningBalanceSummaryMock,
 }))
 
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
 describe('ProjectOpeningBalanceDetailSection（方案 B 原生指标块）', () => {
   let host: HTMLDivElement
   let root: Root
   let queryClient: QueryClient
 
   beforeEach(async () => {
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub)
     await i18n.changeLanguage('zh-CN')
     ;(
       globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
@@ -62,9 +69,10 @@ describe('ProjectOpeningBalanceDetailSection（方案 B 原生指标块）', () 
     host.remove()
     queryClient.clear()
     vi.clearAllMocks()
+    vi.unstubAllGlobals()
   })
 
-  it('以方案 B 标题栏 + 4 列指标卡呈现期初往来，不再嵌套 Card/Descriptions', async () => {
+  it('以方案 B 标题栏 + 4 列原生指标卡呈现期初往来，不再嵌套外层 Card/Descriptions', async () => {
     act(() => {
       root.render(
         createElement(
@@ -84,7 +92,10 @@ describe('ProjectOpeningBalanceDetailSection（方案 B 原生指标块）', () 
     expect(
       host.querySelector('.module-detail-info__title')?.textContent,
     ).toContain('项目期初往来')
-    expect(host.querySelector('.ant-card')).toBeNull()
+    // 4 张指标块本身是原生 AntD v6 Card（.module-detail-metric），但外层不再嵌套容器 Card 或 Descriptions
+    expect(
+      host.querySelectorAll('.ant-card:not(.module-detail-metric)'),
+    ).toHaveLength(0)
     expect(host.querySelector('.ant-descriptions')).toBeNull()
     expect(host.textContent).toContain('¥12000.00')
     expect(host.textContent).toContain('¥5000.00')

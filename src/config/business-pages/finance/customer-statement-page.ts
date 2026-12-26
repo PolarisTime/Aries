@@ -273,6 +273,7 @@ export const customerStatementPageConfig: ModulePageConfig = {
    */
   detailLayout: 'inline',
   detailInfoTitle: i18next.t('modules.detailCards.docInfoTitle'),
+  detailInfoHiddenKeys: ['statementNo'],
   detailFields: [
     {
       label: i18next.t('modules.pages.customerStatement.statementNo'),
@@ -289,10 +290,6 @@ export const customerStatementPageConfig: ModulePageConfig = {
     {
       label: i18next.t('modules.pages.customerStatement.customerCode'),
       key: 'customerCode',
-    },
-    {
-      label: i18next.t('modules.pages.customerStatement.project'),
-      key: 'projectName',
     },
     {
       label: SETTLEMENT_COMPANY_LABEL,
@@ -322,6 +319,7 @@ export const customerStatementPageConfig: ModulePageConfig = {
       label: i18next.t('modules.pages.customerStatement.closingBalance'),
       key: 'closingAmount',
       type: 'amount',
+      emphasis: true,
     },
     {
       label: i18next.t('openingBalance.statementOpeningNetBalance'),
@@ -347,23 +345,50 @@ export const customerStatementPageConfig: ModulePageConfig = {
       type: 'status',
     },
     {
+      label: i18next.t('modules.pages.customerStatement.project'),
+      key: 'projectName',
+      fullRow: true,
+      boxed: true,
+    },
+    {
       label: i18next.t('modules.pages.customerStatement.remark'),
       key: 'remark',
+      fullRow: true,
     },
   ],
   /*
-   * 抬头口径（与销售订单/出库统一）：第 1 行业务对象「客户 → 项目 → 结算主体 → 客户编码」，
-   * 第 2 行日期与金额，第 3 行「方向 / 状态」之后接单号（对账单号 + 关联销售订单，
-   * 运行时由 moveDocumentNoFieldsToSectionEnd 排到该行末尾），备注整行收尾。
+   * 客户对账单表头（AntD v6 纵向布局 + 顶部单据标识条）：
+   * - 标识条（row 1）：对账单号 + 关联销售订单（自动上浮至 EditorDocumentMetaStrip）；
+   * - 往来行（row 2，24 栅格）：客户(6) + 项目(8) + 结算主体(6) + 客户编码(4)；
+   * - 汇总行（row 3，24 栅格）：起止日期 + 销售/期末金额 + 方向 + 状态（6 × 4 = 24）；
+   * - 备注行（row 4，24 栅格）：备注整行。
    */
   formFields: [
+    {
+      key: 'statementNo',
+      label: i18next.t('modules.pages.customerStatement.statementNo'),
+      type: 'input',
+      required: true,
+      disabled: true,
+      row: 1,
+      colSpan: 12,
+    },
+    {
+      key: 'sourceOrderNos',
+      label: i18next.t('modules.pages.customerStatement.relatedSalesOrders'),
+      type: 'input',
+      disabled: true,
+      row: 1,
+      colSpan: 12,
+    },
     {
       key: 'customerId',
       label: i18next.t('modules.pages.customerStatement.customer'),
       type: 'select',
       required: true,
       options: getCustomerOptions,
-      row: 1,
+      row: 2,
+      colSpan: 6,
     },
     {
       key: 'projectId',
@@ -371,7 +396,8 @@ export const customerStatementPageConfig: ModulePageConfig = {
       type: 'select',
       required: true,
       options: getCustomerProjectOptions,
-      row: 1,
+      row: 2,
+      colSpan: 8,
     },
     {
       key: 'settlementCompanyId',
@@ -379,14 +405,16 @@ export const customerStatementPageConfig: ModulePageConfig = {
       type: 'select',
       options: getSettlementCompanyOptions,
       disabled: true,
-      row: 1,
+      row: 2,
+      colSpan: 6,
     },
     {
       key: 'customerCode',
       label: i18next.t('modules.pages.customerStatement.customerCode'),
       type: 'input',
       disabled: true,
-      row: 1,
+      row: 2,
+      colSpan: 4,
     },
     {
       key: 'startDate',
@@ -394,7 +422,8 @@ export const customerStatementPageConfig: ModulePageConfig = {
       type: 'date',
       required: true,
       disabled: true,
-      row: 2,
+      row: 3,
+      colSpan: 4,
     },
     {
       key: 'endDate',
@@ -402,7 +431,8 @@ export const customerStatementPageConfig: ModulePageConfig = {
       type: 'date',
       required: true,
       disabled: true,
-      row: 2,
+      row: 3,
+      colSpan: 4,
     },
     {
       key: 'salesAmount',
@@ -412,7 +442,8 @@ export const customerStatementPageConfig: ModulePageConfig = {
       precision: 2,
       defaultValue: 0,
       disabled: true,
-      row: 2,
+      row: 3,
+      colSpan: 4,
     },
     {
       key: 'closingAmount',
@@ -422,7 +453,8 @@ export const customerStatementPageConfig: ModulePageConfig = {
       precision: 2,
       defaultValue: 0,
       disabled: true,
-      row: 2,
+      row: 3,
+      colSpan: 4,
     },
     {
       key: 'direction',
@@ -431,6 +463,7 @@ export const customerStatementPageConfig: ModulePageConfig = {
       defaultValue: '蓝字',
       disabled: true,
       row: 3,
+      colSpan: 4,
       options: [
         {
           label: i18next.t('modules.pages.customerStatement.blueDirection'),
@@ -450,21 +483,7 @@ export const customerStatementPageConfig: ModulePageConfig = {
       options: statementStatusOptions,
       disabled: true,
       row: 3,
-    },
-    {
-      key: 'statementNo',
-      label: i18next.t('modules.pages.customerStatement.statementNo'),
-      type: 'input',
-      required: true,
-      disabled: true,
-      row: 3,
-    },
-    {
-      key: 'sourceOrderNos',
-      label: i18next.t('modules.pages.customerStatement.relatedSalesOrders'),
-      type: 'input',
-      disabled: true,
-      row: 3,
+      colSpan: 4,
     },
     {
       key: 'remark',

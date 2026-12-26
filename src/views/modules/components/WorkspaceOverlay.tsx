@@ -1,4 +1,5 @@
 import { CloseOutlined } from '@ant-design/icons'
+import { Button } from 'antd'
 import { type RefObject, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getTrapFocusableElements, useFocusTrap } from '@/hooks/useFocusTrap'
@@ -95,16 +96,17 @@ export function WorkspaceOverlay({
               {headerExtra}
             </span>
           ) : null}
-          <button
+          <Button
+            type="text"
+            size="small"
             className="workspace-overlay-close"
-            type="button"
             aria-label={t('modules.workspace.closeAria')}
             aria-keyshortcuts="Escape"
+            icon={<CloseOutlined />}
             onClick={onClose}
           >
-            <CloseOutlined />
             <kbd className="keyboard-shortcut-hint">Esc</kbd>
-          </button>
+          </Button>
         </header>
         <div ref={bodyRef} className="workspace-overlay-body">
           {children}

@@ -16,7 +16,7 @@ describe('销售退货单页面配置', () => {
     expect(salesReturnsPageConfig.primaryNoKey).toBe('returnNo')
   })
 
-  it('抬头行序：客户/项目在前，退货单号与来源销售订单号在后', () => {
+  it('抬头行序：单号进顶部标识条，核心录入按比例 24 栅格双行排布', () => {
     const ordered = moveDocumentNoFieldsToSectionEnd(
       salesReturnsPageConfig.formFields ?? [],
       [
@@ -27,14 +27,13 @@ describe('销售退货单页面配置', () => {
     const keysOfRow = (row: number) =>
       ordered.filter((field) => field.row === row).map((field) => field.key)
 
-    expect(keysOfRow(1)).toEqual([
-      'customerId',
-      'projectId',
-      'returnNo',
-      'salesOrderNo',
+    expect(keysOfRow(1)).toEqual(['returnNo', 'salesOrderNo'])
+    expect(keysOfRow(2)).toEqual(['customerId', 'projectId'])
+    expect(keysOfRow(3)).toEqual([
+      'returnDate',
+      'settlementCompanyId',
+      'remark',
     ])
-    expect(keysOfRow(2)).toEqual(['returnDate', 'settlementCompanyId'])
-    expect(keysOfRow(3)).toEqual(['remark'])
   })
 
   it('筛选条件覆盖关键词、商品信息、客户、状态与退货日期区间', () => {

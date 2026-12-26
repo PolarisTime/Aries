@@ -184,6 +184,11 @@ export const salesReturnsPageConfig: ModulePageConfig = {
    */
   detailLayout: 'inline',
   detailInfoTitle: i18next.t('modules.detailCards.docInfoTitle'),
+  detailHeaderSource: {
+    typeLabel: i18next.t('modules.pages.salesReturn.colSalesOrderNo'),
+    key: 'salesOrderNo',
+  },
+  detailInfoHiddenKeys: ['returnNo', 'salesOrderNo'],
   // 明细表尾合计：与销售订单共用同一口径（行数/数量/重量/金额）
   detailSummary: ({ items }) => buildDefaultLineItemSummary(items),
   detailFields: [
@@ -203,11 +208,6 @@ export const salesReturnsPageConfig: ModulePageConfig = {
       row: 1,
     },
     {
-      label: i18next.t('modules.pages.salesReturn.colProjectName'),
-      key: 'projectName',
-      row: 1,
-    },
-    {
       label: i18next.t('modules.columns.settlementCompany'),
       key: 'settlementCompanyName',
       row: 2,
@@ -216,6 +216,12 @@ export const salesReturnsPageConfig: ModulePageConfig = {
       label: i18next.t('modules.pages.salesReturn.colReturnDate'),
       key: 'returnDate',
       type: 'date',
+      row: 2,
+    },
+    {
+      // 后端响应已带 warehouseName（退货入库仓库），列表有列、详情此前漏配。
+      label: i18next.t('modules.columns.warehouse'),
+      key: 'warehouseName',
       row: 2,
     },
     {
@@ -229,6 +235,7 @@ export const salesReturnsPageConfig: ModulePageConfig = {
       key: 'totalAmount',
       type: 'amount',
       row: 2,
+      emphasis: true,
     },
     {
       label: i18next.t('modules.columns.status'),
@@ -237,37 +244,27 @@ export const salesReturnsPageConfig: ModulePageConfig = {
       row: 2,
     },
     {
-      // 后端响应已带 warehouseName（退货入库仓库），列表有列、详情此前漏配。
-      label: i18next.t('modules.columns.warehouse'),
-      key: 'warehouseName',
+      label: i18next.t('modules.pages.salesReturn.colProjectName'),
+      key: 'projectName',
       row: 3,
+      fullRow: true,
+      boxed: true,
     },
-    { label: i18next.t('modules.columns.remark'), key: 'remark', row: 3 },
+    {
+      label: i18next.t('modules.columns.remark'),
+      key: 'remark',
+      row: 4,
+      fullRow: true,
+    },
   ],
   formFields: [
-    {
-      /* 客户与项目在前；退货单号与来源销售订单号由运行时排序排到同一段末尾（sourceNoKeys）。 */
-      key: 'customerId',
-      label: i18next.t('modules.pages.salesReturn.colCustomerName'),
-      type: 'select',
-      required: true,
-      options: getCustomerOptions,
-      row: 1,
-    },
-    {
-      key: 'projectId',
-      label: i18next.t('modules.pages.salesReturn.colProjectName'),
-      type: 'select',
-      required: true,
-      options: getCustomerProjectOptions,
-      row: 1,
-    },
     {
       key: 'returnNo',
       label: i18next.t('modules.pages.salesReturn.colReturnNo'),
       type: 'input',
       required: true,
       row: 1,
+      colSpan: 12,
     },
     {
       key: 'salesOrderNo',
@@ -278,13 +275,33 @@ export const salesReturnsPageConfig: ModulePageConfig = {
         'modules.pages.salesReturn.placeholderSalesOrderNo',
       ),
       row: 1,
+      colSpan: 12,
+    },
+    {
+      key: 'customerId',
+      label: i18next.t('modules.pages.salesReturn.colCustomerName'),
+      type: 'select',
+      required: true,
+      options: getCustomerOptions,
+      row: 2,
+      colSpan: 10,
+    },
+    {
+      key: 'projectId',
+      label: i18next.t('modules.pages.salesReturn.colProjectName'),
+      type: 'select',
+      required: true,
+      options: getCustomerProjectOptions,
+      row: 2,
+      colSpan: 14,
     },
     {
       key: 'returnDate',
       label: i18next.t('modules.pages.salesReturn.colReturnDate'),
       type: 'date',
       required: true,
-      row: 2,
+      row: 3,
+      colSpan: 5,
     },
     {
       key: 'settlementCompanyId',
@@ -292,14 +309,15 @@ export const salesReturnsPageConfig: ModulePageConfig = {
       type: 'select',
       options: getSettlementCompanyOptions,
       disabled: true,
-      row: 2,
+      row: 3,
+      colSpan: 7,
     },
     {
       key: 'remark',
       label: i18next.t('modules.columns.remark'),
       type: 'input',
       row: 3,
-      fullRow: true,
+      colSpan: 12,
     },
   ],
   ...salesReturnItemColumnOutputs,

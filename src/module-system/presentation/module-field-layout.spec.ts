@@ -4,10 +4,12 @@ import { statementPageConfigs } from '@/config/business-pages/finance/statement-
 import { freightOperationsPageConfigs } from '@/config/business-pages/operations/freight-operations'
 import { purchaseOperationsPageConfigs } from '@/config/business-pages/operations/purchase-operations'
 import { salesOperationsPageConfigs } from '@/config/business-pages/operations/sales-operations'
-import type {
-  ModuleFormFieldDefinition,
-  ModulePageConfig,
-} from '@/types/module-page'
+import type { ModulePageConfig } from '@/types/module-page'
+import {
+  getModuleFormFieldSpan,
+  packWizardFieldRows,
+  partitionEditorDocumentHeaderFields,
+} from '@/views/modules/editor-wizard'
 import {
   groupFieldsByRow,
   moveDocumentNoFieldsToSectionEnd,
@@ -15,41 +17,17 @@ import {
 import { isModuleFormFieldVisible } from './module-form-field-visibility'
 
 /**
- * 编辑器表单的行宽守卫。
+ * 编辑器表单的 24 栅格比例与满行守卫（覆盖全部 11 个交易单据）。
  *
- * <p><b>为什么需要</b>：`ModuleEditorFormSection` 把同一 `row` 的字段放进同一个 antd `<Row>`，
- * 每个字段 `span` 由 `getFieldSpan` 决定（普通字段 6，`fullRow`/`textarea` 为 24）。
- * 一个 `<Row>` 的栅格总宽超过 24 时，antd 不会报错，而是把溢出的第 5 个字段**挤到下一行最左**——
- * 视觉上就是「单据信息」那张表单里「交货日期」孤零零挂在第二行的样子，像排版坏了。
- *
- * <p>这类配置错误不是一次性的：实测销售订单、付款单、客户对账单、货运对账单各有一处
- * （后两者是 7 个字段挤一行）。因此把「每行不超过 24 栅格」固化成守卫，而不是修完就算。</p>
- *
- * <p><b>为什么只覆盖单据表单、不含主数据</b>：主数据（物料/供应商/客户/项目/仓库/物流商…）
- * 走的是 `MasterDataEditor`，它把**整个 section 的字段放进同一个 `<Row>`**，只按
- * `field.fullRow ? 24 : 6` 决定列宽，**完全不读 `row`** —— 多余字段由 antd 自然流到下一行，
- * 不会出现「声明行边界导致孤立字段」那种缺陷。对这些配置断言 24 栅格等于约束一份没人消费的数据。</p>
- *
- * <p>口径刻意与运行时一致：先按 {@link isModuleFormFieldVisible} 过滤（隐藏字段不参与排版，
- * 例如收款单的 `status` 恒为 `visibleWhen: () => false`，若不过滤会误报 30 栅格），
- * 再按 `groupFieldsByRow` 分组，最后用与 `ModuleEditorFormSection` 相同的 `span` 规则求和。</p>
+ * <p>口径与运行时完全一致：直接复用 `editor-wizard.ts` 的
+ * {@link partitionEditorDocumentHeaderFields} 与 {@link getModuleFormFieldSpan}（唯一出口），
+ * 锁住两条契约：</p>
+ * <ol>
+ *   <li>任意一行总栅格不超过 24（含条件字段显现态，如物流单「固定运费」与收款单「采购退货退款」）；</li>
+ *   <li>所有非条件空位行严格拼满 24 栅格（零 3/4 参差空洞），且系统单号正确拆离到顶部标识条。</li>
+ * </ol>
  */
 
-/** 与 `ModuleEditorFormSection.getFieldSpan` 的 default 变体保持一致。 */
-function spanOf(field: ModuleFormFieldDefinition): number {
-  if (typeof field.colSpan === 'number' && Number.isFinite(field.colSpan)) {
-    return Math.max(6, Math.min(24, Math.trunc(field.colSpan)))
-  }
-  if (field.fullRow || field.type === 'textarea') {
-    return 24
-  }
-  return 6
-}
-
-/**
- * 只有这些 group 的表单由 `ModuleEditorFormSection` 渲染（经 `ModuleEditorFormArea`），
- * 也就是 `row` 真正生效的地方。新增单据模块时把它加进来。
- */
 const DOCUMENT_FORM_CONFIG_GROUPS: Record<
   string,
   Record<string, ModulePageConfig>
@@ -61,8 +39,28 @@ const DOCUMENT_FORM_CONFIG_GROUPS: Record<
   statement: statementPageConfigs,
 }
 
+const CONDITIONAL_FORM_SCENARIOS: Record<
+  string,
+  Array<{ label: string; values: Record<string, unknown> }>
+> = {
+  'freight-bill': [
+    { label: '按吨位默认', values: {} },
+    { label: '固定运费', values: { settlementMode: 'FIXED' } },
+  ],
+  receipt: [
+    { label: '客户默认', values: {} },
+    {
+      label: '采购退货退款',
+      values: {
+        counterpartyType: '供应商',
+        receiptPurpose: 'PURCHASE_RETURN_REFUND',
+      },
+    },
+  ],
+}
+
 describe('编辑器表单行宽守卫', () => {
-  it('任何单据表单的任一行都不超过 24 栅格', () => {
+  it('任何单据表单的任一行都不超过 24 栅格（含条件字段展开态）', () => {
     const overflows: string[] = []
 
     for (const [domain, configs] of Object.entries(
@@ -73,27 +71,102 @@ describe('编辑器表单行宽守卫', () => {
         if (!formFields?.length) {
           continue
         }
-        // 与运行时同一口径：隐藏字段不参与排版
+        const layoutVariant =
+          pageKey === 'receipt' || pageKey === 'payment' ? 'finance' : 'default'
+        const scenarios = CONDITIONAL_FORM_SCENARIOS[pageKey] ?? [
+          { label: '默认', values: {} },
+        ]
+        for (const scenario of scenarios) {
+          const visible = formFields.filter((field) =>
+            isModuleFormFieldVisible(field, scenario.values),
+          )
+          groupFieldsByRow(visible).forEach((row, index) => {
+            const total = row.reduce(
+              (sum, field) =>
+                sum + getModuleFormFieldSpan(field, layoutVariant),
+              0,
+            )
+            if (total > 24) {
+              overflows.push(
+                `${domain}/${pageKey}(${scenario.label}) 第 ${index + 1} 行 = ${total} 栅格: ` +
+                  row
+                    .map(
+                      (field) =>
+                        `${field.key}[${getModuleFormFieldSpan(field, layoutVariant)}]`,
+                    )
+                    .join(', '),
+              )
+            }
+          })
+        }
+      }
+    }
+
+    expect(
+      overflows,
+      '以下表单行超过 24 栅格：antd 会把溢出字段挤到下一行最左，看起来像排版坏了。',
+    ).toEqual([])
+  })
+
+  it('全部 11 个交易单据拆离单据标识条后，每一录入行均严格拼满 24 栅格（无参差空洞）', () => {
+    const raggedRows: string[] = []
+
+    for (const [domain, configs] of Object.entries(
+      DOCUMENT_FORM_CONFIG_GROUPS,
+    )) {
+      for (const [pageKey, config] of Object.entries(configs)) {
+        const formFields = config.formFields
+        if (!formFields?.length) {
+          continue
+        }
+        const layoutVariant =
+          pageKey === 'receipt' || pageKey === 'payment' ? 'finance' : 'default'
+        const isWizard = Boolean(config.formSteps?.length)
+        const activeValues =
+          pageKey === 'freight-bill' ? { settlementMode: 'FIXED' } : {}
         const visible = formFields.filter((field) =>
-          isModuleFormFieldVisible(field, {}),
+          isModuleFormFieldVisible(field, activeValues),
         )
-        groupFieldsByRow(visible).forEach((row, index) => {
-          const total = row.reduce((sum, field) => sum + spanOf(field), 0)
-          if (total > 24) {
-            overflows.push(
-              `${domain}/${pageKey} 第 ${index + 1} 行 = ${total} 栅格: ` +
-                row.map((field) => `${field.key}[${spanOf(field)}]`).join(', '),
+        const { metaFields, bodyFields } = partitionEditorDocumentHeaderFields({
+          config,
+          moduleKey: pageKey,
+          visibleFields: visible,
+        })
+        expect(
+          metaFields.length,
+          `${domain}/${pageKey} 应把主单号/来源单号拆离到单据标识条`,
+        ).toBeGreaterThan(0)
+
+        const rows = isWizard
+          ? (config.formSteps ?? []).flatMap((_step, idx) =>
+              packWizardFieldRows(
+                bodyFields.filter((field) => field.formStep === idx + 1),
+                layoutVariant,
+              ),
+            )
+          : groupFieldsByRow(bodyFields)
+
+        rows.forEach((row, index) => {
+          const total = row.reduce(
+            (sum, field) => sum + getModuleFormFieldSpan(field, layoutVariant),
+            0,
+          )
+          if (total !== 24) {
+            raggedRows.push(
+              `${domain}/${pageKey} 录入第 ${index + 1} 行 = ${total} 栅格: ` +
+                row
+                  .map(
+                    (field) =>
+                      `${field.key}[${getModuleFormFieldSpan(field, layoutVariant)}]`,
+                  )
+                  .join(', '),
             )
           }
         })
       }
     }
 
-    expect(
-      overflows,
-      '以下表单行超过 24 栅格：antd 会把溢出字段挤到下一行最左，看起来像排版坏了。' +
-        '修法是把溢出的字段挪到下一个 row，或让 fullRow 字段独占一行。',
-    ).toEqual([])
+    expect(raggedRows).toEqual([])
   })
 })
 

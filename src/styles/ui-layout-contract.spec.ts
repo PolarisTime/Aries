@@ -67,7 +67,7 @@ describe('UI / 排版 / 无障碍静态契约门禁', () => {
     expect(violations).toEqual([])
   })
 
-  it('表单标签方向按表单类型统一：主数据弹层用 vertical，单据编辑器外壳用 horizontal', () => {
+  it('表单标签方向全站对齐 AntD v6 vertical：主数据弹层与单据编辑器外壳均使用 vertical', () => {
     const masterDialogs = [
       'views/master-data/QuoteRegionEditorDialog.tsx',
       'views/master-data/ValueAliasEditorDialog.tsx',
@@ -84,7 +84,7 @@ describe('UI / 排版 / 无障碍静态契约门禁', () => {
       path.join(srcRoot, 'views/modules/components/ModuleEditorFormArea.tsx'),
       'utf8',
     )
-    expect(editorFormArea).toContain('layout="horizontal"')
+    expect(editorFormArea).toContain('layout="vertical"')
   })
 
   it('禁止业务组件绕过 <ContextMenu> 裸用 antd Dropdown contextMenu（保证 ARIA APG 键盘与焦点契约）', () => {

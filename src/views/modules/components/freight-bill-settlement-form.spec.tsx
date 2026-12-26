@@ -242,27 +242,22 @@ describe('新建物流单结算方式联动', () => {
     expect(errorTexts()).toEqual([])
   })
 
-  it('标签与控件在同一行(横向布局), 且标签不带全角空格补白', async () => {
+  it('采用 AntD v6 纵向表单布局 + 顶部单据标识条，且标签不带全角空格补白', async () => {
     await renderForm()
     const shell = container.querySelector('.editor-form-shell')
     expect(shell, '表单外壳应存在').not.toBeNull()
-    // 方向由 antd 的 layout 类 + label/control 是否同高同一水平线共同判定
-    expect(shell?.className).toContain('ant-form-horizontal')
+    expect(shell?.className).toContain('ant-form-vertical')
+
+    // 物流单号上浮至单据标识条，新建态展示「系统自动生成」
+    const metaStrip = container.querySelector('.editor-doc-meta-strip')
+    expect(metaStrip).not.toBeNull()
+    expect(metaStrip?.textContent).toContain('物流单号')
 
     const item = container.querySelector('.editor-form-shell .ant-form-item')
     const label = item?.querySelector('.ant-form-item-label')
-    const control = item?.querySelector('.ant-form-item-control')
     expect(label?.textContent).toBe('物流商')
-    // 全角空格补白（padLabel）会产生前导空格，横向布局下应已移除
+    // 全角空格补白（padLabel）会产生前导空格，纵向布局下应保持干净原文
     expect(label?.textContent?.startsWith('\u3000')).toBe(false)
-
-    const labelRect = label?.getBoundingClientRect()
-    const controlRect = control?.getBoundingClientRect()
-    if (labelRect && controlRect) {
-      const labelCenter = labelRect.top + labelRect.height / 2
-      const controlCenter = controlRect.top + controlRect.height / 2
-      expect(Math.abs(labelCenter - controlCenter)).toBeLessThan(10)
-    }
   })
 
   it('结算方式是内容宽度的分段控件, 不被 block 拉满整格', async () => {

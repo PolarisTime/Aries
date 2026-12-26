@@ -15,7 +15,7 @@ describe('销售订单报单日期配置', () => {
     ))
   })
 
-  it('表单提供必填的报单日期，且与交货日期、销售员同处第 2 行', () => {
+  it('表单提供必填的报单日期，且与交货日期、销售员、备注同处第 2 录入行（24 栅格满行）', () => {
     const formFields = salesOrdersPageConfig.formFields ?? []
     const keys = formFields.map((field) => field.key)
 
@@ -24,7 +24,8 @@ describe('销售订单报单日期配置', () => {
         label: '报单日期',
         type: 'date',
         required: true,
-        row: 2,
+        row: 3,
+        colSpan: 5,
       },
     )
     expect(keys.indexOf('orderDate')).toBeLessThan(keys.indexOf('deliveryDate'))
@@ -44,15 +45,12 @@ describe('销售订单报单日期配置', () => {
   })
 
   /**
-   * 表头顺序契约（2026-11 修订）：运行时第 1 行是「客户 → 项目 → 订单编号 → 采购订单号」，
-   * 第 2 行「报单日期 → 交货日期 → 销售员」，备注整行收尾。
-   *
-   * <p>单号类字段（主单号 + 来源单号）由 `moveDocumentNoFieldsToSectionEnd` 在渲染时
-   * 移到段末（抬头已不分区，整张表就是一段），`groupFieldsByRow` 仍按 `row` 归组，
-   * 所以单号不会跑到整张表单最后。本断言必须走同一口径，否则锁的是配置顺序、
-   * 不是用户看到的顺序。新建时主单号隐藏，第 1 行只剩「客户 → 项目 → 采购订单号」。</p>
+   * 表头顺序契约（AntD v6 重设计）：
+   * - 顶部单据标识条（row 1）：订单编号 + 采购订单号；
+   * - 第 1 录入行（row 2，10+14=24）：客户名称 → 项目名称；
+   * - 第 2 录入行（row 3，5+5+4+10=24）：报单日期 → 交货日期 → 销售员 → 备注。
    */
-  it('表头行内顺序符合统一口径', () => {
+  it('表头行内顺序符合 AntD v6 比例 24 栅格与标识条口径', () => {
     const formFields = salesOrdersPageConfig.formFields ?? []
     const ordered = moveDocumentNoFieldsToSectionEnd(
       formFields,
@@ -64,21 +62,14 @@ describe('销售订单报单日期配置', () => {
     const keysOfRow = (row: number) =>
       ordered.filter((field) => field.row === row).map((field) => field.key)
 
-    expect(keysOfRow(1)).toEqual([
-      'customerId',
-      'projectId',
-      'orderNo',
-      'purchaseOrderNo',
+    expect(keysOfRow(1)).toEqual(['orderNo', 'purchaseOrderNo'])
+    expect(keysOfRow(2)).toEqual(['customerId', 'projectId'])
+    expect(keysOfRow(3)).toEqual([
+      'orderDate',
+      'deliveryDate',
+      'salesName',
+      'remark',
     ])
-    // 新建：主单号在渲染时被隐藏，单号只剩来源单号，仍在客户/项目之后。
-    expect(
-      ordered
-        .filter((field) => field.key !== salesOrdersPageConfig.primaryNoKey)
-        .filter((field) => field.row === 1)
-        .map((field) => field.key),
-    ).toEqual(['customerId', 'projectId', 'purchaseOrderNo'])
-    expect(keysOfRow(2)).toEqual(['orderDate', 'deliveryDate', 'salesName'])
-    expect(keysOfRow(3)).toEqual(['remark'])
   })
 
   /**

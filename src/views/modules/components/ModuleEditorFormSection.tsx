@@ -6,6 +6,7 @@ import {
   Divider,
   Flex,
   Form,
+  Input,
   Row,
   Space,
   Steps,
@@ -28,11 +29,13 @@ import {
   type EditorWizardControl,
   getModuleFormFieldSpan,
   packWizardFieldRows,
+  partitionEditorDocumentHeaderFields,
   resolveVisibleModuleFormFields,
   resolveWizardStepTransition,
   scrollContainerToTop,
   shouldRenderWizardSectionDivider,
 } from '@/views/modules/editor-wizard'
+import { EditorDocumentMetaStrip } from './EditorDocumentMetaStrip'
 import { EditorFooterActions } from './EditorFooterActions'
 import { FormFieldRenderer } from './FormFieldRenderer'
 import { isMasterDataModuleKey } from './save-result-overlay-utils'
@@ -156,7 +159,11 @@ function EditorFormSectionHeader({
   auditLabel?: string
 }) {
   const { t } = useTranslation()
-  if (isWizard && !actions.visible) {
+  /*
+   * 外层 WorkspaceOverlay 标题栏已标明「新建/编辑 + 单据名 + 状态」：
+   * 无顶栏操作按钮且无显式区块标题时（全部交易单据平铺表头与向导模式），不再重复渲染冗余的「单据信息」标题行。
+   */
+  if (!actions.visible && (isWizard || !title)) {
     return null
   }
   const fallbackTitle = isMasterData
@@ -164,10 +171,6 @@ function EditorFormSectionHeader({
     : t('modules.editorForm.documentInfo')
   return (
     <div className="editor-form-head">
-      {/*
-       * 向导模式下不渲染「单据信息」标题：步骤条本身就是这一步的标题，
-       * 而且基础资料不是单据，默认标题按主数据 / 单据区分。
-       */}
       {isWizard ? null : (
         <div className="editor-form-title-block">
           <Typography.Title level={5} className="m-0">
@@ -264,6 +267,11 @@ export function ModuleEditorFormSection({
     isEdit: editorState.isEdit,
     formValues,
   })
+  const { metaFields, bodyFields } = partitionEditorDocumentHeaderFields({
+    config,
+    moduleKey,
+    visibleFields,
+  })
   const steps = config.formSteps ?? []
   const isWizard = steps.length > 0
   const isMasterData = isMasterDataModuleKey(moduleKey)
@@ -302,8 +310,8 @@ export function ModuleEditorFormSection({
     ? Math.max(0, Math.min(rawStep, steps.length - 1))
     : 0
   const stepFields = isWizard
-    ? visibleFields.filter((field) => field.formStep === currentStep + 1)
-    : visibleFields
+    ? bodyFields.filter((field) => field.formStep === currentStep + 1)
+    : bodyFields
 
   const requestStepChange = async (rawNextStep: number) => {
     if (!isWizard) {
@@ -331,11 +339,11 @@ export function ModuleEditorFormSection({
     }
   }
 
-  if (!visibleFields.length) {
+  if (!bodyFields.length && !metaFields.length) {
     return null
   }
 
-  // 抬头统一口径：业务对象在前，主单号与来源单号排到同段常规字段末尾（不跨过整行备注）。
+  // 主数据等未拆离标识条的表单仍保持「业务对象在前、单号在段末」；交易单据的单号已上浮到顶部标识条。
   const documentNoKeys = [
     config.primaryNoKey,
     config.parentImport?.parentFieldKey,
@@ -389,8 +397,8 @@ export function ModuleEditorFormSection({
           ).map((fieldRow) => (
             <Row
               key={fieldRow.map((field) => field.key).join('-')}
-              /* 纵向 8px：字段栅格沿用主数据弹层的 [16, 8] 节奏（AGENTS.md《间距》）。 */
-              gutter={[16, 8]}
+              /* AntD v6 纵向表单紧凑栅格：横向 16px、纵向 12px，确保多行表头紧凑且明细表首屏可见。 */
+              gutter={[16, 12]}
               className="editor-form-row"
             >
               {fieldRow.map((field: ModuleFormFieldDefinition) => (
@@ -434,6 +442,13 @@ export function ModuleEditorFormSection({
           showIcon
           title={lockedLineItemsNotice}
           className="mb-12"
+        />
+      ) : null}
+      {metaFields.length > 0 ? (
+        <EditorDocumentMetaStrip
+          fields={metaFields}
+          primaryNoKey={config.primaryNoKey}
+          formValues={formValues}
         />
       ) : null}
       {useProjectTabs ? (
@@ -541,6 +556,17 @@ export function ModuleEditorFormSection({
           ) : null}
         </>
       )}
+      {/* 保留已拆离至顶部标识条的系统单号字段在 Form store 内的注册与 preserve 语义（放于末尾避免干扰首字段选择器）。 */}
+      {metaFields.map((field) => (
+        <Form.Item
+          key={field.key}
+          name={field.key}
+          preserve={field.preserve}
+          hidden
+        >
+          <Input />
+        </Form.Item>
+      ))}
     </div>
   )
 }

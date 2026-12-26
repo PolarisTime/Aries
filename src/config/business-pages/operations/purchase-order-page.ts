@@ -271,6 +271,7 @@ export const purchaseOrdersPageConfig: ModulePageConfig = {
    */
   detailLayout: 'inline',
   detailInfoTitle: i18next.t('modules.detailCards.docInfoTitle'),
+  detailInfoHiddenKeys: ['orderNo'],
   detailSummary: ({ items }) => buildDefaultLineItemSummary(items),
   detailFields: [
     {
@@ -310,6 +311,7 @@ export const purchaseOrdersPageConfig: ModulePageConfig = {
       key: 'totalAmount',
       type: 'amount',
       row: 2,
+      emphasis: true,
     },
     {
       label: i18next.t('modules.columns.status'),
@@ -344,7 +346,12 @@ export const purchaseOrdersPageConfig: ModulePageConfig = {
       key: 'totalRemainingQuantity',
       row: 3,
     },
-    { label: i18next.t('modules.columns.remark'), key: 'remark', row: 4 },
+    {
+      label: i18next.t('modules.columns.remark'),
+      key: 'remark',
+      row: 4,
+      fullRow: true,
+    },
   ],
   formFields: [
     {
@@ -353,6 +360,7 @@ export const purchaseOrdersPageConfig: ModulePageConfig = {
       type: 'input',
       required: true,
       row: 1,
+      colSpan: 24,
     },
     {
       key: 'supplierId',
@@ -360,7 +368,8 @@ export const purchaseOrdersPageConfig: ModulePageConfig = {
       type: 'select',
       required: true,
       options: getSupplierOptions,
-      row: 1,
+      row: 2,
+      colSpan: 8,
     },
     {
       /* 结算主体紧跟供应商：两者回答同一个问题「这笔钱跟谁结算」。 */
@@ -369,14 +378,16 @@ export const purchaseOrdersPageConfig: ModulePageConfig = {
       type: 'select',
       required: true,
       options: getSettlementCompanyOptions,
-      row: 1,
+      row: 2,
+      colSpan: 7,
     },
     {
       key: 'orderDate',
       label: i18next.t('modules.pages.purchaseOrder.colOrderDate'),
       type: 'date',
       required: true,
-      row: 1,
+      row: 2,
+      colSpan: 5,
     },
     {
       key: 'buyerName',
@@ -385,27 +396,30 @@ export const purchaseOrdersPageConfig: ModulePageConfig = {
       required: true,
       disabled: true,
       row: 2,
+      colSpan: 4,
     },
     {
       key: 'totalWeight',
       label: i18next.t('modules.pages.purchaseOrder.formTotalWeight'),
       type: 'input',
       disabled: true,
-      row: 2,
+      row: 3,
+      colSpan: 5,
     },
     {
       key: 'totalAmount',
       label: i18next.t('modules.pages.purchaseOrder.formTotalAmount'),
       type: 'input',
       disabled: true,
-      row: 2,
+      row: 3,
+      colSpan: 5,
     },
     {
       key: 'remark',
       label: i18next.t('modules.columns.remark'),
       type: 'input',
       row: 3,
-      fullRow: true,
+      colSpan: 14,
     },
   ],
   ...purchaseOrderItemColumnOutputs,

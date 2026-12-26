@@ -199,6 +199,7 @@ export const receiptsPageConfig: ModulePageConfig = {
    */
   detailLayout: 'inline',
   detailInfoTitle: i18next.t('modules.detailCards.docInfoTitle'),
+  detailInfoHiddenKeys: ['receiptNo'],
   detailItemTitle: i18next.t('openingBalance.receiptAllocationDetailTitle'),
   detailItemColumns: [
     {
@@ -270,6 +271,7 @@ export const receiptsPageConfig: ModulePageConfig = {
       key: 'amount',
       type: 'amount',
       row: 2,
+      emphasis: true,
     },
     {
       // 后端新增的账户名称快照（accountName）：详情此前只能显示 accountId（雪花 ID）。
@@ -291,15 +293,9 @@ export const receiptsPageConfig: ModulePageConfig = {
       row: 3,
     },
     {
-      // 编辑页用关联项目下拉（projectId），详情展示后端快照的项目名称。
-      label: i18next.t('modules.filter.relatedContractProject'),
-      key: 'projectName',
-      row: 3,
-    },
-    {
       label: i18next.t('modules.pages.receipt.operator'),
       key: 'operatorName',
-      row: 4,
+      row: 3,
     },
     {
       /* 采购退货退款用途下由退货单带过来的来源单号（详情可追溯退款依据）。 */
@@ -308,9 +304,17 @@ export const receiptsPageConfig: ModulePageConfig = {
       row: 4,
     },
     {
+      // 编辑页用关联项目下拉（projectId），详情展示后端快照的项目名称。
+      label: i18next.t('modules.filter.relatedContractProject'),
+      key: 'projectName',
+      row: 4,
+      fullRow: true,
+      boxed: true,
+    },
+    {
       label: i18next.t('modules.pages.receipt.remark'),
       key: 'remark',
-      row: 4,
+      row: 5,
       fullRow: true,
     },
   ],
@@ -338,6 +342,7 @@ export const receiptsPageConfig: ModulePageConfig = {
       type: 'input',
       required: true,
       row: 1,
+      colSpan: 24,
     },
     {
       key: 'counterpartyType',
@@ -357,7 +362,8 @@ export const receiptsPageConfig: ModulePageConfig = {
           value: '供应商',
         },
       ],
-      row: 1,
+      row: 2,
+      colSpan: 8,
     },
     {
       key: 'counterpartyId',
@@ -367,7 +373,8 @@ export const receiptsPageConfig: ModulePageConfig = {
       required: true,
       options: getReceiptCounterpartyOptions,
       masterOptionRequirements: { customers: true, suppliers: true },
-      row: 1,
+      row: 2,
+      colSpan: 16,
     },
     {
       /*
@@ -383,7 +390,19 @@ export const receiptsPageConfig: ModulePageConfig = {
       allowClear: false,
       defaultValue: RECEIPT_PURPOSE_CUSTOMER_STATEMENT_SETTLEMENT,
       options: RECEIPT_PURPOSE_OPTIONS,
-      row: 2,
+      row: 3,
+      colSpan: 12,
+    },
+    {
+      key: 'settlementCompanyId',
+      formStep: 1,
+      label: SETTLEMENT_COMPANY_LABEL,
+      type: 'select',
+      required: true,
+      options: getSettlementCompanyOptions,
+      masterOptionRequirements: { settlementCompanies: true },
+      row: 3,
+      colSpan: 12,
     },
     {
       /*
@@ -396,7 +415,7 @@ export const receiptsPageConfig: ModulePageConfig = {
       label: i18next.t('modules.pages.receipt.sourcePurchaseReturn'),
       type: 'input',
       fullRow: true,
-      row: 3,
+      row: 4,
       /* 只有「采购退货退款」用途才需要来源退货单：其它用途整块不渲染，不留空字段。 */
       visibleWhen: (form) =>
         isPurchaseReturnModuleEnabled() &&
@@ -420,14 +439,14 @@ export const receiptsPageConfig: ModulePageConfig = {
       },
     },
     {
-      key: 'settlementCompanyId',
+      key: 'projectId',
       formStep: 1,
-      label: SETTLEMENT_COMPANY_LABEL,
+      label: i18next.t('modules.filter.relatedContractProject'),
       type: 'select',
-      required: true,
-      options: getSettlementCompanyOptions,
-      masterOptionRequirements: { settlementCompanies: true },
-      row: 2,
+      options: getCustomerProjectOptions,
+      masterOptionRequirements: { customers: true, projects: true },
+      row: 5,
+      colSpan: 24,
     },
     {
       key: 'receiptDate',
@@ -435,7 +454,8 @@ export const receiptsPageConfig: ModulePageConfig = {
       label: i18next.t('modules.pages.receipt.receiptDate'),
       type: 'date',
       required: true,
-      row: 2,
+      row: 6,
+      colSpan: 12,
     },
     {
       key: 'payType',
@@ -458,7 +478,8 @@ export const receiptsPageConfig: ModulePageConfig = {
         },
         { label: i18next.t('modules.pages.receipt.cash'), value: '现金' },
       ],
-      row: 3,
+      row: 6,
+      colSpan: 12,
     },
     {
       key: 'amount',
@@ -468,7 +489,17 @@ export const receiptsPageConfig: ModulePageConfig = {
       required: true,
       min: 0.01,
       precision: 2,
-      row: 3,
+      row: 7,
+      colSpan: 12,
+    },
+    {
+      key: 'operatorName',
+      formStep: 2,
+      label: i18next.t('modules.pages.receipt.operator'),
+      type: 'input',
+      required: true,
+      row: 7,
+      colSpan: 12,
     },
     {
       key: 'accountId',
@@ -477,7 +508,8 @@ export const receiptsPageConfig: ModulePageConfig = {
       type: 'select',
       required: true,
       options: getSettlementAccountOptions,
-      row: 4,
+      row: 8,
+      colSpan: 24,
     },
     {
       key: 'status',
@@ -496,24 +528,7 @@ export const receiptsPageConfig: ModulePageConfig = {
           value: DOCUMENT_STATUS.AUDITED,
         },
       ],
-      row: 5,
-    },
-    {
-      key: 'projectId',
-      formStep: 1,
-      label: i18next.t('modules.filter.relatedContractProject'),
-      type: 'select',
-      options: getCustomerProjectOptions,
-      masterOptionRequirements: { customers: true, projects: true },
-      row: 4,
-    },
-    {
-      key: 'operatorName',
-      formStep: 2,
-      label: i18next.t('modules.pages.receipt.operator'),
-      type: 'input',
-      required: true,
-      row: 5,
+      row: 8,
     },
     {
       key: 'receiptAllocations',
@@ -521,7 +536,7 @@ export const receiptsPageConfig: ModulePageConfig = {
       label: i18next.t('openingBalance.receiptAllocationFieldLabel'),
       type: 'input',
       fullRow: true,
-      row: 6,
+      row: 9,
       visibleWhen: (form) => form?.counterpartyType !== '供应商',
       render: (context) =>
         createElement(ReceiptAllocationField, {
@@ -533,7 +548,7 @@ export const receiptsPageConfig: ModulePageConfig = {
       formStep: 3,
       label: i18next.t('modules.pages.receipt.remark'),
       type: 'textarea',
-      row: 7,
+      row: 10,
       fullRow: true,
     },
     {
@@ -541,7 +556,7 @@ export const receiptsPageConfig: ModulePageConfig = {
       formStep: 3,
       label: i18next.t('modules.filter.receiptVoucher'),
       type: 'upload',
-      row: 8,
+      row: 11,
       fullRow: true,
     },
   ],

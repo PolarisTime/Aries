@@ -209,6 +209,11 @@ export const salesOutboundsPageConfig: ModulePageConfig = {
    */
   detailLayout: 'inline',
   detailInfoTitle: i18next.t('modules.detailCards.docInfoTitle'),
+  detailHeaderSource: {
+    typeLabel: i18next.t('modules.pages.salesOutbound.colSalesOrderNo'),
+    key: 'salesOrderNo',
+  },
+  detailInfoHiddenKeys: ['outboundNo', 'salesOrderNo'],
   // 明细表尾合计：与销售订单共用同一口径（行数/数量/重量/金额）
   detailSummary: ({ items }) => buildDefaultLineItemSummary(items),
   detailFields: [
@@ -228,11 +233,6 @@ export const salesOutboundsPageConfig: ModulePageConfig = {
       row: 1,
     },
     {
-      label: i18next.t('modules.pages.salesOutbound.colProjectName'),
-      key: 'projectName',
-      row: 1,
-    },
-    {
       label: i18next.t('modules.columns.settlementCompany'),
       key: 'settlementCompanyName',
       row: 2,
@@ -241,6 +241,12 @@ export const salesOutboundsPageConfig: ModulePageConfig = {
       label: i18next.t('modules.pages.salesOutbound.colOutboundDate'),
       key: 'outboundDate',
       type: 'date',
+      row: 2,
+    },
+    {
+      // 后端响应已带 warehouseName（出库仓库），列表有列、详情此前漏配。
+      label: i18next.t('modules.columns.warehouse'),
+      key: 'warehouseName',
       row: 2,
     },
     {
@@ -254,6 +260,7 @@ export const salesOutboundsPageConfig: ModulePageConfig = {
       key: 'totalAmount',
       type: 'amount',
       row: 2,
+      emphasis: true,
     },
     {
       label: i18next.t('modules.columns.status'),
@@ -262,12 +269,18 @@ export const salesOutboundsPageConfig: ModulePageConfig = {
       row: 2,
     },
     {
-      // 后端响应已带 warehouseName（出库仓库），列表有列、详情此前漏配。
-      label: i18next.t('modules.columns.warehouse'),
-      key: 'warehouseName',
+      label: i18next.t('modules.pages.salesOutbound.colProjectName'),
+      key: 'projectName',
       row: 3,
+      fullRow: true,
+      boxed: true,
     },
-    { label: i18next.t('modules.columns.remark'), key: 'remark', row: 3 },
+    {
+      label: i18next.t('modules.columns.remark'),
+      key: 'remark',
+      row: 4,
+      fullRow: true,
+    },
   ],
   formFields: [
     {
@@ -276,6 +289,7 @@ export const salesOutboundsPageConfig: ModulePageConfig = {
       type: 'input',
       required: true,
       row: 1,
+      colSpan: 12,
     },
     {
       key: 'salesOrderNo',
@@ -286,15 +300,16 @@ export const salesOutboundsPageConfig: ModulePageConfig = {
         'modules.pages.salesOutbound.placeholderParentImport',
       ),
       row: 1,
+      colSpan: 12,
     },
     {
-      /* 客户与项目相邻，并在渲染时排到单号之前：第 1 行是「客户 / 项目 / 出库单号 / 销售订单号」。 */
       key: 'customerId',
       label: i18next.t('modules.pages.salesOutbound.colCustomerName'),
       type: 'select',
       required: true,
       options: getCustomerOptions,
-      row: 1,
+      row: 2,
+      colSpan: 10,
     },
     {
       key: 'projectId',
@@ -302,14 +317,16 @@ export const salesOutboundsPageConfig: ModulePageConfig = {
       type: 'select',
       required: true,
       options: getCustomerProjectOptions,
-      row: 1,
+      row: 2,
+      colSpan: 14,
     },
     {
       key: 'outboundDate',
       label: i18next.t('modules.pages.salesOutbound.colOutboundDate'),
       type: 'date',
       required: true,
-      row: 2,
+      row: 3,
+      colSpan: 5,
     },
     {
       key: 'settlementCompanyId',
@@ -317,14 +334,15 @@ export const salesOutboundsPageConfig: ModulePageConfig = {
       type: 'select',
       options: getSettlementCompanyOptions,
       disabled: true,
-      row: 2,
+      row: 3,
+      colSpan: 7,
     },
     {
       key: 'remark',
       label: i18next.t('modules.columns.remark'),
       type: 'input',
       row: 3,
-      fullRow: true,
+      colSpan: 12,
     },
   ],
   parentImport: {

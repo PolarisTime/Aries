@@ -167,6 +167,7 @@ export const paymentsPageConfig: ModulePageConfig = {
    */
   detailLayout: 'inline',
   detailInfoTitle: i18next.t('modules.detailCards.docInfoTitle'),
+  detailInfoHiddenKeys: ['paymentNo'],
   detailFields: [
     {
       label: i18next.t('modules.pages.payment.paymentNo'),
@@ -209,6 +210,7 @@ export const paymentsPageConfig: ModulePageConfig = {
       key: 'amount',
       type: 'amount',
       row: 2,
+      emphasis: true,
     },
     {
       // 后端新增的账户名称快照（accountName）：详情此前只能显示 accountId（雪花 ID）。
@@ -265,6 +267,7 @@ export const paymentsPageConfig: ModulePageConfig = {
       type: 'input',
       required: true,
       row: 1,
+      colSpan: 24,
     },
     {
       key: 'counterpartyType',
@@ -278,7 +281,8 @@ export const paymentsPageConfig: ModulePageConfig = {
         { label: i18next.t('modules.pages.payment.supplier'), value: '供应商' },
         { label: i18next.t('modules.pages.payment.carrier'), value: '物流商' },
       ],
-      row: 1,
+      row: 2,
+      colSpan: 8,
     },
     {
       key: 'counterpartyId',
@@ -288,7 +292,8 @@ export const paymentsPageConfig: ModulePageConfig = {
       required: true,
       options: getPaymentCounterpartyOptions,
       masterOptionRequirements: { suppliers: true, carriers: true },
-      row: 1,
+      row: 2,
+      colSpan: 16,
     },
     {
       key: 'settlementCompanyId',
@@ -298,7 +303,8 @@ export const paymentsPageConfig: ModulePageConfig = {
       required: true,
       options: getSettlementCompanyOptions,
       masterOptionRequirements: { settlementCompanies: true },
-      row: 2,
+      row: 3,
+      colSpan: 24,
     },
     {
       key: 'paymentDate',
@@ -306,7 +312,8 @@ export const paymentsPageConfig: ModulePageConfig = {
       label: i18next.t('modules.pages.payment.paymentDate'),
       type: 'date',
       required: true,
-      row: 2,
+      row: 4,
+      colSpan: 12,
     },
     {
       key: 'payType',
@@ -325,7 +332,8 @@ export const paymentsPageConfig: ModulePageConfig = {
         },
         { label: i18next.t('modules.pages.payment.cash'), value: '现金' },
       ],
-      row: 3,
+      row: 4,
+      colSpan: 12,
     },
     {
       key: 'amount',
@@ -335,7 +343,17 @@ export const paymentsPageConfig: ModulePageConfig = {
       required: true,
       min: 0.01,
       precision: 2,
-      row: 3,
+      row: 5,
+      colSpan: 12,
+    },
+    {
+      key: 'operatorName',
+      formStep: 2,
+      label: i18next.t('modules.pages.payment.operator'),
+      type: 'input',
+      required: true,
+      row: 5,
+      colSpan: 12,
     },
     {
       key: 'accountId',
@@ -344,7 +362,8 @@ export const paymentsPageConfig: ModulePageConfig = {
       type: 'select',
       required: true,
       options: getSettlementAccountOptions,
-      row: 4,
+      row: 6,
+      colSpan: 24,
     },
     {
       key: 'status',
@@ -360,22 +379,14 @@ export const paymentsPageConfig: ModulePageConfig = {
         },
         { label: AUDITED_STATUS_LABEL, value: DOCUMENT_STATUS.AUDITED },
       ],
-      row: 5,
-    },
-    {
-      key: 'operatorName',
-      formStep: 2,
-      label: i18next.t('modules.pages.payment.operator'),
-      type: 'input',
-      required: true,
-      row: 4,
+      row: 6,
     },
     {
       key: 'remark',
       formStep: 3,
       label: i18next.t('modules.pages.payment.remark'),
       type: 'textarea',
-      row: 6,
+      row: 7,
       fullRow: true,
     },
     {
@@ -383,11 +394,7 @@ export const paymentsPageConfig: ModulePageConfig = {
       formStep: 3,
       label: i18next.t('modules.filter.receiptVoucher'),
       type: 'upload',
-      /*
-       * fullRow 字段各占一行：与 remark 同处 row 4 时声明宽度是 24 + 24 = 48，
-       * 已超出 24 栅格，「一行」语义失效（antd 只能各自换行，行间距还会叠加）。
-       */
-      row: 7,
+      row: 8,
       fullRow: true,
     },
   ],

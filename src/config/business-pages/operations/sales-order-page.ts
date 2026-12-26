@@ -480,10 +480,10 @@ export const salesOrdersPageConfig: ModulePageConfig = {
   ],
   formFields: [
     /*
-     * 抬头不分区标题（2026-11）：原先用「基本信息 / 日期与经手」两个 Divider 分段，
-     * 用户反馈占一行高度、信息量为零。改为单段平铺——视觉分组仍由 row 保持
-     * （第 1 行客户/项目/单号，第 2 行报单/交货日期与销售员，备注整行收尾），
-     * 不再声明 section 时 ModuleEditorFormSection 不渲染区块标题。
+     * 交易单据表头（AntD v6 纵向布局 + 顶部单据标识条）：
+     * - 标识条（row 1）：订单编号 + 来源采购订单号（自动上浮至 EditorDocumentMetaStrip）；
+     * - 第 1 录入行（row 2，24 栅格）：客户名称(10) + 项目名称(14)；
+     * - 第 2 录入行（row 3，24 栅格）：报单日期(5) + 交货日期(5) + 销售员(4) + 备注(10)。
      */
     {
       key: 'orderNo',
@@ -491,9 +491,10 @@ export const salesOrdersPageConfig: ModulePageConfig = {
       type: 'input',
       required: true,
       row: 1,
+      colSpan: 12,
     },
     {
-      /* 来源单号与主单号相邻：两者同属「这是哪张单/从哪来」，放一起便于追溯。 */
+      /* 来源单号与主单号相邻：两者同属「这是哪张单/从哪来」，统一进入顶部单据标识条。 */
       key: 'purchaseOrderNo',
       label: i18next.t('modules.pages.salesOrder.colPurchaseOrderNo'),
       type: 'input',
@@ -502,6 +503,7 @@ export const salesOrdersPageConfig: ModulePageConfig = {
         'modules.pages.salesOrder.placeholderPurchaseOrderNo',
       ),
       row: 1,
+      colSpan: 12,
     },
     {
       key: 'customerId',
@@ -510,7 +512,8 @@ export const salesOrdersPageConfig: ModulePageConfig = {
       required: true,
       options: getCustomerOptions,
       masterOptionRequirements: { customers: true },
-      row: 1,
+      row: 2,
+      colSpan: 10,
     },
     {
       key: 'projectId',
@@ -521,30 +524,24 @@ export const salesOrdersPageConfig: ModulePageConfig = {
       masterOptionRequirements: { customers: true, projects: true },
       // 项目按客户过滤: 未选客户时下拉必然为空, 空态要说明这个前置条件, 不能只说"暂无数据"
       emptyHint: i18next.t('modules.pages.salesOrder.projectEmptyHint'),
-      row: 1,
+      row: 2,
+      colSpan: 14,
     },
     {
       key: 'orderDate',
       label: i18next.t('modules.pages.salesOrder.colOrderDate'),
       type: 'date',
       required: true,
-      /*
-       * row 2：row 1 由「客户 / 项目 / 订单编号 / 采购订单号」4 个 span=6 字段占满
-       * （单号由 moveDocumentNoFieldsToSectionEnd 移到段末，渲染仍按 row 归组），
-       * 第 5 个会被 antd 静默挤到下一行最左（30 栅格 > 24），日期与经手统一放第 2 行。
-       */
-      row: 2,
+      row: 3,
+      colSpan: 5,
     },
     {
       key: 'deliveryDate',
       label: i18next.t('modules.pages.salesOrder.colDeliveryDate'),
       type: 'date',
       required: true,
-      /*
-       * 与报单日期同在第 2 行：两个日期相邻便于对比「报单 → 交货」的间隔。
-       * 行宽由 module-field-layout 的行宽守卫测试锁定（每行 span 之和 ≤ 24）。
-       */
-      row: 2,
+      row: 3,
+      colSpan: 5,
     },
     {
       key: 'salesName',
@@ -552,14 +549,15 @@ export const salesOrdersPageConfig: ModulePageConfig = {
       type: 'input',
       required: true,
       disabled: true,
-      row: 2,
+      row: 3,
+      colSpan: 4,
     },
     {
       key: 'remark',
       label: i18next.t('modules.columns.remark'),
       type: 'input',
       row: 3,
-      fullRow: true,
+      colSpan: 10,
     },
   ],
   parentImport: {

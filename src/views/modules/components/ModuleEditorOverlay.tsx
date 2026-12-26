@@ -167,6 +167,7 @@ export function ModuleEditorOverlay({
           currentStatus={currentStatus}
           financeLayout={presentation.financeLayout}
           isEdit={isEdit}
+          moduleKey={moduleKey}
         />
       }
       onClose={onRequestClose}

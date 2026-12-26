@@ -63,21 +63,12 @@ export function ModuleEditorFormArea({
     <Form
       form={form}
       /*
-       * label 方向全站统一 **horizontal**：标签与控件同一行。
-       *
-       * <p>演进记录：曾统一为 vertical（审查报告 P2-26），但单据编辑器是「一张单据几十个
-       * 字段」的密集录入场景，纵向标签让每个字段多占一行，一屏能看到的字段数掉了一半，
-       * 反而增加滚动与漏填。密集录入表格化的形态用横向标签更合适（对比主数据弹层字段少、
-       * 以阅读为主，仍可用纵向）。</p>
-       *
-       * <p>横向对齐由 `.editor-form-shell` 的 `.ant-form-item-label`（`min-width:
-       * var(--app-editor-label-width)` + 右对齐 + 省略号）统一提供，标签文案本身不再用
-       * 全角空格补齐 —— 那种补法在纵向布局下会变成可见左缩进。</p>
+       * 采用原生 AntD v6 `layout="vertical"`：12px 次要色标签落在控件正上方，
+       * 彻底消除横向固定 8.5em 标签挤压长下拉框（项目名称 / 客户名称 / 供应商）与截断标签的问题，
+       * 配合顶部「单据标识条」与 24 栅格比例列宽保持表头紧凑且信息清晰。
        */
-      layout="horizontal"
+      layout="vertical"
       colon={false}
-      labelWrap={false}
-      /* 财务版（收付款单）保留自己的间距/分隔线节奏，但 label 方向与其它单据一致。 */
       className={`editor-form-shell${
         layoutVariant === 'finance' ? ' editor-form-shell--finance' : ''
       }`}

@@ -83,7 +83,7 @@ export function ModuleTablePagination({
                   key={item.label}
                 >
                   <span>{item.label}：</span>
-                  <strong>{item.value}</strong>
+                  <strong className="tabular-nums">{item.value}</strong>
                 </span>
               ))}
             </span>
@@ -92,7 +92,7 @@ export function ModuleTablePagination({
       ) : null}
       <div className="module-table-pagination-controls">
         <span
-          className="module-table-pagination-range"
+          className="module-table-pagination-range tabular-nums"
           data-testid="pagination-range"
         >
           {t('modules.workspace.paginationRange', {

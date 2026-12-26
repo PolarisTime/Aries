@@ -1,3 +1,7 @@
+/*
+ * 工作区覆盖层、主数据对话框、财务单据对话框与上游选单弹层样式（零强制覆盖）。
+ */
+
 .workspace-overlay {
   position: absolute;
   inset: 0;
@@ -17,13 +21,6 @@
   inset: 0;
   padding: 0;
   border: 0;
-  /*
-   * 遮罩 = 压暗 + 背景虚化。
-   *
-   * 只压暗时, 背后密集的表格(十几列数字)仍会透过半透明遮罩抢注意力, 与对话框里的表单
-   * 混在一起; 加 4px 虚化后背景退成色块, 前景对话框自然浮起来。遮罩覆盖的是内容区,
-   * 顶栏与页签在覆盖层容器之外, 因此保持清晰(与原先只压暗时的范围一致)。
-   */
   background: var(--ant-color-bg-mask, rgba(0, 0, 0, 0.45));
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
@@ -44,18 +41,7 @@
   box-shadow: var(--ant-box-shadow-secondary, 0 12px 24px rgba(0, 0, 0, 0.12));
 }
 
-.workspace-overlay-panel--finance-editor .workspace-overlay-body {
-  background: var(--ant-color-bg-layout, #f5f5f5);
-}
-
-/*
- * 财务单据编辑弹层: 尺寸按**覆盖层容器**(内容区)算, 不用 100vw / 100vh。
- *
- * 覆盖层容器是 `.workspace-overlay`(position: absolute + inset: 0), 它本身位于顶栏与页签之下;
- * 用视口单位会把面板按整个视口算, 底边落到内容区之外被裁掉。改成百分比后宽度/高度都相对容器,
- * 小屏由容器自然封顶, 不再需要单独的窄屏视口断点(100% - 32px 已含两侧 16px 留白)。
- * 居中仍由 `.workspace-overlay--workspace` 的 flex 居中提供, 圆角与阴影不变。
- */
+/* 财务单据编辑弹层：尺寸相对覆盖层容器，小屏自然封顶 */
 .workspace-overlay-panel--finance-editor {
   width: min(720px, calc(100% - 32px));
   height: min(760px, calc(100% - 32px));
@@ -66,27 +52,14 @@
 
 .workspace-overlay-panel--finance-editor .workspace-overlay-body {
   padding: var(--space-md);
+  background: var(--ant-color-bg-layout, #f5f5f5);
 }
 
 .workspace-overlay-panel--finance-editor .workspace-overlay-footer {
   padding: var(--space-10) var(--space-md);
 }
 
-/*
- * 项目资料编辑: 由全屏铺开收成居中对话框。
- *
- * 全屏(1553px)时 4 列字段各占约 370px, 输入框被拉得过宽、右侧与下方留出大片空白;
- * 收到 1040px 后单列约 245px, 一屏基本放得下全部字段, 与小屏一致地按视口收敛。
- */
-/*
- * 主数据类「新建/编辑」对话框的统一尺寸: 项目资料 / 供应商 / 客户 / 物流商 / 仓库 / 材料…
- *
- * 尺寸按**覆盖层容器**(内容区)算, 不用 100vh —— 覆盖层位于顶栏与页签之下, 用视口高度会让
- * 面板底部超出内容区(实测 780px 面板底边 904px, 取消/保存被裁在屏幕外)。
- * 高度跟着内容走: 字段少的表单(客户 9 个字段)不该被撑成整屏留一大片空白, 字段多的
- * (物流商 19 个字段含 5 个分区)才用满上限 —— 上限 900 在 1080p(内容区 939)下正好一屏
- * 放得下, 小屏由容器封顶。
- */
+/* 主数据类「新建/编辑」居中对话框 */
 .workspace-overlay-panel--form-dialog {
   width: min(1040px, calc(100% - 24px));
   height: auto;
@@ -101,21 +74,11 @@
   }
 }
 
-/*
- * 主数据表单(master-form): 纵向节奏交给 Row 的 gutter(横向 16px = 中号间距, 纵向 8px = 小号间距),
- * 字段自身不再叠加 antd 默认的 24px 下边距 —— 两者同时生效会得到 20px 这种既非 8 倍数、
- * 又难解释的间距。区块之间的 24px 由分割线给出。全部取自 antd 间距规格(8/16/24)。
- */
+/* 主数据表单（master-form）无障碍 extra 收起与键盘焦点还原 */
 .master-form .ant-form-item {
   margin-bottom: 0;
 }
 
-/*
- * 字段说明改由标签旁的 ⓘ 提示承载(docs/spec/data-entry: 长说明用信息图标),
- * 这里把 extra 收起但不从无障碍树移除 —— antd 会把它写进控件的 aria-describedby,
- * 读屏用户照旧能听到说明, 视觉上则不再为每个字段多占一行(行高 62 → 44px)。
- * 只收 extra, 不动 .ant-form-item-explain(校验错误必须可见)。
- */
 .master-form .ant-form-item-extra {
   position: absolute;
   width: 1px;
@@ -128,12 +91,6 @@
   border: 0;
 }
 
-/*
- * 键盘路径还原: 说明被视觉收起后, 标签旁的 ⓘ 是 antd 自己渲染的 span(硬编码
- * `tabIndex=-1`), 纯键盘用户既 Tab 不到图标, 也看不到被裁剪的 extra —— 长说明对他们
- * 等于不存在。这里在字段内有焦点时(:focus-within, Tab 进控件即命中)把 extra 还原成
- * 正常排版, 让不依赖鼠标与读屏的用户也能读到; 焦点离开即恢复收起, 不长期占用行高。
- */
 .master-form .ant-form-item:focus-within .ant-form-item-extra {
   position: static;
   width: auto;
@@ -149,9 +106,6 @@
   line-height: 1.5;
 }
 
-/*
- * 区块标题: 首块不带顶部间距(紧跟弹层头部), 其余块 24px; 标题下 16px 接字段。
- */
 .master-section-divider.ant-divider {
   margin: 24px 0 16px;
 }
@@ -166,13 +120,11 @@
   color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
 }
 
-/* 标签旁的 ⓘ 与文字留一点间隔, 不要挤在一起 */
 .master-form .ant-form-item-label .ant-form-item-tooltip {
   margin-inline-start: 4px;
   color: var(--ant-color-text-quaternary, rgba(0, 0, 0, 0.45));
 }
 
-/* 项目资料分页签编辑器：页签条贴顶紧凑，避免 26+ 字段的无尽滚动墙 */
 .project-editor-tabs .ant-tabs-nav {
   margin-bottom: var(--space-md, 16px);
 }
@@ -185,9 +137,10 @@
   width: 100%;
 }
 
-.workspace-overlay-panel--parent-selector {
+/* ── 上游单据导入选单器 ── */
+.workspace-overlay-panel.workspace-overlay-panel--parent-selector {
   width: 100%;
-  max-width: none !important;
+  max-width: none;
   height: 100%;
   border-radius: 0;
   box-shadow: none;
@@ -199,7 +152,6 @@
   gap: var(--space-md);
 }
 
-/* 展开按钮：标准 +/- 折叠控件 */
 .parent-selector-detail-toggle-btn {
   width: 20px;
   height: 20px;
@@ -210,8 +162,8 @@
 }
 
 .parent-selector-detail-toggle-btn.is-active {
-  color: var(--ant-color-primary, #1677ff);
-  border-color: var(--ant-color-primary, #1677ff);
+  color: var(--ant-color-primary, #0958d9);
+  border-color: var(--ant-color-primary, #0958d9);
   background: var(--ant-color-primary-bg, #e6f4ff);
 }
 
@@ -219,7 +171,6 @@
   background: var(--ant-color-primary-bg, #e6f4ff);
 }
 
-/* 展开明细面板：与主行保持缩进对齐，摘要行 + 明细卡片一体化 */
 .parent-selector-detail-panel {
   padding: var(--space-xs) var(--space-sm) var(--space-sm) 84px;
 }
@@ -260,9 +211,6 @@
 .parent-selector-top {
   position: sticky;
   top: calc(var(--app-overlay-body-padding, 24px) * -1);
-  /* 必须高于 antd 表格固定列（.ant-table-cell-fix 为 position: sticky；实测表头 10、
-     数据行 11），否则纵向滚动时表格左侧固定列（勾选列/明细展开列）会穿透筛选与
-     「已选单据」面板，看起来像表头与数据列错位。 */
   z-index: 20;
   margin: calc(var(--app-overlay-body-padding, 24px) * -1)
     calc(var(--app-overlay-body-padding, 24px) * -1) 0;
@@ -271,23 +219,10 @@
   background: var(--ant-color-bg-container, #fff);
 }
 
-/*
- * 导入弹层动作区：已选摘要 + 取消 / 确认导入。
- *
- * 该节点原本挂在 WorkspaceOverlay 的 footer 槽（面板底部固定条），现在改挂到吸顶工具行
- * `.parent-selector-top` 内 —— 父级已经是 sticky，所以按钮随工具行一起吸顶，长列表滚动时
- * 始终可点。这里只负责「推到最右 + 与按钮同一行」，按钮语义与 disabled 条件仍由
- * ParentSelectorFooter 决定（唯一出口）。
- */
 .parent-selector-top-actions {
   display: flex;
   align-items: center;
-  /* 与上方筛选 / 已选面板拉开一档；底部留白同时充当吸顶区的收尾，避免表格内容贴住按钮 */
   margin-top: var(--space-xs);
-  /*
-   * 左右内边距对齐「已选单据」面板的内容左边界（面板 padding 为 12px 16px）：
-   * 动作区与面板同为 28px 起，按钮再内缩 16px，与面板里的「已选单据」标题同一条竖线。
-   */
   padding: 0 var(--space-md) var(--space-sm);
 }
 
@@ -295,14 +230,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  /* 占满动作区整行：按钮贴左、摘要被推到行尾，左右两块与上下同宽。 */
   width: 100%;
 }
 
-/*
- * 摘要推右：DOM 顺序保持「按钮 → 摘要」（与视觉顺序一致，Tab 顺序不会与看到相反），
- * 由 margin-left:auto 吃掉剩余空间把它钉在行尾。
- */
 .parent-selector-footer-summary {
   margin-left: auto;
   font-size: var(--app-font-size-xs);
@@ -342,35 +272,20 @@
 }
 
 .parent-selector-selected-list {
+  --picker-scrollbar-thumb: var(--ant-color-text-quaternary, rgb(0 0 0 / 45%));
+  --picker-scrollbar-track: transparent;
+
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-xs);
-  /* 限制已选卡片区高度（约两行卡片），超出在面板内滚动，避免挤压下方列表 */
   max-height: 124px;
   overflow-y: auto;
   padding-right: var(--space-xxs);
   scrollbar-gutter: stable;
-}
-
-/*
- * 细滚动条：标准属性优先（Chrome 121 / Firefox 64 / Safari 18.2 起 Baseline），
- * 旧 WebKit 伪元素只在**不支持标准属性**的浏览器里兜底。
- *
- * <p>两处修正（modern-web-guidance `legacy-scan` 与 `customize-scrollbar-color-and-thickness`
- * 指南）：① 原来只有 `::-webkit-scrollbar`，非 Blink 内核浏览器得不到任何定制；
- * ② 滑块原来用 `--ant-color-fill-secondary`（rgba(0,0,0,0.15)），与白色轨道对比只有
- * 约 1.2:1，低于 WCAG 1.4.11 对非文本元素要求的 3:1 —— 换成 text-quaternary（#8c8c8c，
- * 约 3.0:1）才看得清滑块位置。</p>
- */
-.parent-selector-selected-list {
-  --picker-scrollbar-thumb: var(--ant-color-text-quaternary, rgb(0 0 0 / 45%));
-  --picker-scrollbar-track: transparent;
-
   scrollbar-width: thin;
   scrollbar-color: var(--picker-scrollbar-thumb) var(--picker-scrollbar-track);
 }
 
-/* 仅作兼容兜底：支持标准属性的浏览器不会命中这段，避免两套规则互相覆盖 */
 @supports not (scrollbar-color: auto) {
   .parent-selector-selected-list::-webkit-scrollbar {
     width: 6px;
@@ -467,6 +382,7 @@
   line-height: 1.6;
 }
 
+/* ── 覆盖层顶栏 / 内容区 / 固定底栏 ── */
 .workspace-overlay-header {
   display: flex;
   align-items: center;
@@ -484,7 +400,6 @@
   font-weight: 500;
 }
 
-/* 标题右侧附加控件（详情头部的「复制单号」等）：靠右排布，不与标题抢焦点首项 */
 .workspace-overlay-header-extra {
   display: flex;
   align-items: center;
@@ -492,28 +407,11 @@
   margin-inline-end: var(--space-xs);
 }
 
-.workspace-overlay-close {
-  display: flex;
+.workspace-overlay-close.ant-btn {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-width: 32px;
-  height: 32px;
-  padding: 0 var(--space-6);
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  border-radius: 6px;
+  gap: var(--space-xxs);
   color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.45));
-  transition: all var(--motion-duration-base) var(--motion-ease-out);
-}
-
-.workspace-overlay-close .keyboard-shortcut-hint {
-  margin-left: var(--space-xxs);
-}
-
-.workspace-overlay-close:hover {
-  background: var(--ant-color-fill-tertiary, rgba(0, 0, 0, 0.06));
-  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
 }
 
 .workspace-overlay-panel:focus-visible,
@@ -547,18 +445,11 @@
   background: var(--ant-color-bg-container, #fff);
 }
 
-/* 向导固定底栏：左侧「第 X / N 步」贴左，右侧「取消 / 上一步 / 下一步 / 保存」贴右。 */
 .editor-wizard-footer {
   width: 100%;
 }
 
-/*
- * 表单下拉的字段级空态(字段声明了 emptyHint 时)。
- *
- * 下拉面板宽度默认跟着输入框(约 200px), 一句话会被折成四五行、每行三四个字, 比"暂无数据"
- * 更难读。这里给图标 + 短句的两段式排版: 图标固定不换行, 文案独占剩余宽度并限制行数以保持
- * 紧凑; 面板最小宽度由 Select 的 popupMatchSelectWidth 保证(字段侧声明 320)。
- */
+/* 表单下拉字段级空态提示 */
 .module-select-empty-hint {
   display: flex;
   align-items: flex-start;
@@ -570,7 +461,6 @@
   white-space: normal;
 }
 
-/* 图标只做语义提示(这是说明不是数据), 不参与换行 */
 .module-select-empty-hint .anticon {
   flex: none;
   margin-top: 2px;

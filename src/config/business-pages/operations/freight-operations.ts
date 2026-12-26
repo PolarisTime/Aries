@@ -251,6 +251,7 @@ export const freightOperationsPageConfigs: Record<string, ModulePageConfig> = {
      */
     detailLayout: 'inline',
     detailInfoTitle: i18next.t('modules.detailCards.docInfoTitle'),
+    detailInfoHiddenKeys: ['billNo'],
     detailSummary: ({ items }) => buildDefaultLineItemSummary(items),
     detailFields: [
       {
@@ -304,6 +305,7 @@ export const freightOperationsPageConfigs: Record<string, ModulePageConfig> = {
         label: i18next.t('modules.pages.freightOperations.totalFreight'),
         key: 'totalFreight',
         type: 'amount',
+        emphasis: true,
       },
       {
         // 附加费用合计：货物口径的 totalFreight 不含费用，后端详情单独返回该值。
@@ -319,15 +321,15 @@ export const freightOperationsPageConfigs: Record<string, ModulePageConfig> = {
       {
         label: i18next.t('modules.pages.freightOperations.remark'),
         key: 'remark',
+        fullRow: true,
       },
     ],
     /*
-     * 表头分区（实测反馈「布局不合理」后重排）：可填字段在前，只读派生值整行后置。
-     *   第 1 行 单据头   —— 编号 / 物流商* / 车号 / 单据日期*
-     *   第 2 行 结算     —— 结算方式* + 它决定的两个金额紧邻，切换模式时目光不用跨行
-     *   第 3 行 只读派生 —— 物流商编码 / 结算主体 / 总运费，均由上游带出或系统计算；
-     *                       只读框与输入框同权重混排会让人以为"没填对"，故集中到末行
-     *   第 4 行 备注     —— 整行
+     * 物流单表头（AntD v6 纵向布局 + 8/12/18/24 垂直对齐轨道）：
+     * - 标识条（row 1）：物流单号（自动上浮至 EditorDocumentMetaStrip）；
+     * - 承运信息（row 2，24 栅格）：物流商(8) + 物流商编码(4) + 车号(6) + 单据日期(6)；
+     * - 结算计费（row 3，按吨位 18 / 固定运费 24）：结算方式(8) + 单价(4) + [固定运费(6)] + 总运费(6)；
+     * - 主体备注（row 4，24 栅格）：结算主体(8) + 备注(16)。
      */
     formFields: [
       {
@@ -336,6 +338,7 @@ export const freightOperationsPageConfigs: Record<string, ModulePageConfig> = {
         type: 'input',
         required: true,
         row: 1,
+        colSpan: 24,
       },
       {
         key: 'carrierId',
@@ -343,18 +346,17 @@ export const freightOperationsPageConfigs: Record<string, ModulePageConfig> = {
         type: 'select',
         required: true,
         options: getCarrierEntityOptions,
-        row: 1,
+        row: 2,
+        colSpan: 8,
       },
       {
-        // 物流商编码由所选物流商派生（只读），必须紧跟在物流商后面：
-        // 中间隔一个「车号」会让读数时以为它与车号相关（实测反馈的排版问题之一）。
-        // row 必须与 carrierId 同为 1 —— 此前写的是 row: 3，配置上"紧跟"而渲染上被排到
-        // 最后一行，注释与结果自相矛盾。
+        // 物流商编码由所选物流商派生（只读），紧跟在物流商之后，与第 2 行同轨对齐。
         key: 'carrierCode',
         label: i18next.t('modules.pages.freightStatement.carrierCode'),
         type: 'input',
         disabled: true,
-        row: 1,
+        row: 2,
+        colSpan: 4,
       },
       {
         key: 'vehiclePlate',
@@ -362,13 +364,15 @@ export const freightOperationsPageConfigs: Record<string, ModulePageConfig> = {
         type: 'autoComplete',
         options: getCarrierVehiclePlateOptions,
         row: 2,
+        colSpan: 6,
       },
       {
         key: 'billTime',
         label: i18next.t('modules.pages.freightOperations.documentDate'),
         type: 'date',
         required: true,
-        row: 1,
+        row: 2,
+        colSpan: 6,
       },
       {
         key: SETTLEMENT_MODE_FIELD,
@@ -390,12 +394,8 @@ export const freightOperationsPageConfigs: Record<string, ModulePageConfig> = {
             value: FREIGHT_SETTLEMENT_MODE_FIXED,
           },
         ],
-        /*
-         * 不再合并两列：本表单实际是 3 列节奏（每行 3 个字段，各占 8），colSpan 12 会占 1.5 格，
-         * 把后面的「单价」顶到最右并留出半格空洞（实测截图的空洞就来自这里）。
-         * 3 列节奏下每格约 470px，「按吨位结算 / 固定运费」两个分段放得下，无需加宽。
-         */
-        row: 2,
+        row: 3,
+        colSpan: 8,
       },
       {
         key: 'unitPrice',
@@ -419,7 +419,8 @@ export const freightOperationsPageConfigs: Record<string, ModulePageConfig> = {
                 'modules.pages.freightOperations.unitPriceNotSettlementBasis',
               )
             : undefined,
-        row: 2,
+        row: 3,
+        colSpan: 4,
       },
       {
         key: FIXED_FREIGHT_AMOUNT_FIELD,
@@ -437,17 +438,8 @@ export const freightOperationsPageConfigs: Record<string, ModulePageConfig> = {
         extra: i18next.t(
           'modules.pages.freightOperations.fixedFreightAmountHelp',
         ),
-        row: 2,
-      },
-      {
-        // 结算主体与结算方式同属「结算信息」，排在同一行；原来夹在固定运费与总运费之间，
-        // 把一组结算字段拆到了两行。
-        key: 'settlementCompanyId',
-        label: SETTLEMENT_COMPANY_LABEL,
-        type: 'select',
-        options: getSettlementCompanyOptions,
-        disabled: true,
         row: 3,
+        colSpan: 6,
       },
       {
         key: 'totalFreight',
@@ -464,13 +456,23 @@ export const freightOperationsPageConfigs: Record<string, ModulePageConfig> = {
               : 'modules.pages.freightOperations.totalFreightFromTonnage',
           ),
         row: 3,
+        colSpan: 6,
+      },
+      {
+        key: 'settlementCompanyId',
+        label: SETTLEMENT_COMPANY_LABEL,
+        type: 'select',
+        options: getSettlementCompanyOptions,
+        disabled: true,
+        row: 4,
+        colSpan: 8,
       },
       {
         key: 'remark',
         label: i18next.t('modules.pages.freightOperations.remark'),
         type: 'input',
         row: 4,
-        fullRow: true,
+        colSpan: 16,
       },
     ],
     saveFields: {

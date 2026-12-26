@@ -23,7 +23,7 @@ describe('客户对账单红字展示配置', () => {
    * 抬头口径（与销售订单/出库统一）：第 1 行业务对象，第 2 行日期与金额，
    * 第 3 行方向/状态后再接单号（运行时把主单号与来源单号排到段末），备注整行。
    */
-  it('抬头行序：客户/项目在前，单号与来源订单在后', () => {
+  it('抬头行序：单号进顶部标识条，往来与汇总行严格拼满 24 栅格', () => {
     const formFields = customerStatementPageConfig.formFields ?? []
     const ordered = moveDocumentNoFieldsToSectionEnd(
       formFields,
@@ -35,23 +35,20 @@ describe('客户对账单红字展示配置', () => {
     const keysOfRow = (row: number) =>
       ordered.filter((field) => field.row === row).map((field) => field.key)
 
-    expect(keysOfRow(1)).toEqual([
+    expect(keysOfRow(1)).toEqual(['statementNo', 'sourceOrderNos'])
+    expect(keysOfRow(2)).toEqual([
       'customerId',
       'projectId',
       'settlementCompanyId',
       'customerCode',
     ])
-    expect(keysOfRow(2)).toEqual([
+    expect(keysOfRow(3)).toEqual([
       'startDate',
       'endDate',
       'salesAmount',
       'closingAmount',
-    ])
-    expect(keysOfRow(3)).toEqual([
       'direction',
       'status',
-      'statementNo',
-      'sourceOrderNos',
     ])
     expect(keysOfRow(4)).toEqual(['remark'])
   })
