@@ -1,4 +1,4 @@
-import { Empty } from 'antd'
+import { Empty, Flex, Tag, Typography } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { formatDate } from '@/utils/formatters'
 import { translatePricePeriod } from '@/views/modules/components/pricing-quote-labels'
@@ -42,18 +42,25 @@ export function MarketSyncGapList({
       className="market-sync-gaps"
       aria-label={t('marketSync.gapsTitle')}
     >
-      <header className="market-sync-gaps-head">
-        <span className="market-sync-gaps-title">
-          {t('marketSync.gapsTitle')}
-        </span>
-        <span
-          className={`market-sync-gaps-count${total === 0 ? ' is-full' : ''}`}
+      <Flex
+        component="header"
+        align="center"
+        justify="space-between"
+        gap={8}
+        className="market-sync-gaps-head"
+      >
+        <Typography.Text strong>{t('marketSync.gapsTitle')}</Typography.Text>
+        <Tag
+          variant="filled"
+          color={total === 0 ? 'success' : 'error'}
+          className="tabular-nums"
+          style={{ marginInlineEnd: 0 }}
         >
           {total === 0
             ? t('marketSync.gapsNone')
             : t('marketSync.gapsCount', { count: total })}
-        </span>
-      </header>
+        </Tag>
+      </Flex>
 
       {total === 0 ? (
         <Empty

@@ -54,7 +54,9 @@ export function DocumentFlowToolbar({
             {isFetching ? ' …' : ''}
           </Typography.Text>
           <span className="document-flow-legend">
-            <Tag variant="filled">{t('documentFlow.legendUpstream')}</Tag>
+            <Tag variant="filled" style={{ marginInlineEnd: 0 }}>
+              {t('documentFlow.legendUpstream')}
+            </Tag>
             <span
               aria-label={t('documentFlow.legendLabel')}
               className="document-flow-legend-arrow"
@@ -62,7 +64,9 @@ export function DocumentFlowToolbar({
             >
               →
             </span>
-            <Tag variant="filled">{t('documentFlow.legendDownstream')}</Tag>
+            <Tag variant="filled" style={{ marginInlineEnd: 0 }}>
+              {t('documentFlow.legendDownstream')}
+            </Tag>
           </span>
         </Flex>
         {/*

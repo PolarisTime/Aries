@@ -274,6 +274,7 @@ export function ProjectOpeningBalanceToolbar({
             loading={!summary && refreshLoading}
             precision={2}
             prefix="¥"
+            classNames={{ content: 'tabular-nums' }}
           />
         </Card>
         <Card size="small" className="finance-overview-metric">
@@ -283,6 +284,7 @@ export function ProjectOpeningBalanceToolbar({
             loading={!summary && refreshLoading}
             precision={2}
             prefix="¥"
+            classNames={{ content: 'tabular-nums' }}
           />
         </Card>
         <Card size="small" className="finance-overview-metric">
@@ -292,6 +294,7 @@ export function ProjectOpeningBalanceToolbar({
             loading={!summary && refreshLoading}
             precision={2}
             prefix="¥"
+            classNames={{ content: 'tabular-nums' }}
           />
         </Card>
         <Card size="small" className="finance-overview-metric">
@@ -301,6 +304,7 @@ export function ProjectOpeningBalanceToolbar({
             loading={!summary && refreshLoading}
             precision={2}
             prefix="¥"
+            classNames={{ content: 'tabular-nums' }}
           />
         </Card>
         <Card size="small" className="finance-overview-metric">
@@ -310,6 +314,7 @@ export function ProjectOpeningBalanceToolbar({
             loading={!summary && refreshLoading}
             precision={2}
             prefix="¥"
+            classNames={{ content: 'tabular-nums' }}
           />
         </Card>
       </section>

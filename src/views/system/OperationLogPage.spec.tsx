@@ -245,7 +245,7 @@ describe('操作日志页（重做版）', () => {
     expect(calls.at(-1)?.[0]).toMatchObject({ resultStatus: 'FAILED' })
   })
 
-  it('点整行（不再是固定「详情」列）打开抽屉，展示请求体、失败原因 Alert 与同单据时间线', async () => {
+  it('点整行（不再是固定「详情」列）打开居中弹窗（零 Drawer），展示请求体、失败原因 Alert 与同单据时间线', async () => {
     await render()
     // 右侧固定的「详情」操作列已移除
     expect(
@@ -266,8 +266,9 @@ describe('操作日志页（重做版）', () => {
     await click(failedRow)
     await flush()
 
-    const drawer = document.querySelector('.oplog-drawer')
-    expect(drawer).not.toBeNull()
+    const modal = document.querySelector('.oplog-detail-modal')
+    expect(modal).not.toBeNull()
+    expect(document.querySelector('.ant-drawer')).toBeNull()
     expect(document.body.textContent).toContain('库存不足')
     expect(document.body.textContent).toContain(
       i18n.t('modules.pages.operationLog.sectionRequest'),

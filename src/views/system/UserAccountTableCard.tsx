@@ -241,7 +241,7 @@ export function UserAccountTableCard({
       title: t('common.actions'),
       key: 'actions',
       width: 220,
-      fixed: 'right',
+      fixed: 'end',
       render: (_value, record) => {
         if (!canWrite && !canAssignRoles) {
           return '--'

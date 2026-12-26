@@ -15,7 +15,7 @@ import { StatusTag } from '@/components/StatusTag'
 import { useAuthStore } from '@/stores/authStore'
 import type { ModuleStatusMeta } from '@/types/module-page'
 import { message } from '@/utils/antd-app'
-import { OperationLogDetailDrawer } from './operation-log-detail-drawer'
+import { OperationLogDetailModal } from './operation-log-detail-modal'
 import {
   OperationLogFilters as FilterBar,
   type QuickFilterKey,
@@ -35,7 +35,7 @@ import './operation-log-page.css'
 const DEFAULT_PAGE_SIZE = 30
 
 /**
- * 操作日志页（骨架 B）：单块白卡 = 顶部筛选条 → 概览带 → 日志表，详情走抽屉。
+ * 操作日志页（骨架 B）：单块白卡 = 顶部筛选条 → 概览带 → 日志表，详情走居中弹窗。
  *
  * <p>与上一版相比的关键变化：</p>
  * <ul>
@@ -162,7 +162,7 @@ export function OperationLogPage() {
       title: t('modules.pages.operationLog.operationTime'),
       dataIndex: 'operationTime',
       width: 170,
-      fixed: 'left',
+      fixed: 'start',
       className: 'tabular-nums',
       render: (_value, record) => {
         const relative = relativeTimeParts(record.operationTime, now)
@@ -390,7 +390,7 @@ export function OperationLogPage() {
           </div>
         </div>
 
-        <OperationLogDetailDrawer
+        <OperationLogDetailModal
           onClose={() => setDetail(null)}
           onSelectRecord={setDetail}
           open={detail !== null}

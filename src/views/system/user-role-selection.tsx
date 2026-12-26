@@ -303,6 +303,7 @@ export function UserRoleSelectionSection({
         <Input
           id={`${fieldId}-search`}
           allowClear
+          className="user-role-card-grid__search"
           prefix={<SearchOutlined />}
           value={keyword}
           disabled={disabled}

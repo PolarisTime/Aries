@@ -7,10 +7,10 @@ import {
 import {
   Alert,
   Button,
-  Drawer,
   Empty,
   Flex,
   Input,
+  Modal,
   Select,
   Space,
   Table,
@@ -30,11 +30,9 @@ import { BREEDS, type Filters, type QuoteSort } from './market-sync-model'
 const { Text } = Typography
 
 /**
- * 行情明细: 由内联卡片改为右侧抽屉。
- * 覆盖矩阵是这一屏的主体, 明细按需展开可以避免页面被两张表拉长;
- * 选中时段后打开, 抽屉自身承担滚动(Drawer 会接管焦点并在关闭时归还)。
+ * 行情明细居中弹窗：覆盖矩阵是主视图，选中时段后以 AntD v6 居中 Modal 按需展开明细与筛选。
  */
-export function MarketSyncDetailDrawer({
+export function MarketSyncDetailModal({
   form,
   onApplyFilters,
   onChangeSort,
@@ -80,8 +78,8 @@ export function MarketSyncDetailDrawer({
   const hasTarget = Boolean(selected.date && selected.period)
 
   /*
-   * 材质 / 品牌钢厂改为下拉：选项来自主数据（与商品资料同一份口径），
-   * 抽屉打开时才拉取；当前页行情里出现的工厂再并进品牌选项，避免主数据未收录的钢厂选不到。
+   * 材质 / 品牌钢厂下拉：选项来自主数据（与商品资料同一份口径），
+   * 弹窗打开时才拉取；当前页行情里出现的工厂再并进品牌选项，避免主数据未收录的钢厂选不到。
    */
   const { brands: masterBrands, materialGrades } = useMasterOptions(
     { brands: true, materialGrades: true },
@@ -108,7 +106,7 @@ export function MarketSyncDetailDrawer({
       title: t('marketSync.columnFactory'),
       dataIndex: 'factory',
       width: 120,
-      fixed: 'left',
+      fixed: 'start',
     },
     { title: t('marketSync.columnBreed'), dataIndex: 'breed', width: 90 },
     {
@@ -122,7 +120,7 @@ export function MarketSyncDetailDrawer({
       dataIndex: 'price',
       width: 120,
       align: 'right',
-      className: 'market-sync-num-cell',
+      className: 'market-sync-num-cell tabular-nums',
       sorter: true,
       sortOrder:
         sort.field === 'price'
@@ -142,7 +140,7 @@ export function MarketSyncDetailDrawer({
       dataIndex: 'changeVal',
       width: 90,
       align: 'right',
-      className: 'market-sync-num-cell',
+      className: 'market-sync-num-cell tabular-nums',
       render: (value: string | null) => {
         if (!value) return '-'
         const positive = value.startsWith('+') || Number(value) > 0
@@ -150,6 +148,7 @@ export function MarketSyncDetailDrawer({
         if (!positive && !negative) return value
         return (
           <Tag
+            variant="filled"
             color={positive ? 'green' : 'red'}
             style={{ marginInlineEnd: 0 }}
           >
@@ -166,19 +165,24 @@ export function MarketSyncDetailDrawer({
   ]
 
   return (
-    <Drawer
+    <Modal
       open={open}
-      onClose={onClose}
-      placement="right"
-      size={860}
-      // 标题即抽屉的可访问名(antd 会把它接到 aria-labelledby)
+      onCancel={onClose}
+      centered
+      destroyOnHidden
+      mask={{ blur: true }}
+      width="min(920px, calc(100vw - 32px))"
+      styles={{
+        body: {
+          maxHeight: 'min(74dvh, 660px)',
+          overflowY: 'auto',
+        },
+      }}
+      // 标题即弹窗的可访问名（antd 会接到 aria-labelledby）
       title={
-        <Space size={6}>
+        <Flex align="center" gap={8} wrap>
           <span>{t('marketSync.detailTitle')}</span>
-          <Text
-            type="secondary"
-            style={{ fontSize: 'var(--font-size-xs)', fontWeight: 400 }}
-          >
+          <Text type="secondary" className="market-sync-detail-subtitle">
             {selected.date
               ? formatDate(selected.date)
               : t('marketSync.notSelected')}
@@ -186,35 +190,42 @@ export function MarketSyncDetailDrawer({
               ? ` · ${translatePricePeriod(t, selected.period)}`
               : ''}
           </Text>
-        </Space>
+        </Flex>
       }
-      extra={
+      footer={
         hasTarget ? (
-          <Space size={8}>
-            <Button size="small" icon={<DownloadOutlined />} onClick={onExport}>
-              {t('marketSync.export')}
-            </Button>
-            <Tooltip title={t('marketSync.goCompareHint')}>
-              <Button
-                size="small"
-                icon={<ExportOutlined />}
-                onClick={() =>
-                  window.open(
-                    `/price-compare?refDate=${selected.date}&refPeriod=${encodeURIComponent(selected.period)}`,
-                    '_blank',
-                  )
-                }
-              >
-                {t('marketSync.goCompare')}
+          <Flex align="center" justify="space-between" gap={8} wrap>
+            <Space size={8}>
+              <Button icon={<DownloadOutlined />} onClick={onExport}>
+                {t('marketSync.export')}
               </Button>
-            </Tooltip>
-          </Space>
+              <Tooltip title={t('marketSync.goCompareHint')}>
+                <Button
+                  icon={<ExportOutlined />}
+                  onClick={() =>
+                    window.open(
+                      `/price-compare?refDate=${selected.date}&refPeriod=${encodeURIComponent(selected.period)}`,
+                      '_blank',
+                    )
+                  }
+                >
+                  {t('marketSync.goCompare')}
+                </Button>
+              </Tooltip>
+            </Space>
+            <Button onClick={onClose}>{t('common.close')}</Button>
+          </Flex>
         ) : null
       }
     >
       {hasTarget ? (
-        <div className="market-sync-detail-body">
-          <div className="market-sync-detail-filters">
+        <Flex vertical gap={12} className="market-sync-detail-body">
+          <Flex
+            align="center"
+            wrap
+            gap={8}
+            className="market-sync-detail-filters"
+          >
             <Select
               size="small"
               style={{ width: 110 }}
@@ -296,15 +307,11 @@ export function MarketSyncDetailDrawer({
               {t('marketSync.reset')}
             </Button>
             {quotesError ? null : (
-              <Text
-                type="secondary"
-                style={{ fontSize: 'var(--font-size-xs)' }}
-                className="market-sync-detail-target"
-              >
+              <Text type="secondary" className="market-sync-detail-target">
                 {t('marketSync.total', { total: quoteTotal })}
               </Text>
             )}
-          </div>
+          </Flex>
           {quotesError ? (
             <Alert
               type="error"
@@ -364,7 +371,7 @@ export function MarketSyncDetailDrawer({
               />
             </Flex>
           )}
-        </div>
+        </Flex>
       ) : (
         <Empty
           className="market-sync-detail-empty"
@@ -372,6 +379,6 @@ export function MarketSyncDetailDrawer({
           description={t('marketSync.selectPeriodHint')}
         />
       )}
-    </Drawer>
+    </Modal>
   )
 }

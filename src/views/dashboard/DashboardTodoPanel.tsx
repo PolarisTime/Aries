@@ -1,4 +1,4 @@
-import { Button, Card, Table, Tabs } from 'antd'
+import { Alert, Button, Card, Table, Tabs } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -126,17 +126,22 @@ export function DashboardTodoPanel() {
         }))}
       />
       {isError ? (
-        <div className="dashboard-todo-feedback">
-          <span>{t('dashboard.todo.loadFailed')}</span>
-          <Button
-            size="small"
-            onClick={() => {
-              void refetch()
-            }}
-          >
-            {t('common.retry')}
-          </Button>
-        </div>
+        <Alert
+          type="error"
+          showIcon
+          className="dashboard-todo-feedback"
+          title={t('dashboard.todo.loadFailed')}
+          action={
+            <Button
+              size="small"
+              onClick={() => {
+                void refetch()
+              }}
+            >
+              {t('common.retry')}
+            </Button>
+          }
+        />
       ) : (
         <Table
           rowKey="id"

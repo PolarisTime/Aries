@@ -4,9 +4,10 @@ import {
   Alert,
   Button,
   Divider,
-  Drawer,
   Empty,
   Flex,
+  Modal,
+  Space,
   Spin,
   Tag,
   Timeline,
@@ -47,12 +48,12 @@ type Props = {
   open: boolean
   record: OperationLogRecord | null
   onClose: () => void
-  /** 同单据时间线点击其它记录时，直接把抽屉切到那一条（不必关掉再点行）。 */
+  /** 同单据时间线点击其它记录时，直接把弹窗切到那一条（不必关掉再点行）。 */
   onSelectRecord: (record: OperationLogRecord) => void
 }
 
-/** 详情抽屉：概要 / 请求（含脱敏请求体）/ 失败原因 Alert / 同单据操作时间线。 */
-export function OperationLogDetailDrawer({
+/** 详情居中弹窗：概要 / 请求（含脱敏请求体）/ 失败原因 Alert / 同单据操作时间线。 */
+export function OperationLogDetailModal({
   open,
   record,
   onClose,
@@ -107,28 +108,45 @@ export function OperationLogDetailDrawer({
   const relatedRecords = relatedQuery.data?.content ?? []
 
   return (
-    <Drawer
-      className="oplog-drawer"
-      extra={
+    <Modal
+      centered
+      className="oplog-detail-modal"
+      destroyOnHidden
+      footer={
         record ? (
-          <Button
-            icon={<CopyOutlined />}
-            size="small"
-            onClick={() => void copy(record.logNo)}
-          >
-            {t('modules.pages.operationLog.copyLogNo')}
-          </Button>
+          <Flex align="center" justify="space-between" gap={8} wrap>
+            <Space size={8}>
+              <Button
+                icon={<CopyOutlined />}
+                onClick={() => void copy(record.logNo)}
+              >
+                {t('modules.pages.operationLog.copyLogNo')}
+              </Button>
+              <Button onClick={() => void copy(pretty(payload))}>
+                {t('modules.pages.operationLog.copyJson')}
+              </Button>
+            </Space>
+            <Button onClick={onClose}>{t('common.close')}</Button>
+          </Flex>
         ) : null
       }
-      onClose={onClose}
+      mask={{ blur: true }}
+      onCancel={onClose}
       open={open}
+      rootClassName="oplog-detail-modal"
+      styles={{
+        body: {
+          maxHeight: 'min(74dvh, 680px)',
+          overflowY: 'auto',
+        },
+      }}
       title={t('modules.pages.operationLog.detailTitle')}
-      size={620}
+      width="min(760px, calc(100vw - 32px))"
     >
       {!record ? null : (
         <Flex vertical gap={12}>
           <Flex align="center" gap={8} wrap>
-            <Tag color={failed ? 'error' : 'success'}>
+            <Tag variant="filled" color={failed ? 'error' : 'success'}>
               {failed
                 ? t('modules.pages.operationLog.failed')
                 : t('modules.pages.operationLog.success')}
@@ -138,16 +156,18 @@ export function OperationLogDetailDrawer({
               {record.operatorName}
               {record.loginName ? ` · ${record.loginName}` : ''}
             </Typography.Text>
-            <Tag>
+            <Tag variant="filled">
               {t(
                 `modules.pages.operationLog.category${category === 'SESSION' ? 'Session' : category === 'SYSTEM' ? 'System' : 'Business'}`,
               )}
             </Tag>
             {duration ? (
-              <Typography.Text type="secondary">{duration}</Typography.Text>
+              <Typography.Text type="secondary" className="tabular-nums">
+                {duration}
+              </Typography.Text>
             ) : null}
             {record.statusCode !== undefined ? (
-              <Typography.Text type="secondary">
+              <Typography.Text type="secondary" className="tabular-nums">
                 HTTP {record.statusCode}
               </Typography.Text>
             ) : null}
@@ -274,14 +294,22 @@ export function OperationLogDetailDrawer({
                       gap={8}
                       wrap
                     >
-                      <Typography.Text type="secondary">{time}</Typography.Text>
+                      <Typography.Text
+                        type="secondary"
+                        className="tabular-nums"
+                      >
+                        {time}
+                      </Typography.Text>
                       <Typography.Text strong>
                         {item.actionType}
                       </Typography.Text>
                       <Typography.Text type="secondary">
                         {item.operatorName}
                       </Typography.Text>
-                      <Tag color={failedItem ? 'error' : 'success'}>
+                      <Tag
+                        variant="filled"
+                        color={failedItem ? 'error' : 'success'}
+                      >
                         {failedItem
                           ? t('modules.pages.operationLog.failed')
                           : t('modules.pages.operationLog.success')}
@@ -297,12 +325,28 @@ export function OperationLogDetailDrawer({
                       type="button"
                       onClick={() => onSelectRecord(item)}
                     >
-                      <Typography.Text type="secondary">{time}</Typography.Text>
-                      <Typography.Text>{item.actionType}</Typography.Text>
-                      <Typography.Text ellipsis type="secondary">
+                      <Typography.Text
+                        type="secondary"
+                        className="tabular-nums"
+                        style={{ flex: 'none' }}
+                      >
+                        {time}
+                      </Typography.Text>
+                      <Typography.Text style={{ flex: 'none' }}>
+                        {item.actionType}
+                      </Typography.Text>
+                      <Typography.Text
+                        ellipsis
+                        type="secondary"
+                        style={{ flex: '1 1 auto', minWidth: 0 }}
+                      >
                         {item.operatorName}
                       </Typography.Text>
-                      <Tag color={failedItem ? 'error' : 'success'}>
+                      <Tag
+                        variant="filled"
+                        color={failedItem ? 'error' : 'success'}
+                        style={{ marginInlineEnd: 0, flex: 'none' }}
+                      >
                         {failedItem
                           ? t('modules.pages.operationLog.failed')
                           : t('modules.pages.operationLog.success')}
@@ -315,14 +359,8 @@ export function OperationLogDetailDrawer({
           ) : (
             <Empty description={t('modules.pages.operationLog.relatedEmpty')} />
           )}
-
-          <Flex justify="flex-end">
-            <Button onClick={() => void copy(pretty(payload))}>
-              {t('modules.pages.operationLog.copyJson')}
-            </Button>
-          </Flex>
         </Flex>
       )}
-    </Drawer>
+    </Modal>
   )
 }

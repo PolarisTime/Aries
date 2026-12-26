@@ -144,7 +144,7 @@ function buildColumns(
       title: t('financeDetail.colBusinessDate'),
       dataIndex: 'businessDate',
       width: 120,
-      fixed: 'left',
+      fixed: 'start',
       className: 'tabular-nums',
       render: (value) => formatCellValue(value, 'date'),
     },
@@ -536,6 +536,7 @@ function CashLedgerWorkspace({ model }: { model: CashLedgerWorkspaceModel }) {
                       value={item.displayValue}
                       loading={!model.summary && model.isFetching}
                       formatter={() => item.displayValue}
+                      classNames={{ content: 'tabular-nums' }}
                     />
                   </Card>
                 ),

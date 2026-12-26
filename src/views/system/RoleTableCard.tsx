@@ -208,7 +208,12 @@ export function RoleTableCard({
             <span className="user-role-identity__secondary">
               <span title={record.code}>{record.code}</span>
               {record.builtin ? (
-                <Tag color="blue" className="user-role-identity__flag">
+                <Tag
+                  color="blue"
+                  variant="filled"
+                  className="user-role-identity__flag"
+                  style={{ marginInlineEnd: 0 }}
+                >
                   {t('system.role.builtin')}
                 </Tag>
               ) : null}
@@ -239,7 +244,8 @@ export function RoleTableCard({
       dataIndex: 'permissionCount',
       key: 'permissionCount',
       width: 110,
-      align: 'center',
+      align: 'right',
+      className: 'tabular-nums',
       render: (value: number, record) => {
         const { wildcard } = resolveRolePermissionCount(record)
         if (wildcard) {
@@ -250,13 +256,26 @@ export function RoleTableCard({
            */
           return (
             <Tooltip title={t('system.role.wildcardNotice')}>
-              <span className="user-role-count-capsule user-role-count-capsule--wildcard">
+              <Tag
+                color="blue"
+                variant="filled"
+                className="user-role-count-capsule user-role-count-capsule--wildcard tabular-nums"
+                style={{ marginInlineEnd: 0 }}
+              >
                 {t('system.role.permissionTotalAll')}
-              </span>
+              </Tag>
             </Tooltip>
           )
         }
-        return <span className="user-role-count-capsule">{value}</span>
+        return (
+          <Tag
+            variant="filled"
+            className="user-role-count-capsule tabular-nums"
+            style={{ marginInlineEnd: 0 }}
+          >
+            {value}
+          </Tag>
+        )
       },
     },
     {
@@ -264,16 +283,23 @@ export function RoleTableCard({
       dataIndex: 'userCount',
       key: 'userCount',
       width: 90,
-      align: 'center',
+      align: 'right',
+      className: 'tabular-nums',
       render: (value: number) => (
-        <span className="user-role-count-capsule">{value}</span>
+        <Tag
+          variant="filled"
+          className="user-role-count-capsule tabular-nums"
+          style={{ marginInlineEnd: 0 }}
+        >
+          {value}
+        </Tag>
       ),
     },
     {
       title: t('common.actions'),
       key: 'actions',
       width: 190,
-      fixed: 'right',
+      fixed: 'end',
       render: (_value, record) => {
         if (!canWrite) {
           return '--'

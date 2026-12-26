@@ -1,4 +1,4 @@
-import { Card, Empty, Switch, Tooltip, Typography } from 'antd'
+import { Card, Empty, Switch, Tag, Tooltip, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -173,7 +173,22 @@ export function MarketSyncMatrix({
   return (
     <Card
       size="small"
+      variant="borderless"
       className="market-sync-matrix-card"
+      styles={{
+        header: {
+          minHeight: 0,
+          paddingInline: 'var(--space-md)',
+          borderBottom: '1px solid var(--ant-color-border-secondary)',
+        },
+        body: {
+          display: 'flex',
+          flex: '1 1 auto',
+          flexDirection: 'column',
+          minHeight: 0,
+          padding: 'var(--space-sm) 0 0',
+        },
+      }}
       title={
         <div className="market-sync-matrix-head">
           <span className="market-sync-matrix-title">
@@ -217,9 +232,9 @@ export function MarketSyncMatrix({
               </span>
             </Tooltip>
             {windowIsLatest ? null : (
-              <span className="market-sync-pager-tag">
+              <Tag variant="filled" style={{ marginInlineEnd: 0 }}>
                 {t('marketSync.windowPast')}
-              </span>
+              </Tag>
             )}
           </div>
         </div>

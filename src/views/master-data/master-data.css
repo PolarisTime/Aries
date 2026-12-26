@@ -11,7 +11,7 @@
 .master-dict-modal .ant-modal-header {
   margin-bottom: 0;
   padding: var(--space-md) var(--space-lg);
-  border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  border-bottom: 1px solid var(--ant-color-border-secondary);
 }
 
 .master-dict-modal .ant-modal-title {
@@ -29,7 +29,7 @@
 .master-dict-modal .ant-modal-footer {
   margin-top: 0;
   padding: var(--space-sm) var(--space-lg);
-  border-top: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  border-top: 1px solid var(--ant-color-border-secondary);
 }
 
 .master-dict-modal__section-title.ant-divider {
@@ -43,7 +43,7 @@
 .master-dict-modal__section-title.ant-divider .ant-divider-inner-text {
   font-size: var(--app-font-size-xs);
   font-weight: 600;
-  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.72));
+  color: var(--ant-color-text-secondary);
 }
 
 /*
@@ -55,12 +55,12 @@
   width: auto;
   height: auto;
   margin: 0;
-  padding-top: var(--space-xxs, 4px);
+  padding-top: var(--space-xxs);
   overflow: visible;
   clip: auto;
   clip-path: none;
   white-space: normal;
-  color: var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.58));
+  color: var(--ant-color-text-tertiary);
   font-size: var(--app-font-size-xs);
   line-height: 1.5;
 }
@@ -68,22 +68,22 @@
 /* 字典页顶部的业务口径说明条：与命令区及表格之间保持紧凑留白 */
 .master-dict-notice.ant-alert {
   margin: 0 var(--space-md) var(--space-xs);
-  border-radius: var(--ant-border-radius, 6px);
+  border-radius: var(--ant-border-radius);
 }
 
 /* 字典表内数值与编码统一等宽 */
 .master-dict-slug-code {
   font-variant-numeric: tabular-nums;
-  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.72));
+  color: var(--ant-color-text-secondary);
 }
 
 .master-dict-premium--positive {
-  color: var(--ant-color-error-text, #b32430);
+  color: var(--ant-color-error-text);
   font-weight: 500;
 }
 
 .master-dict-premium--negative {
-  color: var(--ant-color-success-text, #237804);
+  color: var(--ant-color-success-text);
   font-weight: 500;
 }
 

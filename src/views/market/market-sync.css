@@ -1,11 +1,6 @@
-/* 行情同步: 使用项目统一样式令牌(theme / ant-color / 语义色), 支持暗色 */
+/* 行情同步: 统一使用 AntD v6 令牌与主题变量，支持明暗主题 */
 
-/*
- * 页面根同时是唯一的纵向滚动容器。
- * 背景: 覆盖矩阵原先自带 scroll={{y:420}} 内部滚动, 而外层 .leo-content-inner 是
- * overflow: hidden 且自身不滚动 —— 两者叠加会导致底部「行情明细」被裁掉不可达
- * (低分辨率下实测内容 853px / 可视 571px)。重做后页面只保留这一处滚动。
- */
+/* 页面根同时是唯一的纵向滚动容器，避免与覆盖矩阵形成嵌套滚动条 */
 .market-sync-page {
   display: flex;
   flex-direction: column;
@@ -17,11 +12,10 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  /* 常驻滚动条槽位, 避免滚动条出现/消失时内容横向跳动 */
   scrollbar-gutter: stable;
 }
 
-/* ── 页首: 窗口标签 + 口径说明 + 数据源上下文（面板顶部工具栏） ── */
+/* ── 页首: 窗口标签 + 口径说明 + 数据源上下文 ── */
 .market-sync-head {
   flex: 0 0 auto;
 }
@@ -35,24 +29,9 @@
   min-width: 0;
 }
 
-/* 「近 30 天」这类窗口标签: 说明统计范围, 不是可点控件 */
-.market-sync-chip {
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  padding: 0 var(--space-xs);
-  font-size: var(--app-font-size-xs);
-  color: var(--theme-primary);
-  background: var(--ant-color-primary-bg, #e6f4ff);
-  border-radius: 10px;
-  white-space: nowrap;
-}
-
 .market-sync-desc {
   font-size: var(--app-font-size-xs);
   line-height: 1.5;
-  /* 对比度: placeholder 色不满足 AA, 说明性文字统一用 --text-secondary */
-  color: var(--text-secondary);
 }
 
 .market-sync-head-actions {
@@ -64,7 +43,7 @@
 
 .market-sync-head-label {
   font-size: var(--app-font-size);
-  color: var(--text-secondary);
+  color: var(--ant-color-text-secondary);
   white-space: nowrap;
 }
 
@@ -76,21 +55,20 @@
   width: 110px;
 }
 
-/* ── 工作台面板: 骨架 B 浅描边纯白卡, 内部用分隔线分段 ── */
+/* ── 工作台面板: 浅描边白卡，内部用 1px 分隔线分段 ── */
 .market-sync-panel {
   display: flex;
-  /* 高度跟内容走: 只有 3 行时段, 强行撑满视口会在面板里留一大片空白 */
   flex: 0 0 auto;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  background: var(--theme-surface);
-  border: 1px solid var(--theme-card-border);
-  border-radius: var(--app-border-radius);
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius-lg);
   box-shadow: none;
 }
 
-/* ── 概览条: 面板里的一条指标带, 靠分隔线与上下文分段 ── */
+/* ── 概览条 ── */
 .market-sync-metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -98,7 +76,7 @@
   flex: 0 0 auto;
   padding: var(--space-xs) 0;
   background: transparent;
-  border-top: 1px solid var(--theme-border-subtle);
+  border-top: 1px solid var(--ant-color-border-secondary);
 }
 
 .market-sync-metric {
@@ -109,14 +87,13 @@
   padding: var(--space-2) var(--space-md);
 }
 
-/* 指标之间用竖线切分: 比"四张卡各带一圈边框"更轻, 也不吃高度 */
 .market-sync-metric + .market-sync-metric {
-  border-inline-start: 1px solid var(--theme-border-subtle);
+  border-inline-start: 1px solid var(--ant-color-border-secondary);
 }
 
 .market-sync-metric-label {
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
+  font-size: var(--app-font-size-xs);
+  color: var(--ant-color-text-secondary);
   white-space: nowrap;
 }
 
@@ -128,32 +105,31 @@
   font-weight: 600;
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
+  color: var(--ant-color-text);
 }
 
 .market-sync-metric.is-danger .market-sync-metric-value {
-  color: var(--color-danger-active);
+  color: var(--ant-color-error-text);
 }
 
 .market-sync-metric.is-success .market-sync-metric-value {
-  color: var(--color-success-active);
+  color: var(--ant-color-success-text);
 }
 
 .market-sync-metric-unit {
-  font-size: var(--font-size-xs);
+  font-size: var(--app-font-size-xs);
   font-weight: 400;
-  color: var(--text-secondary);
+  color: var(--ant-color-text-secondary);
 }
 
 .market-sync-metric-hint {
-  font-size: var(--font-size-xs);
-  color: var(--text-placeholder);
+  font-size: var(--app-font-size-xs);
+  color: var(--ant-color-text-tertiary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* 覆盖进度条: 与数字同宽, 只占 4px 高, 不喧宾夺主 */
 .market-sync-metric-progress {
   margin: 0;
 }
@@ -163,7 +139,6 @@
   height: 4px;
 }
 
-/* 今日三个时段: 用可辨的状态点, 不是三行同尺寸 Tag */
 .market-sync-today {
   display: flex;
   gap: var(--space-sm);
@@ -174,22 +149,22 @@
   align-items: center;
   gap: var(--space-xxs);
   min-height: 20px;
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
+  font-size: var(--app-font-size-xs);
+  color: var(--ant-color-text-secondary);
 }
 
 .market-sync-today-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--theme-disabled);
+  background: var(--ant-color-text-quaternary);
 }
 
 .market-sync-today-item.is-done .market-sync-today-dot {
-  background: var(--color-success);
+  background: var(--ant-color-success);
 }
 
-/* ── 动作区: 左右两组, 各自的输入与动作在一起 ── */
+/* ── 动作区 ── */
 .market-sync-actions {
   display: flex;
   flex: 0 0 auto;
@@ -197,10 +172,6 @@
   gap: 0;
 }
 
-/*
- * 一行一组动作: 左侧标题+说明(定宽, 两行对齐) | 中间控件 | 右侧动作按钮。
- * 用 grid 而不是 flex, 是为了让两行的控件起点严格对齐 —— 这是"像一张表单"的关键。
- */
 .market-sync-action {
   display: grid;
   grid-template-columns: 168px minmax(0, 1fr) auto;
@@ -212,11 +183,11 @@
 }
 
 .market-sync-action + .market-sync-action {
-  border-top: 1px solid var(--theme-border-subtle);
+  border-top: 1px solid var(--ant-color-border-secondary);
 }
 
 .market-sync-action.is-primary .market-sync-action-title {
-  color: var(--theme-primary);
+  color: var(--ant-color-primary);
 }
 
 .market-sync-action-head {
@@ -227,15 +198,15 @@
 }
 
 .market-sync-action-title {
-  font-size: var(--font-size-sm);
+  font-size: var(--app-font-size-sm);
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--ant-color-text);
   white-space: nowrap;
 }
 
 .market-sync-action-hint {
-  font-size: var(--font-size-xs);
-  color: var(--text-placeholder);
+  font-size: var(--app-font-size-xs);
+  color: var(--ant-color-text-tertiary);
 }
 
 .market-sync-action-body {
@@ -246,7 +217,6 @@
   min-width: 0;
 }
 
-/* 「日期 / 时段 / 范围」这类字段: 标签在控件左侧, 与控件同基线 */
 .market-sync-field {
   display: inline-flex;
   align-items: center;
@@ -255,7 +225,7 @@
 
 .market-sync-field-label {
   font-size: var(--app-font-size);
-  color: var(--text-secondary);
+  color: var(--ant-color-text-secondary);
   white-space: nowrap;
 }
 
@@ -270,33 +240,13 @@
   flex-wrap: wrap;
 }
 
-.market-sync-url-modal-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-}
-
-.market-sync-url-modal-body .market-sync-url-modal-desc {
-  margin-bottom: 0;
-  font-size: var(--font-size-xs);
-}
-
-.market-sync-url-modal-error {
-  font-size: var(--font-size-xs);
-}
-
 .market-sync-date {
   width: 150px;
 }
 
-/* 时段: 三个复选框平铺成一行, 不截断、不点开也能看全 */
 .market-sync-periods {
   display: inline-flex;
   gap: var(--space-sm);
-}
-
-.market-sync-periods .ant-checkbox-wrapper {
-  margin-inline-start: 0;
 }
 
 .market-sync-days {
@@ -304,19 +254,16 @@
 }
 
 .market-sync-action-footnote {
-  font-size: var(--font-size-xs);
-  color: var(--text-placeholder);
+  font-size: var(--app-font-size-xs);
 }
 
 /* ── 补数进度 / 跳过 / 失败区 ── */
-.market-sync-tag-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-6);
-  margin-top: var(--space-xs);
+.market-sync-notices {
+  padding: var(--space-xs) var(--space-md);
+  border-top: 1px solid var(--ant-color-border-secondary);
 }
 
-/* ── 覆盖矩阵(本页主体) ── */
+/* ── 覆盖矩阵 ── */
 .market-sync-matrix-card {
   display: flex;
   flex: 1 1 auto;
@@ -324,40 +271,24 @@
   min-height: 0;
   min-width: 0;
   background: transparent;
-  border: 0;
-  border-radius: 0;
-}
-
-.market-sync-matrix-card > .ant-card-body {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-height: 0;
-  padding: var(--space-sm) 0 0;
-}
-
-.market-sync-matrix-card > .ant-card-head {
-  min-height: 0;
-  padding: 0 var(--space-md);
-  border-bottom: 1px solid var(--theme-border-subtle);
 }
 
 .market-sync-matrix-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-xs);
   flex-wrap: wrap;
 }
 
 .market-sync-matrix-title {
-  font-size: var(--font-size-sm);
+  font-size: var(--app-font-size-sm);
   font-weight: 600;
 }
 
 .market-sync-matrix-range {
-  font-size: var(--font-size-xs);
+  font-size: var(--app-font-size-xs);
   font-weight: 400;
-  color: var(--text-placeholder);
+  color: var(--ant-color-text-tertiary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -372,29 +303,9 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-xxs);
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
+  font-size: var(--app-font-size-xs);
+  color: var(--ant-color-text-secondary);
   cursor: pointer;
-}
-
-.market-sync-matrix-jump {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 40px;
-  height: 24px;
-  padding: 0 var(--space-xs);
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
-  background: transparent;
-  border: 1px solid var(--theme-border-light);
-  border-radius: var(--app-border-radius);
-  cursor: pointer;
-}
-
-.market-sync-matrix-jump:hover {
-  color: var(--theme-primary);
-  border-color: var(--theme-primary);
 }
 
 .market-sync-legend {
@@ -402,8 +313,8 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-sm);
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
+  font-size: var(--app-font-size-xs);
+  color: var(--ant-color-text-secondary);
 }
 
 .market-sync-legend-item {
@@ -420,21 +331,20 @@
 }
 
 .market-sync-legend-swatch.is-synced {
-  background: var(--color-success-bg);
-  border-color: var(--color-success-border);
+  background: var(--ant-color-success-bg);
+  border-color: var(--ant-color-success-border);
 }
 
 .market-sync-legend-swatch.is-missing {
-  background: var(--color-danger-bg);
-  border-color: var(--color-danger-border);
+  background: var(--ant-color-error-bg);
+  border-color: var(--ant-color-error-border);
 }
 
 .market-sync-legend-swatch.is-off {
-  background: var(--ant-color-fill-quaternary, #f5f5f5);
-  border-color: var(--theme-border-light);
+  background: var(--ant-color-fill-quaternary);
+  border-color: var(--ant-color-border-secondary);
 }
 
-/* 30 列在窄屏仍要可读: 优先整体可见, 真放不下时只横向滚动这一块 */
 .market-sync-grid-wrap {
   flex: 1 1 auto;
   min-height: 0;
@@ -444,8 +354,6 @@
 
 .market-sync-grid {
   width: 100%;
-  /* 30 天 × 每天一格: 每列低于 ~34px 时 "540" 这类价格会被折成两行, 给一个下限,
-     放不下时只让矩阵自身横向滚动(页面纵向滚动仍是唯一一处) */
   min-width: 1180px;
   border-collapse: separate;
   border-spacing: 3px;
@@ -454,7 +362,7 @@
 
 .market-sync-grid th {
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--ant-color-text-secondary);
 }
 
 .market-sync-grid-rowhead {
@@ -463,10 +371,10 @@
   z-index: 2;
   width: 72px;
   padding-inline-end: var(--space-xs);
-  font-size: var(--font-size-xs);
+  font-size: var(--app-font-size-xs);
   text-align: start;
   white-space: nowrap;
-  background: var(--theme-card-bg, #fff);
+  background: var(--theme-card-bg);
 }
 
 .market-sync-grid-summaryhead {
@@ -475,10 +383,10 @@
   z-index: 2;
   width: 88px;
   padding-inline: var(--space-xs);
-  font-size: var(--font-size-xs);
+  font-size: var(--app-font-size-xs);
   text-align: end;
   white-space: nowrap;
-  background: var(--theme-card-bg, #fff);
+  background: var(--theme-card-bg);
 }
 
 .market-sync-grid-date {
@@ -489,34 +397,29 @@
 }
 
 .market-sync-grid th.is-weekend .market-sync-grid-date {
-  color: var(--text-placeholder);
+  color: var(--ant-color-text-tertiary);
 }
 
-/* 今天: 表头文字加重 + 小圆点, 不用整列背景色(会与单元格语义色打架) */
 .market-sync-grid th.is-today .market-sync-grid-date {
   font-weight: 700;
-  color: var(--theme-primary);
+  color: var(--ant-color-primary);
 }
 
 .market-sync-grid-today {
   display: block;
   font-size: calc(var(--app-font-size) * 0.643);
   line-height: 1.2;
-  color: var(--theme-primary);
+  color: var(--ant-color-primary);
 }
 
-/*
- * 周分组: 周一列左侧一条竖线 + 相邻周交替底色。
- * 只作用于表头 —— 单元格本身已有"已同步/缺失/休市"的语义底色, 再叠一层会互相干扰。
- */
 .market-sync-grid th.is-week-start {
-  border-inline-start: 1px solid var(--theme-border-subtle);
+  border-inline-start: 1px solid var(--ant-color-border-secondary);
   border-start-start-radius: 3px;
   border-end-start-radius: 3px;
 }
 
 .market-sync-grid th.is-alt-week .market-sync-grid-date {
-  color: var(--text-secondary);
+  color: var(--ant-color-text-secondary);
   opacity: 0.72;
 }
 
@@ -525,11 +428,7 @@
   text-align: center;
 }
 
-/*
- * 单元格: 视觉是色块, 语义是按钮。
- * 命中区不小于 24×24(WCAG 2.2 SC 2.5.8), 可访问名由 aria-label 提供
- * (每个日期×时段都不同, 否则读屏会听到一串无法区分的「缺」)。
- */
+/* 单元格命中区不小于 24×24 (WCAG 2.2 SC 2.5.8) */
 .market-sync-cell {
   display: flex;
   align-items: center;
@@ -543,10 +442,10 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  color: var(--text-secondary);
-  background: var(--ant-color-fill-quaternary, #f5f5f5);
-  border: 1px solid var(--theme-border-light);
-  border-radius: 4px;
+  color: var(--ant-color-text-secondary);
+  background: var(--ant-color-fill-quaternary);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius-sm);
   cursor: pointer;
   transition:
     filter 0.15s,
@@ -554,22 +453,22 @@
 }
 
 .market-sync-cell.is-synced {
-  color: var(--color-success-active);
-  background: var(--color-success-bg);
-  border-color: var(--color-success-border);
+  color: var(--ant-color-success-text);
+  background: var(--ant-color-success-bg);
+  border-color: var(--ant-color-success-border);
 }
 
 .market-sync-cell.is-missing {
-  color: var(--color-danger-active);
-  background: var(--color-danger-bg);
-  border-color: var(--color-danger-border);
+  color: var(--ant-color-error-text);
+  background: var(--ant-color-error-bg);
+  border-color: var(--ant-color-error-border);
 }
 
 .market-sync-cell.is-off,
 .market-sync-cell.is-future {
-  color: var(--text-placeholder);
-  background: var(--ant-color-fill-quaternary, #f5f5f5);
-  border-color: var(--theme-border-light);
+  color: var(--ant-color-text-tertiary);
+  background: var(--ant-color-fill-quaternary);
+  border-color: var(--ant-color-border-secondary);
   cursor: default;
 }
 
@@ -578,7 +477,7 @@
 }
 
 .market-sync-cell.is-selected {
-  box-shadow: 0 0 0 2px var(--theme-primary);
+  box-shadow: 0 0 0 2px var(--ant-color-primary);
 }
 
 .market-sync-cell:not(:disabled):hover {
@@ -586,11 +485,11 @@
 }
 
 .market-sync-cell:focus-visible {
-  outline: 2px solid var(--theme-primary);
+  outline: 2px solid var(--ant-color-primary);
   outline-offset: 1px;
 }
 
-/* 窗口翻页: 卡片标题里的「早 N 天 / 范围 / 晚 N 天」 */
+/* 窗口翻页 */
 .market-sync-pager {
   display: inline-flex;
   align-items: center;
@@ -610,76 +509,66 @@
   align-items: center;
   height: 24px;
   padding: 0 var(--space-xs);
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
+  font-size: var(--app-font-size-xs);
+  color: var(--ant-color-text-secondary);
   background: transparent;
-  border: 1px solid var(--theme-border-light);
-  border-radius: var(--app-border-radius);
+  border: 1px solid var(--ant-color-border);
+  border-radius: var(--ant-border-radius);
   cursor: pointer;
   white-space: nowrap;
 }
 
 .market-sync-pager-button:hover:not(:disabled) {
-  color: var(--theme-primary);
-  border-color: var(--theme-primary);
+  color: var(--ant-color-primary);
+  border-color: var(--ant-color-primary);
 }
 
 .market-sync-pager-button:disabled {
-  color: var(--theme-disabled);
+  color: var(--ant-color-text-disabled);
   cursor: not-allowed;
   pointer-events: none;
 }
 
 .market-sync-pager-button:focus-visible {
-  outline: 2px solid var(--theme-primary);
+  outline: 2px solid var(--ant-color-primary);
   outline-offset: 1px;
 }
 
-.market-sync-pager-tag {
-  padding: 0 var(--space-xs);
-  font-size: var(--font-size-xs);
-  color: var(--text-placeholder);
-  background: var(--ant-color-fill-quaternary, #f5f5f5);
-  border-radius: 10px;
-  white-space: nowrap;
-}
-
-/* 行尾缺口汇总: 吸右与表头保持同步，数字右对齐，与格子的颜色语义一致 */
+/* 行尾缺口汇总: 吸右与表头同步 */
 .market-sync-grid .market-sync-grid-summary {
   position: sticky;
   right: 0;
   z-index: 1;
   padding-inline: var(--space-xs);
-  font-size: var(--font-size-xs);
+  font-size: var(--app-font-size-xs);
   font-variant-numeric: tabular-nums;
   text-align: end;
   white-space: nowrap;
-  background: var(--theme-card-bg, #fff);
+  background: var(--theme-card-bg);
 }
 
 .market-sync-grid tbody tr:hover .market-sync-grid-rowhead,
 .market-sync-grid tbody tr:hover .market-sync-grid-summary {
-  background: var(--theme-card-bg, #fff);
+  background: var(--theme-card-bg);
 }
 
 .market-sync-grid-summary .is-gap {
-  color: var(--color-danger-active);
+  color: var(--ant-color-error-text);
 }
 
 .market-sync-grid-summary .is-full {
-  color: var(--color-success-active);
+  color: var(--ant-color-success-text);
 }
 
-/* ── 主体: 矩阵(左) + 待补缺口清单(右) ── */
+/* ── 主体与待补缺口清单 ── */
 .market-sync-body {
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
   min-height: 0;
-  border-top: 1px solid var(--theme-border-subtle);
+  border-top: 1px solid var(--ant-color-border-secondary);
 }
 
-/* 待补缺口: 把矩阵里散落的红格聚成可点清单 */
 .market-sync-gaps {
   display: flex;
   flex: 0 0 auto;
@@ -689,33 +578,7 @@
   padding: var(--space-sm) var(--space-md);
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: transparent;
-  border: 0;
-  border-top: 1px solid var(--theme-border-subtle);
-  border-radius: 0;
-}
-
-.market-sync-gaps-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-xs);
-}
-
-.market-sync-gaps-title {
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.market-sync-gaps-count {
-  font-size: var(--font-size-xs);
-  font-variant-numeric: tabular-nums;
-  color: var(--color-danger-active);
-}
-
-.market-sync-gaps-count.is-full {
-  color: var(--color-success-active);
+  border-top: 1px solid var(--ant-color-border-secondary);
 }
 
 .market-sync-gaps-body {
@@ -737,8 +600,8 @@
   flex: 0 0 auto;
   min-width: 32px;
   padding-top: var(--space-2);
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
+  font-size: var(--app-font-size-xs);
+  color: var(--ant-color-text-secondary);
 }
 
 .market-sync-gaps-chips {
@@ -748,18 +611,17 @@
   min-width: 0;
 }
 
-/* 缺口标签: 视觉是 Tag, 语义是按钮(点一下同步该时段) */
 .market-sync-gap-chip {
   min-width: 48px;
   min-height: 24px;
   padding: 0 var(--space-xs);
   font-family: inherit;
-  font-size: var(--font-size-xs);
+  font-size: var(--app-font-size-xs);
   font-variant-numeric: tabular-nums;
-  color: var(--color-danger-active);
-  background: var(--color-danger-bg);
-  border: 1px solid var(--color-danger-border);
-  border-radius: 4px;
+  color: var(--ant-color-error-text);
+  background: var(--ant-color-error-bg);
+  border: 1px solid var(--ant-color-error-border);
+  border-radius: var(--ant-border-radius-sm);
   cursor: pointer;
   transition: filter 0.15s;
 }
@@ -773,7 +635,7 @@
 }
 
 .market-sync-gap-chip:focus-visible {
-  outline: 2px solid var(--theme-primary);
+  outline: 2px solid var(--ant-color-primary);
   outline-offset: 1px;
 }
 
@@ -784,23 +646,19 @@
 /* ── 加载失败提示 ── */
 .market-sync-error {
   padding: var(--space-md);
-  border-top: 1px solid var(--theme-border-subtle);
+  border-top: 1px solid var(--ant-color-border-secondary);
 }
 
-/* ── 明细抽屉 ── */
-.market-sync-detail-filters {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-  margin-bottom: var(--space-sm);
+/* ── 明细居中弹窗 ── */
+.market-sync-detail-subtitle {
+  font-size: var(--app-font-size-xs);
+  font-weight: 400;
 }
 
 .market-sync-detail-target {
   margin-inline-start: auto;
-  font-size: var(--font-size-xs);
+  font-size: var(--app-font-size-xs);
   font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
 }
 
 .market-sync-num-cell,
@@ -813,8 +671,6 @@
 }
 
 .market-sync-detail-body {
-  display: flex;
-  flex-direction: column;
   min-height: 0;
 }
 
@@ -839,6 +695,6 @@
   }
 
   .market-sync-metric:nth-child(n + 3) {
-    border-top: 1px solid var(--theme-border-subtle);
+    border-top: 1px solid var(--ant-color-border-secondary);
   }
 }

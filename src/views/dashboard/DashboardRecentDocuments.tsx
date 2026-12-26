@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Button, Card, Empty, Spin, Tabs } from 'antd'
+import { Alert, Button, Card, Empty, Spin, Tabs, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -53,15 +53,15 @@ const DONE_STATUSES: ReadonlySet<string> = new Set([
   DOCUMENT_STATUS.SUCCESS,
 ])
 
-/** 状态 code → 徽标色调：待处理橙色、完结绿色、其余蓝色 */
-function statusBadgeClass(status: string): string {
+/** 状态 code → AntD Tag 语义色：待处理金色、完结绿色、其余蓝色 */
+function statusTagColor(status: string): 'gold' | 'green' | 'blue' {
   if (PENDING_STATUSES.has(status)) {
-    return 'dashboard-recent-badge is-pending'
+    return 'gold'
   }
   if (DONE_STATUSES.has(status)) {
-    return 'dashboard-recent-badge is-done'
+    return 'green'
   }
-  return 'dashboard-recent-badge is-active'
+  return 'blue'
 }
 
 /** 最近单据：四个高频模块的最新 5 条单据，点击直达详情 */
@@ -82,9 +82,9 @@ export function DashboardRecentDocuments() {
       className="dashboard-recent-card"
       title={t('dashboard.recent.title')}
       extra={
-        <span className="dashboard-recent-hint">
+        <Typography.Text type="secondary" className="dashboard-recent-hint">
           {t('dashboard.recent.hint')}
-        </span>
+        </Typography.Text>
       }
     >
       <Tabs
@@ -97,17 +97,22 @@ export function DashboardRecentDocuments() {
         }))}
       />
       {isError ? (
-        <div className="dashboard-todo-feedback">
-          <span>{t('dashboard.recent.loadFailed')}</span>
-          <Button
-            size="small"
-            onClick={() => {
-              void refetch()
-            }}
-          >
-            {t('common.retry')}
-          </Button>
-        </div>
+        <Alert
+          type="error"
+          showIcon
+          className="dashboard-todo-feedback"
+          title={t('dashboard.recent.loadFailed')}
+          action={
+            <Button
+              size="small"
+              onClick={() => {
+                void refetch()
+              }}
+            >
+              {t('common.retry')}
+            </Button>
+          }
+        />
       ) : (
         <div className="dashboard-recent-list">
           {isLoading ? (
@@ -134,19 +139,23 @@ export function DashboardRecentDocuments() {
                 }
               >
                 <span className="dashboard-recent-copy">
-                  <strong>{doc.docNo}</strong>
+                  <strong className="tabular-nums">{doc.docNo}</strong>
                   <small>{doc.counterpartyName}</small>
                 </span>
-                <span className="dashboard-recent-figure">
+                <span className="dashboard-recent-figure tabular-nums">
                   {doc.amount != null ? (
                     <strong>{formatAmount(doc.amount)}</strong>
                   ) : null}
                   <small>{formatDate(doc.businessDate)}</small>
                 </span>
-                <span className={statusBadgeClass(doc.status)}>
+                <Tag
+                  variant="filled"
+                  color={statusTagColor(doc.status)}
+                  style={{ marginInlineEnd: 0 }}
+                >
                   {/* 展示必须中文：直接渲染 doc.status 会把 code 摆给用户 */}
                   {getStatusText(doc.status, t)}
-                </span>
+                </Tag>
               </button>
             ))
           )}

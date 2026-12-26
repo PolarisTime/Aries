@@ -1,5 +1,5 @@
 import { useNavigate, useRouter } from '@tanstack/react-router'
-import { Button } from 'antd'
+import { Button, Flex } from 'antd'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AppResult } from '@/components/AppResult'
@@ -47,12 +47,12 @@ export function ErrorView(props?: { error?: unknown }) {
       status={presentation.status}
       title={presentation.title}
       subTitle={
-        <div className="space-y-1">
+        <Flex vertical gap={4}>
           {presentation.description ? (
             <div>{presentation.description}</div>
           ) : null}
           <div>{presentation.hint}</div>
-        </div>
+        </Flex>
       }
       traceId={traceId}
       showHomeButton

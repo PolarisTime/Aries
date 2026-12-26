@@ -84,6 +84,7 @@ export function DocumentFlowListView({
       dataIndex: 'no',
       key: 'no',
       title: t('documentFlow.columnNo'),
+      className: 'tabular-nums',
       render: (no: string) => (
         <Text className="document-flow-list-no" strong>
           {no}
@@ -98,7 +99,9 @@ export function DocumentFlowListView({
       // 状态值是 code（后端 V219 起）：展示必须转中文，不能把 DRAFT 摆给用户
       render: (status: string | null | undefined) =>
         status ? (
-          <Tag variant="filled">{getStatusText(status, t)}</Tag>
+          <Tag variant="filled" style={{ marginInlineEnd: 0 }}>
+            {getStatusText(status, t)}
+          </Tag>
         ) : (
           <Text type="secondary">—</Text>
         ),
@@ -108,6 +111,7 @@ export function DocumentFlowListView({
       key: 'date',
       title: t('documentFlow.columnDate'),
       width: 128,
+      className: 'tabular-nums',
       render: (date: string | null | undefined) => (
         <Text className="document-flow-list-date" type="secondary">
           {date ? formatDate(date) : '—'}
@@ -120,6 +124,7 @@ export function DocumentFlowListView({
       key: 'amount',
       title: t('documentFlow.amount'),
       width: 132,
+      className: 'tabular-nums',
       render: (value: string) =>
         value ? (
           <Text className="document-flow-list-number" strong>
@@ -135,6 +140,7 @@ export function DocumentFlowListView({
       key: 'weight',
       title: t('documentFlow.weight'),
       width: 112,
+      className: 'tabular-nums',
       render: (value: string) =>
         value ? (
           <Text className="document-flow-list-number">{value}</Text>
@@ -149,6 +155,7 @@ export function DocumentFlowListView({
       dataIndex: 'fromNo',
       key: 'fromNo',
       title: t('documentFlow.columnFromNo'),
+      className: 'tabular-nums',
       render: (no: string) => (
         <Text className="document-flow-list-no" strong>
           {no}
@@ -174,6 +181,7 @@ export function DocumentFlowListView({
       dataIndex: 'toNo',
       key: 'toNo',
       title: t('documentFlow.columnToNo'),
+      className: 'tabular-nums',
       render: (no: string) => (
         <Text className="document-flow-list-no" strong>
           {no}
@@ -188,7 +196,9 @@ export function DocumentFlowListView({
       render: (linkType: string | undefined) => {
         const label = documentFlowLinkTypeLabel(t, linkType)
         return label ? (
-          <Tag variant="filled">{label}</Tag>
+          <Tag variant="filled" style={{ marginInlineEnd: 0 }}>
+            {label}
+          </Tag>
         ) : (
           <Text type="secondary">—</Text>
         )
@@ -199,6 +209,7 @@ export function DocumentFlowListView({
       key: 'metric',
       title: t('documentFlow.columnQuantityWeight'),
       width: 168,
+      className: 'tabular-nums',
       render: (_, relation) => {
         const metric = documentFlowEdgeMetricLabel(t, relation)
         // 数量/重量缺失（后端只对四条明细链路填充）时渲染占位，不补 0

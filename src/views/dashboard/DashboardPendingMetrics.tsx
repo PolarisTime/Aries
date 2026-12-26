@@ -106,7 +106,11 @@ function MetricCard({
         <Icon />
       </span>
       <div className="dashboard-metric-copy">
-        <Statistic title={title} value={count} />
+        <Statistic
+          title={title}
+          value={count}
+          classNames={{ content: 'tabular-nums' }}
+        />
         <div className="dashboard-metric-hint">{hint}</div>
       </div>
     </Card>

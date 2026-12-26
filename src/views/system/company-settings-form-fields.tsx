@@ -256,7 +256,7 @@ export function SettlementAccountsTable({
       key: 'action',
       width: 72,
       align: 'center',
-      fixed: 'right',
+      fixed: 'end',
       render: (_, field) => (
         <Popconfirm
           title={t('priceCompare.sheet.contextMenu.removeRowTitle')}

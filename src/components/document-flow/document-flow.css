@@ -1,21 +1,8 @@
 /*
  * 单据流向弹窗：分层流程图（节点 + 贝塞尔连线）+ 列表视图 + 时间线视图。
- *
- * <p>分工：**外观交给 antd**（Card / List / Tag / Typography / Segmented 的圆角、阴影、
- * 字号、行高与语义色），本文件只负责 antd 管不到的三件事：</p>
- * <ol>
- *   <li>画布的绝对定位与连线层（布局坐标由 `flow-layout.ts` 算出）；</li>
- *   <li>三个视图共用的容器尺寸（固定最小高度，切换视图时弹层不跳）；</li>
- *   <li>时间线的竖线与圆点（antd v6 `Timeline` 渲的是 `Steps` 的 div 结构，拿不到
- *       `ol > li` 语义，这里保留列表语义、只借 antd 的颜色令牌画线）。</li>
- * </ol>
+ * 视觉外观交由 AntD v6 令牌体系，本文件仅承载画布定位、统一容器尺寸与语义时间轴线条。
  */
 
-.document-flow-modal .ant-modal-body {
-  padding-top: var(--space-xs);
-}
-
-/* 三个视图共用的容器：固定最小高度，切换时不出现「弹层突然变矮」 */
 .document-flow-body {
   min-height: 220px;
 }
@@ -30,34 +17,27 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 方向图例: 明确「上游 → 下游」(左 → 右) 的阅读方向 */
 .document-flow-legend {
   display: inline-flex;
   align-items: center;
   gap: var(--space-6);
 }
 
-/* Tag 自带的 12px 高亮底在此处过重，压成与文字同层的浅底 */
-.document-flow-legend .ant-tag {
-  margin-inline-end: 0;
-  font-size: var(--app-font-size-xs);
-}
-
 .document-flow-legend-arrow {
-  color: var(--ant-color-text-quaternary, rgba(0, 0, 0, 0.45));
+  color: var(--ant-color-text-quaternary);
 }
 
-.document-flow-truncated.ant-alert {
+.document-flow-truncated {
   margin-bottom: var(--space-sm);
 }
 
 /* ── 图视图：画布 / 连线 / 列头 ─────────────────────────────── */
 .document-flow-viewport {
-  max-height: 58vh;
+  max-height: 58dvh;
   overflow: auto;
-  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
-  border-radius: var(--ant-border-radius-lg, 8px);
-  background: var(--ant-color-fill-quaternary, rgba(0, 0, 0, 0.02));
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius-lg);
+  background: var(--ant-color-fill-quaternary);
 }
 
 .document-flow-canvas {
@@ -65,16 +45,15 @@
   min-width: 100%;
 }
 
-/* 全局触摸热区规则会为 button 设置 position: relative, 此处需恢复绝对定位 */
 .document-flow-canvas .document-flow-node {
-  position: absolute !important;
+  position: absolute;
 }
 
 .document-flow-edges {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  color: var(--ant-color-text-quaternary, rgba(0, 0, 0, 0.45));
+  color: var(--ant-color-text-quaternary);
 }
 
 .document-flow-edge {
@@ -83,22 +62,16 @@
   stroke-width: 1.5;
 }
 
-/* 连线上只画数量(件/吨); 类型文字改到 <title>, 避免汇聚干线上重复 */
 .document-flow-edge-metric {
   font-size: var(--app-font-size-2xs);
-  fill: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+  fill: var(--ant-color-text-secondary);
   font-variant-numeric: tabular-nums;
-  /*
-   * 白色描边打底（先描边后填充）：标签可能压在连线上，没有底色会和灰线糊在一起；
-   * 用主题背景色而非固定白色，暗色主题下同样可读。
-   */
   paint-order: stroke;
-  stroke: var(--theme-surface, #fff);
+  stroke: var(--ant-color-bg-container);
   stroke-width: 3px;
   stroke-linejoin: round;
 }
 
-/* 列头「单据类型 · N 张」: 与节点同列、随画布横向滚动, 顶部固定一条带 */
 .document-flow-column-header {
   position: absolute;
   top: 0;
@@ -112,26 +85,21 @@
 
 .document-flow-column-header-text {
   font-size: var(--app-font-size-xs);
-  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+  color: var(--ant-color-text-secondary);
 }
 
-/* ── 节点卡（button + antd 排版） ───────────────────────────── */
-/*
- * 外层必须是 <button>（键盘可聚焦、aria-label 说明会打开哪张单），因此不能直接用
- * antd Card 当容器；这里按 antd Card 的观感还原：8px 圆角、1px 描边、极轻阴影、
- * 顶部 3px 类型色条。
- */
+/* ── 节点卡（语义 button + AntD v6 令牌与排版） ─────────────── */
 .document-flow-node {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
   padding: 8px 10px;
-  border: 1px solid var(--ant-color-border, #d9d9d9);
-  border-top: 3px solid var(--ant-color-border, #d9d9d9);
-  border-radius: var(--ant-border-radius-lg, 8px);
-  background: var(--theme-surface, #fff);
-  box-shadow: var(--ant-box-shadow-tertiary, 0 1px 2px rgba(0, 0, 0, 0.03));
+  border: 1px solid var(--ant-color-border);
+  border-top: 3px solid var(--ant-color-border);
+  border-radius: var(--ant-border-radius-lg);
+  background: var(--ant-color-bg-container);
+  box-shadow: var(--ant-box-shadow-tertiary);
   cursor: pointer;
   font-size: var(--app-font-size-xs);
   line-height: 18px;
@@ -143,20 +111,18 @@
 
 .document-flow-node:hover,
 .document-flow-node:focus-visible {
-  border-color: var(--theme-primary);
-  box-shadow: var(--ant-box-shadow-secondary, 0 2px 8px rgba(0, 0, 0, 0.08));
+  border-color: var(--ant-color-primary);
+  box-shadow: var(--ant-box-shadow-secondary);
 }
 
-/* 无 onOpenNode 时按钮 disabled：保持可读，不显示"点不动"的灰化 */
 .document-flow-node:disabled {
-  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+  color: var(--ant-color-text);
   cursor: default;
 }
 
-/* 当前查询的起始单据: 主题色描边 + 光环, 便于一眼定位 */
 .document-flow-node-current {
-  border-color: var(--theme-primary);
-  box-shadow: 0 0 0 2px var(--theme-primary);
+  border-color: var(--ant-color-primary);
+  box-shadow: 0 0 0 2px var(--ant-color-primary);
 }
 
 .document-flow-node-head {
@@ -176,10 +142,9 @@
   white-space: nowrap;
 }
 
-/* 「当前单据」徽标: 与类型同一行内渲染, 不再绝对定位压在节点上边框上 */
-.document-flow-node-badge.ant-tag {
+.document-flow-node-badge,
+.document-flow-node-status {
   flex: none;
-  margin-inline-end: 0;
   padding-inline: 6px;
   font-size: var(--app-font-size-3xs);
   line-height: 16px;
@@ -203,19 +168,11 @@
   line-height: 16px;
 }
 
-.document-flow-node-status.ant-tag {
-  margin-inline-end: 0;
-  padding-inline: 6px;
-  font-size: var(--app-font-size-3xs);
-  line-height: 16px;
-}
-
 .document-flow-node-date {
   font-size: var(--app-font-size-2xs);
   font-variant-numeric: tabular-nums;
 }
 
-/* 节点内直接展示金额 / 重量, 不再只藏在 Tooltip 里 */
 .document-flow-node-metrics {
   display: flex;
   flex-wrap: wrap;
@@ -237,13 +194,12 @@
   font-size: var(--app-font-size-2xs);
 }
 
-/* ── 列表视图（antd Table） ─────────────────────────────────── */
-/* 外层只负责滚动与分区间距：表格自带边框与表头 */
+/* ── 列表视图（AntD v6 Table） ──────────────────────────────── */
 .document-flow-list {
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
-  max-height: 58vh;
+  max-height: 58dvh;
   overflow: auto;
   padding: var(--space-xxs);
 }
@@ -259,17 +215,7 @@
   line-height: 22px;
 }
 
-/* 表头压成 12px：弹层里空间紧，13-14px 表头会把数据行往下推 */
-.document-flow-list-table .ant-table-thead > tr > th {
-  font-size: var(--app-font-size-xs);
-}
-
-/* 单号 / 数字统一等宽：单号是拿来比对的，比例字体会让每行长度不齐 */
-.document-flow-list-no {
-  font-size: var(--app-font-size-xs);
-  font-variant-numeric: tabular-nums;
-}
-
+.document-flow-list-no,
 .document-flow-list-date,
 .document-flow-list-number,
 .document-flow-list-metric {
@@ -277,19 +223,16 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 当前查询单据：整行浅底 + 左侧主题色标记（与图视图、时间线的当前节点同一含义） */
-.document-flow-list-table .ant-table-row.document-flow-list-row-current > td {
-  background: var(--ant-color-primary-bg, #e6f4ff);
+.document-flow-list-row-current > td {
+  background: var(--ant-color-primary-bg);
 }
 
-.document-flow-list-table
-  .ant-table-row.document-flow-list-row-current
-  > td:first-child {
-  box-shadow: inset 2px 0 0 var(--theme-primary);
+.document-flow-list-row-current > td:first-child {
+  box-shadow: inset 2px 0 0 var(--ant-color-primary);
 }
 
 .document-flow-list-relation-arrow {
-  color: var(--ant-color-text-quaternary, rgba(0, 0, 0, 0.45));
+  color: var(--ant-color-text-quaternary);
 }
 
 .document-flow-list-empty {
@@ -297,38 +240,34 @@
   font-size: var(--app-font-size-xs);
 }
 
-/* ── 时间线视图：按单据日期升序的竖向链路 ────────────────────── */
-/* 与列表视图同一套尺寸：卡片自带边框，外层只管滚动与内边距，切换视图不跳动 */
+/* ── 时间线视图 ─────────────────────────────────────────────── */
 .document-flow-timeline {
   display: flex;
   flex-direction: column;
   gap: 0;
-  max-height: 58vh;
+  max-height: 58dvh;
   overflow: auto;
   margin: 0;
   padding: var(--space-xxs) var(--space-xxs) var(--space-xxs) var(--space-md);
   list-style: none;
 }
 
-/* 行距用 padding 而不是 gap：竖线要连续，gap 会把时间轴切成一截一截 */
 .document-flow-timeline-item {
   position: relative;
   display: flex;
   align-items: flex-start;
   gap: var(--space-md);
   padding-block: var(--space-xxs);
-  /* 左侧留出时间轴（竖线 + 圆点）的位置 */
   padding-inline-start: var(--space-xl);
 }
 
-/* 时间轴竖线：首尾各收一半，避免链路从容器边缘突兀开始 / 结束 */
 .document-flow-timeline-item::before {
   content: "";
   position: absolute;
   inset-block: 0;
   inset-inline-start: var(--space-6);
   width: 1px;
-  background: var(--ant-color-border, #d9d9d9);
+  background: var(--ant-color-border);
 }
 
 .document-flow-timeline-item:first-child::before {
@@ -339,7 +278,6 @@
   inset-block-end: calc(100% - 22px);
 }
 
-/* 时间轴圆点：当前单据用主题色强调，非当前用边框色 */
 .document-flow-timeline-item::after {
   content: "";
   position: absolute;
@@ -348,12 +286,11 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--ant-color-border, #d9d9d9);
+  background: var(--ant-color-border);
 }
 
-/* 当前查询单据：主题色圆点（卡片自身的高亮由 Card 的描边承担） */
 .document-flow-timeline-item-current::after {
-  background: var(--theme-primary);
+  background: var(--ant-color-primary);
 }
 
 .document-flow-timeline-date {
@@ -370,7 +307,7 @@
 }
 
 .document-flow-timeline-item-current .document-flow-timeline-card {
-  border-color: var(--theme-primary);
+  border-color: var(--ant-color-primary);
 }
 
 .document-flow-timeline-card-head {
@@ -380,10 +317,9 @@
   min-width: 0;
 }
 
-.document-flow-timeline-type.ant-tag,
-.document-flow-timeline-badge.ant-tag {
+.document-flow-timeline-type,
+.document-flow-timeline-badge {
   flex: none;
-  margin-inline-end: 0;
   padding-inline: 6px;
   font-size: var(--app-font-size-2xs);
   line-height: 18px;

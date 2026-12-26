@@ -187,7 +187,7 @@ export function MarketSyncNotices({
       : 0
 
   return (
-    <div className="market-sync-notices">
+    <Flex vertical gap={8} className="market-sync-notices">
       {backfillStatus.running ? (
         <Alert
           showIcon
@@ -207,7 +207,7 @@ export function MarketSyncNotices({
                 />
                 <Text
                   type="secondary"
-                  style={{ fontSize: 'var(--font-size-xs)' }}
+                  style={{ fontSize: 'var(--app-font-size-xs)' }}
                 >
                   {t('marketSync.backfillProgress', {
                     done: doneCount,
@@ -237,18 +237,23 @@ export function MarketSyncNotices({
         <Alert
           showIcon
           type="error"
-          style={{ marginTop: 'var(--space-xs)' }}
           title={t('marketSync.backfillFailures', {
             count: backfillStatus.failures.length,
           })}
           description={
-            <div className="market-sync-tag-list">
+            <Flex wrap gap={6}>
               {backfillStatus.failures.map((failure) => (
                 <Tooltip key={failure.date} title={failure.message}>
-                  <Tag color="red">{formatDate(failure.date)}</Tag>
+                  <Tag
+                    color="red"
+                    variant="filled"
+                    style={{ marginInlineEnd: 0 }}
+                  >
+                    {formatDate(failure.date)}
+                  </Tag>
                 </Tooltip>
               ))}
-            </div>
+            </Flex>
           }
         />
       ) : null}
@@ -257,21 +262,22 @@ export function MarketSyncNotices({
         <Alert
           showIcon
           type="info"
-          style={{ marginTop: 'var(--space-xs)' }}
           title={t('marketSync.backfillSkipped', {
             count: backfillStatus.skippedDates.length,
           })}
           description={
-            <div className="market-sync-tag-list">
+            <Flex wrap gap={6}>
               {backfillStatus.skippedDates.map((date) => (
                 <Tooltip key={date} title={t('marketSync.backfillSkippedHint')}>
-                  <Tag>{formatDate(date)}</Tag>
+                  <Tag variant="filled" style={{ marginInlineEnd: 0 }}>
+                    {formatDate(date)}
+                  </Tag>
                 </Tooltip>
               ))}
-            </div>
+            </Flex>
           }
         />
       ) : null}
-    </div>
+    </Flex>
   )
 }

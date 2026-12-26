@@ -85,6 +85,7 @@ export function UserPasswordResetModal({
   return (
     <Modal
       open={open}
+      centered
       title={t('system.userAccount.resetPasswordTitle', {
         name: user?.userName || user?.loginName || '',
       })}
@@ -102,6 +103,7 @@ export function UserPasswordResetModal({
       }
       onCancel={onClose}
       destroyOnHidden
+      mask={{ blur: true }}
     >
       {user ? (
         <UserIdentityBanner

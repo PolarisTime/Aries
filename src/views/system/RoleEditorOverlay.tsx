@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Button, Form, Input, Skeleton, Tag } from 'antd'
+import { Alert, Button, Col, Form, Input, Row, Skeleton, Tag } from 'antd'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { listPermissions } from '@/api/system/permissions'
@@ -228,40 +228,47 @@ export function RoleEditorOverlay({
             initialValues={initialValues}
             onValuesChange={() => setDirtySessionKey(sessionKey)}
           >
-            <div className="role-basic-form-grid">
-              <Form.Item
-                name="code"
-                label={t('system.role.code')}
-                tooltip={
-                  builtin ? t('system.role.builtinCodeReadonly') : undefined
-                }
-                rules={[
-                  { required: true, whitespace: true },
-                  { max: 64 },
-                  { pattern: /^[a-zA-Z0-9_-]+$/ },
-                ]}
-              >
-                <Input
-                  maxLength={64}
-                  disabled={builtin}
-                  placeholder={t('system.role.codePlaceholder')}
-                />
-              </Form.Item>
-              <Form.Item
-                name="name"
-                label={t('system.role.name')}
-                rules={[{ required: true, whitespace: true }, { max: 128 }]}
-              >
-                <Input
-                  maxLength={128}
-                  placeholder={t('system.role.namePlaceholder')}
-                />
-              </Form.Item>
-              <div className="role-basic-form-grid__description">
+            <Row gutter={[16, 12]} className="role-basic-form-grid">
+              <Col xs={24} md={12} lg={7}>
+                <Form.Item
+                  name="code"
+                  label={t('system.role.code')}
+                  tooltip={
+                    builtin ? t('system.role.builtinCodeReadonly') : undefined
+                  }
+                  rules={[
+                    { required: true, whitespace: true },
+                    { max: 64 },
+                    { pattern: /^[a-zA-Z0-9_-]+$/ },
+                  ]}
+                  style={{ marginBottom: 0 }}
+                >
+                  <Input
+                    maxLength={64}
+                    disabled={builtin}
+                    placeholder={t('system.role.codePlaceholder')}
+                  />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12} lg={7}>
+                <Form.Item
+                  name="name"
+                  label={t('system.role.name')}
+                  rules={[{ required: true, whitespace: true }, { max: 128 }]}
+                  style={{ marginBottom: 0 }}
+                >
+                  <Input
+                    maxLength={128}
+                    placeholder={t('system.role.namePlaceholder')}
+                  />
+                </Form.Item>
+              </Col>
+              <Col xs={24} lg={10}>
                 <Form.Item
                   name="description"
                   label={t('system.role.descriptionLabel')}
                   rules={[{ max: 255 }]}
+                  style={{ marginBottom: 0 }}
                 >
                   <Input.TextArea
                     maxLength={255}
@@ -269,8 +276,8 @@ export function RoleEditorOverlay({
                     placeholder={t('system.role.descriptionPlaceholder')}
                   />
                 </Form.Item>
-              </div>
-            </div>
+              </Col>
+            </Row>
           </Form>
         </div>
 

@@ -98,6 +98,7 @@ export function DocumentFlowTimeline({ nodes, currentNodeKey, t }: Props) {
                   className="document-flow-timeline-type"
                   color={meta?.color}
                   variant="filled"
+                  style={{ marginInlineEnd: 0 }}
                 >
                   {documentFlowTypeLabel(t, node.type)}
                 </Tag>
@@ -109,6 +110,7 @@ export function DocumentFlowTimeline({ nodes, currentNodeKey, t }: Props) {
                     className="document-flow-timeline-badge"
                     color="processing"
                     variant="filled"
+                    style={{ marginInlineEnd: 0 }}
                   >
                     {t('documentFlow.currentBadge')}
                   </Tag>

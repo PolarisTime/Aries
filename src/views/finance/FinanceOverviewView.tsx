@@ -51,6 +51,7 @@ function FinanceOverviewSummarySection({
             loading={loading}
             precision={2}
             prefix="¥"
+            classNames={{ content: 'tabular-nums' }}
           />
         </Card>
       ))}

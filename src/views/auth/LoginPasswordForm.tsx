@@ -1,5 +1,5 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons'
-import { Button, Checkbox, Form, Input } from 'antd'
+import { Button, Checkbox, Form, Input, Tag, Typography } from 'antd'
 import type { FormInstance } from 'antd/es/form'
 import { useTranslation } from 'react-i18next'
 import { AccessibleFormItem } from '@/components/AccessibleFormItem'
@@ -23,12 +23,21 @@ export function LoginPasswordForm({
 
   return (
     <div>
-      <div className="login-step-tag is-password">
-        <LockOutlined />
+      <Tag
+        icon={<LockOutlined />}
+        color="processing"
+        variant="filled"
+        className="login-step-tag is-password"
+        style={{ marginInlineEnd: 0 }}
+      >
         {t('auth.loginform.step')}
-      </div>
-      <h2 className="login-form-title">{t('auth.loginform.title')}</h2>
-      <p className="login-form-desc">{t('auth.loginform.description')}</p>
+      </Tag>
+      <Typography.Title level={3} className="login-form-title">
+        {t('auth.loginform.title')}
+      </Typography.Title>
+      <Typography.Paragraph type="secondary" className="login-form-desc">
+        {t('auth.loginform.description')}
+      </Typography.Paragraph>
 
       <Form
         form={form}

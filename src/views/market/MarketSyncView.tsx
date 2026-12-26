@@ -6,7 +6,7 @@ import { getRuntimeConfig } from '@/api/system/runtime-config'
 import { AppProPage } from '@/components/AppProPage'
 import { QUERY_KEYS } from '@/constants/query-keys'
 import { STALE_LONG } from '@/constants/query-policies'
-import { MarketSyncDetailDrawer } from './market-sync-detail-drawer'
+import { MarketSyncDetailModal } from './market-sync-detail-modal'
 import { MarketSyncGapList } from './market-sync-gap-list'
 import { MarketSyncMatrix } from './market-sync-matrix'
 import {
@@ -20,7 +20,7 @@ import { useMarketSync } from './useMarketSync'
 import './market-sync.css'
 
 /**
- * 行情同步: 指标概览 + 覆盖矩阵(近30天, 时段×日期) + 右侧明细抽屉 + 单日/区间补数。
+ * 行情同步: 指标概览 + 覆盖矩阵(近30天, 时段×日期) + 居中明细弹窗 + 单日/区间补数。
  *
  * <p>布局: 页首(标题/数据源, 无卡片) → **一块工作台面板**, 内部用分隔线切成四段 ——
  * 操作条(单日/区间) / 指标带 / 提示 / 主体(矩阵 + 待补缺口)。</p>
@@ -193,7 +193,7 @@ export function MarketSyncView() {
           )}
         </div>
 
-        <MarketSyncDetailDrawer
+        <MarketSyncDetailModal
           open={detailOpen}
           onClose={() => setDetailOpen(false)}
           selected={selected}

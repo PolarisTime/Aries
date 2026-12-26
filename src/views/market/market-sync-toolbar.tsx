@@ -1,5 +1,13 @@
 import { LinkOutlined, ReloadOutlined, SyncOutlined } from '@ant-design/icons'
-import { Button, Checkbox, DatePicker, Select, Tooltip, Typography } from 'antd'
+import {
+  Button,
+  Checkbox,
+  DatePicker,
+  Select,
+  Tag,
+  Tooltip,
+  Typography,
+} from 'antd'
 import dayjs from 'dayjs'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -52,10 +60,12 @@ export function MarketSyncHeader({
   return (
     <header className="surface-toolbar market-sync-head">
       <div className="surface-toolbar__main market-sync-head-main">
-        <span className="market-sync-chip">
+        <Tag color="blue" variant="filled" style={{ marginInlineEnd: 0 }}>
           {t('marketSync.windowChip', { days: MATRIX_DAYS })}
-        </span>
-        <span className="market-sync-desc">{t('marketSync.desc')}</span>
+        </Tag>
+        <Text type="secondary" className="market-sync-desc">
+          {t('marketSync.desc')}
+        </Text>
       </div>
 
       <div className="surface-toolbar__actions market-sync-head-actions">

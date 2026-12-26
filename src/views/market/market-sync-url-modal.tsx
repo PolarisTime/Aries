@@ -1,4 +1,4 @@
-import { Input, Modal, Typography } from 'antd'
+import { Flex, Input, Modal, Typography } from 'antd'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -62,10 +62,10 @@ export function MarketSyncUrlImportModal({
       onOk={() => void handleOk()}
       onCancel={handleClose}
       destroyOnHidden
-      mask={{ closable: !importing }}
+      mask={{ closable: !importing, blur: true }}
     >
-      <div className="market-sync-url-modal-body">
-        <Paragraph type="secondary" className="market-sync-url-modal-desc">
+      <Flex vertical gap={8}>
+        <Paragraph type="secondary" style={{ marginBottom: 0 }}>
           {t('marketSync.importUrlModalDesc')}
         </Paragraph>
         <Input
@@ -82,12 +82,8 @@ export function MarketSyncUrlImportModal({
             if (trimmed && !importing) void handleOk()
           }}
         />
-        {validationError ? (
-          <Text type="danger" className="market-sync-url-modal-error">
-            {validationError}
-          </Text>
-        ) : null}
-      </div>
+        {validationError ? <Text type="danger">{validationError}</Text> : null}
+      </Flex>
     </Modal>
   )
 }

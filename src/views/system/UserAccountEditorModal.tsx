@@ -171,7 +171,7 @@ export function UserAccountEditorModal({
       }
       onCancel={handleRequestClose}
       destroyOnHidden
-      mask={{ closable: false }}
+      mask={{ closable: false, blur: true }}
     >
       {open ? <span id={sentinelId} hidden aria-hidden="true" /> : null}
       {/*

@@ -1,8 +1,5 @@
 /*
- * 操作日志页（骨架 B）：浅灰画布 → 单块白卡 → 顶部筛选条 → 等高概览带 → 日志表 → 详情抽屉。
- *
- * 页面级滚动容器由 `.oplog-page` 自己承担：改版前它只有 `min-width: 0`，缺
- * `overflow-y` 导致内容超屏时底部（分页器）被直接截断且无法滚动。
+ * 操作日志页（骨架 B）：浅灰画布 → 单块白卡 → 顶部筛选条 → 等高概览带 → 日志表 → 居中详情弹窗。
  */
 .oplog-page {
   box-sizing: border-box;
@@ -14,7 +11,6 @@
   scrollbar-gutter: stable;
 }
 
-/* 白卡：高度随内容自然伸展，由外层 .oplog-page 承担唯一纵向滚动，避免双滚动条。 */
 .oplog-panel {
   flex: 0 0 auto;
   min-width: 0;
@@ -41,7 +37,6 @@
   width: 240px;
 }
 
-/* 展开后的高级筛选：4 列等宽（窄屏回落 2 列 / 1 列），不再各自甩一个自由宽度。 */
 .oplog-advanced-filters {
   display: grid;
   flex: 0 0 auto;
@@ -49,7 +44,7 @@
   gap: var(--space-sm);
   padding: var(--space-sm) var(--space-md);
   background: var(--ant-color-fill-quaternary);
-  border-bottom: 1px solid var(--theme-border-subtle);
+  border-bottom: 1px solid var(--ant-color-border-secondary);
 }
 
 .oplog-advanced-field {
@@ -68,7 +63,7 @@
   }
 }
 
-/* ── 概览带：单块等高横向条（≈96px）───────────────────────────── */
+/* ── 概览带：单块等高横向条 ─────────────────────────────────────── */
 .oplog-summary {
   display: flex;
   flex: 0 0 auto;
@@ -76,9 +71,9 @@
   box-sizing: border-box;
   min-height: 96px;
   height: auto;
-  background: var(--theme-surface);
-  border: 1px solid var(--theme-card-border);
-  border-radius: var(--app-border-radius);
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius-lg);
 }
 
 .oplog-summary-kpis {
@@ -95,7 +90,7 @@
   gap: 2px;
   min-width: 112px;
   padding: var(--space-xs) var(--space-md);
-  border-inline-end: 1px solid var(--theme-border-subtle);
+  border-inline-end: 1px solid var(--ant-color-border-secondary);
 }
 
 .oplog-kpi-label {
@@ -112,11 +107,11 @@
 }
 
 .oplog-kpi-value--success {
-  color: var(--ant-color-success, #52c41a);
+  color: var(--ant-color-success-text);
 }
 
 .oplog-kpi-value--danger {
-  color: var(--ant-color-error, #ff4d4f);
+  color: var(--ant-color-error-text);
 }
 
 .oplog-summary-trend {
@@ -127,7 +122,7 @@
   gap: 4px;
   min-width: 0;
   padding: var(--space-xs) var(--space-md);
-  border-inline-end: 1px solid var(--theme-border-subtle);
+  border-inline-end: 1px solid var(--ant-color-border-secondary);
 }
 
 .oplog-summary-failed {
@@ -171,18 +166,18 @@
   align-items: flex-end;
   width: 18px;
   overflow: hidden;
-  background: var(--ant-color-primary-bg, #e6f4ff);
+  background: var(--ant-color-primary-bg);
   border-radius: 3px;
 }
 
 .oplog-trend-bar-failed {
   width: 100%;
-  background: var(--ant-color-error, #ff4d4f);
+  background: var(--ant-color-error);
   border-radius: 3px 3px 0 0;
 }
 
 .oplog-trend-bar-label {
-  color: var(--ant-color-text-tertiary, rgb(0 0 0 / 45%));
+  color: var(--ant-color-text-tertiary);
   font-size: var(--app-font-size-2xs);
   white-space: nowrap;
 }
@@ -229,17 +224,16 @@
   cursor: pointer;
 }
 
-/* 去掉固定「详情」列后，靠行 hover 高亮轻提示「整行可点」。 */
 .oplog-table .oplog-row:hover > td {
-  background: var(--theme-highlight-bg);
+  background: var(--ant-control-item-bg-hover);
 }
 
 .oplog-table .oplog-row--failed > td {
-  background: var(--ant-color-error-bg, #fff2f0);
+  background: var(--ant-color-error-bg);
 }
 
 .oplog-table .oplog-row--failed:hover > td {
-  background: var(--theme-highlight-bg);
+  background: var(--ant-color-error-bg-hover);
 }
 
 .oplog-time-abs {
@@ -249,17 +243,16 @@
 .oplog-category-tag {
   flex: none;
   margin-inline-end: 0;
-  font-size: var(--app-font-size-2xs);
-  line-height: 16px;
 }
 
-/* ── 详情抽屉 ───────────────────────────────────────────────────── */
+/* ── 详情居中弹窗 ───────────────────────────────────────────────── */
 .oplog-json {
   max-height: 260px;
-  padding: 8px;
+  padding: var(--space-xs);
   overflow: auto;
-  background: var(--ant-color-fill-quaternary, rgb(0 0 0 / 4%));
-  border-radius: 4px;
+  background: var(--ant-color-fill-quaternary);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius);
   font-size: var(--app-font-size-xs);
   line-height: 1.5;
   white-space: pre-wrap;
@@ -270,7 +263,6 @@
   margin: 0;
 }
 
-/* 同单据记录：竖向时间线，除当前这条外都可点，点一下直接把抽屉切过去。 */
 .oplog-related-timeline {
   max-height: 240px;
   padding-top: var(--space-xs);
@@ -301,14 +293,5 @@
 }
 
 .oplog-timeline-link:hover {
-  background: var(--theme-highlight-bg);
-}
-
-.oplog-timeline-link > .ant-typography {
-  flex: none;
-}
-
-.oplog-timeline-link > .ant-typography:nth-child(3) {
-  flex: 1 1 auto;
-  min-width: 0;
+  background: var(--ant-control-item-bg-hover);
 }

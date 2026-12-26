@@ -8,7 +8,7 @@ const read = (path: string) =>
 const pageCss = read('./market-sync.css')
 const matrixSource = read('./market-sync-matrix.tsx')
 const viewSource = read('./MarketSyncView.tsx')
-const detailSource = read('./market-sync-detail-drawer.tsx')
+const detailSource = read('./market-sync-detail-modal.tsx')
 const toolbarSource = read('./market-sync-toolbar.tsx')
 const gapListSource = read('./market-sync-gap-list.tsx')
 const modelSource = read('./market-sync-model.ts')
@@ -73,11 +73,14 @@ describe('行情同步页重做契约', () => {
     expect(matrixSource).toMatch(/scope="col"/)
   })
 
-  it('明细区是右侧抽屉且以 title 提供可访问名', () => {
-    expect(viewSource).toMatch(/MarketSyncDetailDrawer/)
-    expect(detailSource).toMatch(/<Drawer/)
-    expect(detailSource).toMatch(/placement="right"/)
-    // antd 在 title 可渲染时才会把抽屉接到 aria-labelledby
+  it('明细区是 AntD v6 居中 Modal（零 Drawer），带 destroyOnHidden、mask blur 与可访问 title', () => {
+    expect(viewSource).toMatch(/MarketSyncDetailModal/)
+    expect(detailSource).toMatch(/<Modal\b/)
+    expect(detailSource).not.toMatch(/\bDrawer\b/)
+    expect(detailSource).toMatch(/\bcentered\b/)
+    expect(detailSource).toMatch(/\bdestroyOnHidden\b/)
+    expect(detailSource).toMatch(/mask=\{\{\s*blur:\s*true\s*\}\}/)
+    // antd 在 title 可渲染时会把弹窗接到 aria-labelledby
     expect(detailSource).toMatch(/title=\{/)
   })
 
@@ -213,10 +216,12 @@ describe('行情同步页重做契约', () => {
     )
   })
 
-  it('明细抽屉加宽至 860px、表格带边框且数值列等宽右对齐', () => {
-    expect(detailSource).toMatch(/size=\{860\}/)
+  it('明细弹窗宽敞居中、表格带边框且数值列等宽右对齐', () => {
+    expect(detailSource).toMatch(/width="min\(920px, calc\(100vw - 32px\)\)"/)
     expect(detailSource).toMatch(/<Table<SteelQuote>[\s\S]*?bordered/)
-    expect(detailSource).toMatch(/className:\s*'market-sync-num-cell'/)
+    expect(detailSource).toMatch(
+      /className:\s*'market-sync-num-cell tabular-nums'/,
+    )
     const numBlock = blockOf(pageCss, '.market-sync-num-cell .ant-tag {')
     expect(numBlock).toMatch(/font-variant-numeric:\s*tabular-nums/)
   })

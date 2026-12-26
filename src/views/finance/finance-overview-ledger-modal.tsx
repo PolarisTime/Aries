@@ -64,6 +64,7 @@ export function FinanceCounterpartyLedgerModal({
       centered
       destroyOnHidden
       footer={null}
+      mask={{ blur: true }}
       open={open}
       onCancel={onClose}
       title={

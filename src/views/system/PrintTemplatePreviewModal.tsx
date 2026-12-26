@@ -16,6 +16,8 @@ export function PrintTemplatePreviewModal({ open, template, onClose }: Props) {
       title={t('system.printTemplatePreview.title')}
       open={open}
       centered
+      destroyOnHidden
+      mask={{ blur: true }}
       onCancel={onClose}
       footer={null}
       width="min(800px, calc(100vw - 32px))"
@@ -31,9 +33,9 @@ export function PrintTemplatePreviewModal({ open, template, onClose }: Props) {
             className="rounded overflow-auto"
             style={{
               padding: 'var(--space-md)',
-              background: 'var(--theme-table-header-bg)',
-              border: '1px solid var(--theme-border-subtle)',
-              color: 'var(--theme-text)',
+              background: 'var(--ant-color-fill-quaternary)',
+              border: '1px solid var(--ant-color-border-secondary)',
+              color: 'var(--ant-color-text)',
               maxHeight: 400,
             }}
           >

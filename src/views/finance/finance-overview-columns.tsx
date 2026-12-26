@@ -1,5 +1,5 @@
 import type { TableColumnsType } from 'antd'
-import { Button, Space } from 'antd'
+import { Button, Space, Typography } from 'antd'
 import type { TFunction } from 'i18next'
 import type {
   FinanceBalance,
@@ -27,7 +27,7 @@ export function buildBalanceColumns(
       title: t('financeDetail.counterpartyTypeShort'),
       dataIndex: 'counterpartyType',
       width: 100,
-      fixed: 'left',
+      fixed: 'start',
       render: (value: unknown) => formatCounterpartyType(t, value),
     },
     {
@@ -79,13 +79,15 @@ export function buildBalanceColumns(
       render: (value) => {
         const amount = Number(value ?? 0)
         return (
-          <span
+          <Typography.Text
+            type={amount > 0 ? 'danger' : undefined}
+            strong={amount > 0}
             className={
               amount > 0 ? 'finance-overview-outstanding-value' : undefined
             }
           >
             {formatAmount(value)}
-          </span>
+          </Typography.Text>
         )
       },
     },
@@ -110,7 +112,7 @@ export function buildBalanceColumns(
     {
       title: t('financeDetail.action'),
       key: 'actions',
-      fixed: 'right',
+      fixed: 'end',
       width: 210,
       render: (_value, record) => (
         <Space size={4}>

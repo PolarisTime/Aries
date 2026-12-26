@@ -264,9 +264,11 @@ export function DashboardModuleGrid() {
       <Modal
         title={t('dashboard.sections.businessFlow')}
         open={flowOpen}
+        centered
         footer={null}
-        width={880}
+        width="min(880px, calc(100vw - 32px))"
         destroyOnHidden
+        mask={{ blur: true }}
         onCancel={() => setFlowOpen(false)}
       >
         <DashboardFlowCard bare />

@@ -227,7 +227,7 @@ export function SalesContractEditorOverlay({
               />
             </Form.Item>
           </Col>
-          <Col span={8}>
+          <Col span={16}>
             <Form.Item
               name="name"
               label={t('modules.salesContract.name')}
@@ -243,7 +243,7 @@ export function SalesContractEditorOverlay({
               <Input maxLength={128} />
             </Form.Item>
           </Col>
-          <Col span={8}>
+          <Col span={12}>
             <Form.Item
               name="customerId"
               label={t('modules.salesContract.customer')}
@@ -264,7 +264,7 @@ export function SalesContractEditorOverlay({
               />
             </Form.Item>
           </Col>
-          <Col span={8}>
+          <Col span={12}>
             <Form.Item
               name="projectId"
               label={t('modules.salesContract.project')}
@@ -351,7 +351,7 @@ export function SalesContractEditorOverlay({
               />
             </Form.Item>
           </Col>
-          <Col span={8}>
+          <Col span={12}>
             <Form.Item
               name="totalAmount"
               label={t('modules.salesContract.totalAmount')}
@@ -366,12 +366,13 @@ export function SalesContractEditorOverlay({
             >
               <InputNumber
                 min={0}
+                className="tabular-nums"
                 style={{ width: '100%' }}
                 suffix={t('modules.units.yuan')}
               />
             </Form.Item>
           </Col>
-          <Col span={8}>
+          <Col span={12}>
             <Form.Item
               name="totalTonnage"
               label={t('modules.salesContract.totalTonnage')}
@@ -386,6 +387,7 @@ export function SalesContractEditorOverlay({
             >
               <InputNumber
                 min={0}
+                className="tabular-nums"
                 style={{ width: '100%' }}
                 suffix={t('modules.units.ton')}
               />

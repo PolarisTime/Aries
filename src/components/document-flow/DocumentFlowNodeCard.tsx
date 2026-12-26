@@ -79,7 +79,11 @@ function NodeMeta({
   return (
     <span className="document-flow-node-meta">
       {node.status ? (
-        <Tag className="document-flow-node-status" variant="filled">
+        <Tag
+          className="document-flow-node-status"
+          variant="filled"
+          style={{ marginInlineEnd: 0 }}
+        >
           {/* 状态值是 code：展示转中文，与列表/详情共用 getStatusText */}
           {getStatusText(node.status, t)}
         </Tag>
@@ -160,6 +164,7 @@ export function DocumentFlowNodeCard({
               className="document-flow-node-badge"
               color="processing"
               variant="filled"
+              style={{ marginInlineEnd: 0 }}
             >
               {t('documentFlow.currentBadge')}
             </Tag>

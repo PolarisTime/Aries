@@ -313,6 +313,7 @@ export function ProjectOpeningBalanceEditorOverlay({
                 precision={2}
                 prefix="¥"
                 suffix={t('modules.units.yuan')}
+                className="tabular-nums"
                 style={{ width: '100%' }}
                 placeholder={t('openingBalance.openingAmountPlaceholder')}
               />
