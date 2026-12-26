@@ -5,10 +5,15 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/i18n'
 import i18n from 'i18next'
+import * as Y from 'yjs'
 import type { SupplierPriceGrid } from '@/api/market/supplier-price-lists'
 import { EditorSessionScopeProvider } from '@/layouts/editor-session/EditorSessionGuard'
+import { collabCellKeyOfRowKey, writeCollabCell } from './collab/collab-doc'
 import { createFakeCollabNetwork } from './collab/collab-fake-provider'
 import type { CollabSessionOutcome } from './collab/collab-session-api'
+import { LOWEST_QUOTES_QUERY_KEY } from './core'
+import { quoteRowKey } from './supplier-price-list-model'
+import { writeDrafts } from './supplier-quote-view-prefs'
 
 const priceApi = vi.hoisted(() => ({
   fetchSpecRows: vi.fn(),
@@ -55,7 +60,11 @@ const collabHarness = vi.hoisted(() => ({
   requestSession: vi.fn<(listId: string) => Promise<CollabSessionOutcome>>(),
 }))
 
-vi.mock('@/api/market/supplier-price-lists', () => priceApi)
+vi.mock('@/api/market/supplier-price-lists', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/api/market/supplier-price-lists')>()
+  return { ...actual, ...priceApi }
+})
 vi.mock('@/api/master/supplier-options', () => supplierApi)
 vi.mock('@/api/master/supplier-brand-specs', () => brandSpecsApi)
 vi.mock('@/api/market/supplier-base-price-rules', () => baseRulesApi)
@@ -524,4 +533,149 @@ describe('供应商报价表：实时协作与混合模式撤销重做', () => {
     )
     expect(cellInput('中天 HRB400E 12 9米')?.value).toBe('3280')
   }, 12000)
+
+  it('P0-4：协作房间非空时连接不丢本地未落库草稿，先合并写入 Y.Doc 再清草稿', async () => {
+    const network = collabHarness.network
+    expect(network).not.toBeNull()
+    // 模拟服务端房间里已有另一位同事写入的旧数据（房间非空，seedIfNeeded 会跳过播种）
+    const peerDoc = new Y.Doc()
+    const peerTransport = network?.createTransport({
+      url: 'ws://fake/collab',
+      room: `supplier-price:${COL_ZHONGTIAN.listId}`,
+      token: 'peer-token',
+      doc: peerDoc,
+    })
+    peerTransport?.connect()
+    writeCollabCell(
+      peerDoc,
+      collabCellKeyOfRowKey(quoteRowKey(ROW_ZHONGTIAN)),
+      {
+        price: 3280,
+        priceStatus: 'NORMAL',
+        remark: '',
+      },
+    )
+
+    // 本地 localStorage 中存在断网/连接前未保存的草稿 3360
+    writeDrafts('s1', {
+      中天: { [quoteRowKey(ROW_ZHONGTIAN)]: 3360 },
+    })
+
+    collabHarness.requestSession.mockImplementation((listId) =>
+      Promise.resolve(grantedSession(listId)),
+    )
+    priceApi.fetchSupplierPriceGrid.mockImplementation((brandName: string) =>
+      Promise.resolve<SupplierPriceGrid>(
+        brandName === '中天'
+          ? {
+              brandName: '中天',
+              columns: [COL_ZHONGTIAN],
+              rows: [
+                {
+                  ...ROW_ZHONGTIAN,
+                  prices: { [COL_ZHONGTIAN.listId]: 3280 },
+                  priceStatuses: {},
+                  remarks: {},
+                },
+              ],
+            }
+          : { brandName: '沙钢', columns: [], rows: [] },
+      ),
+    )
+
+    await renderBoard()
+    // 本地未保存草稿 3360 必须合并写入 Y.Doc，不被非空房间抹回 3280
+    await waitFor(() => cellInput('中天 HRB400E 12 9米')?.value === '3360')
+    expect(cellInput('中天 HRB400E 12 9米')?.value).toBe('3360')
+
+    peerTransport?.destroy()
+    peerDoc.destroy()
+  }, 12000)
+
+  it('P0-4：首次建列等待 saveItems 完成后才接管协作房间（避免 409 COLLAB_ACTIVE）且协作改价刷新最低价缓存并清除非今日徽标', async () => {
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+    collabHarness.requestSession.mockImplementation((listId) =>
+      Promise.resolve(grantedSession(listId)),
+    )
+
+    // 中天已有昨日报价（非今日），沙钢尚无价格表列
+    const yesterdayCol = {
+      ...COL_ZHONGTIAN,
+      quotedOn: '2026-10-20',
+      updatedAt: '2026-10-20T10:00:00',
+    }
+    priceApi.fetchSupplierPriceGrid.mockImplementation((brandName: string) =>
+      Promise.resolve<SupplierPriceGrid>(
+        brandName === '中天'
+          ? {
+              brandName: '中天',
+              columns: [yesterdayCol],
+              rows: [
+                {
+                  ...ROW_ZHONGTIAN,
+                  prices: { [yesterdayCol.listId]: 3280 },
+                  priceStatuses: {},
+                  remarks: {},
+                },
+              ],
+            }
+          : { brandName: '沙钢', columns: [], rows: [] },
+      ),
+    )
+
+    let resolveSave: ((col: typeof COL_SHAGANG) => void) | null = null
+    priceApi.saveSupplierPriceColumnItems.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSave = resolve
+        }),
+    )
+
+    await renderBoard()
+    await waitFor(() => cellInput('中天 HRB400E 12 9米')?.value === '3280')
+
+    // 初始加载时中天为昨日报价：显示非今日徽标
+    expect(container.querySelector('.supplier-price-stale-tag')).not.toBeNull()
+
+    // 协作改价中天：立即失效 LOWEST_QUOTES 缓存并清除非今日徽标
+    invalidateSpy.mockClear()
+    await commitCell('中天 HRB400E 12 9米', '3310')
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: LOWEST_QUOTES_QUERY_KEY,
+    })
+    expect(container.querySelector('.supplier-price-stale-tag')).toBeNull()
+
+    // 首次录入沙钢（无列）：addSupplierPriceColumn 完成后，在 saveItems 尚未返回前不得提前为 list-shagang 申请协作票据
+    collabHarness.requestSession.mockClear()
+    await commitCell('沙钢 HRB400E 12 9米', '3450')
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 900))
+    })
+    expect(priceApi.addSupplierPriceColumn).toHaveBeenCalledTimes(1)
+    expect(priceApi.saveSupplierPriceColumnItems).toHaveBeenCalledTimes(1)
+    expect(collabHarness.requestSession).not.toHaveBeenCalledWith(
+      COL_SHAGANG.listId,
+    )
+
+    // saveItems 返回后才加入协作房间，且已有中天房间撤销栈未被破坏
+    await act(async () => {
+      resolveSave?.({ ...COL_SHAGANG, version: 1 })
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    })
+    await waitFor(() =>
+      collabHarness.requestSession.mock.calls.some(
+        (call) => call[0] === COL_SHAGANG.listId,
+      ),
+    )
+    expect(undoButton()?.disabled).toBe(false)
+
+    // 断线后在协作格离线改价：触发 beforeunload 保护
+    act(() => {
+      collabHarness.network?.server.dropConnections()
+    })
+    await commitCell('中天 HRB400E 12 9米', '3330')
+    const unload = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(unload)
+    expect(unload.defaultPrevented).toBe(true)
+  }, 15000)
 })

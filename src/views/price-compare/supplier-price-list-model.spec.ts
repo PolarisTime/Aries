@@ -270,7 +270,7 @@ describe('构建保存计划：整组替换 + 不丢附加字段', () => {
     ])
   })
 
-  it('缺货格批量改价保留草稿态 OUT_OF_STOCK；直接改价并恢复 NORMAL 同时提交新价与 NORMAL；空格标记缺货会被跳过', () => {
+  it('缺货格批量改价保留草稿态 OUT_OF_STOCK；直接改价并恢复 NORMAL；空格标缺货生成无价缺货条目并在新列也触发建列', () => {
     const serverCells = new Map<string, ServerCell>([
       [quoteRowKey(ROW_A), { price: 3280, priceStatus: 'NORMAL' }],
     ])
@@ -291,26 +291,62 @@ describe('构建保存计划：整组替换 + 不丢附加字段', () => {
       }),
     ).toBe(true)
 
-    // 直接改价并恢复 NORMAL
+    // 直接改价并恢复 NORMAL，同时把空格 ROW_B 标记无价缺货
     const directRestore = setDraftCell(oosThenBulk, quoteRowKey(ROW_A), {
       price: 3350,
       priceStatus: PRICE_STATUS_NORMAL,
+    })
+    const withBlankOos = setDraftCell(directRestore, quoteRowKey(ROW_B), {
+      price: null,
+      priceStatus: 'OUT_OF_STOCK',
     })
     const directPlan = buildColumnSavePlan({
       brandName: '中天',
       column: column('l1'),
       rows: [ROW_A, ROW_B],
-      draft: setDraftPriceStatus(
-        directRestore,
-        quoteRowKey(ROW_B),
-        'OUT_OF_STOCK',
-      ),
+      draft: withBlankOos,
       serverCells,
     })
-    // ROW_B 无价，即使草稿写了状态也不会生成条目
     expect(directPlan?.items).toEqual([
       { ...ROW_A, price: 3350, priceStatus: 'NORMAL' },
+      { ...ROW_B, price: null, priceStatus: 'OUT_OF_STOCK' },
     ])
+
+    // 新列标记无价缺货也会生成保存计划以触发建列
+    const newColBlankOos = buildColumnSavePlan({
+      brandName: '中天',
+      column: null,
+      rows: [ROW_B],
+      draft: setDraftCell(undefined, quoteRowKey(ROW_B), {
+        price: null,
+        priceStatus: 'OUT_OF_STOCK',
+      }),
+      serverCells: new Map(),
+    })
+    expect(newColBlankOos).toEqual({
+      brandName: '中天',
+      column: null,
+      items: [{ ...ROW_B, price: null, priceStatus: 'OUT_OF_STOCK' }],
+    })
+
+    // 取消无价缺货恢复 NORMAL 时省略该条目（从服务端删除）
+    const clearedBlankOos = buildColumnSavePlan({
+      brandName: '中天',
+      column: column('l1'),
+      rows: [ROW_A, ROW_B],
+      draft: setDraftCell(undefined, quoteRowKey(ROW_B), {
+        price: null,
+        priceStatus: PRICE_STATUS_NORMAL,
+      }),
+      serverCells: new Map<string, ServerCell>([
+        [quoteRowKey(ROW_A), { price: 3280, priceStatus: 'NORMAL' }],
+        [quoteRowKey(ROW_B), { price: null, priceStatus: 'OUT_OF_STOCK' }],
+      ]),
+    })
+    expect(clearedBlankOos?.items).toEqual([
+      { ...ROW_A, price: 3280, priceStatus: 'NORMAL' },
+    ])
+
     expect(isPriceOutOfStock('OUT_OF_STOCK')).toBe(true)
     expect(isPriceOutOfStock('NORMAL')).toBe(false)
     expect(isPriceOutOfStock(undefined)).toBe(false)
@@ -318,17 +354,20 @@ describe('构建保存计划：整组替换 + 不丢附加字段', () => {
 })
 
 describe('行集合与网格取值', () => {
-  it('quoteRowFromKey 把服务端条目键解析回行，非法键丢弃', () => {
+  it('quoteRowFromKey 把服务端条目键解析回行，非法键丢弃，盘螺空定尺归一为 "-"', () => {
     expect(quoteRowFromKey('螺纹钢|HRB400|12|9米')).toEqual(ROW_A)
-    // 盘螺的定尺是 '-'，解析后要原样保留（不能被当成空串）
+    // 盘螺的定尺是 '-'，解析后要原样保留；空定尺也统一归一为 '-'
     expect(quoteRowFromKey('盘螺|HRB400|8|-')).toEqual(
+      row('盘螺', 'HRB400', 8, '-'),
+    )
+    expect(quoteRowFromKey('盘螺|HRB400|8|')).toEqual(
       row('盘螺', 'HRB400', 8, '-'),
     )
     expect(quoteRowFromKey('螺纹钢|HRB400|abc|9米')).toBeNull()
     expect(quoteRowFromKey('螺纹钢|HRB400|0|9米')).toBeNull()
   })
 
-  it('serverCellsOf 只取本列价格，忽略其它供应商列', () => {
+  it('serverCellsOf 只取本列有价与无价缺货条目，忽略其它供应商列', () => {
     const grid: SupplierPriceGrid = {
       brandName: '中天',
       columns: [column('l1'), column('l2', 's2')],
@@ -342,7 +381,7 @@ describe('行集合与网格取值', () => {
         {
           ...ROW_B,
           prices: { l2: 3300 },
-          priceStatuses: {},
+          priceStatuses: { l1: 'OUT_OF_STOCK' },
           remarks: {},
         },
       ],
@@ -350,7 +389,10 @@ describe('行集合与网格取值', () => {
 
     const cells = serverCellsOf(grid, column('l1'))
     expect(cells.get(quoteRowKey(ROW_A))?.price).toBe(3280)
-    expect(cells.has(quoteRowKey(ROW_B))).toBe(false)
+    expect(cells.get(quoteRowKey(ROW_B))).toEqual({
+      price: null,
+      priceStatus: 'OUT_OF_STOCK',
+    })
   })
 
   it('没有列时返回空映射（新列还没有服务端价格）', () => {
@@ -358,7 +400,7 @@ describe('行集合与网格取值', () => {
   })
 })
 
-describe('buildBrandCatalog：叠加供应商品牌规格白名单', () => {
+describe('buildBrandCatalog：叠加供应商品牌规格白名单、盘螺定尺归一与规范类别合并', () => {
   const rows: QuoteRow[] = [
     {
       brand: '中天',
@@ -408,6 +450,40 @@ describe('buildBrandCatalog：叠加供应商品牌规格白名单', () => {
     // 永钢未在白名单中配置 → 保持商品资料全量
     expect(catalogHas(straight, '永钢', 'HRB400E', 12, '9米')).toBe(true)
     expect(catalogHas(straight, '永钢', 'HRB400E', 14, '9米')).toBe(true)
+  })
+
+  it('盘螺空定尺与 "-" 归一匹配；混有直条与螺纹钢时合并到同一品类组不拆两表', () => {
+    const mixed: QuoteRow[] = [
+      {
+        brand: '中天',
+        category: '盘螺',
+        material: 'HRB400E',
+        spec: 8,
+        length: '',
+      },
+      {
+        brand: '中天',
+        category: '直条',
+        material: 'HRB400E',
+        spec: 12,
+        length: '9米',
+      },
+      {
+        brand: '沙钢',
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: 14,
+        length: '9米',
+      },
+    ]
+    const catalog = buildBrandCatalog(mixed)
+    expect([...catalog.keys()].sort()).toEqual(['盘螺', '直条'])
+    const coil = catalog.get('盘螺')
+    expect(catalogHas(coil, '中天', 'HRB400E', 8, '-')).toBe(true)
+    expect(catalogHas(coil, '中天', 'HRB400E', 8, '')).toBe(true)
+    const rebar = catalog.get('直条')
+    expect(catalogHas(rebar, '中天', 'HRB400E', 12, '9米')).toBe(true)
+    expect(catalogHas(rebar, '沙钢', 'HRB400E', 14, '9米')).toBe(true)
   })
 })
 

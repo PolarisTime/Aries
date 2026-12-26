@@ -33,7 +33,7 @@ vi.mock('@/utils/antd-app', () => ({
   modal: { confirm: vi.fn() },
 }))
 
-import { modal } from '@/utils/antd-app'
+import { message, modal } from '@/utils/antd-app'
 import { SupplierBasePriceRuleModal } from './SupplierBasePriceRuleModal'
 import type { SpecRow } from './supplier-quote-grid'
 
@@ -199,15 +199,158 @@ describe('基价加价规则弹窗', () => {
       .calls[0] as [Record<string, unknown>, string]
     expect(version).toBe('3')
     expect(payload.base).toEqual({
+      category: '螺纹钢',
       material: 'HRB400E',
       spec: 12,
       length: '9米',
     })
     expect(payload.items).toEqual(
       expect.arrayContaining([
-        { material: 'HRB400E', spec: 12, length: '9米', delta: 0 },
-        { material: 'HRB400E', spec: 10, length: '12米', delta: 80 },
+        {
+          category: '螺纹钢',
+          material: 'HRB400E',
+          spec: 12,
+          length: '9米',
+          delta: 0,
+        },
+        {
+          category: '螺纹钢',
+          material: 'HRB400E',
+          spec: 10,
+          length: '12米',
+          delta: 80,
+        },
       ]),
+    )
+  })
+
+  it('显式保存并回显非基价行的 delta=0（同价规格组），并与留空 null 严格区分', async () => {
+    rulesApi.fetchSupplierBasePriceRules.mockResolvedValue({
+      supplierId: 's1',
+      brandName: '中天',
+      base: {
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: 10,
+        length: '9米',
+      },
+      items: [
+        {
+          category: '螺纹钢',
+          material: 'HRB400E',
+          spec: 10,
+          length: '9米',
+          delta: 0,
+        },
+        {
+          category: '螺纹钢',
+          material: 'HRB400E',
+          spec: 12,
+          length: '9米',
+          delta: 0,
+        },
+      ],
+      version: '5',
+    })
+    await render()
+
+    // 回显已有非基价行 delta=0（不被丢弃）
+    expect(deltaFor(12, '9米')?.value).toBe('0.00')
+    expect(deltaFor(10, '12米')?.value).toBe('')
+
+    // 把 Φ10 12米 也填为 0（平价联动），留空其它规格（不联动）
+    const input = deltaFor(10, '12米')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        'value',
+      )?.set?.call(input, '0')
+      input?.dispatchEvent(new Event('input', { bubbles: true }))
+      input?.dispatchEvent(new FocusEvent('blur', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+    const save = Array.from(
+      document.body.querySelectorAll('.workspace-overlay-footer button'),
+    ).find((button) =>
+      (button.textContent ?? '').includes(
+        i18n.t('priceCompare.supplierPrice.basePriceRuleSave'),
+      ),
+    )
+    await act(async () => {
+      save?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    await flush()
+
+    expect(rulesApi.saveSupplierBasePriceRules).toHaveBeenCalledTimes(1)
+    const [payload] = rulesApi.saveSupplierBasePriceRules.mock.calls[0] as [
+      { items: Array<Record<string, unknown>> },
+    ]
+    expect(payload.items).toEqual([
+      {
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: 10,
+        length: '9米',
+        delta: 0,
+      },
+      {
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: 10,
+        length: '12米',
+        delta: 0,
+      },
+      {
+        category: '螺纹钢',
+        material: 'HRB400E',
+        spec: 12,
+        length: '9米',
+        delta: 0,
+      },
+    ])
+  })
+
+  it('保存失败按状态码分流：422 显示真实后端错误而非谎报并发冲突，仅 412 提示冲突', async () => {
+    vi.mocked(message.error).mockClear()
+    rulesApi.saveSupplierBasePriceRules
+      .mockRejectedValueOnce(
+        Object.assign(new Error('规格项重复'), { status: 422, code: 4220 }),
+      )
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Precondition Failed'), {
+          status: 412,
+          code: 4120,
+        }),
+      )
+    await render()
+
+    const saveBtn = () =>
+      Array.from(
+        document.body.querySelectorAll('.workspace-overlay-footer button'),
+      ).find((button) =>
+        (button.textContent ?? '').includes(
+          i18n.t('priceCompare.supplierPrice.basePriceRuleSave'),
+        ),
+      )
+
+    await act(async () => {
+      saveBtn()?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    })
+    expect(message.error).toHaveBeenCalledWith('规格项重复')
+    expect(message.error).not.toHaveBeenCalledWith(
+      i18n.t('priceCompare.supplierPrice.rulesConflict'),
+    )
+
+    vi.mocked(message.error).mockClear()
+    await act(async () => {
+      saveBtn()?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    })
+    expect(message.error).toHaveBeenCalledWith(
+      i18n.t('priceCompare.supplierPrice.rulesConflict'),
     )
   })
 

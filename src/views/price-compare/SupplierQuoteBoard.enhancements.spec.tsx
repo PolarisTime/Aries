@@ -50,7 +50,11 @@ const feedback = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('@/api/market/supplier-price-lists', () => priceApi)
+vi.mock('@/api/market/supplier-price-lists', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/api/market/supplier-price-lists')>()
+  return { ...actual, ...priceApi }
+})
 vi.mock('@/api/master/supplier-options', () => supplierApi)
 vi.mock('@/api/master/supplier-brand-specs', async (importOriginal) => {
   const actual =
@@ -571,13 +575,39 @@ describe('SupplierQuoteBoard 批1与批3增强能力', () => {
     renderPage()
     await waitFor(() => cellInput('中天 HRB400E 12 9米')?.value === '3200')
 
-    // 1. 选中空格（14）：工具栏不出现「标记缺货 / 恢复有货」
+    // 1. 选中空格（14）：允许直接标记无价缺货（#121 三态语义），居中显示「缺货」且无假价格；取消缺货回到空格
     await pointerDown(cellInput('中天 HRB400E 14 9米'))
-    expect(
-      toolbarButton(i18n.t('priceCompare.supplierPrice.markOutOfStock')),
-    ).toBeUndefined()
+    const blankMarkBtn = toolbarButton(
+      i18n.t('priceCompare.supplierPrice.markOutOfStock'),
+    )
+    expect(blankMarkBtn).toBeDefined()
     expect(
       toolbarButton(i18n.t('priceCompare.supplierPrice.restoreInStock')),
+    ).toBeUndefined()
+    await act(async () => {
+      blankMarkBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(cellInput('中天 HRB400E 14 9米')?.value).toBe('')
+    expect(cellInput('中天 HRB400E 14 9米')?.dataset.priceStatus).toBe(
+      'OUT_OF_STOCK',
+    )
+    expect(
+      cellInput('中天 HRB400E 14 9米')
+        ?.closest('.supplier-price-cell-oos-wrap')
+        ?.querySelector('[data-oos-badge="true"]')?.textContent,
+    ).toBe('缺货')
+    const blankRestoreBtn = toolbarButton(
+      i18n.t('priceCompare.supplierPrice.restoreInStock'),
+    )
+    expect(blankRestoreBtn).toBeDefined()
+    await act(async () => {
+      blankRestoreBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(cellInput('中天 HRB400E 14 9米')?.value).toBe('')
+    expect(
+      cellInput('中天 HRB400E 14 9米')?.dataset.priceStatus,
     ).toBeUndefined()
 
     // 2. 单选已报价格（12 = 3200）：工具栏出现「标记缺货」，点击后保留原价 3200 且出现非纯色「缺」角标
@@ -1275,5 +1305,101 @@ describe('SupplierQuoteBoard 批1与批3增强能力', () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
     })
     expect(cellInput('中天 HRB400E 12 9米')?.value).toBe('3290')
+  })
+
+  it('P1 + #121：批量直接设价自动恢复缺货为 NORMAL（含无价缺货格），录入 0 触发非正异常价提醒', async () => {
+    priceApi.fetchSupplierPriceGrid.mockResolvedValue(
+      makeGrid({
+        rows: [
+          {
+            category: '直条',
+            material: 'HRB400E',
+            spec: 12,
+            length: '9米',
+            prices: { l1: 3200 },
+            priceStatuses: { l1: 'OUT_OF_STOCK' },
+            remarks: {},
+          },
+          {
+            category: '直条',
+            material: 'HRB400E',
+            spec: 14,
+            length: '9米',
+            prices: {},
+            priceStatuses: { l1: 'OUT_OF_STOCK' },
+            remarks: {},
+          },
+        ],
+      }),
+    )
+    renderPage()
+    await waitFor(() => cellInput('中天 HRB400E 12 9米')?.value === '3200')
+    expect(cellInput('中天 HRB400E 14 9米')?.dataset.priceStatus).toBe(
+      'OUT_OF_STOCK',
+    )
+
+    // 框选有价缺货 12 与无价缺货 14，打开批量调价直接设为 3300 → 两格都恢复 NORMAL
+    const cell12 = cellInput('中天 HRB400E 12 9米')
+    const cell14 = cellInput('中天 HRB400E 14 9米')
+    await act(async () => {
+      cell12?.dispatchEvent(
+        new MouseEvent('pointerdown', { bubbles: true, button: 0 }),
+      )
+      cell14?.dispatchEvent(
+        new MouseEvent('pointerdown', {
+          bubbles: true,
+          button: 0,
+          shiftKey: true,
+        }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    const batchBtn = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button'),
+    ).find((btn) =>
+      btn.textContent?.includes(
+        i18n.t('priceCompare.supplierPrice.batchAdjust'),
+      ),
+    )
+    await act(async () => {
+      batchBtn?.click()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    const modalInput = document.querySelector<HTMLInputElement>(
+      `.ant-modal input[aria-label="${i18n.t('priceCompare.supplierPrice.batchAdjust')}"]`,
+    )
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        'value',
+      )?.set?.call(modalInput, '3300')
+      modalInput?.dispatchEvent(new Event('input', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    const okBtn = document.querySelector<HTMLButtonElement>(
+      '.ant-modal-footer .ant-btn-primary',
+    )
+    await act(async () => {
+      okBtn?.click()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(cellInput('中天 HRB400E 12 9米')?.value).toBe('3300')
+    expect(cellInput('中天 HRB400E 14 9米')?.value).toBe('3300')
+    expect(
+      cellInput('中天 HRB400E 12 9米')?.dataset.priceStatus,
+    ).toBeUndefined()
+    expect(
+      cellInput('中天 HRB400E 14 9米')?.dataset.priceStatus,
+    ).toBeUndefined()
+
+    // 录入 0 元：触发非正单价异常提醒（不参与报单比价最低价）
+    feedback.message.warning.mockClear()
+    typeAndCommit('中天 HRB400E 12 9米', '0')
+    expect(feedback.message.warning).toHaveBeenCalledWith(
+      i18n.t('priceCompare.supplierPrice.outlierNonPositive', { price: 0 }),
+    )
+    expect(cellInput('中天 HRB400E 12 9米')?.className).toContain(
+      'supplier-price-cell-outlier',
+    )
   })
 })

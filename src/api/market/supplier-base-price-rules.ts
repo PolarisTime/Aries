@@ -1,9 +1,10 @@
 import { z } from 'zod'
 import { apiGet, apiPut } from '@/api/core/client'
-import { withIdempotencyKey } from '@/api/core/idempotency'
+import { withIdempotencyKeySuppressingGlobalErrors } from '@/api/core/idempotency'
 import { ENDPOINTS } from '@/constants/endpoints'
 import { type EntityId, parseEntityId } from '@/types/entity-id'
 import { normalizeVersion, withConcurrencyHeaders } from './quote-concurrency'
+import { normalizeSupplierPriceLength } from './supplier-price-lists'
 
 /** 规则查询键：按 供应商 + 品牌 缓存。 */
 export const basePriceRulesQueryKey = (
@@ -11,14 +12,15 @@ export const basePriceRulesQueryKey = (
   brandName: string | undefined,
 ) => ['supplier-base-price-rules', supplierId ?? '', brandName ?? ''] as const
 
-/** 规格引用：材质 + 规格（直径）+ 定尺。 */
+/** 规格引用：可选类别 + 材质 + 规格（直径）+ 定尺。 */
 export type BasePriceRef = {
+  category?: string
   material: string
   spec: number
   length: string
 }
 
-/** 规则项：某规格相对基价的加减（可为负）。 */
+/** 规则项：某规格相对基价的加减（可为负，0 表示与基价平价）。 */
 export type BasePriceRuleItem = BasePriceRef & {
   delta: number
 }
@@ -36,6 +38,7 @@ export type SupplierBasePriceRules = {
 const numberLike = z.union([z.number(), z.string()])
 
 const refSchema = z.looseObject({
+  category: z.string().nullish(),
   material: z.string().nullish(),
   spec: numberLike.nullish(),
   length: z.string().nullish(),
@@ -48,6 +51,7 @@ const rulesSchema = z.looseObject({
   items: z
     .array(
       z.looseObject({
+        category: z.string().nullish(),
         material: z.string().nullish(),
         spec: numberLike.nullish(),
         length: z.string().nullish(),
@@ -67,10 +71,12 @@ const toNumber = (value: unknown): number | null => {
 const normalizeRef = (raw: z.infer<typeof refSchema>): BasePriceRef | null => {
   const spec = toNumber(raw.spec)
   if (spec === null || !Number.isInteger(spec) || spec <= 0) return null
+  const category = (raw.category ?? '').trim()
   return {
-    material: raw.material ?? '',
+    ...(category ? { category } : {}),
+    material: (raw.material ?? '').trim(),
     spec,
-    length: raw.length ?? '',
+    length: normalizeSupplierPriceLength(category, raw.length),
   }
 }
 
@@ -126,23 +132,39 @@ export type SupplierBasePriceRulesPayload = {
 /**
  * 整体替换「供应商 + 品牌」的基价加价规则。
  *
- * <p>并发用仓库统一约定：`X-Resource-Version` 头做前置条件（版本不符 412），并带幂等键。</p>
+ * <p>并发用仓库统一约定：`X-Resource-Version` 头做前置条件（版本不符 412），并带幂等键；
+ * 错误提示交由弹窗 `onError` 按 412 冲突 vs 422/其它错误精准呈现，避免重复 toast。</p>
  */
 export async function saveSupplierBasePriceRules(
   payload: SupplierBasePriceRulesPayload,
   expectedVersion: string | undefined,
 ): Promise<SupplierBasePriceRules> {
   const normalized = parseEntityId(payload.supplierId, 'supplierId')
+  const normalizedBase = payload.base
+    ? {
+        ...payload.base,
+        length: normalizeSupplierPriceLength(
+          payload.base.category,
+          payload.base.length,
+        ),
+      }
+    : null
+  const normalizedItems = payload.items.map((item) => ({
+    ...item,
+    length: normalizeSupplierPriceLength(item.category, item.length),
+  }))
   const response = await apiPut(
     ENDPOINTS.SUPPLIER_BASE_PRICE_RULES,
     rulesSchema,
     {
       supplierId: normalized,
       brandName: payload.brandName,
-      base: payload.base,
-      items: payload.items,
+      base: normalizedBase,
+      items: normalizedItems,
     },
-    withIdempotencyKey(withConcurrencyHeaders(expectedVersion)),
+    withIdempotencyKeySuppressingGlobalErrors(
+      withConcurrencyHeaders(expectedVersion),
+    ),
   )
   return normalizeRules(response, normalized, payload.brandName)
 }

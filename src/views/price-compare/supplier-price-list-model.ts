@@ -1,8 +1,9 @@
-import type {
-  SupplierPriceCellInput,
-  SupplierPriceColumn,
-  SupplierPriceGrid,
-  SupplierPriceSpecRow,
+import {
+  normalizeSupplierPriceLength,
+  type SupplierPriceCellInput,
+  type SupplierPriceColumn,
+  type SupplierPriceGrid,
+  type SupplierPriceSpecRow,
 } from '@/api/market/supplier-price-lists'
 import {
   type SupplierBrandSpecItem,
@@ -14,7 +15,7 @@ import { canonicalCategory } from './core'
 export type QuoteRow = SupplierPriceSpecRow
 
 export const quoteRowKey = (row: QuoteRow): string =>
-  `${row.category}|${row.material}|${row.spec}|${row.length}`
+  `${row.category}|${row.material}|${row.spec}|${normalizeSupplierPriceLength(row.category, row.length)}`
 
 /**
  * 供应商下拉排序（唯一口径）：已有有效报价的供应商排在前面，未报价的排在后面，
@@ -42,7 +43,7 @@ export function sortSuppliersByQuoted<T extends { value: string }>(
 /** 报价状态：正常在售（参与报单比价）。 */
 export const PRICE_STATUS_NORMAL = 'NORMAL'
 
-/** 报价状态：缺货（保留原价但不参与报单比价）。 */
+/** 报价状态：缺货（不参与报单比价；允许有价保留参考价，或 price=null 表示无价缺货）。 */
 export const PRICE_STATUS_OUT_OF_STOCK = 'OUT_OF_STOCK'
 
 /** 规范化报价状态：空值一律按 NORMAL 处理（唯一口径）。 */
@@ -60,9 +61,9 @@ export function isPriceOutOfStock(
   return normalizePriceStatus(priceStatus) === PRICE_STATUS_OUT_OF_STOCK
 }
 
-/** 单格草稿补丁：支持只改状态、只改价或同时改价并恢复状态。 */
+/** 单格草稿补丁：支持只改状态、只改价、无价缺货（price=null + OUT_OF_STOCK）或同时改价并恢复状态。 */
 export type CellDraftPatch = {
-  /** undefined = 沿用服务端价；number = 改为该价；null = 明确清空。 */
+  /** undefined = 沿用服务端价；number = 改为该价；null = 明确清空（或配合 OUT_OF_STOCK 表示无价缺货）。 */
   price?: number | null
   /** undefined = 沿用服务端状态；string = 改为该状态（如 OUT_OF_STOCK / NORMAL）。 */
   priceStatus?: string
@@ -71,22 +72,20 @@ export type CellDraftPatch = {
 /**
  * 单格草稿值：
  * - `number | null`：只改价格（含显式清空），与历史 localStorage JSON 完全同构；
- * - {@link CellDraftPatch}：包含价格状态变更（可保留原价仅标缺货，也可改价并同步恢复 NORMAL）。
+ * - {@link CellDraftPatch}：包含价格状态变更（可保留原价仅标缺货、空格标缺货，也可改价并同步恢复 NORMAL）。
  */
 export type BrandDraftEntry = number | null | CellDraftPatch
 
 /**
  * 一个品牌列的草稿：`rowKey → 价格 / 价格+状态补丁`。
  *
- * <p>三种价格状态必须分开，否则「清空一个格子」会保存不了：</p>
+ * <p>三态语义必须分开：</p>
  * <ul>
  *   <li>键存在且为数字（或补丁含数字 price）：本页改成这个价；</li>
+ *   <li>键存在且为 `{ price: null, priceStatus: 'OUT_OF_STOCK' }`：无价缺货；</li>
  *   <li>键存在且为 <b>null</b>：本页明确清空（保存时该行省略，服务端整组替换即删除条目）；</li>
  *   <li>键不存在（或补丁未含 price）：价格未改动，沿用服务端值。</li>
  * </ul>
- *
- * <p>历史实现把「清空」做成删键，于是渲染时又回落到服务端价格 —— 界面上看不出、保存也清不掉。
- * 因此这里用显式 `null` 表达清空，并由 {@link buildColumnSavePlan} 负责落库。</p>
  */
 export type BrandDraft = Record<string, BrandDraftEntry>
 
@@ -107,9 +106,9 @@ export function draftEntryEquals(
   return left.price === right.price && left.priceStatus === right.priceStatus
 }
 
-/** 服务端某一格的报价与附加字段（状态/备注要原样带回去，见 buildColumnSavePlan）。 */
+/** 服务端某一格的报价与附加字段（无价缺货时 `price` 为 `null` 且 `priceStatus = 'OUT_OF_STOCK'`）。 */
 export type ServerCell = {
-  price: number
+  price: number | null
   priceStatus?: string
   remark?: string
 }
@@ -121,11 +120,11 @@ export type ColumnSavePlan = {
   items: SupplierPriceCellInput[]
 }
 
-/** 当前应显示的价格：草稿优先（含清空），否则服务端，最后为 null（空格子）。 */
+/** 当前应显示的价格：草稿优先（含清空），否则服务端，最后为 null（空格子 / 无价缺货）。 */
 export function draftPrice(
   draft: BrandDraft | undefined,
   rowKey: string,
-  serverPrice: number | undefined,
+  serverPrice: number | null | undefined,
 ): number | null {
   if (draft && rowKey in draft) {
     const value = draft[rowKey]
@@ -135,11 +134,13 @@ export function draftPrice(
           ? null
           : value.price
       }
-      return serverPrice === undefined ? null : serverPrice
+      return serverPrice === undefined || serverPrice === null
+        ? null
+        : serverPrice
     }
     return value === null || value === undefined ? null : value
   }
-  return serverPrice === undefined ? null : serverPrice
+  return serverPrice === undefined || serverPrice === null ? null : serverPrice
 }
 
 /** 读取草稿里显式写入的价格状态；未在草稿中改状态时返回 undefined。 */
@@ -153,7 +154,7 @@ export function explicitDraftPriceStatus(
   return undefined
 }
 
-/** 当前应生效的价格状态：草稿优先，否则服务端；若草稿已显式清空价格则回落 NORMAL。 */
+/** 当前应生效的价格状态：草稿优先，否则服务端；显式无价缺货保留 OUT_OF_STOCK，纯清空回落 NORMAL。 */
 export function draftPriceStatus(
   draft: BrandDraft | undefined,
   rowKey: string,
@@ -163,10 +164,10 @@ export function draftPriceStatus(
     const value = draft[rowKey]
     if (value === null) return PRICE_STATUS_NORMAL
     if (isCellDraftPatch(value)) {
-      if (value.price === null) return PRICE_STATUS_NORMAL
       if (value.priceStatus !== undefined) {
         return normalizePriceStatus(value.priceStatus)
       }
+      if (value.price === null) return PRICE_STATUS_NORMAL
     }
   }
   return normalizePriceStatus(serverStatus)
@@ -176,7 +177,7 @@ export function draftPriceStatus(
  * 写入一格补丁（价格与/或状态）。返回新草稿，不修改入参。
  *
  * <p>纯价格改动且无草稿态状态时继续写成紧凑的 `number | null`，保持草稿与历史结构同构；
- * 清空价格（`price: null`）时一并清除草稿态状态（服务端整列替换会删除该条目）。</p>
+ * 仅允许 `price: null` 与 `priceStatus: 'OUT_OF_STOCK'` 共存（无价缺货），其它空价清空草稿态状态。</p>
  */
 export function setDraftCell(
   draft: BrandDraft | undefined,
@@ -193,12 +194,16 @@ export function setDraftCell(
 
   if ('price' in patch) {
     price = patch.price
-    if (price === null) {
+    if (price === null && !('priceStatus' in patch)) {
       priceStatus = undefined
     }
   }
-  if ('priceStatus' in patch && price !== null) {
-    priceStatus = patch.priceStatus
+  if ('priceStatus' in patch) {
+    if (price === null && !isPriceOutOfStock(patch.priceStatus)) {
+      priceStatus = undefined
+    } else {
+      priceStatus = patch.priceStatus
+    }
   }
 
   if (priceStatus !== undefined) {
@@ -242,8 +247,8 @@ export function draftCount(draft: BrandDraft | undefined): number {
 /**
  * 从品牌网格里取出「该供应商这一列」的服务端数据：`rowKey → {price,status,remark}`。
  *
- * <p>网格行的 `prices` 是 `listId → 价格` 的稀疏表：缺少某列键 = 该供应商不报这个规格。
- * 这里只收敛本列，避免页面每格都做一次 `rows.find`（行数上百时会退化成 O(行²)）。</p>
+ * <p>有价条目与无价缺货条目（`priceStatuses[listId] === 'OUT_OF_STOCK'`）均被收敛，
+ * 避免无价缺货格在界面被误判成空格或保存时丢失。</p>
  */
 export function serverCellsOf(
   grid: SupplierPriceGrid | undefined,
@@ -252,10 +257,14 @@ export function serverCellsOf(
   const cells = new Map<string, ServerCell>()
   if (!column) return cells
   for (const row of grid?.rows ?? []) {
-    const price = row.prices[column.listId]
-    if (typeof price !== 'number') continue
+    const rawPrice = row.prices[column.listId]
+    const price =
+      typeof rawPrice === 'number' && Number.isFinite(rawPrice)
+        ? rawPrice
+        : null
     const priceStatus = row.priceStatuses[column.listId]
     const remark = row.remarks[column.listId]
+    if (price === null && !isPriceOutOfStock(priceStatus)) continue
     cells.set(quoteRowKey(row), {
       price,
       ...(priceStatus ? { priceStatus } : {}),
@@ -269,6 +278,8 @@ export function serverCellsOf(
 export type BrandCatalog = {
   /** 材质 → 定尺 → 规格集合 */
   materials: Map<string, Map<string, Set<number>>>
+  /** `material\u0000length\u0000spec` → 商品资料里的原始类别名（混有直条/螺纹钢时保留原类别）。 */
+  rawCategoryByCell?: Map<string, string>
 }
 
 /** 一个类别（盘螺 / 直条）的完整目录：行是规格，列是「品牌 × 材质 × 定尺」。 */
@@ -280,16 +291,14 @@ export type CategoryCatalog = {
   byBrand: Map<string, BrandCatalog>
 }
 
+const brandCellCategoryKey = (material: string, length: string, spec: number) =>
+  `${material}\u0000${length}\u0000${spec}`
+
 /**
  * 从商品资料构建按品牌切分的报价目录 —— 报价表的行/列口径**唯一来源**。
  *
- * <p>商品资料的每条记录都带 `brand`，所以「某品牌经营哪些 材质 × 定尺 × 规格」是确切已知的。
- * 叠加 {@code brandSpecs}（`md_supplier_brand_spec`，供应商品牌规格白名单）时遵循单一口径：</p>
- * <ul>
- *   <li>某品牌在 {@code brandSpecs} 里**没有任何条目** = 未限定，沿用商品资料里该品牌全量组合；</li>
- *   <li>某品牌在 {@code brandSpecs} 里**有配置条目** = 只允许白名单内的 `(品牌, 类别, 材质, 规格, 定尺)`
- *       进入目录（其余格在界面标不可填，历史已存报价仍由 {@link buildColumnSavePlan} 保留）。</li>
- * </ul>
+ * <p>分组口径：用 {@link canonicalCategory} 归一「直条 / 螺纹钢」为同一品类组（避免同一品牌拆成两张表），
+ * 同时保留各格原始类别名供保存键对齐；`盘螺` 空定尺经 {@link normalizeSupplierPriceLength} 统一归一为 `'-'`。</p>
  */
 export function buildBrandCatalog(
   rows: readonly QuoteRow[],
@@ -301,52 +310,78 @@ export function buildBrandCatalog(
     const brandName = spec.brandName.trim()
     if (!brandName) continue
     configuredBrands.add(brandName)
+    const specCategory = canonicalCategory(spec.category.trim())
     allowedKeys.add(
       supplierBrandSpecKey({
         brandName,
-        category: canonicalCategory(spec.category.trim()),
+        category: specCategory,
         material: spec.material.trim(),
         spec: spec.spec,
-        length: spec.length.trim(),
+        length: normalizeSupplierPriceLength(specCategory, spec.length),
       }),
     )
+  }
+
+  // 先确定每个规范类别的稳定展示名：同一规范类别同时存在「直条」和「螺纹钢」时优先取「直条」
+  const displayNameByCanonical = new Map<string, string>()
+  for (const row of rows) {
+    const brand = (row.brand ?? '').trim()
+    const rawCategory = (row.category ?? '').trim()
+    if (!brand || !rawCategory) continue
+    const canonical = canonicalCategory(rawCategory)
+    const existing = displayNameByCanonical.get(canonical)
+    if (!existing || (existing !== '直条' && rawCategory === '直条')) {
+      displayNameByCanonical.set(canonical, rawCategory)
+    }
   }
 
   const result = new Map<string, CategoryCatalog>()
   for (const row of rows) {
     const brand = (row.brand ?? '').trim()
-    if (!brand) continue
+    const rawCategory = (row.category ?? '').trim()
+    const material = (row.material ?? '').trim()
+    if (!brand || !rawCategory || !material) continue
+    const canonical = canonicalCategory(rawCategory)
+    const normalizedLength = normalizeSupplierPriceLength(
+      rawCategory,
+      row.length,
+    )
     if (configuredBrands.has(brand)) {
       const key = supplierBrandSpecKey({
         brandName: brand,
-        category: canonicalCategory(row.category.trim()),
-        material: row.material.trim(),
+        category: canonical,
+        material,
         spec: row.spec,
-        length: row.length.trim(),
+        length: normalizedLength,
       })
       if (!allowedKeys.has(key)) continue
     }
-    let category = result.get(row.category)
+    const groupName = displayNameByCanonical.get(canonical) ?? rawCategory
+    let category = result.get(groupName)
     if (!category) {
-      category = { category: row.category, specs: [], byBrand: new Map() }
-      result.set(row.category, category)
+      category = { category: groupName, specs: [], byBrand: new Map() }
+      result.set(groupName, category)
     }
     let catalog = category.byBrand.get(brand)
     if (!catalog) {
-      catalog = { materials: new Map() }
+      catalog = { materials: new Map(), rawCategoryByCell: new Map() }
       category.byBrand.set(brand, catalog)
     }
-    let lengths = catalog.materials.get(row.material)
+    let lengths = catalog.materials.get(material)
     if (!lengths) {
       lengths = new Map()
-      catalog.materials.set(row.material, lengths)
+      catalog.materials.set(material, lengths)
     }
-    let specs = lengths.get(row.length)
+    let specs = lengths.get(normalizedLength)
     if (!specs) {
       specs = new Set()
-      lengths.set(row.length, specs)
+      lengths.set(normalizedLength, specs)
     }
     specs.add(row.spec)
+    catalog.rawCategoryByCell?.set(
+      brandCellCategoryKey(material, normalizedLength, row.spec),
+      rawCategory,
+    )
   }
   for (const category of result.values()) {
     const specs = new Set<number>()
@@ -370,13 +405,36 @@ export function catalogHas(
   spec: number,
   length: string,
 ): boolean {
+  const normalizedLength = category
+    ? normalizeSupplierPriceLength(category.category, length)
+    : length
   return (
     category?.byBrand
       .get(brand)
       ?.materials.get(material)
-      ?.get(length)
+      ?.get(normalizedLength)
       ?.has(spec) ?? false
   )
+}
+
+/** 返回某格在商品资料里的原始类别名（用于混有直条/螺纹钢时还原真实保存键）。 */
+export function catalogCategoryOf(
+  category: CategoryCatalog | undefined,
+  brand: string,
+  material: string,
+  spec: number,
+  length: string,
+): string | undefined {
+  if (!category) return undefined
+  const normalizedLength = normalizeSupplierPriceLength(
+    category.category,
+    length,
+  )
+  return category.byBrand
+    .get(brand)
+    ?.rawCategoryByCell?.get(
+      brandCellCategoryKey(material, normalizedLength, spec),
+    )
 }
 
 /**
@@ -389,8 +447,12 @@ export function catalogHas(
 export function mergeSpecRows(rows: readonly QuoteRow[]): QuoteRow[] {
   const seen = new Map<string, QuoteRow>()
   for (const row of rows) {
-    const key = `${(row.brand ?? '').trim()}\u0000${quoteRowKey(row)}`
-    if (!seen.has(key)) seen.set(key, row)
+    const normalized: QuoteRow = {
+      ...row,
+      length: normalizeSupplierPriceLength(row.category, row.length),
+    }
+    const key = `${(normalized.brand ?? '').trim()}\u0000${quoteRowKey(normalized)}`
+    if (!seen.has(key)) seen.set(key, normalized)
   }
   return [...seen.values()]
 }
@@ -406,23 +468,26 @@ export function quoteRowFromKey(key: string): QuoteRow | null {
   if (category === undefined || material === undefined) return null
   const spec = Number(specText)
   if (!Number.isInteger(spec) || spec <= 0) return null
-  return { category, material, spec, length: rest.join('|') }
+  return {
+    category,
+    material,
+    spec,
+    length: normalizeSupplierPriceLength(category, rest.join('|')),
+  }
 }
 
 /**
  * 生成某一品牌列的保存计划；无改动返回 null。
  *
- * <p><b>条目集合 = 可见行 ∪ 服务端已有条目</b>（不是 `rows` 单侧）。保存接口是
- * `PUT .../items` 的**整列替换**：只提交 `rows` 会把「商品资料里已停用/删除、但该列还存着价格」
- * 的历史行从服务端删掉 —— 那是静默数据丢失。历史行只能从 {@link ServerCell} 的键还原成行。</p>
+ * <p><b>条目集合 = 可见行 ∪ 服务端已有条目</b>（不是 `rows` 单侧）。</p>
  *
  * <p>四条硬性规则：</p>
  * <ol>
- *   <li><b>只提交价格非空的条目</b>：服务端按整组替换处理，「清空」= 省略该行；</li>
- *   <li><b>原样带回状态与备注</b>：接口未在编辑器里暴露这两项，若不回传，服务端会把
- *       「无货/待定/搭配」重置成 NORMAL、备注清空 —— 那是静默数据丢失；</li>
- *   <li><b>历史行即使不在可见行里也必须提交</b>（见上）；</li>
- *   <li><b>新列且一个价都没有时不建列</b>：避免留下空价格表。</li>
+ *   <li><b>提交有效价格条目与无价缺货条目</b>：仅 `price !== null` 或 `(price === null && status === OUT_OF_STOCK)`
+ *       进入载荷，清空的格子省略该行（服务端据此删除）；</li>
+ *   <li><b>原样带回状态与备注</b>：未改状态的格子保留服务端原状态与备注；</li>
+ *   <li><b>历史行即使不在可见行里也必须提交</b>；</li>
+ *   <li><b>新列且没有任何有效条目时不建列</b>：避免留下空价格表（新列标记无价缺货也会正常建列）。</li>
  * </ol>
  */
 export function buildColumnSavePlan(args: {
@@ -434,10 +499,6 @@ export function buildColumnSavePlan(args: {
 }): ColumnSavePlan | null {
   if (draftCount(args.draft) === 0) return null
 
-  /*
-   * 先按「可见行」定基调，再把服务端有、可见行没有的历史条目补进来。
-   * 用 Map 而不是数组拼接：同一键只留一份（可见行与历史行重叠时以可见行为准，两者内容相同）。
-   */
   const rowsByKey = new Map<string, QuoteRow>()
   for (const row of args.rows) rowsByKey.set(quoteRowKey(row), row)
   for (const key of args.serverCells.keys()) {
@@ -451,14 +512,18 @@ export function buildColumnSavePlan(args: {
   for (const [key, row] of rowsByKey) {
     const server = args.serverCells.get(key)
     const price = draftPrice(draft, key, server?.price)
-    if (price === null) continue
+    const effectiveStatus = draftPriceStatus(draft, key, server?.priceStatus)
+    const isBlankOos = price === null && isPriceOutOfStock(effectiveStatus)
+    if (price === null && !isBlankOos) continue
     const explicitStatus = explicitDraftPriceStatus(draft, key)
-    const priceStatus = explicitStatus ?? server?.priceStatus
+    const priceStatus = isBlankOos
+      ? PRICE_STATUS_OUT_OF_STOCK
+      : (explicitStatus ?? server?.priceStatus)
     items.push({
       category: row.category,
       material: row.material,
       spec: row.spec,
-      length: row.length,
+      length: normalizeSupplierPriceLength(row.category, row.length),
       price,
       ...(priceStatus ? { priceStatus } : {}),
       ...(server?.remark ? { remark: server.remark } : {}),

@@ -613,4 +613,92 @@ describe('useSupplierPriceCollab', () => {
     act(() => rootB.unmount())
     containerB.remove()
   })
+
+  it('增量新增第二个品牌列时不销毁已有房间与撤销栈，且清空格同步清 remark', async () => {
+    const network = createFakeCollabNetwork()
+    const requestSession = vi.fn((listId: string) =>
+      Promise.resolve({
+        kind: 'session' as const,
+        session: {
+          room: `supplier-price:${listId}`,
+          url: 'ws://fake/collab',
+          token: 'fake-token',
+          writable: true,
+          color: '#1677ff',
+          expiresAt: null,
+        },
+      }),
+    )
+    const onCellsChanged = vi.fn()
+    const opts1 = baseOptions({
+      targets: [{ brandName: '萍钢', listId: LIST_ID }],
+      requestSession,
+      onCellsChanged,
+      seed: () => [
+        [CELL_KEY, { price: 3280, priceStatus: 'NORMAL', remark: '历史备注' }],
+      ],
+      transportFactory: network.createTransport,
+    })
+    mount(opts1)
+    await flush()
+
+    // 首次同步与播种不应触发 onCellsChanged（避免把旧报价误算为今日编辑）
+    expect(onCellsChanged).not.toHaveBeenCalled()
+    expect(collab().remarkOf(LIST_ID, CELL_KEY)).toBe('历史备注')
+
+    // 本地修改并产生撤销记录
+    act(() => collab().setPrice(LIST_ID, CELL_KEY, 3360))
+    expect(collab().canUndoList(LIST_ID)).toBe(true)
+    expect(onCellsChanged).toHaveBeenCalledTimes(1)
+
+    // 增量新增第二张表：不应重建 list-1，也不应丢失 list-1 的撤销栈
+    mount({
+      ...opts1,
+      targets: [
+        { brandName: '萍钢', listId: LIST_ID },
+        { brandName: '中天', listId: 'list-2' },
+      ],
+    })
+    await flush()
+    expect(requestSession).toHaveBeenCalledTimes(2)
+    expect(collab().isCollabList(LIST_ID)).toBe(true)
+    expect(collab().isCollabList('list-2')).toBe(true)
+    expect(collab().canUndoList(LIST_ID)).toBe(true)
+
+    // 清空单元格时显式清 remark，再填价不会复活历史备注
+    act(() => collab().setPrice(LIST_ID, CELL_KEY, null))
+    expect(collab().priceOf(LIST_ID, CELL_KEY)).toBeNull()
+    expect(collab().remarkOf(LIST_ID, CELL_KEY)).toBe('')
+    act(() => collab().setPrice(LIST_ID, CELL_KEY, 3400))
+    expect(collab().remarkOf(LIST_ID, CELL_KEY)).toBe('')
+
+    // 无价缺货（price: null, OUT_OF_STOCK）不被误清空为 NORMAL
+    act(() => {
+      collab().applyBatchCells([
+        {
+          listId: LIST_ID,
+          cellKey: CELL_KEY,
+          patch: { price: null, priceStatus: 'OUT_OF_STOCK' },
+        },
+      ])
+    })
+    expect(collab().priceOf(LIST_ID, CELL_KEY)).toBeNull()
+    expect(collab().statusOf(LIST_ID, CELL_KEY)).toBe('OUT_OF_STOCK')
+  })
+
+  it('断线后离线改价保留本地 Y.Doc 读写并标记 hasUnsyncedChanges，重连后清除', async () => {
+    const network = createFakeCollabNetwork()
+    mount(baseOptions({ transportFactory: network.createTransport }))
+    await flush()
+    expect(collab().hasUnsyncedChanges).toBe(false)
+
+    // 断线后仍保留已同步房间的本地协作态，修改即标记 hasUnsyncedChanges
+    act(() => network.server.dropConnections())
+    expect(collab().state).toBe('reconnecting')
+    expect(collab().isCollabList(LIST_ID)).toBe(true)
+
+    act(() => collab().setPrice(LIST_ID, CELL_KEY, 3390))
+    expect(collab().priceOf(LIST_ID, CELL_KEY)).toBe(3390)
+    expect(collab().hasUnsyncedChanges).toBe(true)
+  })
 })

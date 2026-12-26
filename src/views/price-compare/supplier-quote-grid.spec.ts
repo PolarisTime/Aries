@@ -9,6 +9,8 @@ import {
   parseClipboardGrid,
   roundPrice,
   rowKeyOfCell,
+  templateLengthsOf,
+  templateSpecsOf,
 } from './supplier-quote-grid'
 
 const row = (spec: number, length: string, material = 'HRB400E'): QuoteRow => ({
@@ -185,11 +187,21 @@ describe('基价加价：只填空格子', () => {
     expect(plan.map((cell) => cell.rowKey)).toEqual(['螺纹钢|HRB400E|14|9米'])
   })
 
-  it('基价为空/非正时不填，算出来非正也不填', () => {
+  it('基价为空/非正/缺货时不填，算出来非正也不填；支持 delta=0 且结果舍入消除浮点尾差', () => {
     expect(
       buildBasePriceFillPlan({
         base,
         basePrice: 0,
+        items,
+        specRows: rows,
+        isFilled: () => false,
+      }),
+    ).toEqual([])
+    expect(
+      buildBasePriceFillPlan({
+        base,
+        basePrice: 3200,
+        baseOutOfStock: true,
         items,
         specRows: rows,
         isFilled: () => false,
@@ -204,11 +216,42 @@ describe('基价加价：只填空格子', () => {
         isFilled: () => false,
       }),
     ).toEqual([])
+    expect(
+      buildBasePriceFillPlan({
+        base,
+        basePrice: 3200.1,
+        items: [
+          { material: 'HRB400E', spec: 12, length: '9米', delta: 0 },
+          { material: 'HRB400E', spec: 14, length: '9米', delta: 0.2 },
+        ],
+        specRows: rows,
+        isFilled: () => false,
+      }),
+    ).toEqual([
+      { rowKey: '螺纹钢|HRB400E|12|9米', value: 3200.1 },
+      { rowKey: '螺纹钢|HRB400E|14|9米', value: 3200.3 },
+    ])
+  })
+})
+
+describe('品类模板并集与盘螺定尺归一', () => {
+  it('保留固定骨架的同时并入商品资料里的额外定尺（6米/10米）与规格，并归一盘螺空定尺', () => {
+    expect(templateLengthsOf('直条', ['6米', '9米', '10米'])).toEqual([
+      '9米',
+      '12米',
+      '6米',
+      '10米',
+    ])
+    expect(templateLengthsOf('螺纹钢', ['6米'])).toEqual(['9米', '12米', '6米'])
+    expect(templateLengthsOf('盘螺', ['', '-'])).toEqual(['-'])
+    expect(templateSpecsOf('直条', [12, 50])).toContain(50)
+    expect(templateSpecsOf('螺纹钢', [8])).toContain(8)
+    expect(templateSpecsOf('盘螺', [12])).toEqual([6, 8, 10, 12])
   })
 })
 
 describe('异常价防误录检测与报价过期判定', () => {
-  it('偏离常规区间（少敲/多敲一位）返回 range 预警；0 元与正常价不误报', () => {
+  it('<= 0 返回 non-positive 预警，偏离常规区间返回 range 预警，空值与正常价不误报', () => {
     expect(detectPriceOutlier({ price: 328, peerPrices: [] })).toEqual({
       kind: 'range',
       price: 328,
@@ -217,7 +260,14 @@ describe('异常价防误录检测与报价过期判定', () => {
       kind: 'range',
       price: 32800,
     })
-    expect(detectPriceOutlier({ price: 0, peerPrices: [3200] })).toBeNull()
+    expect(detectPriceOutlier({ price: 0, peerPrices: [3200] })).toEqual({
+      kind: 'non-positive',
+      price: 0,
+    })
+    expect(detectPriceOutlier({ price: -10, peerPrices: [3200] })).toEqual({
+      kind: 'non-positive',
+      price: -10,
+    })
     expect(detectPriceOutlier({ price: null, peerPrices: [3200] })).toBeNull()
     expect(
       detectPriceOutlier({ price: 3330, peerPrices: [3280, 3300] }),

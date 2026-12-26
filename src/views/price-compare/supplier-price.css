@@ -729,6 +729,26 @@
   user-select: none;
 }
 
+/* 无价缺货（price=null, OUT_OF_STOCK）：不显示假价格，单元格居中呈现干净「缺货」徽标 */
+.supplier-price-board
+  .ant-input.supplier-price-sheet-input.supplier-price-cell-oos-blank {
+  padding-inline: 0.25em;
+  text-align: center;
+  text-decoration: none;
+}
+
+.supplier-price-oos-badge.supplier-price-oos-badge-blank {
+  top: 50%;
+  inset-inline-start: 50%;
+  inset-inline-end: auto;
+  transform: translate(-50%, -50%);
+  min-width: 2.4em;
+  max-width: calc(100% - 6px);
+  height: 1.35em;
+  padding: 0 4px;
+  font-size: var(--app-font-size-3xs);
+}
+
 /* 报价过期列头：非今日更新的品牌列用高对比琥珀色 + 虚线下划线 */
 .supplier-price-brand-head-stale .supplier-price-brand-head-title {
   color: var(--status-tag-gold-text, #874d00);

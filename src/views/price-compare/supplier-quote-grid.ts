@@ -1,6 +1,7 @@
 import dayjs from 'dayjs'
+import { normalizeSupplierPriceLength } from '@/api/market/supplier-price-lists'
 import { roundAmount } from '@/utils/money'
-import { lengthRank } from './core'
+import { canonicalCategory, lengthRank } from './core'
 import type { QuoteRow } from './supplier-price-list-model'
 
 /**
@@ -49,10 +50,11 @@ export { lengthRank }
  * <p>报价单的阅读习惯是「先盘螺、再螺纹」，而且螺纹要按材质分成 HRB400 / HRB400E 两组
  * （见 {@link materialRankOf}）——所以类别是**粗分组**、材质是**细分组**，规格在组内按数值升序。</p>
  */
-const CATEGORY_ORDER = ['盘螺', '直条', '螺纹', '高线']
+const CATEGORY_ORDER = ['盘螺', '螺纹钢', '螺纹', '高线']
 
 export function categoryRankOf(category: string): number {
-  const index = CATEGORY_ORDER.indexOf((category ?? '').trim())
+  const canonical = canonicalCategory((category ?? '').trim())
+  const index = CATEGORY_ORDER.indexOf(canonical)
   return index >= 0 ? index : 50
 }
 
@@ -65,18 +67,15 @@ export function materialRankOf(material: string): number {
 }
 
 /**
- * 品类报价模板：规格 / 定尺 / 材质**固定**，是报价表的骨架。
+ * 品类报价模板：规格 / 定尺 / 材质**固定骨架**，并与商品资料里的扩展规格/定尺取并集。
  *
- * <p>为什么固定：行如果按「该供应商各品牌商品资料的并集」算，商品资料缺一项（某品牌没维护
- * 36 规格、或只报 9 米）时整行/整列就会消失，两张表对不上、也没法横向比较；
- * 固定模板后，任何供应商打开都是同一副骨架，缺数据的格子在渲染时标成「不可填」。</p>
- *
- * <p>只覆盖业务确认的两个品类；其它品类（历史遗留 / 新品类）仍按商品资料派生，不硬编码。</p>
+ * <p>固定骨架让两家供应商的表结构对齐、便于横向对比；同时并入商品主数据里配置的额外定尺/规格
+ * （如 `6米`/`10米` 或扩展直径），不再静默截断。</p>
  */
 export type CategorySpecTemplate = {
-  /** 规格（升序），报价表固定行。 */
+  /** 规格（升序），报价表固定行骨架。 */
   specs: number[]
-  /** 定尺（已按报价单习惯排序），报价表固定列。 */
+  /** 定尺（已按报价单习惯排序），报价表固定列骨架。 */
   lengths: string[]
   /** 材质（顺序即表内顺序）。 */
   materials: string[]
@@ -97,33 +96,61 @@ export const CATEGORY_SPEC_TEMPLATES: Readonly<
   },
 }
 
-/** 取品类模板；没有模板的品类返回 null（调用方回退到商品资料派生）。 */
+/** 取品类模板（同时识别 `直条` 与 `螺纹钢`）；没有模板的品类返回 null。 */
 export function categoryTemplateOf(
   category: string,
 ): CategorySpecTemplate | null {
   const name = (category ?? '').trim()
-  return Object.hasOwn(CATEGORY_SPEC_TEMPLATES, name)
-    ? (CATEGORY_SPEC_TEMPLATES[name] ?? null)
+  if (Object.hasOwn(CATEGORY_SPEC_TEMPLATES, name)) {
+    return CATEGORY_SPEC_TEMPLATES[name] ?? null
+  }
+  const canonical = canonicalCategory(name)
+  if (canonical === '螺纹钢') {
+    return CATEGORY_SPEC_TEMPLATES.直条 ?? null
+  }
+  return Object.hasOwn(CATEGORY_SPEC_TEMPLATES, canonical)
+    ? (CATEGORY_SPEC_TEMPLATES[canonical] ?? null)
     : null
 }
 
 /**
- * 该品类的固定规格；无模板返回 null（调用方自行按商品资料算）。
+ * 该品类的规格行（固定模板骨架 ∪ 商品资料实际规格，升序去重）；无模板返回 null。
  *
- * <p>返回副本，避免调用方排序/过滤时改到常量本身。</p>
+ * <p>返回新数组副本，避免调用方排序/过滤时改到常量本身。</p>
  */
-export function templateSpecsOf(category: string): number[] | null {
+export function templateSpecsOf(
+  category: string,
+  actualSpecs: readonly number[] = [],
+): number[] | null {
   const template = categoryTemplateOf(category)
-  return template ? [...template.specs] : null
+  if (!template) return null
+  const merged = new Set<number>(template.specs)
+  for (const spec of actualSpecs) {
+    if (Number.isInteger(spec) && spec > 0) merged.add(spec)
+  }
+  return [...merged].sort((left, right) => left - right)
 }
 
-/** 该品类的固定定尺；无模板时回退到传入的“商品资料里出现过的定尺”。 */
+/**
+ * 该品类的定尺列（固定模板骨架 ∪ 商品资料实际定尺，去重并归一盘螺定尺）；
+ * 无模板时回退到商品资料里出现过的定尺。
+ */
 export function templateLengthsOf(
   category: string,
   fallback: readonly string[],
 ): string[] {
+  const normalizedFallback = fallback
+    .map((length) => normalizeSupplierPriceLength(category, length))
+    .filter(Boolean)
   const template = categoryTemplateOf(category)
-  return template ? [...template.lengths] : [...fallback]
+  if (!template) {
+    return [...new Set(normalizedFallback)]
+  }
+  const merged = new Set<string>(template.lengths)
+  for (const length of normalizedFallback) {
+    merged.add(length)
+  }
+  return [...merged]
 }
 
 /**
@@ -137,18 +164,19 @@ export function groupSpecRows(
 ): SpecRow[] {
   const grouped = new Map<string, SpecRow>()
   for (const row of rows) {
+    const length = normalizeSupplierPriceLength(row.category, row.length)
     const key = `${row.category}|${row.material}|${row.spec}`
     const existing = grouped.get(key)
     if (existing) {
-      if (!existing.lengths.includes(row.length)) {
-        existing.lengths.push(row.length)
+      if (!existing.lengths.includes(length)) {
+        existing.lengths.push(length)
       }
     } else {
       grouped.set(key, {
         category: row.category,
         material: row.material,
         spec: row.spec,
-        lengths: [row.length],
+        lengths: [length],
       })
     }
   }
@@ -169,11 +197,12 @@ export function groupSpecRows(
 
 /** 规格行 + 定尺 → 后端条目键（与 supplier-price-list-model 的行键同构）。 */
 export function rowKeyOfCell(specRow: SpecRow, length: string): string {
-  return `${specRow.category}|${specRow.material}|${specRow.spec}|${length}`
+  return `${specRow.category}|${specRow.material}|${specRow.spec}|${normalizeSupplierPriceLength(specRow.category, length)}`
 }
 
 /** 基价规则项（与后端/API 同构，避免 grid 模块依赖 api 层）。 */
 export type BaseRuleItem = {
+  category?: string
   material: string
   spec: number
   length: string
@@ -182,50 +211,98 @@ export type BaseRuleItem = {
 
 /** 基价规格引用。 */
 export type BaseRuleRef = {
+  category?: string
   material: string
   spec: number
   length: string
 }
 
-/** 规则键：材质|规格|定尺（不含类别，与后端规则项键一致）。 */
-export const ruleKeyOfRef = (ref: BaseRuleRef): string =>
-  `${ref.material}|${ref.spec}|${ref.length}`
+/** 不含类别的旧版规则键（用于兼容尚未带 `category` 的历史基价规则）。 */
+export const legacyRuleKeyOfRef = (ref: BaseRuleRef): string =>
+  `${ref.material}|${ref.spec}|${normalizeSupplierPriceLength(ref.category, ref.length)}`
+
+/** 规则键：带类别时含规范类别，避免同一品牌跨品类共享 (材质, 规格, 定尺) 冲突。 */
+export const ruleKeyOfRef = (ref: BaseRuleRef): string => {
+  const category = ref.category?.trim()
+  const length = normalizeSupplierPriceLength(category, ref.length)
+  if (category) {
+    return `${canonicalCategory(category)}|${ref.material}|${ref.spec}|${length}`
+  }
+  return `${ref.material}|${ref.spec}|${length}`
+}
+
+/** 判断目标单元格是否命中某条基价引用（兼容带 `category` 的新规则与不带 `category` 的历史规则）。 */
+export function matchesBaseRuleRef(
+  ruleRef: BaseRuleRef,
+  target: BaseRuleRef,
+): boolean {
+  if (ruleRef.material !== target.material || ruleRef.spec !== target.spec) {
+    return false
+  }
+  const effectiveCategory = target.category?.trim() || ruleRef.category?.trim()
+  const ruleLength = normalizeSupplierPriceLength(
+    effectiveCategory,
+    ruleRef.length,
+  )
+  const targetLength = normalizeSupplierPriceLength(
+    effectiveCategory,
+    target.length,
+  )
+  if (ruleLength !== targetLength) return false
+  const ruleCategory = ruleRef.category?.trim()
+  const targetCategory = target.category?.trim()
+  if (ruleCategory && targetCategory) {
+    return canonicalCategory(ruleCategory) === canonicalCategory(targetCategory)
+  }
+  return true
+}
 
 /**
  * 按「基价 + 加价」计算应自动填入的空格。
  *
- * <p>只填空格子（`isFilled` 为 false 且规则里配了该规格），不覆盖业务员手工价；
- * 结果价格必须为正数，否则跳过（负价没有业务含义）。</p>
+ * <p>规则：</p>
+ * <ul>
+ *   <li>基价单元格缺货（`baseOutOfStock`）或基价非正时直接跳过，不铺货；</li>
+ *   <li>只填空格子（`isFilled` 为 false 且规则里配了该规格），不覆盖业务员手工价与已标缺货格；</li>
+ *   <li>支持 `delta = 0`（如 Φ18/20/22/25 平价规格组）；结果经 {@link roundPrice} 舍入避免浮点尾差。</li>
+ * </ul>
  */
 export function buildBasePriceFillPlan(args: {
   base: BaseRuleRef
   basePrice: number
+  baseOutOfStock?: boolean
   items: readonly BaseRuleItem[]
   specRows: readonly SpecRow[]
   isFilled: (rowKey: string) => boolean
 }): { rowKey: string; value: number }[] {
-  if (!(args.basePrice > 0)) return []
-  const baseKey = ruleKeyOfRef(args.base)
-  const deltas = new Map<string, number>()
+  if (args.baseOutOfStock || !(args.basePrice > 0)) return []
+  const deltasByCategory = new Map<string, number>()
+  const deltasLegacy = new Map<string, number>()
   for (const item of args.items) {
-    deltas.set(ruleKeyOfRef(item), item.delta)
+    if (item.category?.trim()) {
+      deltasByCategory.set(ruleKeyOfRef(item), item.delta)
+    } else {
+      deltasLegacy.set(legacyRuleKeyOfRef(item), item.delta)
+    }
   }
   const result: { rowKey: string; value: number }[] = []
   for (const specRow of args.specRows) {
-    for (const length of specRow.lengths) {
+    for (const rawLength of specRow.lengths) {
+      const length = normalizeSupplierPriceLength(specRow.category, rawLength)
       const ref: BaseRuleRef = {
+        category: specRow.category,
         material: specRow.material,
         spec: specRow.spec,
         length,
       }
-      const ruleKey = ruleKeyOfRef(ref)
-      if (ruleKey === baseKey) continue
-      const delta = deltas.get(ruleKey)
+      if (matchesBaseRuleRef(args.base, ref)) continue
+      const delta =
+        deltasByCategory.get(ruleKeyOfRef(ref)) ??
+        deltasLegacy.get(legacyRuleKeyOfRef(ref))
       if (delta === undefined) continue
-      // 草稿键必须带类别（与后端条目键一致），规则键只按 材质|规格|定尺 匹配
       const rowKey = rowKeyOfCell(specRow, length)
       if (args.isFilled(rowKey)) continue
-      const value = args.basePrice + delta
+      const value = roundPrice(args.basePrice + delta)
       if (!(value > 0)) continue
       result.push({ rowKey, value })
     }
@@ -233,12 +310,16 @@ export function buildBasePriceFillPlan(args: {
   return result
 }
 
-/** 异常价预警阈值（唯一口径：高于同行最低价或偏离同行中位价超过 10% 即提醒；0 元不触发区间预警）。 */
+/** 异常价预警阈值（唯一口径：<= 0 单独预警，高于同行最低价或偏离同行中位价超过 10% 即提醒）。 */
 export const OUTLIER_DEVIATION_RATIO = 0.1
 export const OUTLIER_MIN_TYPICAL_PRICE = 1000
 export const OUTLIER_MAX_TYPICAL_PRICE = 15000
 
 export type PriceOutlierWarning =
+  | {
+      kind: 'non-positive'
+      price: number
+    }
   | {
       kind: 'range'
       price: number
@@ -257,9 +338,10 @@ export type PriceOutlierWarning =
 /**
  * 供应商报价异常检测 —— **防误录预警的唯一纯函数**。
  *
- * <p>两层兜底，纯预警不阻断保存：</p>
+ * <p>三层兜底，纯预警不阻断保存：</p>
  * <ol>
- *   <li>常规单价区间防少敲/多敲一位数（如 328 或 32800，即 &lt; 1000 或 &gt; 15000；0 除外）；</li>
+ *   <li>非正单价（`<= 0`）：明确预警该价不参与报单比价最低价，防 0 元误录；</li>
+ *   <li>常规单价区间防少敲/多敲一位数（如 328 或 32800，即 &lt; 1000 或 &gt; 15000）；</li>
  *   <li>横向对比同品牌同规格其它供应商报价：高于同行最低价超过 10%，或低于同行中位价超过 10%。</li>
  * </ol>
  */
@@ -271,16 +353,16 @@ export function detectPriceOutlier(args: {
   if (price === null || price === undefined || !Number.isFinite(price)) {
     return null
   }
-  if (
-    price > 0 &&
-    (price < OUTLIER_MIN_TYPICAL_PRICE || price > OUTLIER_MAX_TYPICAL_PRICE)
-  ) {
+  if (price <= 0) {
+    return { kind: 'non-positive', price }
+  }
+  if (price < OUTLIER_MIN_TYPICAL_PRICE || price > OUTLIER_MAX_TYPICAL_PRICE) {
     return { kind: 'range', price }
   }
   const validPeers = peerPrices
     .filter((item) => Number.isFinite(item) && item > 0)
     .sort((left, right) => left - right)
-  if (validPeers.length === 0 || price <= 0) return null
+  if (validPeers.length === 0) return null
 
   const minPeer = validPeers[0]
   if (price > minPeer * (1 + OUTLIER_DEVIATION_RATIO)) {

@@ -17,6 +17,7 @@ import type { ColumnsType } from 'antd/es/table'
 import type { TFunction } from 'i18next'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { readRequestError } from '@/api/core/request-errors'
 import {
   type BasePriceRef,
   type BasePriceRuleItem,
@@ -25,10 +26,15 @@ import {
   type SupplierBasePriceRules,
   saveSupplierBasePriceRules,
 } from '@/api/market/supplier-base-price-rules'
+import { normalizeSupplierPriceLength } from '@/api/market/supplier-price-lists'
 import type { EntityId } from '@/types/entity-id'
 import { message, modal } from '@/utils/antd-app'
 import { WorkspaceOverlay } from '@/views/modules/components/WorkspaceOverlay'
-import { ruleKeyOfRef, type SpecRow } from './supplier-quote-grid'
+import {
+  matchesBaseRuleRef,
+  ruleKeyOfRef,
+  type SpecRow,
+} from './supplier-quote-grid'
 
 type EditorRow = {
   key: string
@@ -47,32 +53,82 @@ type Props = {
 
 const ALL_MATERIAL_FILTER = '__ALL__'
 
+function buildEditorRows(rows: readonly SpecRow[]): EditorRow[] {
+  const seen = new Set<string>()
+  const list: EditorRow[] = []
+  for (const row of rows) {
+    const category = row.category.trim()
+    for (const rawLength of row.lengths) {
+      const length = normalizeSupplierPriceLength(category, rawLength)
+      const ref: BasePriceRef = {
+        ...(category ? { category } : {}),
+        material: row.material,
+        spec: row.spec,
+        length,
+      }
+      const key = ruleKeyOfRef(ref)
+      if (seen.has(key)) continue
+      seen.add(key)
+      list.push({ key, ref })
+    }
+  }
+  return list
+}
+
+function resolveInitialBaseKey(
+  initialRules: SupplierBasePriceRules,
+  editorRows: readonly EditorRow[],
+): string | undefined {
+  const base = initialRules.base
+  if (!base) return undefined
+  const matched = editorRows.find((row) => matchesBaseRuleRef(base, row.ref))
+  return matched?.key ?? ruleKeyOfRef(base)
+}
+
 function initialDeltasOf(
   initialRules: SupplierBasePriceRules,
+  editorRows: readonly EditorRow[],
+  initialBaseKey: string | undefined,
 ): Record<string, number | null> {
   const next: Record<string, number | null> = {}
   for (const item of initialRules.items) {
-    if (item.delta !== 0) next[ruleKeyOfRef(item)] = item.delta
+    const matchedRows = editorRows.filter((row) =>
+      matchesBaseRuleRef(item, row.ref),
+    )
+    if (matchedRows.length === 0) {
+      const fallbackKey = ruleKeyOfRef(item)
+      if (fallbackKey !== initialBaseKey) {
+        next[fallbackKey] = item.delta
+      }
+      continue
+    }
+    for (const row of matchedRows) {
+      if (row.key === initialBaseKey) continue
+      // 保留 delta === 0（平价规格如 Φ18/20/22/25 与基价同价），仅 null/undefined 表示不联动
+      next[row.key] = item.delta
+    }
   }
   return next
 }
 
 function hasRuleChanges(
   initialRules: SupplierBasePriceRules,
+  editorRows: readonly EditorRow[],
   baseKey: string | undefined,
   deltas: Record<string, number | null>,
 ): boolean {
-  const initialBaseKey = initialRules.base
-    ? ruleKeyOfRef(initialRules.base)
-    : undefined
+  const initialBaseKey = resolveInitialBaseKey(initialRules, editorRows)
   if (baseKey !== initialBaseKey) return true
-  const initialDeltas = initialDeltasOf(initialRules)
+  const initialDeltas = initialDeltasOf(
+    initialRules,
+    editorRows,
+    initialBaseKey,
+  )
   const keys = new Set([...Object.keys(initialDeltas), ...Object.keys(deltas)])
   for (const key of keys) {
     if (key === baseKey) continue
     const before = initialDeltas[key] ?? null
-    const rawAfter = deltas[key] ?? null
-    const after = rawAfter === 0 ? null : rawAfter
+    const after = deltas[key] ?? null
     if (before !== after) return true
   }
   return false
@@ -138,12 +194,14 @@ export function SupplierBasePriceRuleModal({
 }
 
 function buildRuleEditorColumns({
+  showCategory,
   baseKey,
   deltas,
   onSelectBase,
   onChangeDelta,
   t,
 }: {
+  showCategory: boolean
   baseKey: string | undefined
   deltas: Record<string, number | null>
   onSelectBase: (key: string) => void
@@ -151,6 +209,17 @@ function buildRuleEditorColumns({
   t: TFunction
 }): ColumnsType<EditorRow> {
   return [
+    ...(showCategory
+      ? [
+          {
+            title: t('priceCompare.supplierPrice.categoryColumn'),
+            key: 'category',
+            width: 84,
+            render: (_value: unknown, row: EditorRow) =>
+              row.ref.category || '—',
+          },
+        ]
+      : []),
     {
       title: t('priceCompare.supplierPrice.material'),
       key: 'material',
@@ -201,6 +270,11 @@ function buildRuleEditorColumns({
             length: row.ref.length || '—',
           })}
           disabled={baseKey === row.key}
+          placeholder={
+            baseKey === row.key
+              ? undefined
+              : t('priceCompare.supplierPrice.deltaEqualPlaceholder')
+          }
           precision={2}
           size="small"
           style={{ width: '100%' }}
@@ -335,31 +409,30 @@ function RuleEditorOverlay({
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+
+  /** 编辑行 = 每个规格 × 每个定尺（含类别以消除跨品类同键 422 冲突）。 */
+  const editorRows = useMemo<EditorRow[]>(() => buildEditorRows(rows), [rows])
+
   const [baseKey, setBaseKey] = useState<string | undefined>(() =>
-    initialRules.base ? ruleKeyOfRef(initialRules.base) : undefined,
+    resolveInitialBaseKey(initialRules, editorRows),
   )
   const [deltas, setDeltas] = useState<Record<string, number | null>>(() =>
-    initialDeltasOf(initialRules),
+    initialDeltasOf(
+      initialRules,
+      editorRows,
+      resolveInitialBaseKey(initialRules, editorRows),
+    ),
   )
   const [materialFilter, setMaterialFilter] =
     useState<string>(ALL_MATERIAL_FILTER)
   const [keyword, setKeyword] = useState('')
 
-  /** 编辑行 = 每个规格 × 每个定尺（9米/12米 各一条）。 */
-  const editorRows = useMemo<EditorRow[]>(
-    () =>
-      rows.flatMap((row) =>
-        row.lengths.map((length) => {
-          const ref: BasePriceRef = {
-            material: row.material,
-            spec: row.spec,
-            length,
-          }
-          return { key: ruleKeyOfRef(ref), ref }
-        }),
-      ),
-    [rows],
-  )
+  const showCategory = useMemo(() => {
+    const categories = new Set(
+      editorRows.map((row) => row.ref.category?.trim() ?? '').filter(Boolean),
+    )
+    return categories.size > 1
+  }, [editorRows])
 
   const materials = useMemo(
     () => [...new Set(editorRows.map((row) => row.ref.material))],
@@ -377,12 +450,12 @@ function RuleEditorOverlay({
       }
       if (!query) return true
       const haystack =
-        `${row.ref.material} Φ${row.ref.spec} ${row.ref.spec} ${row.ref.length}`.toLowerCase()
+        `${row.ref.category ?? ''} ${row.ref.material} Φ${row.ref.spec} ${row.ref.spec} ${row.ref.length}`.toLowerCase()
       return haystack.includes(query)
     })
   }, [editorRows, keyword, materialFilter])
 
-  const dirty = hasRuleChanges(initialRules, baseKey, deltas)
+  const dirty = hasRuleChanges(initialRules, editorRows, baseKey, deltas)
 
   const saveMutation = useMutation({
     mutationFn: async (mode: 'save' | 'clear') => {
@@ -399,11 +472,12 @@ function RuleEditorOverlay({
       if (baseKey && !base) throw new Error('base not found')
       const items: BasePriceRuleItem[] = []
       if (base) items.push({ ...base, delta: 0 })
-      // 提交全量 editorRows 而非筛选视图，避免筛选状态下保存误清空其它材质规则
+      // 提交全量 editorRows 而非筛选视图，避免筛选状态下保存误清空其它材质规则；
+      // 显式保留 delta === 0（同价规格组），仅 null/undefined 表示不联动基价。
       for (const row of editorRows) {
         if (row.key === baseKey) continue
         const delta = deltas[row.key]
-        if (delta === undefined || delta === null || delta === 0) continue
+        if (delta === undefined || delta === null) continue
         items.push({ ...row.ref, delta })
       }
       return saveSupplierBasePriceRules(
@@ -423,12 +497,24 @@ function RuleEditorOverlay({
       )
       onClose()
     },
-    onError: () => {
-      message.error(t('priceCompare.supplierPrice.rulesConflict'))
-      // 412 表示版本已变：刷新后弹层会按新版本重挂载，用户可直接改完再存
-      void queryClient.invalidateQueries({
-        queryKey: basePriceRulesQueryKey(supplierId, brandName),
-      })
+    onError: (error) => {
+      const reqError = readRequestError(error)
+      const isConflict = reqError.status === 412 || reqError.code === 4120
+      if (isConflict) {
+        message.error(t('priceCompare.supplierPrice.rulesConflict'))
+        // 412 表示版本已变：刷新后弹层会按新版本重挂载，用户可直接改完再存
+        void queryClient.invalidateQueries({
+          queryKey: basePriceRulesQueryKey(supplierId, brandName),
+        })
+        return
+      }
+      if (!reqError.handled) {
+        const detail =
+          error instanceof Error && error.message.trim()
+            ? error.message.trim()
+            : t('common.saveFailed')
+        message.error(detail)
+      }
     },
   })
 
@@ -449,6 +535,7 @@ function RuleEditorOverlay({
   }
 
   const columns = buildRuleEditorColumns({
+    showCategory,
     baseKey,
     deltas,
     onSelectBase: setBaseKey,

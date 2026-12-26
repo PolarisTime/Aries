@@ -43,7 +43,11 @@ const feedback = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('@/api/market/supplier-price-lists', () => priceApi)
+vi.mock('@/api/market/supplier-price-lists', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/api/market/supplier-price-lists')>()
+  return { ...actual, ...priceApi }
+})
 vi.mock('@/api/master/supplier-options', () => supplierApi)
 vi.mock('@/hooks/useMaterialBrands', () => materialBrands)
 vi.mock('@/utils/antd-app', () => feedback)
@@ -900,5 +904,132 @@ describe('供应商报价表：Excel 式网格操作', () => {
     expect(menuItems()).toHaveLength(0)
     // 没有 preventDefault 才会出现原生菜单
     expect(event.defaultPrevented).toBe(false)
+  })
+
+  it('P1：Enter/↑/↓ 自动跳过不可填「—」格，←/→ 在非文本移动态跨列跳转', async () => {
+    // 规格 12、16 可填，中间规格 14 在 9米 不存在（渲染为不可填「—」）
+    priceApi.fetchSpecRows.mockResolvedValue([
+      ROW_A,
+      { ...ROW_A, length: '12米' },
+      { ...ROW_A, spec: 16 },
+    ])
+    await render()
+
+    const cell12_9 = cellInput('中天 HRB400E 12 9米') as HTMLInputElement
+    const cell12_12 = cellInput('中天 HRB400E 12 12米') as HTMLInputElement
+    const cell16_9 = cellInput('中天 HRB400E 16 9米') as HTMLInputElement
+    expect(cell16_9).not.toBeNull()
+
+    await act(async () => {
+      cell12_9.focus()
+      cell12_9.select()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    // ArrowDown 跳过 14（—）直达 16
+    await keyDown(cell12_9, 'ArrowDown')
+    expect(document.activeElement).toBe(cell16_9)
+
+    // ArrowUp 跳过 14（—）回到 12
+    await keyDown(cell16_9, 'ArrowUp')
+    expect(document.activeElement).toBe(cell12_9)
+
+    // 全选状态下 ArrowRight 跳到右列 12米；ArrowLeft 回到 9米
+    await keyDown(cell12_9, 'ArrowRight')
+    expect(document.activeElement).toBe(cell12_12)
+    await keyDown(cell12_12, 'ArrowLeft')
+    expect(document.activeElement).toBe(cell12_9)
+
+    // 光标停在文字中间（32|80）时按 Delete 不清空整格，交由输入框逐字删
+    cell12_9.setSelectionRange(2, 2)
+    const midDelete = await keyDown(cell12_9, 'Delete')
+    expect(midDelete.defaultPrevented).toBe(false)
+    expect(cell12_9.value).toBe('3280')
+  })
+
+  it('P1：多格选区 Ctrl+C 复制 TSV；Ctrl+D 先提交格内未落格输入且无实际变化不弹假提示', async () => {
+    await render()
+
+    const first = cellInput('中天 HRB400E 12 9米') as HTMLInputElement
+    const second = cellInput('中天 HRB400E 14 9米') as HTMLInputElement
+    await pointerDown(first)
+    await pointerDown(second, { shiftKey: true })
+
+    // 1. 多格 copy 事件输出 TSV
+    let copiedText = ''
+    const copyEvent = new Event('copy', { bubbles: true, cancelable: true })
+    Object.defineProperty(copyEvent, 'clipboardData', {
+      value: {
+        setData: (_type: string, data: string) => {
+          copiedText = data
+        },
+      },
+    })
+    await act(async () => {
+      first.dispatchEvent(copyEvent)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(copyEvent.defaultPrevented).toBe(true)
+    expect(copiedText).toBe('3280\n3300')
+
+    // 2. 在选区首格输入未提交新价 3350，直接 Ctrl+D：先提交 3350 再向下填充，两格均变 3350
+    await act(async () => {
+      first.focus()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    await typeInto(first, '3350')
+    feedback.message.success.mockClear()
+    await keyDown(first, 'd', { ctrlKey: true })
+    expect(first.value).toBe('3350')
+    expect(second.value).toBe('3350')
+    expect(feedback.message.success).toHaveBeenCalledTimes(1)
+
+    // 3. 再次 Ctrl+D（上下格已同价且同状态）：实际变动 0 格，不弹假提示
+    feedback.message.success.mockClear()
+    await keyDown(first, 'd', { ctrlKey: true })
+    expect(feedback.message.success).not.toHaveBeenCalled()
+  })
+
+  it('P1：「只看已报/缺货」筛选开启时拦截多行粘贴避免落错规格，单格粘贴仍正常放行', async () => {
+    await render()
+
+    const toggle = container.querySelector<HTMLButtonElement>(
+      `button[aria-label="${i18n.t('priceCompare.supplierPrice.onlyQuotedToggle')}"]`,
+    )
+    expect(toggle).not.toBeNull()
+    await act(async () => {
+      toggle?.click()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    const first = cellInput('中天 HRB400E 12 9米') as HTMLInputElement
+    await pointerDown(first)
+    await act(async () => {
+      first.focus()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    const dispatchPaste = async (text: string) => {
+      const event = new Event('paste', { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'clipboardData', {
+        value: { getData: () => text },
+      })
+      await act(async () => {
+        first.dispatchEvent(event)
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+    }
+
+    // 多行粘贴被拦截并提示
+    feedback.message.warning.mockClear()
+    await dispatchPaste('3400\n3410')
+    expect(feedback.message.warning).toHaveBeenCalledWith(
+      i18n.t('priceCompare.supplierPrice.pasteBlockedOnlyQuoted'),
+    )
+    expect(first.value).toBe('3280')
+
+    // 单格粘贴正常放行
+    await dispatchPaste('3390')
+    expect(first.value).toBe('3390')
   })
 })

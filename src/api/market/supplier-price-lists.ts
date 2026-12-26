@@ -47,13 +47,13 @@ export type SupplierPriceGrid = {
   rows: SupplierPriceRow[]
 }
 
-/** 提交给保存接口的单个格子。 */
+/** 提交给保存接口的单个格子（仅 `priceStatus === 'OUT_OF_STOCK'` 时允许 `price: null` 表示无价缺货）。 */
 export type SupplierPriceCellInput = {
   category: string
   material: string
   spec: number
   length: string
-  price: number
+  price: number | null
   priceStatus?: string
   remark?: string
 }
@@ -75,15 +75,25 @@ const rowSchema = z.looseObject({
   material: z.string().nullish(),
   spec: numberLike.nullish(),
   length: z.string().nullish(),
-  prices: z.record(z.string(), numberLike).nullish(),
-  priceStatuses: z.record(z.string(), z.string()).nullish(),
-  remarks: z.record(z.string(), z.string()).nullish(),
+  prices: z.record(z.string(), numberLike.nullish()).nullish(),
+  priceStatuses: z.record(z.string(), z.string().nullish()).nullish(),
+  remarks: z.record(z.string(), z.string().nullish()).nullish(),
 })
 
 const gridSchema = z.looseObject({
   brandName: z.string().nullish(),
   columns: z.array(columnSchema).nullish(),
   rows: z.array(rowSchema).nullish(),
+})
+
+const tiedSupplierSchema = z.looseObject({
+  supplierId: z.unknown(),
+  supplierName: z.string().nullish(),
+  shortName: z.string().nullish(),
+  priceListId: z.unknown(),
+  updatedAt: z.string().nullish(),
+  priceStatus: z.string().nullish(),
+  remark: z.string().nullish(),
 })
 
 const lowestQuoteSchema = z.looseObject({
@@ -100,6 +110,12 @@ const lowestQuoteSchema = z.looseObject({
   supplierShortName: z.string().nullish(),
   /* 该现货价最后一次修改时间：报单比价界面要显示「取到的现货价修改时间」。 */
   updatedAt: z.string().nullish(),
+  /* 主胜出供应商的报价状态（NORMAL / PENDING / BUNDLED / NEGOTIABLE）。 */
+  priceStatus: z.string().nullish(),
+  /* 主胜出供应商的报价备注。 */
+  remark: z.string().nullish(),
+  /* 并列最低价的全部供应商（按更新时间降序，首项即主胜出者）。 */
+  tiedSuppliers: z.array(tiedSupplierSchema).nullish(),
 })
 
 /** 已有有效报价的供应商摘要（用于供应商报价表下拉优先排序与有价图标展示）。 */
@@ -112,6 +128,17 @@ const quotedSupplierSchema = z.looseObject({
   supplierId: z.string(),
   quotedItemCount: numberLike.nullish(),
 })
+
+/** 并列最低价的单个供应商明细（所有雪花 ID 保持十进制字符串）。 */
+export type TiedSupplier = {
+  supplierId: EntityId
+  supplierName: string
+  shortName: string | null
+  priceListId: EntityId
+  updatedAt: string | null
+  priceStatus: string
+  remark: string | null
+}
 
 /** 批量最低价的一行：报单比价按 (品牌, 商品) 直接落到格子上。 */
 export type BrandLowestQuote = {
@@ -128,6 +155,28 @@ export type BrandLowestQuote = {
   supplierShortName?: string
   /** 该现货价最后一次修改时间（ISO 8601）；历史数据可能缺省。 */
   updatedAt?: string
+  /** 主胜出供应商的报价状态（如 NORMAL / PENDING / BUNDLED / NEGOTIABLE）。 */
+  priceStatus?: string
+  /** 主胜出供应商的报价备注。 */
+  remark?: string | null
+  /** 并列最低价的全部供应商（按更新时间降序，首项为主胜出者）。 */
+  tiedSuppliers?: TiedSupplier[]
+}
+
+/**
+ * 规范化供应商价格表定尺（唯一口径）：
+ * `盘螺` 不分定尺，空串 / 空白 / `null` / `undefined` / `'-'` 一律归一为 `'-'`，
+ * 避免商品资料留空与模板 `'-'` 失配导致盘螺整列被锁成不可填「—」。
+ */
+export function normalizeSupplierPriceLength(
+  category: string | null | undefined,
+  length: string | null | undefined,
+): string {
+  const trimmed = (length ?? '').trim()
+  if ((category ?? '').trim() === '盘螺') {
+    return !trimmed || trimmed === '-' ? '-' : trimmed
+  }
+  return trimmed
 }
 
 const toNumber = (value: unknown): number | null => {
@@ -148,6 +197,47 @@ export async function fetchSupplierPriceGrid(
     gridSchema,
     { params: { brandName }, ...(signal ? { signal } : {}) },
   )
+  const rowsByKey = new Map<string, SupplierPriceRow>()
+  for (const row of payload.rows ?? []) {
+    const category = (row.category ?? '').trim()
+    const material = (row.material ?? '').trim()
+    const spec = toNumber(row.spec) ?? 0
+    const length = normalizeSupplierPriceLength(category, row.length)
+    const prices: Record<string, number> = {}
+    for (const [key, value] of Object.entries(row.prices ?? {})) {
+      const price = toNumber(value)
+      if (price !== null) prices[key] = price
+    }
+    const priceStatuses: Record<string, string> = {}
+    for (const [key, value] of Object.entries(row.priceStatuses ?? {})) {
+      if (typeof value === 'string' && value.trim()) {
+        priceStatuses[key] = value
+      }
+    }
+    const remarks: Record<string, string> = {}
+    for (const [key, value] of Object.entries(row.remarks ?? {})) {
+      if (typeof value === 'string' && value) {
+        remarks[key] = value
+      }
+    }
+    const key = `${category}|${material}|${spec}|${length}`
+    const existing = rowsByKey.get(key)
+    if (existing) {
+      Object.assign(existing.prices, prices)
+      Object.assign(existing.priceStatuses, priceStatuses)
+      Object.assign(existing.remarks, remarks)
+    } else {
+      rowsByKey.set(key, {
+        category,
+        material,
+        spec,
+        length,
+        prices,
+        priceStatuses,
+        remarks,
+      })
+    }
+  }
   return {
     brandName: payload.brandName ?? brandName,
     columns: (payload.columns ?? []).map((column) => ({
@@ -159,22 +249,7 @@ export async function fetchSupplierPriceGrid(
       warehouse: column.warehouse ?? null,
       version: toNumber(column.version) ?? 0,
     })),
-    rows: (payload.rows ?? []).map((row) => {
-      const prices: Record<string, number> = {}
-      for (const [key, value] of Object.entries(row.prices ?? {})) {
-        const price = toNumber(value)
-        if (price !== null) prices[key] = price
-      }
-      return {
-        category: row.category ?? '',
-        material: row.material ?? '',
-        spec: toNumber(row.spec) ?? 0,
-        length: row.length ?? '',
-        prices,
-        priceStatuses: row.priceStatuses ?? {},
-        remarks: row.remarks ?? {},
-      }
-    }),
+    rows: [...rowsByKey.values()],
   }
 }
 
@@ -210,10 +285,14 @@ export async function saveSupplierPriceColumnItems(
   items: SupplierPriceCellInput[],
   options?: { suppressGlobalErrorToast?: boolean },
 ): Promise<SupplierPriceColumn> {
+  const normalizedItems = items.map((item) => ({
+    ...item,
+    length: normalizeSupplierPriceLength(item.category, item.length),
+  }))
   const payload = await apiPut(
     `${ENDPOINTS.SUPPLIER_PRICE_LISTS}/${listId}/items`,
     columnSchema,
-    { expectedVersion, items },
+    { expectedVersion, items: normalizedItems },
     options?.suppressGlobalErrorToast
       ? withIdempotencyKeySuppressingGlobalErrors()
       : withIdempotencyKey(),
@@ -246,14 +325,28 @@ export async function fetchLowestBrandQuotes(
   for (const row of payload) {
     const price = toNumber(row.price)
     const spec = toNumber(row.spec)
-    // 价格或规格缺失的行无法定位到格子，直接跳过（不该出现，出现也不该污染界面）
-    if (price === null || spec === null) continue
+    // 价格缺失 / <= 0 或规格缺失的行不参与报单比价最低价，直接跳过
+    if (price === null || price <= 0 || spec === null) continue
+    const category = (row.category ?? '').trim()
+    const tiedSuppliers: TiedSupplier[] | undefined = row.tiedSuppliers
+      ? row.tiedSuppliers
+          .map((item) => ({
+            supplierId: toId(item.supplierId),
+            supplierName: item.supplierName ?? '',
+            shortName: item.shortName?.trim() ? item.shortName.trim() : null,
+            priceListId: toId(item.priceListId),
+            updatedAt: item.updatedAt ?? null,
+            priceStatus: item.priceStatus?.trim() || 'NORMAL',
+            remark: item.remark?.trim() ? item.remark : null,
+          }))
+          .filter((item) => Boolean(item.supplierId || item.supplierName))
+      : undefined
     quotes.push({
       brandName: row.brandName ?? '',
-      category: row.category ?? '',
-      material: row.material ?? '',
+      category,
+      material: (row.material ?? '').trim(),
       spec,
-      length: row.length ?? '',
+      length: normalizeSupplierPriceLength(category, row.length),
       price,
       priceListId: toId(row.priceListId),
       supplierId: toId(row.supplierId),
@@ -262,6 +355,11 @@ export async function fetchLowestBrandQuotes(
         ? { supplierShortName: row.supplierShortName }
         : {}),
       ...(row.updatedAt ? { updatedAt: row.updatedAt } : {}),
+      ...(row.priceStatus?.trim()
+        ? { priceStatus: row.priceStatus.trim() }
+        : {}),
+      ...(row.remark?.trim() ? { remark: row.remark } : {}),
+      ...(tiedSuppliers && tiedSuppliers.length > 0 ? { tiedSuppliers } : {}),
     })
   }
   return quotes
@@ -354,12 +452,13 @@ export async function fetchSpecRows(
       const spec = toNumber(row.spec)
       // 规格必须是正整数（后端条目表 spec 是 integer）；杂费类等无规格的行不参与价格表
       if (spec === null || !Number.isInteger(spec) || spec <= 0) continue
+      const category = (row.category ?? '').trim()
       rows.push({
         brand: (row.brand ?? '').trim(),
-        category: row.category ?? '',
-        material: row.material ?? '',
+        category,
+        material: (row.material ?? '').trim(),
         spec,
-        length: row.length ?? '',
+        length: normalizeSupplierPriceLength(category, row.length),
       })
     }
     if (content.length < size) break

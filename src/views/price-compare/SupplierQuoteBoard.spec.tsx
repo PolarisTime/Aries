@@ -7,6 +7,7 @@ import '@/i18n'
 import i18n from 'i18next'
 import type { SupplierPriceGrid } from '@/api/market/supplier-price-lists'
 import { EditorSessionScopeProvider } from '@/layouts/editor-session/EditorSessionGuard'
+import { recordSelectUsage } from '@/services/select-usage-store'
 import { quoteRowKey } from './supplier-price-list-model'
 import {
   readDrafts,
@@ -43,7 +44,11 @@ const feedback = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('@/api/market/supplier-price-lists', () => priceApi)
+vi.mock('@/api/market/supplier-price-lists', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/api/market/supplier-price-lists')>()
+  return { ...actual, ...priceApi }
+})
 vi.mock('@/api/master/supplier-options', () => supplierApi)
 vi.mock('@/hooks/useMaterialBrands', () => materialBrands)
 vi.mock('@/utils/antd-app', () => feedback)
@@ -1874,4 +1879,194 @@ describe('供应商报价表（供应商为主轴的报价工作台）', () => {
     const event = await pressKey(document.body, 'z', { ctrlKey: true })
     expect(event.defaultPrevented).toBe(false)
   }, 10000)
+
+  it('P0-1 / P0-5：盘螺空定尺归一为可填格并按 "-" 提交，且直条并入 6米/10米/50 等额外定尺与规格', async () => {
+    priceApi.fetchSpecRows.mockResolvedValue([
+      {
+        brand: '中天',
+        category: '盘螺',
+        material: 'HRB400E',
+        spec: 8,
+        length: '',
+      },
+      {
+        brand: '中天',
+        category: '直条',
+        material: 'HRB400E',
+        spec: 12,
+        length: '9米',
+      },
+      {
+        brand: '中天',
+        category: '直条',
+        material: 'HRB400E',
+        spec: 12,
+        length: '6米',
+      },
+      {
+        brand: '中天',
+        category: '直条',
+        material: 'HRB400E',
+        spec: 50,
+        length: '10米',
+      },
+    ])
+
+    await render()
+    await waitFor(() => cellInput('中天 HRB400E 8 -') !== null)
+
+    // 盘螺空定尺没有被锁成「—」，而是可直接编辑
+    expect(cellInput('中天 HRB400E 8 -')).not.toBeNull()
+    // 直条保留 9米/12米 固定模板并并入 6米 / 10米 与规格 50
+    expect(cellInput('中天 HRB400E 12 6米')).not.toBeNull()
+    expect(cellInput('中天 HRB400E 50 10米')).not.toBeNull()
+
+    await typePrice('中天 HRB400E 8 -', '3450')
+    await pressKey(cellInput('中天 HRB400E 8 -'), 'Enter')
+    await waitFor(
+      () => priceApi.saveSupplierPriceColumnItems.mock.calls.length === 1,
+      2000,
+    )
+    const items = priceApi.saveSupplierPriceColumnItems.mock.calls[0]?.[2] as
+      | Array<{ category: string; spec: number; length: string; price: number }>
+      | undefined
+    expect(items).toContainEqual(
+      expect.objectContaining({
+        category: '盘螺',
+        spec: 8,
+        length: '-',
+        price: 3450,
+      }),
+    )
+  }, 10000)
+
+  it('P1：供应商下拉在 ≥6 家且未报价供应商有高频记录时仍保持「已有报价 / 暂未报价」分组，不被打乱', async () => {
+    const sixSuppliers = [
+      SUPPLIER,
+      SUPPLIER2,
+      {
+        id: 's3',
+        supplierCode: 'S003',
+        supplierName: '杭州未报价三号',
+        brands: ['中天'],
+        value: 's3',
+        label: '杭州未报价三号',
+      },
+      {
+        id: 's4',
+        supplierCode: 'S004',
+        supplierName: '杭州已报价四号',
+        brands: ['中天'],
+        value: 's4',
+        label: '杭州已报价四号',
+      },
+      {
+        id: 's5',
+        supplierCode: 'S005',
+        supplierName: '杭州未报价五号',
+        brands: ['中天'],
+        value: 's5',
+        label: '杭州未报价五号',
+      },
+      {
+        id: 's6',
+        supplierCode: 'S006',
+        supplierName: '杭州未报价六号',
+        brands: ['中天'],
+        value: 's6',
+        label: '杭州未报价六号',
+      },
+    ]
+    supplierApi.fetchSupplierOptions.mockResolvedValue(sixSuppliers)
+    priceApi.fetchQuotedSuppliers.mockResolvedValue([
+      { supplierId: 's2', quotedItemCount: 5 },
+      { supplierId: 's4', quotedItemCount: 2 },
+    ])
+    // 模拟采购单等其它模块高频使用未报价供应商 s5、s6
+    for (let i = 0; i < 10; i += 1) {
+      recordSelectUsage('supplier', 's5')
+      recordSelectUsage('supplier', 's6')
+    }
+
+    await render()
+    await waitFor(() => supplierCombobox() !== null)
+
+    const selectTrigger = container.querySelector<HTMLElement>(
+      '.supplier-price-supplier-select',
+    )
+    await act(async () => {
+      selectTrigger?.dispatchEvent(
+        new MouseEvent('mousedown', { bubbles: true }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    })
+
+    const groupTitles = Array.from(
+      document.querySelectorAll<HTMLElement>('.ant-select-item-group'),
+    ).map((node) => node.textContent?.trim())
+    expect(groupTitles).toEqual([
+      i18n.t('priceCompare.supplierPrice.supplierGroupQuoted'),
+      i18n.t('priceCompare.supplierPrice.supplierGroupUnquoted'),
+    ])
+    const optionLabels = Array.from(
+      document.querySelectorAll<HTMLElement>('.ant-select-item-option'),
+    ).map((node) => node.textContent?.trim())
+    // 前 2 项必须是已有报价的 s2、s4，高频未报价 s5/s6 不得排到它们前面
+    expect(optionLabels.slice(0, 2)).toEqual([
+      SUPPLIER2.label,
+      '杭州已报价四号',
+    ])
+  }, 10000)
+
+  it('P0-4：自动保存仍在途时继续修改新格并立刻切换供应商，先冲刷完补存再切换不丢改动', async () => {
+    supplierApi.fetchSupplierOptions.mockResolvedValue([SUPPLIER, SUPPLIER2])
+    let resolveFirstSave: ((col: typeof COLUMN) => void) | null = null
+    priceApi.saveSupplierPriceColumnItems
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirstSave = resolve
+          }),
+      )
+      .mockImplementationOnce((_listId: string, version: number) =>
+        Promise.resolve({ ...COLUMN, version: version + 1 }),
+      )
+
+    await render()
+    await waitFor(() => cellInput('中天 HRB400E 12 9米')?.value === '3280')
+
+    // 第 1 次改格（12 -> 3290）并触发自动保存，请求挂起在途
+    await typePrice('中天 HRB400E 12 9米', '3290')
+    await pressKey(cellInput('中天 HRB400E 12 9米'), 'Enter')
+    await waitFor(
+      () => priceApi.saveSupplierPriceColumnItems.mock.calls.length === 1,
+      2000,
+    )
+
+    // 在第 1 次保存仍在途期间，再改第 2 格（14 -> 3360）
+    await typePrice('中天 HRB400E 14 9米', '3360')
+    await pressKey(cellInput('中天 HRB400E 14 9米'), 'Enter')
+
+    // 立即切换供应商到 SUPPLIER2
+    await selectSupplierByLabel(SUPPLIER2.label)
+
+    // 放行第 1 次保存（version 3 -> 4）：切换流程必须自动补发第 2 次保存（expectedVersion=4，含 3290 和 3360）后再切换
+    await act(async () => {
+      resolveFirstSave?.({ ...COLUMN, version: 4 })
+      await new Promise((resolve) => setTimeout(resolve, 60))
+    })
+    await waitFor(
+      () => priceApi.saveSupplierPriceColumnItems.mock.calls.length === 2,
+      2000,
+    )
+    expect(priceApi.saveSupplierPriceColumnItems.mock.calls[1]?.[1]).toBe(4)
+    const secondItems = priceApi.saveSupplierPriceColumnItems.mock
+      .calls[1]?.[2] as Array<{ spec: number; price: number }> | undefined
+    expect(secondItems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ spec: 12, price: 3290 }),
+        expect.objectContaining({ spec: 14, price: 3360 }),
+      ]),
+    )
+  }, 12000)
 })

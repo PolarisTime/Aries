@@ -104,16 +104,24 @@ export function loadHocuspocusTransportFactory(): Promise<CollabTransportFactory
           autoConnect: false,
           onMaxAttemptsFailed: () => {
             state = 'failed'
+            synced = false
             notify()
           },
           onStatus: ({ status }) => {
-            // 用官方枚举比较，不拿字符串字面量猜语义（枚举是 antd 生态的公开契约）
-            state =
-              status === WebSocketStatus.Connected
-                ? 'connected'
-                : status === WebSocketStatus.Connecting
-                  ? 'connecting'
-                  : 'disconnected'
+            if (status === WebSocketStatus.Connected) {
+              state = 'connected'
+            } else if (status === WebSocketStatus.Connecting) {
+              synced = false
+              if (state !== 'authentication-failed' && state !== 'failed') {
+                state = 'connecting'
+              }
+            } else {
+              synced = false
+              // 鉴权失败或重试耗尽后底层 WS 关闭会紧随其后，不能把终态降回 disconnected
+              if (state !== 'authentication-failed' && state !== 'failed') {
+                state = 'disconnected'
+              }
+            }
             notify()
           },
           url: options.url,
@@ -123,6 +131,7 @@ export function loadHocuspocusTransportFactory(): Promise<CollabTransportFactory
           name: options.room,
           onAuthenticationFailed: () => {
             state = 'authentication-failed'
+            synced = false
             notify()
           },
           onSynced: ({ state: nextSynced }) => {
@@ -151,12 +160,18 @@ export function loadHocuspocusTransportFactory(): Promise<CollabTransportFactory
             return provider.awareness
           },
           connect() {
+            if (state === 'failed' || state === 'authentication-failed') {
+              state = 'connecting'
+            }
+            synced = false
             void websocket.connect()
           },
           disconnect() {
+            synced = false
             websocket.disconnect()
           },
           destroy() {
+            synced = false
             for (const listener of listeners) listener()
             listeners.clear()
             provider.destroy()

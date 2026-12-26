@@ -9,6 +9,10 @@ import {
 import * as Y from 'yjs'
 import { useAuthStore } from '@/stores/authStore'
 import {
+  isPriceOutOfStock,
+  PRICE_STATUS_NORMAL,
+} from '../supplier-price-list-model'
+import {
   COLLAB_CONFLICT_WINDOW_MS,
   COLLAB_CURSOR_THROTTLE_MS,
   type CollabPriceValue,
@@ -55,15 +59,11 @@ import {
  *
  * <p>职责边界：</p>
  * <ul>
- *   <li>取票据（`POST .../collab-sessions`）→ 建 Y.Doc → 建传输 → 等首次同步 → 播种；</li>
- *   <li>把「本地改格」翻译成 Y.Doc 写入，把「远端改格」翻译成冲突提示；</li>
- *   <li>维护连接状态、在线名单、光标节流、撤销/重做；</li>
+ *   <li>按 `listId` **增量**接管/释放房间（新增一个品牌列时，不销毁已连接品牌房间与撤销栈）；</li>
+ *   <li>把「本地改格」翻译成 Y.Doc 写入（清空单元格时同步清 `remark`），把「远端改格」翻译成冲突提示与缓存刷新通知；</li>
+ *   <li>已同步过的房间在离线/重连期间保留本地 Y.Doc 读写并标记 `hasUnsyncedChanges`，供页面拦导航/关窗；</li>
  *   <li>任何一步失败都**收敛成降级状态**，由调用方继续走 REST 自动保存（不抛异常）。</li>
  * </ul>
- *
- * <p>一个房间 = 一张价格表（listId）。工作台一屏有多张表（多个品牌列），因此这里管理的是
- * **一组**房间：每个 listId 一条 entry（各自的 doc / awareness / undo 栈）。
- * 只有拿到票据的房间才进入协作；其余表继续 REST，互不影响。</p>
  */
 
 /** 需要协作的一张表。 */
@@ -77,6 +77,14 @@ export type CollabSeed = (
   listId: string,
 ) => Iterable<readonly [string, CollabCellValue]>
 
+/** 实时协作房间收到/应用有效格变更后的通知（不包含初始同步与播种）。 */
+export type CollabCellsChangedEvent = {
+  listId: string
+  brandName: string
+  remote: boolean
+  at: number
+}
+
 export type UseSupplierPriceCollabOptions = {
   /** 当前供应商标签页；空表示还没选中供应商。 */
   supplierId: string | undefined
@@ -86,6 +94,8 @@ export type UseSupplierPriceCollabOptions = {
   enabled: boolean
   /** 文档为空时用它播种；不传则只用服务端同步下来的内容。 */
   seed?: CollabSeed
+  /** 实时协作产生本地/远端改格时通知调用方（刷新最低价缓存、更新列头编辑时间与非今日标记）。 */
+  onCellsChanged?: (event: CollabCellsChangedEvent) => void
   /** 覆盖当前用户（默认取登录态；测试用来模拟不同人）。 */
   localUser?: { id: string; name: string; color?: string }
   /** 测试注入：传输工厂（默认动态加载 @hocuspocus/provider）。 */
@@ -113,11 +123,13 @@ export type CollabBatchCellWrite = {
 }
 
 export type SupplierPriceCollab = {
-  /** `collab` = 至少一张表已连上且同步完成；否则 `rest`（现有自动保存链路）。 */
+  /** `collab` = 至少一张表已进入协作（含已同步过的离线缓存态）；否则 `rest`。 */
   mode: 'rest' | 'collab'
   state: CollabConnectionState
   /** 所有协作表都可写；只读账号（或只读票据）为 false。 */
   writable: boolean
+  /** 离线/重连期间是否存在尚未同步到服务端的本地协作改价（供导航/关闭拦截）。 */
+  hasUnsyncedChanges: boolean
   peers: readonly CollabPeer[]
   /** 某格上的远端光标。 */
   peersOfCell: (listId: string, cellKey: string) => CollabPeer[]
@@ -125,6 +137,8 @@ export type SupplierPriceCollab = {
   priceOf: (listId: string, cellKey: string) => CollabPriceValue
   /** 某格的价格状态：`undefined` = 该表没在协作 / 文档还没有这一格（调用方回退 REST 值）。 */
   statusOf: (listId: string, cellKey: string) => string | undefined
+  /** 某格的备注：`undefined` = 该表没在协作 / 文档还没有这一格。 */
+  remarkOf: (listId: string, cellKey: string) => string | undefined
   /** 该表是否已进入协作（逐表判断：部分表失败时其余表照常 REST）。 */
   isCollabList: (listId: string) => boolean
   setPrice: (listId: string, cellKey: string, price: number | null) => void
@@ -158,6 +172,10 @@ type CollabEntry = {
   undoManager: Y.UndoManager
   state: CollabEntryState
   writable: boolean
+  /** 是否已完成过至少一次服务端首次握手同步。 */
+  hasSynced: boolean
+  /** 在非 connected 状态下产生过本地修改，等待重连同步。 */
+  hasUnsyncedChanges: boolean
   cleanup: () => void
 }
 
@@ -190,6 +208,51 @@ function localEditKey(listId: string, cellKey: string): string {
   return `${listId}\u0000${cellKey}`
 }
 
+/** 该条目是否处于可读写 Y.Doc 的活跃协作态（含已同步过的离线/重连缓存态，排除鉴权失败）。 */
+function isEntryActive(entry: CollabEntry): boolean {
+  return (
+    entry.state === 'connected' ||
+    (entry.hasSynced &&
+      (entry.state === 'reconnecting' || entry.state === 'offline'))
+  )
+}
+
+/**
+ * 规范化协作格补丁：
+ * 清空价格（`price === null` 且非无价缺货 `OUT_OF_STOCK`）时显式清空 `remark: ''` 与恢复 `NORMAL`，
+ * 避免重新填价时复活历史备注。
+ */
+function normalizeCollabPatch(patch: CollabCellPatch): CollabCellPatch {
+  if (
+    'price' in patch &&
+    patch.price === null &&
+    !isPriceOutOfStock(patch.priceStatus)
+  ) {
+    return {
+      ...patch,
+      price: null,
+      priceStatus: patch.priceStatus ?? PRICE_STATUS_NORMAL,
+      remark: patch.remark ?? '',
+    }
+  }
+  return patch
+}
+
+function pruneStepHistory(
+  history: { past: string[][]; future: string[][] },
+  removedIds: ReadonlySet<string>,
+): { past: string[][]; future: string[][] } {
+  if (removedIds.size === 0) return history
+  const filterSteps = (steps: readonly string[][]) =>
+    steps
+      .map((step) => step.filter((id) => !removedIds.has(id)))
+      .filter((step) => step.length > 0)
+  return {
+    past: filterSteps(history.past),
+    future: filterSteps(history.future),
+  }
+}
+
 /** 协作 hook。未开启/没会话时返回值恒为 `mode: 'rest'`，调用方无感。 */
 export function useSupplierPriceCollab(
   options: UseSupplierPriceCollabOptions,
@@ -200,6 +263,10 @@ export function useSupplierPriceCollab(
   const [lastPeerEdit, setLastPeerEdit] = useState<CollabPeerEdit | null>(null)
 
   const entriesRef = useRef<CollabEntry[]>([])
+  /** 正在取票据中的 listId → 取消令牌（支持增量移除目标时只取消该目标）。 */
+  const pendingTargetsRef = useRef(new Map<string, { cancelled: boolean }>())
+  /** 上一次全量会话的上下文键：供应商/用户/开关变化时才全量重建，单增减 targets 只增量更新。 */
+  const sessionScopeRef = useRef<string | null>(null)
   /** 多表协作时的操作顺序栈：记录每一步涉及的 listId，避免 undo() 同时把所有品牌各撤一步。 */
   const stepHistoryRef = useRef<{ past: string[][]; future: string[][] }>({
     past: [],
@@ -213,6 +280,7 @@ export function useSupplierPriceCollab(
   /** 最新入参的镜像：effect 依赖只用「稳定键」，避免每渲染重启连接。 */
   const targetsRef = useRef(options.targets)
   const seedRef = useRef(options.seed)
+  const onCellsChangedRef = useRef(options.onCellsChanged)
   const nowRef = useRef(options.now ?? Date.now)
   const transportFactoryRef = useRef(options.transportFactory)
   const requestSessionRef = useRef(
@@ -228,11 +296,13 @@ export function useSupplierPriceCollab(
   useEffect(() => {
     targetsRef.current = options.targets
     seedRef.current = options.seed
+    onCellsChangedRef.current = options.onCellsChanged
     transportFactoryRef.current = options.transportFactory
     requestSessionRef.current = options.requestSession ?? requestCollabSession
     nowRef.current = options.now ?? Date.now
   }, [
     options.now,
+    options.onCellsChanged,
     options.requestSession,
     options.seed,
     options.targets,
@@ -256,48 +326,124 @@ export function useSupplierPriceCollab(
     [authUser?.id, authUser?.loginName, authUser?.userName, options.localUser],
   )
 
-  const targetsKey = options.targets.map((target) => target.listId).join('|')
+  const targetsKey = options.targets
+    .map((target) => `${target.listId}:${target.brandName}`)
+    .join('|')
+
+  const tearDownAll = useCallback(() => {
+    for (const token of pendingTargetsRef.current.values()) {
+      token.cancelled = true
+    }
+    pendingTargetsRef.current.clear()
+    destroyEntries(entriesRef.current)
+    entriesRef.current = []
+    stepHistoryRef.current = { past: [], future: [] }
+    fallbackRef.current = 'disabled'
+    setLastPeerEdit(null)
+  }, [])
 
   useEffect(() => {
     if (!enabled || !supplierId || targetsKey === '') {
-      destroyEntries(entriesRef.current)
-      entriesRef.current = []
-      stepHistoryRef.current = { past: [], future: [] }
-      fallbackRef.current = 'disabled'
-      setLastPeerEdit(null)
-      bump()
+      if (
+        entriesRef.current.length > 0 ||
+        pendingTargetsRef.current.size > 0 ||
+        sessionScopeRef.current !== null ||
+        fallbackRef.current !== 'disabled'
+      ) {
+        tearDownAll()
+        sessionScopeRef.current = null
+        bump()
+      }
       return
     }
 
-    let cancelled = false
-    const created: CollabEntry[] = []
+    const scopeKey = `${supplierId}\u0000${localUser.id}\u0000${localUser.name}\u0000${localUser.color}\u0000${options.enableOfflinePersistence !== false}`
 
-    const start = async () => {
-      /*
-       * 先取票据、再加载传输实现：`@hocuspocus/provider` + `yjs` 是动态 import 的大块，
-       * 服务端没开协作时不该下载它们（设计文档 §15「前端包体增加」对策）。
-       */
+    // 供应商 / 用户 / 离线持久化配置变化时全量重建
+    if (sessionScopeRef.current !== scopeKey) {
+      tearDownAll()
+      sessionScopeRef.current = scopeKey
+    }
+
+    const desiredById = new Map(
+      targetsRef.current.map((target) => [target.listId, target]),
+    )
+
+    // 1. 增量移除不再存在的 listId（保留已有房间及其 Y.UndoManager 历史）
+    const removedEntries: CollabEntry[] = []
+    const keptEntries: CollabEntry[] = []
+    for (const entry of entriesRef.current) {
+      const target = desiredById.get(entry.listId)
+      if (!target) {
+        removedEntries.push(entry)
+      } else {
+        entry.brandName = target.brandName
+        keptEntries.push(entry)
+      }
+    }
+    if (removedEntries.length > 0) {
+      destroyEntries(removedEntries)
+      entriesRef.current = keptEntries
+      const removedIds = new Set(removedEntries.map((entry) => entry.listId))
+      stepHistoryRef.current = pruneStepHistory(
+        stepHistoryRef.current,
+        removedIds,
+      )
+      bump()
+    }
+    for (const [listId, token] of pendingTargetsRef.current.entries()) {
+      if (!desiredById.has(listId)) {
+        token.cancelled = true
+        pendingTargetsRef.current.delete(listId)
+      }
+    }
+
+    // 2. 仅为新增的 listId 申请票据并建连，已有房间零中断
+    const existingIds = new Set(entriesRef.current.map((entry) => entry.listId))
+    const toAdd = targetsRef.current.filter(
+      (target) =>
+        !existingIds.has(target.listId) &&
+        !pendingTargetsRef.current.has(target.listId),
+    )
+    if (toAdd.length === 0) return
+
+    const tokensByListId = new Map<string, { cancelled: boolean }>()
+    for (const target of toAdd) {
+      const token = { cancelled: false }
+      tokensByListId.set(target.listId, token)
+      pendingTargetsRef.current.set(target.listId, token)
+    }
+
+    const startIncremental = async () => {
       const granted: {
         target: CollabTarget
         session: Extract<CollabSessionOutcome, { kind: 'session' }>['session']
       }[] = []
-      for (const target of targetsRef.current) {
+      for (const target of toAdd) {
+        const token = tokensByListId.get(target.listId)
+        if (!token || token.cancelled) continue
         const outcome = await requestSessionRef.current(target.listId)
-        if (cancelled) return
+        if (token.cancelled) continue
         if (outcome.kind === 'unavailable') {
+          pendingTargetsRef.current.delete(target.listId)
           fallbackRef.current = fallbackOfUnavailable(outcome.reason)
           bump()
           continue
         }
         granted.push({ target, session: outcome.session })
       }
-      if (cancelled || granted.length === 0) return
+      if (granted.length === 0) return
 
       const factory =
         transportFactoryRef.current ?? (await loadHocuspocusTransportFactory())
-      if (cancelled) return
 
       for (const { target, session } of granted) {
+        const token = tokensByListId.get(target.listId)
+        if (!token || token.cancelled) continue
+        pendingTargetsRef.current.delete(target.listId)
+        if (entriesRef.current.some((item) => item.listId === target.listId)) {
+          continue
+        }
         const entry = createEntry({
           target,
           session,
@@ -307,40 +453,18 @@ export function useSupplierPriceCollab(
           localUser,
           bump,
           seedRef,
+          onCellsChangedRef,
           nowRef,
           localEditsRef,
           setLastPeerEdit,
           enableOfflinePersistence: options.enableOfflinePersistence !== false,
         })
-        created.push(entry)
         entriesRef.current = [...entriesRef.current, entry]
         bump()
         entry.transport.connect()
       }
     }
-    void start()
-
-    return () => {
-      cancelled = true
-      destroyEntries(created)
-      const removed = new Set(created)
-      const removedIds = new Set(created.map((entry) => entry.listId))
-      entriesRef.current = entriesRef.current.filter(
-        (entry) => !removed.has(entry),
-      )
-      if (removedIds.size > 0) {
-        const filterSteps = (steps: readonly string[][]) =>
-          steps
-            .map((step) => step.filter((id) => !removedIds.has(id)))
-            .filter((step) => step.length > 0)
-        stepHistoryRef.current = {
-          past: filterSteps(stepHistoryRef.current.past),
-          future: filterSteps(stepHistoryRef.current.future),
-        }
-      }
-      bump()
-    }
-    // targets 用 targetsKey 代表（数组每次渲染都是新身份）；localUser 已由 useMemo 稳定
+    void startIncremental()
   }, [
     bump,
     enabled,
@@ -348,24 +472,26 @@ export function useSupplierPriceCollab(
     options.enableOfflinePersistence,
     supplierId,
     targetsKey,
+    tearDownAll,
   ])
 
-  // 卸载：清计时器 + 销毁所有连接
+  // 卸载：清计时器 + 取消在途建连 + 销毁所有连接
   useEffect(() => {
     const timers = cursorTimersRef.current
     return () => {
       for (const timer of timers.values()) window.clearTimeout(timer)
       timers.clear()
-      destroyEntries(entriesRef.current)
-      entriesRef.current = []
+      tearDownAll()
+      sessionScopeRef.current = null
     }
-  }, [])
+  }, [tearDownAll])
 
   const entries = entriesRef.current
-  const collabEntries = entries.filter((entry) => entry.state === 'connected')
+  const activeEntries = entries.filter(isEntryActive)
 
   const peers: CollabPeer[] = []
-  for (const entry of collabEntries) {
+  for (const entry of entries) {
+    if (entry.state !== 'connected') continue
     const awareness = entry.transport.awareness
     if (!awareness) continue
     peers.push(
@@ -379,6 +505,7 @@ export function useSupplierPriceCollab(
 
   const writable =
     entries.length > 0 && entries.every((entry) => entry.writable)
+  const hasUnsyncedChanges = entries.some((entry) => entry.hasUnsyncedChanges)
 
   const applyBatchCells = (
     writes: readonly CollabBatchCellWrite[],
@@ -389,13 +516,15 @@ export function useSupplierPriceCollab(
       { cellKey: string; patch: CollabCellPatch }[]
     >()
     for (const write of writes) {
+      const normalized = {
+        cellKey: write.cellKey,
+        patch: normalizeCollabPatch(write.patch),
+      }
       const bucket = grouped.get(write.listId)
       if (bucket) {
-        bucket.push({ cellKey: write.cellKey, patch: write.patch })
+        bucket.push(normalized)
       } else {
-        grouped.set(write.listId, [
-          { cellKey: write.cellKey, patch: write.patch },
-        ])
+        grouped.set(write.listId, [normalized])
       }
     }
     const entryByListId = new Map(
@@ -403,6 +532,7 @@ export function useSupplierPriceCollab(
     )
     const now = nowRef.current()
     const recordedListIds: string[] = []
+    let unsyncedMarked = false
     for (const [listId, cellWrites] of grouped) {
       const entry = entryByListId.get(listId)
       if (!entry || !entry.writable) continue
@@ -412,6 +542,10 @@ export function useSupplierPriceCollab(
       entry.undoManager.stopCapturing()
       for (const { cellKey } of cellWrites) {
         localEditsRef.current.set(localEditKey(listId, cellKey), now)
+      }
+      if (entry.state !== 'connected') {
+        entry.hasUnsyncedChanges = true
+        unsyncedMarked = true
       }
       if (entry.undoManager.undoStack.at(-1) !== prevTop) {
         recordedListIds.push(listId)
@@ -425,6 +559,7 @@ export function useSupplierPriceCollab(
         future: [],
       }
     }
+    if (unsyncedMarked) bump()
     return recordedListIds
   }
 
@@ -435,7 +570,10 @@ export function useSupplierPriceCollab(
       writes.map(({ listId, cellKey, price }) => ({
         listId,
         cellKey,
-        patch: { price },
+        patch:
+          price === null
+            ? { price: null, priceStatus: PRICE_STATUS_NORMAL, remark: '' }
+            : { price },
       })),
     )
 
@@ -462,14 +600,20 @@ export function useSupplierPriceCollab(
       entriesRef.current.map((entry) => [entry.listId, entry]),
     )
     const seen = new Set<string>()
+    let unsyncedMarked = false
     for (const listId of listIds) {
       if (seen.has(listId)) continue
       seen.add(listId)
       const entry = entryByListId.get(listId)
       if (entry && entry.writable && entry.undoManager.canUndo()) {
         entry.undoManager.undo()
+        if (entry.state !== 'connected') {
+          entry.hasUnsyncedChanges = true
+          unsyncedMarked = true
+        }
       }
     }
+    if (unsyncedMarked) bump()
   }
 
   const redoLists = (listIds: readonly string[]) => {
@@ -477,14 +621,20 @@ export function useSupplierPriceCollab(
       entriesRef.current.map((entry) => [entry.listId, entry]),
     )
     const seen = new Set<string>()
+    let unsyncedMarked = false
     for (const listId of listIds) {
       if (seen.has(listId)) continue
       seen.add(listId)
       const entry = entryByListId.get(listId)
       if (entry && entry.writable && entry.undoManager.canRedo()) {
         entry.undoManager.redo()
+        if (entry.state !== 'connected') {
+          entry.hasUnsyncedChanges = true
+          unsyncedMarked = true
+        }
       }
     }
+    if (unsyncedMarked) bump()
   }
 
   const canUndoList = (listId: string) =>
@@ -524,7 +674,13 @@ export function useSupplierPriceCollab(
     const fallback = [...entriesRef.current]
       .reverse()
       .find((entry) => entry.writable && entry.undoManager.canUndo())
-    fallback?.undoManager.undo()
+    if (fallback) {
+      fallback.undoManager.undo()
+      if (fallback.state !== 'connected') {
+        fallback.hasUnsyncedChanges = true
+        bump()
+      }
+    }
   }
 
   const redo = () => {
@@ -547,16 +703,23 @@ export function useSupplierPriceCollab(
     const fallback = [...entriesRef.current]
       .reverse()
       .find((entry) => entry.writable && entry.undoManager.canRedo())
-    fallback?.undoManager.redo()
+    if (fallback) {
+      fallback.undoManager.redo()
+      if (fallback.state !== 'connected') {
+        fallback.hasUnsyncedChanges = true
+        bump()
+      }
+    }
   }
 
   return {
-    mode: collabEntries.length > 0 ? 'collab' : 'rest',
+    mode: activeEntries.length > 0 ? 'collab' : 'rest',
     state: summarizeCollabState(
       entries.map((entry) => entry.state),
       fallbackRef.current,
     ),
     writable,
+    hasUnsyncedChanges,
     peers,
     peersOfCell: (listId, cellKey) =>
       peers.filter(
@@ -564,17 +727,22 @@ export function useSupplierPriceCollab(
       ),
     priceOf: (listId, cellKey) => {
       const entry = entriesRef.current.find((item) => item.listId === listId)
-      if (!entry || entry.state !== 'connected') return undefined
+      if (!entry || !isEntryActive(entry)) return undefined
       return readCollabPrice(entry.doc, cellKey)
     },
     statusOf: (listId, cellKey) => {
       const entry = entriesRef.current.find((item) => item.listId === listId)
-      if (!entry || entry.state !== 'connected') return undefined
+      if (!entry || !isEntryActive(entry)) return undefined
       return readCollabCell(entry.doc, cellKey)?.priceStatus
+    },
+    remarkOf: (listId, cellKey) => {
+      const entry = entriesRef.current.find((item) => item.listId === listId)
+      if (!entry || !isEntryActive(entry)) return undefined
+      return readCollabCell(entry.doc, cellKey)?.remark
     },
     isCollabList: (listId) =>
       entriesRef.current.some(
-        (entry) => entry.listId === listId && entry.state === 'connected',
+        (entry) => entry.listId === listId && isEntryActive(entry),
       ),
     setPrice,
     applyBatchPrices,
@@ -606,6 +774,9 @@ function createEntry(args: {
   localUser: CollabUser
   bump: () => void
   seedRef: { current: CollabSeed | undefined }
+  onCellsChangedRef: {
+    current: ((event: CollabCellsChangedEvent) => void) | undefined
+  }
   nowRef: { current: () => number }
   localEditsRef: { current: Map<string, number> }
   setLastPeerEdit: (edit: CollabPeerEdit | null) => void
@@ -652,6 +823,8 @@ function createEntry(args: {
     undoManager,
     state: 'connecting',
     writable: session.writable,
+    hasSynced: false,
+    hasUnsyncedChanges: false,
     cleanup: () => {},
   }
 
@@ -661,23 +834,36 @@ function createEntry(args: {
     awareness.on('change', args.bump)
   }
 
+  let seeding = false
   const seedIfNeeded = () => {
     const seed = args.seedRef.current
     if (!entry.writable || !seed || !isCollabDocEmpty(doc)) return
     const entries = [...seed(target.listId)]
-    if (entries.length) seedCollabCells(doc, entries)
+    if (!entries.length) return
+    seeding = true
+    try {
+      seedCollabCells(doc, entries)
+    } finally {
+      seeding = false
+    }
   }
 
   const unsubscribeTransport = transport.subscribe(() => {
     entry.state = entryStateOf(transport)
-    if (entry.state === 'connected') seedIfNeeded()
+    if (entry.state === 'connected') {
+      seedIfNeeded()
+      entry.hasSynced = true
+      entry.hasUnsyncedChanges = false
+    }
     args.bump()
   })
 
   const stopObserve = observeCollabCells(doc, (changes) => {
     const now = args.nowRef.current()
+    let hasRemoteChange = false
     for (const change of changes) {
       if (!change.remote) continue
+      hasRemoteChange = true
       const editedAt = args.localEditsRef.current.get(
         localEditKey(target.listId, change.cellKey),
       )
@@ -692,6 +878,15 @@ function createEntry(args: {
           at: now,
         })
       }
+    }
+    // 只有首次握手同步与播种之后的实时改动才算真实编辑（不把历史快照同步误当今日编辑）
+    if (entry.hasSynced && !seeding) {
+      args.onCellsChangedRef.current?.({
+        listId: target.listId,
+        brandName: entry.brandName,
+        remote: hasRemoteChange,
+        at: now,
+      })
     }
     args.bump()
   })

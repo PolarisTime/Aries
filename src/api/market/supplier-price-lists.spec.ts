@@ -10,8 +10,11 @@ vi.mock('@/api/core/client', () => client)
 
 import {
   addSupplierPriceColumn,
+  fetchLowestBrandQuotes,
   fetchQuotedSuppliers,
   fetchSpecRows,
+  fetchSupplierPriceGrid,
+  normalizeSupplierPriceLength,
   saveSupplierPriceColumnItems,
 } from './supplier-price-lists'
 
@@ -146,5 +149,171 @@ describe('fetchQuotedSuppliers：已有报价供应商清单', () => {
       { supplierId: '1900000000000000123', quotedItemCount: 12 },
       { supplierId: '1900000000000000456', quotedItemCount: 3 },
     ])
+  })
+})
+
+describe('fetchLowestBrandQuotes：并列最低价、状态与盘螺定尺归一', () => {
+  it('解析 tiedSuppliers / priceStatus / remark，保持雪花 ID 字符串，排除 <= 0 并归一盘螺空定尺', async () => {
+    client.apiGet.mockReset().mockResolvedValueOnce([
+      {
+        brandName: '中天',
+        category: '盘螺',
+        material: 'HRB400E',
+        spec: 8,
+        length: '',
+        price: 3420,
+        priceListId: '1900000000000001001',
+        supplierId: '1900000000000002001',
+        supplierName: '供应商甲',
+        supplierShortName: '甲供',
+        updatedAt: '2026-12-25T10:00:00',
+        priceStatus: 'BUNDLED',
+        remark: '需搭12米',
+        tiedSuppliers: [
+          {
+            supplierId: '1900000000000002001',
+            supplierName: '供应商甲',
+            shortName: '甲供',
+            priceListId: '1900000000000001001',
+            updatedAt: '2026-12-25T10:00:00',
+            priceStatus: 'BUNDLED',
+            remark: '需搭12米',
+          },
+          {
+            supplierId: '1900000000000002002',
+            supplierName: '供应商乙',
+            shortName: null,
+            priceListId: '1900000000000001002',
+            updatedAt: '2026-12-25T09:00:00',
+            priceStatus: 'NORMAL',
+            remark: null,
+          },
+        ],
+      },
+      {
+        brandName: '中天',
+        category: '直条',
+        material: 'HRB400E',
+        spec: 12,
+        length: '9米',
+        price: 0,
+        priceListId: '1900000000000001003',
+        supplierId: '1900000000000002003',
+        supplierName: '零价供应商',
+      },
+    ])
+
+    const quotes = await fetchLowestBrandQuotes()
+
+    expect(quotes).toEqual([
+      {
+        brandName: '中天',
+        category: '盘螺',
+        material: 'HRB400E',
+        spec: 8,
+        length: '-',
+        price: 3420,
+        priceListId: '1900000000000001001',
+        supplierId: '1900000000000002001',
+        supplierName: '供应商甲',
+        supplierShortName: '甲供',
+        updatedAt: '2026-12-25T10:00:00',
+        priceStatus: 'BUNDLED',
+        remark: '需搭12米',
+        tiedSuppliers: [
+          {
+            supplierId: '1900000000000002001',
+            supplierName: '供应商甲',
+            shortName: '甲供',
+            priceListId: '1900000000000001001',
+            updatedAt: '2026-12-25T10:00:00',
+            priceStatus: 'BUNDLED',
+            remark: '需搭12米',
+          },
+          {
+            supplierId: '1900000000000002002',
+            supplierName: '供应商乙',
+            shortName: null,
+            priceListId: '1900000000000001002',
+            updatedAt: '2026-12-25T09:00:00',
+            priceStatus: 'NORMAL',
+            remark: null,
+          },
+        ],
+      },
+    ])
+  })
+})
+
+describe('盘螺定尺归一："" / null / "-" 统一为 "-"', () => {
+  it('normalizeSupplierPriceLength 仅把盘螺空定尺归一为 "-"，保留直条定尺', () => {
+    expect(normalizeSupplierPriceLength('盘螺', '')).toBe('-')
+    expect(normalizeSupplierPriceLength('盘螺', null)).toBe('-')
+    expect(normalizeSupplierPriceLength('盘螺', '   ')).toBe('-')
+    expect(normalizeSupplierPriceLength('盘螺', '-')).toBe('-')
+    expect(normalizeSupplierPriceLength('直条', '9米')).toBe('9米')
+    expect(normalizeSupplierPriceLength('直条', '')).toBe('')
+  })
+
+  it('fetchSpecRows / fetchSupplierPriceGrid / saveSupplierPriceColumnItems 均统一盘螺定尺为 "-"', async () => {
+    client.apiGet.mockReset().mockResolvedValueOnce({
+      content: [
+        {
+          brand: '中天',
+          category: '盘螺',
+          material: 'HRB400E',
+          spec: 8,
+          length: null,
+        },
+      ],
+    })
+    const specs = await fetchSpecRows()
+    expect(specs[0]?.length).toBe('-')
+
+    client.apiGet.mockReset().mockResolvedValueOnce({
+      brandName: '中天',
+      columns: [{ listId: 'l1', supplierId: 's1', version: 1 }],
+      rows: [
+        {
+          category: '盘螺',
+          material: 'HRB400E',
+          spec: 8,
+          length: '',
+          prices: { l1: 3420 },
+          priceStatuses: {},
+          remarks: {},
+        },
+      ],
+    })
+    const grid = await fetchSupplierPriceGrid('中天')
+    expect(grid.rows[0]?.length).toBe('-')
+    expect(grid.rows[0]?.prices).toEqual({ l1: 3420 })
+
+    client.apiPut.mockReset().mockResolvedValue({
+      listId: 'l1',
+      supplierId: 's1',
+      version: 2,
+    })
+    await saveSupplierPriceColumnItems('l1', 1, [
+      {
+        category: '盘螺',
+        material: 'HRB400E',
+        spec: 8,
+        length: '',
+        price: 3420,
+      },
+    ])
+    expect(client.apiPut.mock.calls[0]?.[2]).toEqual({
+      expectedVersion: 1,
+      items: [
+        {
+          category: '盘螺',
+          material: 'HRB400E',
+          spec: 8,
+          length: '-',
+          price: 3420,
+        },
+      ],
+    })
   })
 })
