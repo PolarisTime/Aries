@@ -1,3 +1,13 @@
+# [16.16.0](https://github.com/PolarisTime/Aries/compare/v16.15.0...v16.16.0) (2026-12-26)
+
+### Bug Fixes
+
+* **master-data:** 移除项目与材料类别名称列新增的 flex 弹性占比以恢复宽屏等比列宽 ([a46a063](https://github.com/PolarisTime/Aries/commit/a46a06375537e03ec92844791f1581c8eb5e71be))
+
+### Features
+
+* **print:** 分批按件打印改为勾选按需启用并修复本次件数列对齐 ([e6ad9e8](https://github.com/PolarisTime/Aries/commit/e6ad9e897d3b4fb649867db419b7ead74656f6af))
+
 # [16.15.0](https://github.com/PolarisTime/Aries/compare/v16.14.0...v16.15.0) (2026-12-26)
 
 ### Features
