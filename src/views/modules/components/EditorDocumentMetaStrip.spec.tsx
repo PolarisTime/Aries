@@ -272,7 +272,7 @@ describe('融合推荐版单据顶栏元信息、底部备注与底栏实时汇�
     expect(container.textContent).toContain('固定运费')
   })
 
-  it('底部备注栏与主 Form 双向同步并触发 onValuesChange', () => {
+  it('底部备注栏与主 Form 双向同步、保留同步显示态并触发 onValuesChange', () => {
     const onValuesChange = vi.fn()
     const { footerRemarkField } = partitionEditorDocumentHeaderFields({
       config: salesOrdersPageConfig,
@@ -282,20 +282,26 @@ describe('融合推荐版单据顶栏元信息、底部备注与底栏实时汇�
     expect(footerRemarkField).toBeDefined()
 
     let formApi: ReturnType<typeof Form.useForm>[0] | undefined
-    function Harness() {
+    function Harness({ remark }: { remark: string }) {
       const [form] = Form.useForm()
       formApi = form
       return createElement(ModuleEditorRemarkBar, {
         field: footerRemarkField!,
         form,
-        formValues: { remark: '初始备注' },
+        formValues: { remark },
         disabled: false,
         onValuesChange,
       })
     }
 
     act(() => {
-      root.render(createElement(AppAntdProvider, null, createElement(Harness)))
+      root.render(
+        createElement(
+          AppAntdProvider,
+          null,
+          createElement(Harness, { remark: '初始备注' }),
+        ),
+      )
     })
 
     const input = container.querySelector<HTMLInputElement>(
@@ -311,8 +317,129 @@ describe('融合推荐版单据顶栏元信息、底部备注与底栏实时汇�
       descriptor?.set?.call(input, '工地东门卸货')
       input?.dispatchEvent(new Event('input', { bubbles: true }))
     })
+    // 外层 Form.useWatch 尚未异步回推前，输入框 DOM 值也必须保持同步，不得被 React 回滚。
+    expect(input?.value).toBe('工地东门卸货')
     expect(formApi?.getFieldValue('remark')).toBe('工地东门卸货')
     expect(onValuesChange).toHaveBeenCalledWith({ remark: '工地东门卸货' })
+
+    // 外部（如编辑回填 / 上游导入）改写表单值后，备注栏同步更新。
+    act(() => {
+      formApi?.setFieldValue('remark', '上游导入备注')
+      root.render(
+        createElement(
+          AppAntdProvider,
+          null,
+          createElement(Harness, { remark: '上游导入备注' }),
+        ),
+      )
+    })
+    expect(input?.value).toBe('上游导入备注')
+  })
+
+  it('底部备注栏支持中文输入法（IME）连续组合输入，不被 Form.useWatch 异步回声打断', () => {
+    const onValuesChange = vi.fn()
+    const { footerRemarkField } = partitionEditorDocumentHeaderFields({
+      config: salesOrdersPageConfig,
+      moduleKey: 'sales-order',
+      visibleFields: salesOrdersPageConfig.formFields ?? [],
+    })
+    expect(footerRemarkField).toBeDefined()
+
+    let formApi: ReturnType<typeof Form.useForm>[0] | undefined
+    function Harness({ watchedRemark }: { watchedRemark: string }) {
+      const [form] = Form.useForm()
+      formApi = form
+      return createElement(ModuleEditorRemarkBar, {
+        field: footerRemarkField!,
+        form,
+        formValues: { remark: watchedRemark },
+        disabled: false,
+        onValuesChange,
+      })
+    }
+
+    act(() => {
+      root.render(
+        createElement(
+          AppAntdProvider,
+          null,
+          createElement(Harness, { watchedRemark: '' }),
+        ),
+      )
+    })
+
+    const input = container.querySelector<HTMLInputElement>(
+      'input.editor-bottom-remark__input, .editor-bottom-remark__input input',
+    )
+    expect(input).not.toBeNull()
+    const descriptor = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )
+
+    // 第一词组合态：输入拼音期间保留 DOM 值，不提前写回 Form / 触发 onValuesChange
+    act(() => {
+      input?.dispatchEvent(
+        new CompositionEvent('compositionstart', { bubbles: true }),
+      )
+      descriptor?.set?.call(input, 'gongdi')
+      input?.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(input?.value).toBe('gongdi')
+    expect(onValuesChange).not.toHaveBeenCalled()
+
+    // 选词上屏：compositionend 一次性提交到 Form 与 onValuesChange
+    act(() => {
+      descriptor?.set?.call(input, '工地')
+      input?.dispatchEvent(new Event('input', { bubbles: true }))
+      input?.dispatchEvent(
+        new CompositionEvent('compositionend', {
+          bubbles: true,
+          data: '工地',
+        }),
+      )
+    })
+    expect(input?.value).toBe('工地')
+    expect(formApi?.getFieldValue('remark')).toBe('工地')
+    expect(onValuesChange).toHaveBeenCalledTimes(1)
+    expect(onValuesChange).toHaveBeenLastCalledWith({ remark: '工地' })
+
+    // 连续输入第二词拼音期间，第一词的 Form.useWatch 延迟回声到达，不得把「工地d」回滚成「工地」
+    act(() => {
+      input?.dispatchEvent(
+        new CompositionEvent('compositionstart', { bubbles: true }),
+      )
+      descriptor?.set?.call(input, '工地d')
+      input?.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(input?.value).toBe('工地d')
+
+    act(() => {
+      root.render(
+        createElement(
+          AppAntdProvider,
+          null,
+          createElement(Harness, { watchedRemark: '工地' }),
+        ),
+      )
+    })
+    expect(input?.value).toBe('工地d')
+
+    // 第二词选词上屏后正常提交完整中文备注
+    act(() => {
+      descriptor?.set?.call(input, '工地东门')
+      input?.dispatchEvent(new Event('input', { bubbles: true }))
+      input?.dispatchEvent(
+        new CompositionEvent('compositionend', {
+          bubbles: true,
+          data: '东门',
+        }),
+      )
+    })
+    expect(input?.value).toBe('工地东门')
+    expect(formApi?.getFieldValue('remark')).toBe('工地东门')
+    expect(onValuesChange).toHaveBeenCalledTimes(2)
+    expect(onValuesChange).toHaveBeenLastCalledWith({ remark: '工地东门' })
   })
 
   it('ModuleEditorWorkspaceTitle 对全部交易单据展示状态 Tag，基础资料不渲染伪草稿标签', () => {
