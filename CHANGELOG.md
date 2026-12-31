@@ -1,3 +1,9 @@
+## [16.16.1](https://github.com/PolarisTime/Aries/compare/v16.16.0...v16.16.1) (2026-12-31)
+
+### Bug Fixes
+
+* **modules:** 修复单据底部备注栏受 Form.useWatch 异步派发影响无法输入中文的问题 ([bae689e](https://github.com/PolarisTime/Aries/commit/bae689e9ac27f0f59ebbf75c12fa4503879ed5eb))
+
 # [16.16.0](https://github.com/PolarisTime/Aries/compare/v16.15.0...v16.16.0) (2026-12-26)
 
 ### Bug Fixes
